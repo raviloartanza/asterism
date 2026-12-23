@@ -46,19 +46,33 @@ async function write(page: Page, text: string, number = 1, down = 0.2) {
 }
 
 /** A mouse held down on the outer corner of the right-hand page and taken across. */
-async function dragCorner(page: Page, info: TestInfo, share: number) {
+async function dragCorner(page: Page, info: TestInfo, share: number, steps = 6) {
   const box = await bounds(page, two(info) ? 2 : 1);
   const from = { x: box.x + box.width - 8, y: box.y + box.height - 8 };
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  for (let step = 1; step <= 6; step++) {
-    await page.mouse.move(from.x - (box.width * share * step) / 6, from.y - 10);
+  for (let step = 1; step <= steps; step++) {
+    await page.mouse.move(from.x - (box.width * share * step) / steps, from.y - 10);
     await page.waitForTimeout(30);
   }
   // At rest before letting go, so that it is where the corner is that counts.
   await page.waitForTimeout(150);
   await page.mouse.up();
 }
+
+/**
+ * Notes on the body that a sheet was in the air, and whether the flat pages were out of sight
+ * then: a quick turn is over before a poll can see it.
+ */
+const watchTurns = (page: Page) =>
+  page.evaluate(() => {
+    const book = document.querySelector("[data-turning]")!;
+    new MutationObserver(() => {
+      if (book.getAttribute("data-turning") !== "true") return;
+      const flat = book.querySelector("section[data-page]")!;
+      document.body.dataset.turned = `flat pages ${getComputedStyle(flat).visibility}`;
+    }).observe(book, { attributeFilter: ["data-turning"] });
+  });
 
 test("a blank book opens from the first page, and Back closes it", async ({ page }, info) => {
   await takeBook(page);
@@ -155,6 +169,9 @@ test.describe("turning without graphics", () => {
 });
 
 test.describe("the 3D book", () => {
+  // Drawn in software here and in CI, a frame takes seconds.
+  test.beforeEach(() => test.slow());
+
   test("turns a sheet, shows the flat pages again, and keeps what was written", async ({ page }, info) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -164,11 +181,11 @@ test.describe("the 3D book", () => {
     // Let go of the box: while it is selected, its own buttons stand where the page buttons do.
     await page.keyboard.press("Escape");
 
+    await watchTurns(page);
     await button(page, "Next page").click();
-    await expect(book).toHaveAttribute("data-turning", "true");
-    await expect(sheet(page)).toBeHidden();
-    await expect(book).toHaveAttribute("data-turning", "false", { timeout: 60_000 });
-    await expect(counter(page)).toHaveAttribute("aria-label", view(info, 1));
+    await expect(counter(page)).toHaveAttribute("aria-label", view(info, 1), { timeout: 60_000 });
+    await expect(book).toHaveAttribute("data-turning", "false");
+    await expect(page.locator("body")).toHaveAttribute("data-turned", "flat pages hidden");
     await expect(sheet(page, two(info) ? 3 : 2)).toBeVisible();
 
     await button(page, "Previous page").click();
@@ -179,22 +196,19 @@ test.describe("the 3D book", () => {
 
   test("lets a half-dragged sheet fall back", async ({ page }, info) => {
     const book = await takeBook(page, { graphics: true });
-    await dragCorner(page, info, 0.3);
-    await expect(book).toHaveAttribute("data-turning", "false", { timeout: 60_000 });
+    // Few steps: in software each one costs several slow frames.
+    await dragCorner(page, info, 0.3, 2);
+    await expect(book).toHaveAttribute("data-turning", "false", { timeout: 120_000 });
     await expect(counter(page)).toHaveAttribute("aria-label", view(info, 0));
   });
 
   test("under reduced motion no sheet moves: the pages cross-fade", async ({ page }, info) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const book = await takeBook(page, { graphics: true });
-    await page.evaluate(() => {
-      const region = document.querySelector('[data-turning]')!;
-      new MutationObserver(() => region.getAttribute("data-turning") === "true" && (document.title = "turned"))
-        .observe(region, { attributeFilter: ["data-turning"] });
-    });
+    await watchTurns(page);
     await button(page, "Next page").click();
     await expect(counter(page)).toHaveAttribute("aria-label", view(info, 1));
     await expect(book).toHaveAttribute("data-turning", "false");
-    expect(await page.title()).not.toBe("turned");
+    await expect(page.locator("body")).not.toHaveAttribute("data-turned");
   });
 });
