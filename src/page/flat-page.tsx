@@ -24,7 +24,7 @@ import { textStyle } from "./measure-lines";
 import { paintGutterShade, paintPaper } from "./paper";
 import { fontMetrics, underlineOf } from "./text-metrics";
 import { fontOf, loadTypeface } from "./typefaces";
-import type { Editing } from "./use-editing";
+import type { Editing, Step } from "./use-editing";
 
 export type FlatPageProps = {
   page: Page;
@@ -39,9 +39,17 @@ export type FlatPageProps = {
 
 /** A pointer that travels less than this, in CSS pixels, has tapped. */
 const TAP = 5;
-const STEP = 8;
-const WIDER = 24;
-const TILT = 3;
+const KEYS: Record<string, Step> = {
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  ArrowUp: "up",
+  ArrowDown: "down",
+  "+": "wider",
+  "=": "wider",
+  "-": "narrower",
+  "[": "tilt-left",
+  "]": "tilt-right",
+};
 
 let fontsSeen = 0;
 /** Redraws the text once a typeface arrives: its measures change. */
@@ -205,36 +213,21 @@ export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPag
 
   const onBoxKey = (event: KeyboardEvent, box: TextBox) => {
     if (event.target !== event.currentTarget) return;
-    const step = event.altKey ? 1 : STEP;
-    const moves: Record<string, [number, number]> = {
-      ArrowLeft: [-step, 0],
-      ArrowRight: [step, 0],
-      ArrowUp: [0, -step],
-      ArrowDown: [0, step],
+    const remove = () => {
+      section.current?.focus();
+      editing.remove(page.id, box.id);
     };
-    const changes: Record<string, () => void> = {
-      "+": () => editing.change(page.id, editing.reflowed(box, box.width + WIDER)),
-      "=": () => editing.change(page.id, editing.reflowed(box, box.width + WIDER)),
-      "-": () => editing.change(page.id, editing.reflowed(box, box.width - WIDER)),
-      "[": () => editing.change(page.id, tilted(box, box.tilt - TILT)),
-      "]": () => editing.change(page.id, tilted(box, box.tilt + TILT)),
-      Delete: () => {
-        section.current?.focus();
-        editing.remove(page.id, box.id);
-      },
-      Backspace: () => {
-        section.current?.focus();
-        editing.remove(page.id, box.id);
-      },
+    const others: Record<string, () => void> = {
+      Delete: remove,
+      Backspace: remove,
       Enter: () => writeNow(() => editing.edit(page.id, box.id)),
       Escape: () => {
         section.current?.focus();
         editing.finish();
       },
     };
-    const action = moves[event.key]
-      ? () => editing.change(page.id, moved(box, ...moves[event.key]))
-      : changes[event.key];
+    const step = KEYS[event.key];
+    const action = step ? () => editing.arrange(page.id, box.id, step, event.altKey) : others[event.key];
     if (!action) return;
     event.preventDefault();
     event.stopPropagation();
@@ -303,6 +296,12 @@ export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPag
     gesture.current = null;
   };
 
+  /** A drag the system takes away leaves the box where it was. */
+  const cancel = () => {
+    gesture.current = null;
+    setDragged(null);
+  };
+
   const unit = 1 / scale;
 
   return (
@@ -318,6 +317,8 @@ export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPag
       onClick={onPageClick}
       onKeyDown={onPageKey}
       onBlur={(event) => {
+        // To the buttons that arrange the box, it stays selected.
+        if (event.relatedTarget?.closest("[data-chrome]")) return;
         if (selection && !selection.draft && !event.currentTarget.contains(event.relatedTarget)) {
           editing.finish();
         }
@@ -335,6 +336,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPag
             role="group"
             aria-roledescription="text box"
             aria-label={box.text || "New text box"}
+            aria-describedby={`keys-${page.id}`}
             tabIndex={0}
             className="page-box cursor-move touch-none outline-none"
             style={{ ...at(box), zIndex: boxes.findIndex((other) => other.id === box.id) + 1 }}
@@ -347,6 +349,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPag
             }}
             onPointerMove={follow}
             onPointerUp={release}
+            onPointerCancel={cancel}
             onClick={() => {
               if (draft?.id !== box.id) tapBox(box);
             }}
@@ -393,6 +396,10 @@ export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPag
           </div>
         ))}
       </div>
+      <p id={`keys-${page.id}`} hidden>
+        Arrow keys move it, plus and minus change its width, square brackets tilt it, Enter writes in it, and
+        Delete removes it.
+      </p>
       <canvas
         ref={shade}
         width={pixels.width}
@@ -415,6 +422,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPag
               onPointerDown={(event) => holdHandle("tilt", event, chosen)}
               onPointerMove={follow}
               onPointerUp={dropHandle}
+              onPointerCancel={cancel}
             />
             <button
               type="button"
@@ -424,6 +432,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPag
               onPointerDown={(event) => holdHandle("resize", event, chosen)}
               onPointerMove={follow}
               onPointerUp={dropHandle}
+              onPointerCancel={cancel}
             />
           </div>
         </div>

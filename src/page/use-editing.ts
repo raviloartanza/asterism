@@ -9,7 +9,7 @@ import { newTextBox, textHeight, TEXT_DEFAULTS } from "@/book/new";
 import { PAGE_HEIGHT, PAGE_WIDTH, type TextBox } from "@/book/types";
 import type { BookStore } from "@/store/book-store";
 import { longestThatFits } from "./fit";
-import { grownFromTop, resized, withinBottom, type Point } from "./geometry";
+import { grownFromTop, moved, resized, tilted, withinBottom, type Point } from "./geometry";
 import { measureLines } from "./measure-lines";
 import { loadTypeface } from "./typefaces";
 
@@ -24,6 +24,14 @@ export type Selection = {
 };
 
 export type Editing = ReturnType<typeof useEditing>;
+
+/** One step of a text box, by a key or a button: no dragging needed. */
+export type Step = "left" | "right" | "up" | "down" | "narrower" | "wider" | "tilt-left" | "tilt-right";
+
+/** A step's size: page units, and degrees for a tilt. `fine` moves by one unit. */
+const MOVE = 8;
+const WIDEN = 24;
+const TILT = 3;
 
 /** Room a new box leaves to the page's edges, and the narrowest one a tap starts. */
 const EDGE = 72;
@@ -95,6 +103,20 @@ export function useEditing(store: BookStore) {
       set(keep && boxOf(pageId, itemId) ? only(pageId, itemId) : null);
     };
 
+    /** The box at another width, or as it was if its text would pass the page's bottom. */
+    const reflowed = (box: TextBox, width: number): TextBox => {
+      const lines = measureLines(box.text, resized(box, width, box.height));
+      const next = resized({ ...box, lines }, width, textHeight({ ...box, lines }));
+      return next.width < box.width && !withinBottom(next) ? box : next;
+    };
+
+    /** A move, a tilt, or a new width of a box that is in the book. */
+    const change = (pageId: string, item: TextBox) => {
+      store.apply({ type: "change-item", pageId, item });
+      const now = latest.current;
+      if (now?.draft && now.itemId === item.id) set({ ...now, draft: item });
+    };
+
     const startWriting = (pageId: string, draft: TextBox, fresh: boolean) => {
       void loadTypeface(draft);
       set({ pageId, itemId: draft.id, draft, fresh, caret: null });
@@ -151,18 +173,24 @@ export function useEditing(store: BookStore) {
         });
       },
 
-      /** A move, a tilt, or a new width of a box that is in the book. */
-      change(pageId: string, item: TextBox) {
-        store.apply({ type: "change-item", pageId, item });
-        const now = latest.current;
-        if (now?.draft && now.itemId === item.id) set({ ...now, draft: item });
-      },
+      change,
+      reflowed,
 
-      /** The box at another width, or as it was if its text would pass the page's bottom. */
-      reflowed(box: TextBox, width: number): TextBox {
-        const lines = measureLines(box.text, resized(box, width, box.height));
-        const next = resized({ ...box, lines }, width, textHeight({ ...box, lines }));
-        return next.width < box.width && !withinBottom(next) ? box : next;
+      arrange(pageId: string, itemId: string, step: Step, fine = false) {
+        const box = boxOf(pageId, itemId);
+        if (!box) return;
+        const by = fine ? 1 : MOVE;
+        const steps: Record<Step, () => TextBox> = {
+          left: () => moved(box, -by, 0),
+          right: () => moved(box, by, 0),
+          up: () => moved(box, 0, -by),
+          down: () => moved(box, 0, by),
+          narrower: () => reflowed(box, box.width - WIDEN),
+          wider: () => reflowed(box, box.width + WIDEN),
+          "tilt-left": () => tilted(box, box.tilt - TILT),
+          "tilt-right": () => tilted(box, box.tilt + TILT),
+        };
+        change(pageId, steps[step]());
       },
 
       remove(pageId: string, itemId: string) {
