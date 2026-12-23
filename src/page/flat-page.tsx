@@ -77,7 +77,8 @@ const at = (box: TextBox): CSSProperties => ({
   transform: `rotate(${box.tilt}deg)`,
 });
 
-function Writing({ box }: { box: TextBox }) {
+/** The words as the drawn page sets them; with `underlinesOnly`, what lies under the text field. */
+function Writing({ box, underlinesOnly = false }: { box: TextBox; underlinesOnly?: boolean }) {
   const font = fontOf(box);
   const colour = pageColour(box.colour);
   const lines = layoutLines(box, fontMetrics(font, box.size));
@@ -87,14 +88,16 @@ function Writing({ box }: { box: TextBox }) {
         const under = box.underline && line.text ? underlineOf(line, box, font) : null;
         return (
           <g key={index} fill={colour}>
-            <text
-              x={line.x}
-              y={line.baseline}
-              textAnchor={line.anchor}
-              style={{ font, whiteSpace: "pre", textRendering: "geometricPrecision", fontKerning: "normal" }}
-            >
-              {line.text}
-            </text>
+            {!underlinesOnly && (
+              <text
+                x={line.x}
+                y={line.baseline}
+                textAnchor={line.anchor}
+                style={{ font, whiteSpace: "pre", textRendering: "geometricPrecision", fontKerning: "normal" }}
+              >
+                {line.text}
+              </text>
+            )}
             {under && <rect {...under} />}
           </g>
         );
@@ -355,41 +358,45 @@ export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPag
             }}
           >
             {draft?.id === box.id ? (
-              <textarea
-                ref={field}
-                aria-label="Text"
-                className="page-field absolute top-0 left-0 m-0 cursor-text touch-auto resize-none overflow-hidden border-0 bg-transparent p-0 outline-none"
-                style={
-                  {
-                    ...textStyle(box),
-                    "--field-width": `${box.width}px`,
-                    // A line to spare below, so that the field never scrolls what it holds.
-                    height: box.height + box.size * box.lineSpacing,
-                    color: pageColour(box.colour),
-                    textAlign: box.align === "centre" ? "center" : box.align,
-                    textDecorationLine: box.underline ? "underline" : "none",
-                  } as CSSProperties
-                }
-                value={box.text}
-                spellCheck={false}
-                autoComplete="off"
-                onChange={(event) =>
-                  editing.type(event.target.value, (event.nativeEvent as InputEvent).isComposing)
-                }
-                onCompositionEnd={(event) => editing.type(event.currentTarget.value)}
-                onKeyDown={(event) => {
-                  event.stopPropagation();
-                  if (event.key === "Escape") {
-                    event.preventDefault();
-                    close();
+              <>
+                {/* A field draws its underline its own way; the page's is drawn here instead. */}
+                {box.underline && <Writing box={box} underlinesOnly />}
+                <textarea
+                  ref={field}
+                  aria-label="Text"
+                  className="page-field absolute top-0 left-0 cursor-text touch-auto resize-none overflow-hidden border-0 bg-transparent outline-none"
+                  style={
+                    {
+                      ...textStyle(box),
+                      "--field-width": `${box.width}px`,
+                      "--field-room": `${box.size}px`,
+                      // A line to spare below, so that the field never scrolls what it holds.
+                      height: box.height + box.size * (box.lineSpacing + 2),
+                      color: pageColour(box.colour),
+                      textAlign: box.align === "centre" ? "center" : box.align,
+                    } as CSSProperties
                   }
-                }}
-                onBlur={(event) => {
-                  // To a handle of this box, writing goes on; anywhere else, it ends.
-                  if (event.relatedTarget?.closest("[data-chrome]")) return;
-                  if (editing.current()?.draft?.id === box.id) editing.finish();
-                }}
-              />
+                  value={box.text}
+                  spellCheck={false}
+                  autoComplete="off"
+                  onChange={(event) =>
+                    editing.type(event.target.value, (event.nativeEvent as InputEvent).isComposing)
+                  }
+                  onCompositionEnd={(event) => editing.type(event.currentTarget.value)}
+                  onKeyDown={(event) => {
+                    event.stopPropagation();
+                    if (event.key === "Escape") {
+                      event.preventDefault();
+                      close();
+                    }
+                  }}
+                  onBlur={(event) => {
+                    // To a handle of this box, writing goes on; anywhere else, it ends.
+                    if (event.relatedTarget?.closest("[data-chrome]")) return;
+                    if (editing.current()?.draft?.id === box.id) editing.finish();
+                  }}
+                />
+              </>
             ) : (
               <Writing box={box} />
             )}

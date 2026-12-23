@@ -91,7 +91,8 @@ const ACROSS = { left: 0, centre: 0.5, right: 1 } as const;
  */
 export function layoutLines(box: TextBox, { ascent, descent }: FontMetrics): Line[] {
   const height = box.size * box.lineSpacing;
-  const baseline = (height - (ascent + descent)) / 2 + ascent;
+  // The browser gives the half above the words whole units only; the field follows it, so this does too.
+  const baseline = Math.floor((height - (ascent + descent)) / 2) + ascent;
   return box.lines.map((text, index) => ({
     text,
     x: box.width * ACROSS[box.align],

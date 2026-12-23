@@ -140,12 +140,25 @@
     }
   }
 
+  /* The field is as wide as its box, so that it breaks its lines where the page does; left
+     alone, a field is as wide as twenty characters. Its words can be selected, unlike the
+     rest of the open book. */
+  .page-field {
+    /* Room round the words: a tall capital or a swash reaches past its box, and a field cuts
+       off what reaches past its own edge. */
+    margin: calc(-1 * var(--field-room));
+    padding: var(--field-room);
+    width: calc(var(--field-width) + 2 * var(--field-room));
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
   /* Safari on a phone keeps 3 px inside a text field that no style takes away: the field is
      widened by them, so that it breaks its lines where the page does. */
   @supports (-webkit-touch-callout: none) {
     .page-field {
-      margin-left: -3px;
-      width: calc(var(--field-width) + 6px);
+      margin-left: calc(-1 * var(--field-room) - 3px);
+      width: calc(var(--field-width) + 2 * var(--field-room) + 6px);
     }
   }
 

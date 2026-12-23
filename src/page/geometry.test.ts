@@ -87,6 +87,15 @@ describe("the lines of a text box", () => {
     ]);
   });
 
+  // Chromium puts a 46 px line of Rock Salt (ascent 73, descent 35, in 57.5) at 47, not 47.75.
+  it("shares a line's spare height in whole units above it, as the browser does", () => {
+    const layout = layoutLines(box({ size: 46, lineSpacing: 1.25, lines: ["a", "b"] }), {
+      ascent: 73,
+      descent: 35,
+    });
+    expect(layout.map((line) => line.baseline)).toEqual([47, 104.5]);
+  });
+
   it("anchors the lines where the alignment says", () => {
     expect(layoutLines(box({ align: "centre" }), metrics)[0]).toMatchObject({ x: 200, anchor: "middle" });
     expect(layoutLines(box({ align: "right" }), metrics)[0]).toMatchObject({ x: 400, anchor: "end" });
