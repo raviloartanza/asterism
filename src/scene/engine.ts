@@ -46,6 +46,8 @@ export type SheetSpec = {
   before: Sides;
   under: Sides;
   after: Sides;
+  /** How far through the book once the sheet has landed, turned or fallen back. */
+  read: { before: number; after: number };
 };
 
 export type TurnHandle = {
@@ -322,6 +324,8 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     cancelAnimationFrame(request);
     for (const face of sheet.faces) face.visible = false;
     lay(ended.turned ? ended.spec.after : ended.spec.before);
+    // The page block is as thick on each side as it will stay.
+    book.shape(shape.gutter, ended.turned ? ended.spec.read.after : ended.spec.read.before);
     exact.value = 1;
     resolution(layout.viewport.dpr);
     draw();
@@ -334,8 +338,10 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
   const tick = (now: number) => {
     const turn = turning;
     if (!turn) return;
-    const passed = Math.max(0, Math.min(64, now - turn.last));
-    if (turn.last) times[timed++ % times.length] = passed;
+    // Frame times are judged as they are; motion is never let jump more than a few frames.
+    const elapsed = turn.last ? now - turn.last : 0;
+    if (elapsed > 0) times[timed++ % times.length] = elapsed;
+    const passed = elapsed > 0 ? Math.min(64, elapsed) : 16;
     turn.last = now;
     const { handover, turnEase } = turn.motion;
     const light = handover ? passed / handover : 1;
@@ -366,7 +372,8 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     } else if (turn.phase !== "held") {
       exact.value = Math.max(0, exact.value - light);
     }
-    resolution(moving());
+    // Whenever the page's own colours show, they show in all the device's pixels.
+    resolution(exact.value > 0 ? layout!.viewport.dpr : moving());
     bend();
     draw();
     request = requestAnimationFrame(tick);

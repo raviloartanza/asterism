@@ -8,7 +8,7 @@ import {
   type Side,
   type Texture,
 } from "three/webgpu";
-import { attribute, float, mix, neutralToneMapping, normalMap, output, sin, smoothstep, texture, uniform, uv, vec2, vec4 } from "three/tsl";
+import { attribute, float, mix, neutralToneMapping, normalMap, output, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
 
 /**
  * Card, cloth, and thread under the key light. Tone mapped here, for each material, and not
@@ -38,6 +38,13 @@ export function card({
   material.outputNode = vec4(mapped, 1);
   return material;
 }
+
+/**
+ * What the room's light and its environment add to a page lying flat, taken out again, so
+ * that a lit page is as bright and as warm as its picture and the hand-over changes only its
+ * grain. Measured in linear light; measure it again if the lights in engine.ts change.
+ */
+const LYING_FLAT = [0.848, 0.875, 0.925] as const;
 
 /** 1 while a page shows its exact colours, 0 while the room's light is on it. */
 export const exactness = () => uniform(1);
@@ -78,6 +85,6 @@ export function paperPage({
         ? float(1).sub(smoothstep(0, 0.55, round).mul(strength).mul(0.2))
         : float(1).sub(sin(round.mul(Math.PI)).mul(strength).mul(0.1));
   }
-  material.outputNode = vec4(mix(output.rgb.mul(shade), sample.rgb, exact), 1);
+  material.outputNode = vec4(mix(output.rgb.mul(vec3(...LYING_FLAT)).mul(shade), sample.rgb, exact), 1);
   return { material, sample };
 }
