@@ -1,0 +1,71 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@custom-variant short-landscape (@media (max-height: 32rem) and (orientation: landscape));
+
+/* What the browser draws by itself takes the room's colours too. */
+@layer base {
+  :root {
+    scrollbar-color: var(--color-border) var(--color-backdrop);
+    -webkit-tap-highlight-color: color-mix(in oklab, var(--color-corn) 45%, transparent);
+  }
+
+  ::selection {
+    background: var(--color-corn);
+    color: var(--color-black);
+  }
+}
+
+@layer components {
+  /* The sky sheet behind everything: paper grain, and the light of a window upper left. */
+  .room {
+    background-color: var(--color-backdrop);
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.6' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.52 0 0 0 .24 .52 0 0 0 .24 .52 0 0 0 .24 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)'/%3E%3C/svg%3E"),
+      radial-gradient(115% 90% at 12% 0%, var(--color-backdrop-lit), transparent 62%),
+      radial-gradient(110% 80% at 100% 100%, var(--color-backdrop-shade), transparent 70%);
+    background-blend-mode: soft-light, normal, normal;
+  }
+
+  /* As tall as the screen allows with the name and the line below it, never wider than it.
+     With very large text on a small screen it keeps a size you can see, and the page scrolls. */
+  .folded-paper {
+    width: auto;
+    height: min(max(100svh - 19rem, 180px), 56svh, 40rem, (100vw - 2rem) * 560 / 440);
+    aspect-ratio: 440 / 560;
+    overflow: visible;
+    flex: none;
+  }
+
+  /* The name stands on the sheet as cut card: a hard edge, then a soft shadow. */
+  .name {
+    letter-spacing: 0.03em;
+    text-shadow:
+      1px 2px 0 var(--color-backdrop-shade),
+      2px 5px 7px color-mix(in oklab, var(--color-cast) 20%, transparent);
+  }
+
+  .night-only,
+  :root[data-theme="dark"] .day-only {
+    display: none;
+  }
+
+  :root[data-theme="dark"] .night-only {
+    display: inline;
+  }
+
+  /* With forced colours the sky is the system's own canvas; a tint behind text would only
+     bring the browser's backplates. */
+  @media (forced-colors: active) {
+    .room {
+      background-image: none;
+    }
+  }
+
+  /* A phone on its side: the name stands beside the paper, so the paper takes the height. */
+  @media (max-height: 32rem) and (orientation: landscape) {
+    .folded-paper {
+      height: calc(100svh - 6rem);
+    }
+  }
+}

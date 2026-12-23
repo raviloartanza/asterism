@@ -1,0 +1,158 @@
+/*
+ * The design tokens of DESIGN.md (Color, Typography, Layout and Spacing, Motion).
+ * `static` keeps every token in the built CSS, also those no class uses yet: the
+ * scene reads the same variables. scripts/derive-icons.mts reads the colours here.
+ */
+
+@theme static {
+  /* Colour: every colour is that of a sheet of card. */
+  --color-*: initial;
+  --color-black: oklch(0.17 0.008 50);
+  --color-white: oklch(0.93 0.012 85);
+  --color-sky: oklch(0.8 0.08 230);
+  --color-chili: oklch(0.62 0.2 30);
+  --color-corn: oklch(0.86 0.14 90);
+  --color-pandan: oklch(0.62 0.11 155);
+  --color-aubergine: oklch(0.28 0.07 310);
+  --color-kraft: oklch(0.7 0.06 70);
+
+  /* Roles, by day. Night overrides them below. */
+  --color-surface: var(--color-white);
+  --color-surface-dim: oklch(0.88 0.016 85);
+  --color-surface-raised: var(--color-white);
+  --color-text: var(--color-black);
+  --color-text-muted: oklch(0.42 0.02 50);
+  --color-border: oklch(0.55 0.02 70);
+  --color-action: var(--color-corn);
+  --color-on-action: var(--color-black);
+  --color-danger: oklch(0.5 0.18 30);
+  --color-success: oklch(0.46 0.09 155);
+  --color-focus: oklch(0.45 0.09 240);
+  /* The hard 1 px edge of a sheet: a darker tone of it. */
+  --color-edge: oklch(0.78 0.02 85);
+
+  /*
+   * Cut card in the room: each sheet has a face, a side (its thickness, a darker tone),
+   * and the pale cut edge that catches the light. Tones change only lightness and chroma.
+   */
+  --color-backdrop: var(--color-sky);
+  --color-backdrop-lit: oklch(0.89 0.05 230);
+  --color-backdrop-shade: oklch(0.71 0.085 230);
+  --color-fold-face: var(--color-white);
+  --color-fold-back: oklch(0.875 0.016 85);
+  --color-fold-side: oklch(0.73 0.022 85);
+  --color-cut: oklch(0.985 0.006 85);
+  --color-glint: oklch(0.99 0.004 85);
+  --color-cast: var(--color-black);
+  --color-paper-chili: var(--color-chili);
+  --color-paper-chili-side: oklch(0.48 0.165 30);
+  --color-paper-chili-lit: oklch(0.7 0.18 30);
+  --color-paper-pandan: var(--color-pandan);
+  --color-paper-pandan-side: oklch(0.47 0.095 155);
+  --color-paper-pandan-lit: oklch(0.71 0.11 155);
+  --color-paper-corn: var(--color-corn);
+  --color-paper-corn-side: oklch(0.71 0.13 90);
+  --color-paper-corn-lit: oklch(0.93 0.11 90);
+  --color-paper-kraft: var(--color-kraft);
+  --color-paper-kraft-side: oklch(0.54 0.06 70);
+  --color-paper-kraft-lit: oklch(0.8 0.055 70);
+
+  /* Typography. The families are loaded by next/font in layout.tsx. */
+  --font-*: initial;
+  --font-name: var(--font-antonio);
+  --font-title: var(--font-bagel);
+  --font-text: var(--font-hanken);
+  --default-font-family: var(--font-hanken);
+  --text-*: initial;
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.25rem;
+  --text-label--font-weight: 600;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-body--font-weight: 500;
+  --text-dialog: 1.5rem;
+  --text-dialog--line-height: 1.75rem;
+  /* Room titles: the phone's size, and the laptop's. */
+  --text-title: 2.25rem;
+  --text-title--line-height: 2.5rem;
+  --text-title-wide: 3rem;
+  --text-title-wide--line-height: 3.25rem;
+  /* The application's name, sized to the screen. */
+  --text-name: clamp(min(3rem, 24vw), min(11svh, 22vw), 6.5rem);
+  --text-name--line-height: 1;
+  --text-name--font-weight: 700;
+
+  /* Layout and spacing: Tailwind's 4 px step; card has cut corners, not pills. */
+  --spacing: 0.25rem;
+  --radius-*: initial;
+  --radius-control: 6px;
+  --radius-panel: 10px;
+
+  /* Depth: a hard edge of the sheet and one soft shadow below it. */
+  --shadow-*: initial;
+  --shadow-1: 0 1px 0 var(--color-edge), 0 2px 5px oklch(0.17 0.008 50 / 0.18);
+  --shadow-2: 0 1px 0 var(--color-edge), 0 6px 14px oklch(0.17 0.008 50 / 0.22);
+  --shadow-3: 0 1px 0 var(--color-edge), 0 12px 28px oklch(0.17 0.008 50 / 0.28);
+
+  /* Motion. */
+  --ease-*: initial;
+  --duration-feedback: 120ms;
+  --ease-feedback: cubic-bezier(0.2, 0, 0, 1);
+  --duration-panel-open: 320ms;
+  --ease-panel-open: cubic-bezier(0.34, 1.35, 0.64, 1); /* overshoots by 4% */
+  --duration-panel-close: 220ms;
+  --ease-panel-close: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-pop: 600ms;
+  --delay-pop-step: 60ms;
+  --ease-pop: cubic-bezier(0.34, 1.5, 0.64, 1); /* overshoots by 8%, one settle */
+  --duration-book-pull: 1400ms;
+  --ease-book-pull: cubic-bezier(0.6, 0, 0.1, 1); /* slow start, long soft end */
+  --duration-cover: 1100ms;
+  --ease-cover: cubic-bezier(0.55, 0, 0.25, 1.08); /* slow start, small settle */
+  --duration-page-turn: 700ms;
+  --ease-page-turn: cubic-bezier(0.22, 0.7, 0.25, 1); /* eases out */
+  --duration-scroll-lag: 600ms;
+  --duration-reduced: 150ms;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --color-surface: var(--color-aubergine);
+    --color-surface-dim: oklch(0.21 0.05 310);
+    --color-surface-raised: oklch(0.36 0.075 310);
+    --color-text: var(--color-white);
+    --color-text-muted: oklch(0.78 0.025 310);
+    --color-border: oklch(0.66 0.04 310);
+    --color-danger: oklch(0.74 0.15 30);
+    --color-success: oklch(0.78 0.11 155);
+    --color-focus: var(--color-sky);
+    --color-edge: oklch(0.23 0.055 310);
+    --color-backdrop: var(--color-aubergine);
+    --color-backdrop-lit: oklch(0.33 0.08 310);
+    --color-backdrop-shade: oklch(0.22 0.058 310);
+    --color-fold-face: oklch(0.4 0.072 310);
+    --color-fold-back: oklch(0.47 0.085 310);
+    --color-fold-side: oklch(0.25 0.055 310);
+    --color-cut: oklch(0.68 0.075 310);
+    --color-cast: oklch(0.1 0.035 310);
+    --color-paper-chili: oklch(0.55 0.18 30);
+    --color-paper-chili-side: oklch(0.38 0.13 30);
+    --color-paper-chili-lit: oklch(0.72 0.18 30);
+    --color-paper-pandan: oklch(0.52 0.1 155);
+    --color-paper-pandan-side: oklch(0.37 0.072 155);
+    --color-paper-pandan-lit: oklch(0.7 0.11 155);
+    --color-paper-corn: oklch(0.88 0.13 90);
+    --color-paper-corn-side: oklch(0.66 0.12 90);
+    --color-paper-corn-lit: oklch(0.95 0.1 90);
+    --color-paper-kraft: oklch(0.55 0.06 70);
+    --color-paper-kraft-side: oklch(0.39 0.045 70);
+    --color-paper-kraft-lit: oklch(0.69 0.06 70);
+  }
+}
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));

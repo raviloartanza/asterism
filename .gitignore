@@ -11,3 +11,8 @@ playwright-report/
 *.tsbuildinfo
 next-env.d.ts
 MEMORY.md
+/build
+.DS_Store
+*.pem
+npm-debug.log*
+.lighthouseci/
