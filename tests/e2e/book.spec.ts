@@ -75,20 +75,22 @@ test("text is written where the page is tapped, then moved, resized, and tilted"
   await expect(written).toBeVisible();
 
   const start = (await written.boundingBox())!;
-  await page.mouse.move(start.x + 30, start.y + start.height / 2);
+  // Leftward: a new box reaches nearly to the page's right edge, and stops there.
+  await page.mouse.move(start.x + 80, start.y + start.height / 2);
   await page.mouse.down();
-  await page.mouse.move(start.x + 70, start.y + start.height / 2 + 120, { steps: 5 });
+  await page.mouse.move(start.x + 40, start.y + start.height / 2 + 120, { steps: 5 });
   await page.mouse.up();
   const moved = (await written.boundingBox())!;
   expect(moved.y - start.y).toBeGreaterThan(100);
-  expect(moved.x - start.x).toBeGreaterThan(25);
+  expect(start.x - moved.x).toBeGreaterThan(25);
 
   // Tapped once, it is selected and shows its two handles.
   await written.click();
   const size = (await button(page, "Resize the text box").boundingBox())!;
   await page.mouse.move(size.x + size.width / 2, size.y + size.height / 2);
   await page.mouse.down();
-  await page.mouse.move(size.x + size.width / 2 - moved.width * 0.4, size.y + size.height / 2, { steps: 5 });
+  // Narrower than its words, so that they take another line.
+  await page.mouse.move(size.x + size.width / 2 - moved.width * 0.8, size.y + size.height / 2, { steps: 5 });
   await page.mouse.up();
   const narrow = (await written.boundingBox())!;
   expect(narrow.width).toBeLessThan(moved.width * 0.8);
@@ -159,6 +161,8 @@ test.describe("the 3D book", () => {
     const book = await takeBook(page, { graphics: true });
     await expect(book.locator("canvas").first()).toBeAttached();
     const written = await write(page, "Before the turn");
+    // Let go of the box: while it is selected, its own buttons stand where the page buttons do.
+    await page.keyboard.press("Escape");
 
     await button(page, "Next page").click();
     await expect(book).toHaveAttribute("data-turning", "true");
