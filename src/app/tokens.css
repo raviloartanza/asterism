@@ -57,6 +57,10 @@
   --color-paper-kraft-side: oklch(0.54 0.06 70);
   --color-paper-kraft-lit: oklch(0.8 0.055 70);
 
+  /* Printed on a page's paper. A page looks the same by day and by night. */
+  --color-paper-rule: oklch(0.63 0.085 232);
+  --color-paper-fibre: oklch(0.45 0.045 70);
+
   /* Typography. The families are loaded by next/font in layout.tsx. */
   --font-*: initial;
   --font-name: var(--font-antonio);
@@ -113,6 +117,8 @@
   --ease-page-turn: cubic-bezier(0.22, 0.7, 0.25, 1); /* eases out */
   --duration-scroll-lag: 600ms;
   --duration-reduced: 150ms;
+  /* The page's material between lit and its exact colours. */
+  --duration-handover: 200ms;
 }
 
 @layer base {

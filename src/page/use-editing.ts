@@ -1,0 +1,176 @@
+"use client";
+
+/**
+ * What is selected or being written, across the open pages. While a text box is being
+ * written it is a draft here; the book changes once, when writing ends.
+ */
+import { useMemo, useRef, useState } from "react";
+import { newTextBox, textHeight, TEXT_DEFAULTS } from "@/book/new";
+import { PAGE_HEIGHT, PAGE_WIDTH, type TextBox } from "@/book/types";
+import type { BookStore } from "@/store/book-store";
+import { longestThatFits } from "./fit";
+import { grownFromTop, resized, withinBottom, type Point } from "./geometry";
+import { measureLines } from "./measure-lines";
+import { loadTypeface } from "./typefaces";
+
+export type Selection = {
+  pageId: string;
+  itemId: string;
+  /** The box being written; null when it is only selected. */
+  draft: TextBox | null;
+  fresh: boolean;
+  /** Where the caret goes after text that did not fit was left out. */
+  caret: number | null;
+};
+
+export type Editing = ReturnType<typeof useEditing>;
+
+/** Room a new box leaves to the page's edges, and the narrowest one a tap starts. */
+const EDGE = 72;
+const NARROWEST_NEW = 360;
+
+/** The box with its lines as the browser breaks them now, grown downward to hold them. */
+function laidOut(box: TextBox, text: string): TextBox {
+  const lines = measureLines(text, box);
+  return grownFromTop({ ...box, text, lines }, textHeight({ ...box, lines }));
+}
+
+/** Within the page, and within what a book may hold (src/book/schema.ts). */
+const holds = (box: TextBox) =>
+  withinBottom(box) &&
+  box.text.length <= 5000 &&
+  box.lines.length <= 200 &&
+  box.lines.every((line) => line.length <= 500);
+
+export function useEditing(store: BookStore) {
+  const [selection, setSelection] = useState<Selection | null>(null);
+  // Handlers ask for the latest selection, also twice in one event (blur, then click).
+  const latest = useRef(selection);
+
+  const actions = useMemo(() => {
+    const set = (next: Selection | null) => {
+      latest.current = next;
+      setSelection(next);
+    };
+    const boxOf = (pageId: string, itemId: string) =>
+      store
+        .book()
+        ?.pages.find((page) => page.id === pageId)
+        ?.items.find((item) => item.id === itemId);
+    const only = (pageId: string, itemId: string): Selection => ({
+      pageId,
+      itemId,
+      draft: null,
+      fresh: false,
+      caret: null,
+    });
+
+    /** Breaks the lines again once the typeface is there, should it have been late. */
+    const settle = async (pageId: string, itemId: string, draft: TextBox) => {
+      await loadTypeface(draft);
+      const now = boxOf(pageId, itemId);
+      if (!now) return;
+      const again = laidOut(now, now.text);
+      if (again.lines.join("\n") !== now.lines.join("\n")) store.apply({ type: "change-item", pageId, item: again });
+    };
+
+    /** Puts what was written into the book. With `keep`, the box stays selected. */
+    const finish = (keep = false) => {
+      const now = latest.current;
+      if (!now) return;
+      const { pageId, itemId, draft, fresh } = now;
+      if (draft) {
+        const text = draft.text.replace(/\s+$/, "");
+        if (!text) {
+          if (!fresh) store.apply({ type: "remove-item", pageId, itemId });
+        } else {
+          const box = laidOut(draft, text);
+          if (fresh) store.apply({ type: "add-item", pageId, item: box });
+          else if (JSON.stringify(box) !== JSON.stringify(boxOf(pageId, itemId))) {
+            store.apply({ type: "change-item", pageId, item: box });
+          }
+          void settle(pageId, itemId, box);
+        }
+      }
+      set(keep && boxOf(pageId, itemId) ? only(pageId, itemId) : null);
+    };
+
+    const startWriting = (pageId: string, draft: TextBox, fresh: boolean) => {
+      void loadTypeface(draft);
+      set({ pageId, itemId: draft.id, draft, fresh, caret: null });
+    };
+
+    return {
+      current: () => latest.current,
+      finish,
+
+      /** Starts a text box whose first line is where the page was tapped. */
+      write(pageId: string, at: Point) {
+        finish();
+        const line = TEXT_DEFAULTS.size * TEXT_DEFAULTS.lineSpacing;
+        const left = Math.min(Math.max(at.x, EDGE / 2), PAGE_WIDTH - EDGE / 2 - NARROWEST_NEW);
+        const top = Math.min(Math.max(at.y - line / 2, EDGE / 2), PAGE_HEIGHT - EDGE / 2 - line);
+        const width = PAGE_WIDTH - EDGE - left;
+        const draft = newTextBox({
+          id: crypto.randomUUID(),
+          x: left + width / 2,
+          y: top + line / 2,
+          width,
+          text: "",
+          lines: [""],
+        });
+        startWriting(pageId, draft, true);
+      },
+
+      edit(pageId: string, itemId: string) {
+        const now = latest.current;
+        if (now?.itemId === itemId && now.draft) return;
+        finish();
+        const box = boxOf(pageId, itemId);
+        if (box) startWriting(pageId, box, false);
+      },
+
+      select(pageId: string, itemId: string) {
+        if (latest.current?.itemId === itemId) return;
+        finish();
+        set(only(pageId, itemId));
+      },
+
+      /** Text from the field. `composing` is an input method still putting a letter together. */
+      type(value: string, composing = false) {
+        const now = latest.current;
+        if (!now?.draft) return;
+        const draft = now.draft;
+        const taken = composing
+          ? { text: value, caret: null }
+          : longestThatFits(draft.text, value, (text) => holds(laidOut(draft, text)));
+        set({
+          ...now,
+          draft: laidOut(draft, taken.text),
+          caret: taken.text === value ? null : taken.caret,
+        });
+      },
+
+      /** A move, a tilt, or a new width of a box that is in the book. */
+      change(pageId: string, item: TextBox) {
+        store.apply({ type: "change-item", pageId, item });
+        const now = latest.current;
+        if (now?.draft && now.itemId === item.id) set({ ...now, draft: item });
+      },
+
+      /** The box at another width, or as it was if its text would pass the page's bottom. */
+      reflowed(box: TextBox, width: number): TextBox {
+        const lines = measureLines(box.text, resized(box, width, box.height));
+        const next = resized({ ...box, lines }, width, textHeight({ ...box, lines }));
+        return next.width < box.width && !withinBottom(next) ? box : next;
+      },
+
+      remove(pageId: string, itemId: string) {
+        store.apply({ type: "remove-item", pageId, itemId });
+        set(null);
+      },
+    };
+  }, [store]);
+
+  return { selection, ...actions };
+}

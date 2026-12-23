@@ -1,0 +1,208 @@
+/**
+ * The papers of a page (DESIGN.md, Papers), painted in page units. Every stroke comes from
+ * the page's own seed, so that the page on the screen, the sheet in the air, and an export
+ * show the very same sheet of paper.
+ */
+import { PAGE_HEIGHT, PAGE_WIDTH, type Paper } from "@/book/types";
+import { pageColour } from "./colours";
+
+type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+type Random = () => number;
+
+/** A small seeded generator (mulberry32). */
+function randomFrom(seed: string): Random {
+  let state = 2166136261;
+  for (let i = 0; i < seed.length; i++) state = Math.imul(state ^ seed.charCodeAt(i), 16777619);
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+let grain: HTMLCanvasElement | undefined;
+
+/** The tooth of the card: a tile of light and dark specks, made once. */
+function grainTile() {
+  if (grain) return grain;
+  const size = 256;
+  grain = document.createElement("canvas");
+  grain.width = grain.height = size;
+  const context = grain.getContext("2d")!;
+  const image = context.createImageData(size, size);
+  const random = randomFrom("grain");
+  for (let at = 0; at < image.data.length; at += 4) {
+    const value = random() - 0.5;
+    const tone = value > 0 ? 255 : 40;
+    image.data[at] = image.data[at + 1] = image.data[at + 2] = tone;
+    image.data[at + 3] = Math.abs(value) * 26;
+  }
+  context.putImageData(image, 0, 0);
+  return grain;
+}
+
+/** Slow unevenness of the pulp: broad soft patches, a little warmer or paler. */
+function mottle(context: Context, random: Random) {
+  for (let i = 0; i < 22; i++) {
+    const x = random() * PAGE_WIDTH;
+    const y = random() * PAGE_HEIGHT;
+    const radius = 140 + random() * 380;
+    const warm = i % 2 === 0;
+    const colour = pageColour(warm ? "kraft" : "glint");
+    const patch = context.createRadialGradient(x, y, 0, x, y, radius);
+    patch.addColorStop(0, colour);
+    patch.addColorStop(1, colour.replace(")", " / 0)"));
+    context.globalAlpha = warm ? 0.028 : 0.09;
+    context.fillStyle = patch;
+    context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  context.globalAlpha = 1;
+}
+
+/** A line ruled by hand: it wanders a little, and its ink is heavier in places. */
+function ruled(
+  context: Context,
+  random: Random,
+  from: [number, number],
+  to: [number, number],
+  { colour, width, alpha }: { colour: string; width: number; alpha: number },
+) {
+  const [x0, y0] = from;
+  const [x1, y1] = to;
+  const steps = 8;
+  const across = x1 - x0 === 0 ? [1, 0] : [0, 1];
+  context.strokeStyle = pageColour(colour);
+  context.lineCap = "round";
+  let last: [number, number] = [x0, y0];
+  for (let step = 1; step <= steps; step++) {
+    const wander = step === steps ? 0 : (random() - 0.5) * 1.4;
+    const next: [number, number] = [
+      x0 + ((x1 - x0) * step) / steps + across[0] * wander,
+      y0 + ((y1 - y0) * step) / steps + across[1] * wander,
+    ];
+    context.globalAlpha = alpha * (0.82 + random() * 0.3);
+    context.lineWidth = width * (0.85 + random() * 0.3);
+    context.beginPath();
+    context.moveTo(...last);
+    context.lineTo(...next);
+    context.stroke();
+    last = next;
+  }
+  context.globalAlpha = 1;
+}
+
+/** Faint upright lines the mould leaves in laid paper: seen only when looked at closely. */
+function chainLines(context: Context, random: Random) {
+  for (let x = 40 + random() * 40; x < PAGE_WIDTH; x += 84 + random() * 24) {
+    ruled(context, random, [x, 0], [x + (random() - 0.5) * 8, PAGE_HEIGHT], {
+      colour: "glint",
+      width: 2.6,
+      alpha: 0.14,
+    });
+  }
+}
+
+/** Short curled fibres, many at a time under one stroke. */
+function fibres(
+  context: Context,
+  random: Random,
+  { count, colour, alpha, width, length }: { count: number; colour: string; alpha: number; width: number; length: number },
+) {
+  context.strokeStyle = pageColour(colour);
+  context.lineCap = "round";
+  context.lineWidth = width;
+  context.globalAlpha = alpha;
+  context.beginPath();
+  for (let i = 0; i < count; i++) {
+    const x = random() * PAGE_WIDTH;
+    const y = random() * PAGE_HEIGHT;
+    const angle = random() * Math.PI * 2;
+    const long = length * (0.4 + random());
+    const bend = (random() - 0.5) * long;
+    const dx = Math.cos(angle) * long;
+    const dy = Math.sin(angle) * long;
+    context.moveTo(x, y);
+    context.quadraticCurveTo(x + dx / 2 - Math.sin(angle) * bend, y + dy / 2 + Math.cos(angle) * bend, x + dx, y + dy);
+  }
+  context.stroke();
+  context.globalAlpha = 1;
+}
+
+export const LINED = { first: 180, pitch: 48, margin: 116 } as const;
+
+function lines(context: Context, random: Random) {
+  const rule = { colour: "paper-rule", width: 1.9, alpha: 0.62 };
+  for (let y = LINED.first; y <= PAGE_HEIGHT - 72; y += LINED.pitch) {
+    ruled(context, random, [34 + random() * 12, y], [PAGE_WIDTH - 34 - random() * 12, y], rule);
+  }
+  // The head rule and the margin are ruled twice, and cross with a little to spare.
+  const red = { colour: "chili", width: 1.7, alpha: 0.55 };
+  for (const y of [LINED.first - 60, LINED.first - 52]) {
+    ruled(context, random, [28 + random() * 8, y], [PAGE_WIDTH - 28 - random() * 8, y], red);
+  }
+  for (const x of [LINED.margin, LINED.margin + 8]) {
+    ruled(context, random, [x, 40 + random() * 16], [x, PAGE_HEIGHT - 40 - random() * 16], red);
+  }
+}
+
+/** The pale cut edge of the card: the side toward the window catches the light. */
+function cutEdge(context: Context, random: Random) {
+  const side = (from: [number, number], to: [number, number], colour: string, alpha: number) =>
+    ruled(context, random, from, to, { colour, width: 3, alpha });
+  side([1.5, 0], [1.5, PAGE_HEIGHT], "glint", 0.9);
+  side([0, 1.5], [PAGE_WIDTH, 1.5], "glint", 0.9);
+  side([PAGE_WIDTH - 1.5, 0], [PAGE_WIDTH - 1.5, PAGE_HEIGHT], "paper-fibre", 0.2);
+  side([0, PAGE_HEIGHT - 1.5], [PAGE_WIDTH, PAGE_HEIGHT - 1.5], "paper-fibre", 0.24);
+}
+
+export function paintPaper(context: Context, paper: Paper, seed: string) {
+  const random = randomFrom(seed);
+  context.save();
+  context.fillStyle = pageColour(paper.tone);
+  context.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
+  mottle(context, random);
+  const tooth = context.createPattern(grainTile(), "repeat");
+  if (tooth) {
+    context.save();
+    context.scale(2, 2);
+    context.fillStyle = tooth;
+    context.fillRect(0, 0, PAGE_WIDTH / 2, PAGE_HEIGHT / 2);
+    context.restore();
+  }
+  chainLines(context, random);
+  if (paper.kind === "lined") lines(context, random);
+  // Fibres lie over the printing, as ink sinks into paper.
+  fibres(context, random, { count: 1500, colour: "paper-fibre", alpha: 0.13, width: 0.9, length: 9 });
+  fibres(context, random, { count: 900, colour: "glint", alpha: 0.75, width: 1.3, length: 11 });
+  for (const colour of ["chili", "sky", "pandan", "kraft"]) {
+    fibres(context, random, { count: 16, colour, alpha: 0.42, width: 1.3, length: 6 });
+  }
+  cutEdge(context, random);
+  context.restore();
+}
+
+/** The soft shade a page takes as it curves down into the spine, on the side given. */
+export function paintGutterShade(
+  context: Context,
+  spine: "left" | "right",
+  size: { width: number; height: number },
+) {
+  const reach = size.width * 0.12;
+  const from = spine === "left" ? 0 : size.width;
+  const to = spine === "left" ? reach : size.width - reach;
+  const cast = pageColour("black").replace(")", "");
+  const shade = context.createLinearGradient(from, 0, to, 0);
+  for (const [stop, alpha] of [
+    [0, 0.22],
+    [0.12, 0.14],
+    [0.3, 0.075],
+    [0.55, 0.03],
+    [0.8, 0.008],
+    [1, 0],
+  ]) {
+    shade.addColorStop(stop, `${cast} / ${alpha})`);
+  }
+  context.fillStyle = shade;
+  context.fillRect(Math.min(from, to), 0, reach, size.height);
+}
