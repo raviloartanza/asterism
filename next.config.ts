@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false },
   poweredByHeader: false,
+  // Three.js ships ES modules that the bundler reads from source (workspace TOOLKIT.md).
+  transpilePackages: ["three"],
   turbopack: {
     rules: {
       "*.css": {
