@@ -16,9 +16,10 @@ Production address: https://foldlore.piloo.site, from the first release on.
 
 1. Scroll to unfold the room, or skip to the shelf.
 2. Take a blank book, open it, and give it a title.
-3. Write, add stickers and photos, draw, and change the paper. Everything is saved in your browser by itself.
+3. Write, add stickers, tape, and photos, cut a photo into a sticker of your own, draw, and change the paper. Everything is saved in your browser by itself.
 4. Share a page, or the whole book, from the Share button.
-5. Save a backup file now and then: clearing the browser's data removes your books, and the backup brings them back, on another device too.
+5. Install it on your device, from the tag on the shelf, to use it without a connection. On an iPhone or iPad this also keeps the browser from removing your books.
+6. Save a backup file now and then: clearing the browser's data removes your books, and the backup brings them back, on another device too.
 
 ## Documentation
 

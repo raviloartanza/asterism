@@ -29,9 +29,9 @@ Does not apply: there are no accounts, and nothing on the server belongs to a vi
 
 ## Data Protection
 
-- Books are private data. They are kept in the browser's storage, not encrypted by Foldlore, and protected by the device's own lock. Foldlore offers no lock on a book, because one without encryption would only look safe.
+- Books are private data. They are kept in the browser's storage, not encrypted by Foldlore, and protected by the device's own lock. Foldlore offers no lock and no PIN on a book, because one without encryption would only look safe, and the interface says so where it explains the backup.
 - A backup file is not encrypted either; the dialog that saves it says that whoever has the file can read the book.
-- Removing a book removes its record and every photo no other book uses.
+- Removing a book removes its record, its pages, and every photo that no other page and no cut-out in "My stickers" uses.
 - Analytics see an address and a visit, never a title: a book's title is in no URL, no page title, and no log.
 
 ## Secrets Management
@@ -43,7 +43,8 @@ Does not apply: Foldlore has no key, no outside service, and no secret, in stagi
 - **Photos.** Accepted: JPEG, PNG, and WebP by content and not by name, up to 40 MB and 50 megapixels. Each one is decoded by the browser, scaled to at most 2,048 px on its longer side, and written anew, which leaves its metadata behind; the original is not kept. SVG files are refused, because an SVG can carry a script.
 - **Backup files.** The header, the version, and the length of the manifest are checked first, then the size of the whole file. The manifest is checked against a schema that lists every field, with ranges for every number and lengths for every text; an unknown field is dropped, a wrong one stops the import with a sentence that says so. Each photo's offset and length must lie inside the file, and its bytes go through the same path as a photo from the device. The format holds nothing compressed besides the photos, so a small file cannot unpack into a huge one.
 - **Numbers.** Positions, sizes, and angles are held inside fixed ranges, so that a file cannot ask for a canvas the browser cannot give.
-- **Address.** The application reads no parameter from its address except the skip of the opening, compared with a fixed value.
+- **Lines and strokes.** The number of points in a drawing, a cutting line, and a page has an upper limit, on input and on import alike.
+- **Address.** The application reads no parameter from its address.
 
 ## Content Security Policy
 

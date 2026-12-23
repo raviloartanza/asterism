@@ -16,7 +16,9 @@ The workspace standard (`STACK.md`) in full, without a deviation. Beyond it:
 | PDF files | Our own writer, about 100 lines | FR-26: the file is one picture per page. The packages are over 180 kB each, one unmaintained and one with critical advisories this year |
 | Backup file | Our own container | FR-24: photos are compressed already, so an archive format adds nothing |
 | Page editor | The browser's own elements | FR-11: the device's keyboard, selection, and input methods work as everywhere else. A canvas editor would have to imitate them, badly on phones |
-| Ink | Canvas and `Path2D`, with our own outline from pointer speed and pressure | FR-15 |
+| Ink | perfect-freehand | FR-15 and the Ink stroke effect: 2 kB turn a pointer's path into a line that swells and thins; the canvas alone draws only lines of one width |
+| Sound | The browser's Web Audio | FR-34: a dozen short files played on an act need no library |
+| One tab per book | The browser's Web Locks | FR-37: the lock ends by itself when a tab closes or crashes |
 
 The facts behind these choices are in [docs/research/browser-capabilities.md](research/browser-capabilities.md) and [docs/research/libraries.md](research/libraries.md).
 
@@ -30,10 +32,11 @@ The facts behind these choices are in [docs/research/browser-capabilities.md](re
 | `src/store` | The open book and the list of books: applies commands, tells the interface, hands changes to storage | `book`, `storage` |
 | `src/storage` | Reading and writing books and photos in IndexedDB, with an in-memory twin for tests; asking the browser to keep the data | `book` |
 | `src/page` | The flat page: items as elements, moving, resizing, tilting, text editing, ink capture; and `drawPage`, which draws the same page on any canvas | `book`, `stickers` |
-| `src/stickers` | The sticker catalogue: SVG files, names, groups, search words | Nothing |
+| `src/stickers` | The sticker catalogue: SVG files, names, groups, search words; the tape patterns; the edge and shadow every sticker shares, cut-outs included | `book` |
 | `src/scene` | The room, the shelf, the book, the turning sheet, light, camera, quality steps, and the render loop. Entered through one module | `book`, three, gsap |
 | `src/export` | Picture, PDF, video, and backup file | `book`, `page`, `scene` for the video, `storage` |
-| `src/ui` | Panels, menus, dialogs, the tool strip, and the hidden list of buttons that mirrors the shelf | `store`, `page`, `stickers` |
+| `src/sound` | Loading the sound files after the first act, playing a variant, muting | Nothing |
+| `src/ui` | Panels, menus, dialogs, the tool strip, and the hidden list of buttons that mirrors the shelf | `store`, `page`, `stickers`, `export`, `sound` |
 | `src/app` | The one route, its metadata, its first paint, and the wiring of the parts | All |
 
 **The two halves of a book.** While a page rests it is a *flat page*: real elements, laid exactly over the 3D book by one CSS transform that comes from the camera. When it turns it is a *sheet*: a bending mesh whose front and back are textures drawn by `drawPage`. The hand-over goes: draw both pages, upload the textures once, show the sheet with its exact colours, hide the flat page in the same frame, then bring the light in while it bends; and the reverse when it lands. Neighbouring pages are drawn while the browser is idle, so a turn starts without a pause.
@@ -48,30 +51,34 @@ The facts behind these choices are in [docs/research/browser-capabilities.md](re
 
 ## Data Model
 
-Terms follow [GLOSSARY.md](../GLOSSARY.md). IndexedDB database `foldlore`, with four stores and no unique index besides the keys.
+Terms follow [GLOSSARY.md](../GLOSSARY.md). IndexedDB database `foldlore`, with five stores and no unique index besides the keys.
 
 | Store | Key | Holds |
 | --- | --- | --- |
-| `books` | `id` | Title, model, order of page ids, created and changed times, time of the last backup, schema version |
+| `books` | `id` | Title, model, order of page ids, last page seen, most filled pages ever, created and opened times, time of the last backup and the pages changed since, whether it is the example book, schema version |
 | `pages` | `id` | Book id, paper (kind and colour), items in drawing order |
 | `photos` | `id` | The re-encoded picture as a Blob, its width and height |
-| `settings` | name | Theme mode, last ink and typeface, whether the opening was seen |
+| `cutouts` | `id` | Photo id, the closed cutting line in the photo's own measure, a name, whether "My stickers" lists it |
+| `settings` | name | Theme mode, sound, the Foldlore mark, last ink and typeface, whether the example book was placed, when the backup reminder was put away |
 
-Every item has an `id`, a place (`x`, `y`), a size, a tilt, and one of four kinds:
+Every item has an `id`, a place (`x`, `y`), a size, a tilt, and one of five kinds:
 
 | Kind | Its own fields |
 | --- | --- |
-| Text box | Text, stored lines, typeface, size, weight, italic, colour, alignment, line spacing |
-| Sticker | Name in the catalogue |
+| Text box | Text, stored lines, typeface, size, weight, italic, underline, colour, alignment, line spacing |
+| Sticker | Name in the catalogue, or the id of a cut-out |
+| Tape | Pattern, length, and the seed of its torn ends |
 | Photo | Photo id, crop, mount, description |
 | Drawing | Strokes: tool, colour, width, points with pressure |
 
-A page is stored by itself, so saving one change writes one page and not the book. Theme mode is also kept in `localStorage`, because it has to be known before the first paint.
+A page is stored by itself, so saving one change writes one page and not the book. A photo or a cut-out is deleted when no page uses it and "My stickers" does not list it. A cut-out is kept as a line over its photo and not as a second picture, which saves space and stays sharp at every size. Theme mode is also kept in `localStorage`, because it has to be known before the first paint.
+
+The example book is content: `content/example-book/` holds it in the form of a backup file's manifest with its photos, and it is placed on the shelf by the same code that opens a backup.
 
 ## Data Flow
 
 1. **A change.** Gesture or key → command → `book` returns the changed page → the store shows it and records it for undo → storage writes that page after 400 ms without another change, and at once when the page is hidden. The interface says "Saved" when the write is complete, not before.
-2. **A photo.** File from the device → checked and re-encoded (`SECURITY.md`, Input Validation) → stored → a photo item refers to it. The file input names JPEG, PNG, and WebP, because that makes an iPhone hand over a converted picture instead of HEIC.
+2. **A photo.** File from the device → checked and re-encoded as JPEG, or as PNG when it has transparent parts (`SECURITY.md`, Input Validation) → stored → a photo item refers to it. The file input names JPEG, PNG, and WebP, because that makes an iPhone hand over a converted picture instead of HEIC.
 3. **A turn.** Flat page → `drawPage` → sheet → flat page of the next spread.
 4. **A picture or a PDF.** Pages → `drawPage` at the export size → PNG, or JPEG inside the PDF.
 5. **A video.** The scene runs its own clock at 30 frames per second on a separate 1080×1920 target; every frame is encoded in turn, faster than real time where the device can. A test frame decides first whether this browser can encode H.264. Where it cannot, among them Firefox on Android, the interface says so and offers pictures and PDF.
@@ -102,7 +109,7 @@ There is no server route. The contracts between the parts:
 
 As in `STACK.md` (Hosting, Deployment). Books made at staging stay at staging's address: the browser keeps each address's storage apart.
 
-FR-31 adds a web app manifest, the install icons, and a service worker of our own that keeps the application's files for use without a connection. On an iPhone or iPad the installed application has storage of its own, so books made in Safari are not in it; the interface says so where it offers installing, and the backup file carries them over.
+FR-31 adds a web app manifest, the install icons, and a service worker of our own that keeps the application's files, typefaces, stickers, and sounds for use without a connection. A new release takes effect at the next visit, never while a book is open. Chrome and Edge show their own install prompt when Foldlore asks; Safari has none, so there the invitation shows the two steps by hand. On an iPhone or iPad the installed application has storage of its own, so books made in Safari are not in it; the interface says so where it offers installing, and the backup file carries them over.
 
 ## Testing Strategy
 
@@ -110,7 +117,7 @@ FR-31 adds a web app manifest, the install icons, and a service worker of our ow
 | --- | --- |
 | Unit (Vitest) | `book`: every command and its undo, filled pages and bloom steps, the schema against damaged and hostile backup files. The PDF writer and the backup container, read back byte by byte |
 | Component (Vitest) | Panels, dialogs, and the page's keyboard control, with the in-memory storage |
-| End to end (Playwright) | The path of each persona at the three sizes of `STACK.md`: open, take a book, fill it, close, come back, back up, open the backup, export. The scene is driven through its list of buttons, and its pixels are not compared, because CI has no graphics hardware |
+| End to end (Playwright) | The path of each persona at the three sizes of `STACK.md`: open, take a book, fill it with every kind of item, close, come back, back up, open the backup, export; a second tab on the same book; the application without a connection. The scene is driven through its list of buttons, and its pixels are not compared, because CI has no graphics hardware |
 | Page drawing (Playwright, in Chromium, Firefox, and WebKit) | The flat page against `drawPage` at 1080 px, with each typeface: same line breaks, positions within 1 px (NFR-05). Photo import: orientation kept, location gone |
 | Performance (Lighthouse CI) | The one page, with the budgets of `STACK.md` |
 | By the PO at staging | Frame rate, the hand-over, how ink and paper feel, video on a real phone |
@@ -120,9 +127,10 @@ FR-31 adds a web app manifest, the install icons, and a service worker of our ow
 | Path | Holds |
 | --- | --- |
 | `src/` | The folders of Components |
-| `public/` | Icons, the manifest, the service worker, textures |
+| `content/` | The example book |
+| `public/` | Icons, the manifest, the service worker, textures, sounds |
 | `tests/` | End-to-end and page drawing tests; unit tests sit beside the code they test |
 | `scripts/` | The script that derives the icons from the logo files |
 | `docs/` | These documents and the research behind them |
 
-Textures are made in code first. One that is not is CC0, and its address and licence are listed here.
+Textures are made in code first. Sounds are CC0 recordings, and so are the photos of the example book and any texture code cannot make. Each such file is listed here with its address and its licence when the Engineer adds it.

@@ -31,7 +31,7 @@
 
 The visitor stands inside a giant pop-up book. Paper is the world; books are the only solid things in it, bound in cloth, leather, felt, and thread, with weight and a spine. That contrast says at a glance what can be picked up.
 
-The world is made of the same acts as the visitor's hobby: cutting, folding, pasting. A book that is written in changes the room: **paper flowers** grow around it on the shelf, one more for each step it fills, so the shelf becomes a garden of what was written. The first idea was a grimoire; what stays of it is that a book does something to the room it stands in, and what goes is the dark.
+The world is made of the same acts as the visitor's hobby: cutting, folding, pasting. A book that is filled changes the room: **paper flowers** grow around it on the shelf, one more for each step it fills, so the shelf becomes a garden of what was made. The first idea was a grimoire; what stays of it is that a book does something to the room it stands in, and what goes is the dark.
 
 - **Pushed:** thickness of the card, layered depth, creases that work as hinges, shadows between layers, the overshoot when something pops up.
 - **Softened:** the childishness of papercraft. Shapes are simple and large, details are few, and faces and cartoon animals are absent.
@@ -39,7 +39,9 @@ The world is made of the same acts as the visitor's hobby: cutting, folding, pas
 - **References:** [Lumino City](https://store.steampowered.com/app/205020) for a city of real card and small lights; [Aimee's Papercraft World](https://www.awwwards.com/inspiration/desktop-aimees-papercraft-world) for paper scenery on the web. They are looked to for material and light, never copied in layout or shape.
 - **It is not** a room with a wooden bookcase and notebooks: [Interaction Library](https://library.jjangik.kr) already is one.
 
-By **day** the sheets are lit from the window. By **night** the same sheets stand dark, and lamps behind them shine through the paper, so windows, flowers, and the edges of the shelf glow from within.
+The room is lived in but not crowded: a rug, a lamp hanging on a thread, folded plants, a ladder at the shelf, and one window. Outside the window stand layers of paper hills, with clouds hung on threads. The shelf is always the thing to look at.
+
+By **day** the sheets are lit from the window. By **night** the same sheets stand dark, and lamps behind them shine through the paper, so windows, flowers, and the edges of the shelf glow from within. Outside, a paper moon hangs over the hills, and the stars are holes punched in the sky sheet with a light behind them.
 
 ## Design Principles
 
@@ -62,6 +64,9 @@ Every colour is that of a sheet of card. Black and white are the workspace's two
 | `corn` | `oklch(0.86 0.14 90)` | The primary button, the selected tool, lamplight |
 | `pandan` | `oklch(0.62 0.11 155)` | Stems and leaves, plants |
 | `aubergine` | `oklch(0.28 0.07 310)` | The room by night |
+| `kraft` | `oklch(0.70 0.06 70)` | The Kraft model, kraft paper, the shelf's inner layers |
+
+The **card colours** are `sky`, `chili`, `corn`, `pandan`, `aubergine`, and `kraft`.
 
 The interface uses these through role tokens:
 
@@ -78,7 +83,7 @@ The interface uses these through role tokens:
 | `success` | `oklch(0.46 0.09 155)` | `oklch(0.78 0.11 155)` | Saved, done |
 | `focus` | `oklch(0.45 0.09 240)` | `sky` | The focus ring |
 
-A page's own colours do not change with the mode. The ink, paper, and marker colours a visitor picks from are the seven card colours, `black`, `white`, and the deep and light tones of the role tokens, plus a free colour picker.
+A page's own colours do not change with the mode. The ink, paper, and marker colours a visitor picks from are the card colours, `black`, `white`, and the deep and light tones of the role tokens, plus a free colour picker.
 
 ## Typography
 
@@ -121,7 +126,7 @@ A new text box starts in Caveat, 28 px on a page 1080 px wide.
 | Sticker, paper, and photo panels | A sheet that unfolds from the left edge, 320 px wide; the book moves aside and stays whole | A sheet from the bottom, 45% high | A sheet from the bottom, 55% high; the page moves up and stays in view |
 | Font menu | A small sheet beside the selected text | The same | A bar directly above the keyboard, which slides sideways |
 | Top | Left: back to the shelf. Centre: title. Right: undo, redo, Share | The same | Left: back. Right: undo, redo, Share; the title is in the page overview |
-| Theme mode, backup, contact link | On the shelf, as three paper tags hanging from its edge | The same | Behind one tag that unfolds |
+| Theme mode, sound, backup, install, replay of the opening, contact link | On the shelf, as paper tags hanging from its edge | The same | Behind one tag that unfolds |
 
 No feature is left out on any device.
 
@@ -135,16 +140,66 @@ Interface parts are made of the same card as the room, but flat, still, and exac
 | Tool tab | Six tools | The selected one stands taller and turns `corn` |
 | Panel | Left, bottom | Opening, open, closing; one at a time |
 | Selection frame | Text, sticker, photo, drawing | A dashed cutting line with one handle for size, one for tilt, and a small bar for order, copy, and remove |
-| Sticker sheet | Groups, search result | Empty search: one line and a way to clear it; a peeled sticker leaves its outline behind |
+| Sticker sheet | Ready-made groups, "My stickers", tape rolls, search result | Empty search: one line and a way to clear it; a peeled sticker leaves its outline behind; an empty "My stickers" shows how to cut one out |
 | Swatch row | Ink, paper, marker | Selected: a ring and a tick |
 | Slider | Size, width, spacing | Shows its value while dragged |
 | Page overview | Thumbnails | Current page marked; dragged page lifts; an empty page shows its paper |
 | Dialog | Title, remove, backup, share | Closes with Escape; focus stays inside |
 | Notice | Saved, warning, error | An error stays until dismissed |
+| Backup reminder | One `chili` paper tag on the shelf | Appears by unfolding, sways once, and stays until the backup is saved or the tag is put away for a week |
 
 Icons are from Lucide at 22 px with a stroke of 2.25, which sits well beside Bagel Fat One.
 
-**Stickers** are cut paper too: flat shapes in two to four card colours, a thin white die-cut edge, a soft shadow, drawn for Foldlore and shipped as SVG. `v1.0.0` has 72 in six groups of twelve: Flowers, Tape and pins, Weather and sky, Little things, Words and labels, Shapes and frames. They carry no faces, no brands, and no emoji.
+## Things in the Room
+
+### Book Models
+
+Each model has its own material, binding, first paper, label, and flower. The label holds the title and is the only thing on the cover; its lettering is the model's own.
+
+| Model | Cover and binding | First paper | Label and lettering | Flower |
+| --- | --- | --- | --- | --- |
+| Linen | `chili` linen, spine sewn with pale thread | Plain | A sewn cotton patch, Courier Prime | Poppy |
+| Leather | `aubergine` leather, closed with a strap | Lined | A plate pressed into the leather, IM Fell English | Iris |
+| Flannel | `pandan` flannel, closed with a button | Dotted | A felt patch, Caveat | Daisy |
+| Kraft | Brown kraft card, Japanese thread binding | Kraft | An upright paper slip, Special Elite | Camellia |
+| Marbled | Paper marbled in `sky` and `white`, cloth corners | Plain | An oval bookplate, Playfair Display | Hydrangea |
+| Ring | `corn` card on a wire ring | Squared | An index tab, Permanent Marker | Sunflower |
+| Patchwork | Scraps of cloth in all card colours, quilted | Gingham | A quilted square, Bagel Fat One | Cosmos, in mixed colours |
+| Board | Plain `black` board, spine held with cloth tape | Plain | A strip of masking tape, Rock Salt | White anemone |
+
+### Papers
+
+Four plain ones: plain, lined, squared, dotted. Eight patterns: gingham, wide stripes, terrazzo, clouds, leaves, map, torn newsprint, kraft. Each comes in up to six card tones, quiet enough that `black` text on it keeps a contrast of 4.5:1. The map and the newsprint are invented: they show no real place and no readable text.
+
+### Stickers
+
+**Ready-made stickers** are cut paper too: flat shapes in two to four card colours, a thin white die-cut edge, a soft shadow, all drawn for Foldlore and shipped as SVG. There are 72 in six groups of twelve: Flowers, Pins and clips, Weather and sky, Little things, Words and labels, Shapes and frames. They carry no faces, no brands, and no emoji.
+
+**My stickers** are the visitor's own cut-outs: a photo inside the line they drew, smoothed a little, with the same white edge and the same shadow.
+
+**Tape** comes in ten rolls: plain in four card colours, and stripes, checks, dots, leaves, waves, and a stitched line. It is slightly see-through, darker where it overlaps, and torn at both ends.
+
+### Example Book
+
+*Anything Goes*, a Patchwork book of 12 pages in full bloom. Each spread is another person's use of the same book: a diary entry, a train journey, a family recipe, a birthday in photos, a page of doodles; the last spread is empty and says "Your turn." Its photos are CC0, and the people it speaks of are invented.
+
+### The Foldlore Mark
+
+The name in Antonio 700, upper case, in `black` or `white`, whichever the background carries better, 28 px high at 1080 px wide, centred below the page. It stands on the background, never on the page.
+
+### Sounds
+
+Small, dry, and close, like paper on a desk; never a chime. Each has two or three variants, so that a repeated act does not repeat its sound, and none is louder than a page being turned in a quiet room.
+
+| Act | Sound |
+| --- | --- |
+| Turning a page | A sheet sliding over another, then settling |
+| Peeling, then pressing a sticker | A light tear off the backing, then a soft pat |
+| Pulling tape, then tearing it | The roll's hiss, then a short rip |
+| Cutting out a photo | Two snips |
+| Taking a book, putting it back | Cloth against card, a muffled knock |
+| Opening, closing the cover | A hinge of board, a soft thud |
+| Flowers opening | Tissue paper rustling, once |
 
 ## Motion
 
@@ -181,7 +236,9 @@ Icons are from Lucide at 22 px with a stroke of 2.25, which sits well beside Bag
 | Page turn | The sheet bends from the corner that is held, shows its back, and falls; the pages under it are shaded by it | Open book | A curved fold that follows the pointer; the sheet has a front and a back with the real content of both pages | One page at a time, the same bend |
 | Sticker peel + press | A corner lifts, the sticker curls off its sheet and follows the pointer with a shadow; let go, it slaps flat | Sticker catalogue to page | Peel 260 ms; tilt follows the speed of the drag up to 8°; press 160 ms with a 3% squash | The same under the finger, held 40 px above it so it stays visible |
 | Panel unfold | A panel opens along one crease like a leaflet | All panels | 320 ms; one fold | The same, from the bottom |
-| Paper bloom | A bud pushes out of the shelf, unfolds petal by petal, and settles | The visitor's books, on closing a book that gained filled pages | Steps at 1, 3, 6, 12, 24, and 48 filled pages; petals 70 ms apart; the kind of flower and its colour follow from the book's model | The same, with fewer petals |
+| Paper bloom | A bud pushes out of the shelf, unfolds petal by petal, and settles | The visitor's books, on closing a book that reached a new step | Steps at 1, 3, 6, 12, 24, and 48 filled pages, counted by the most the book ever had; petals 70 ms apart; the flower is the model's own (Book Models) | The same, with fewer petals |
+| Cut-out | A dashed line follows the finger around the subject; when it closes, the piece lifts out of the photo, its white edge appears, and it falls onto the page | Cutting a photo into a sticker | The line snaps shut within 40 units of its start; lift 320 ms, landing 160 ms | The same; a loupe beside the finger shows the line under it |
+| Tape pull | The tape unrolls from its roll to the pointer, tight and straight; let go, it tears and lies flat | Tape from the sticker menu to page | Tear 180 ms with a jagged end that differs each time; angles snap lightly at 0° and 90° | The same |
 | Ink stroke | The line swells and thins with speed and pressure; marker overlaps darken | Drawing | Pen 4 to 24 units, marker 16 to 80 units at 55% opacity; one stroke never darkens itself | The same; a stylus gives real pressure |
 
 Techniques for realistic scenes that Foldlore leaves out: planar reflection, caustics, volumetric fog, emissive bloom, clearcoat, glass, and rim light. Paper has none of them.
@@ -190,6 +247,7 @@ Techniques for realistic scenes that Foldlore leaves out: planar reflection, cau
 
 - WCAG 2.2 level AA. Text has a contrast of at least 4.5:1 and controls at least 3:1; every pair in the role table meets it.
 - The 3D scene is described by a list of real buttons under it, one per book model and one per book, in reading order. What the pointer can do on the shelf, the keyboard can do there.
+- Sound never carries information by itself: whatever is heard is also seen.
 - Keyboard: Tab moves between items on a page in reading order, arrow keys move the selected item by 8 units (1 with Alt), `+` and `-` change its size, `[` and `]` tilt it, Delete removes it, and with nothing selected the arrow keys turn the page.
 - Screen readers read a page as its text boxes in reading order, photos with the description the visitor gave, and stickers by name.
 - Status messages (saved, exported, storage full) are announced without taking the focus.
@@ -206,4 +264,9 @@ Short, warm, and concrete. A light joke is welcome in the room and never appears
 | Saved | "Saved" | "All changes synced successfully" |
 | Backup | "Your books live in this browser. Save a copy, in case it forgets." | "Export your data to avoid data loss" |
 | Storage full | "This browser has no room left. Your last change isn't saved. Save the book as a file now." | "Oops! Something went wrong" |
-| Removing a book | "Remove 'Summer in Bandung' for good? Its 24 pages go with it." | "Are you sure?" |
+| Removing a book | "Remove 'Summer in Bandung' for good? Its 24 pages go with it." with the buttons "Save a copy first", "Remove", "Keep it" | "Are you sure?" |
+| Backup reminder | "'Summer in Bandung' has grown. Save a copy?" | "Warning: 12 unsaved changes" |
+| Installing | "Put Foldlore on your home screen, so your phone keeps your books." | "Install our app for the best experience" |
+| Text at the end of a page | "Continue on the next page" | "Text limit reached" |
+| Book open in another tab | "This book is open in another tab. Fill it there." | "Error: resource locked" |
+| Video not possible | "This browser can't make videos. A picture or a PDF works." | "Unsupported codec" |
