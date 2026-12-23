@@ -20,7 +20,7 @@ import {
 } from "three/webgpu";
 import type { Layout } from "@/book/open-book";
 import { bookModel, HEIGHT } from "./book-model";
-import { foldFor, newFold, pathAt, progressAt, type Sheet, type Target } from "./curl";
+import { foldFor, follow, newFold, pathAt, progressAt, type Sheet, type Target } from "./curl";
 import { exactness, paperPage } from "./materials";
 import { sheetMesh } from "./sheet";
 import { fibreNormals } from "./textures";
@@ -322,6 +322,7 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     if (!ended || !layout) return;
     turning = null;
     cancelAnimationFrame(request);
+    request = 0;
     for (const face of sheet.faces) face.visible = false;
     lay(ended.turned ? ended.spec.after : ended.spec.before);
     // The page block is as thick on each side as it will stay.
@@ -336,8 +337,10 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
   };
 
   const tick = (now: number) => {
+    request = 0;
     const turn = turning;
     if (!turn) return;
+    let travelling = true;
     // Frame times are judged as they are; motion is never let jump more than a few frames.
     const elapsed = turn.last ? now - turn.last : 0;
     if (elapsed > 0) times[timed++ % times.length] = elapsed;
@@ -361,9 +364,7 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
       }
       if (t >= 1) turn.phase = "land";
     } else if (turn.phase === "drag") {
-      const near = 1 - Math.exp(-passed / LAG);
-      turn.at.x += (turn.goal.x - turn.at.x) * near;
-      turn.at.y += (turn.goal.y - turn.at.y) * near;
+      travelling = follow(turn.at, turn.goal, 1 - Math.exp(-passed / LAG));
     }
 
     if (turn.phase === "land") {
@@ -376,15 +377,23 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     resolution(exact.value > 0 ? layout!.viewport.dpr : moving());
     bend();
     draw();
+    // A corner held still, its sheet already in the room's light, has nothing more to show.
+    if (turn.phase === "drag" && !travelling && exact.value === 0) return rest();
+    request = requestAnimationFrame(tick);
+  };
+
+  /** The loop goes on from here, whether it was running or at rest. */
+  const wake = () => {
+    if (!turning || request) return;
+    turning.last = 0;
     request = requestAnimationFrame(tick);
   };
 
   const run = () => {
-    if (!turning) return;
     cancelAnimationFrame(request);
-    turning.last = 0;
+    request = 0;
     timed = 0;
-    request = requestAnimationFrame(tick);
+    wake();
   };
 
   const sheetPoint = (x: number, y: number, out: Target) => {
@@ -454,7 +463,7 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
           if (own.phase !== "drag") {
             own.phase = "drag";
             run();
-          }
+          } else wake();
         },
         release(velocity) {
           if (turning !== own || !layout) return;

@@ -51,6 +51,19 @@ export function pathAt(sheet: Sheet, cornerY: number, t: number, out: Target = {
   return out;
 }
 
+/** Nearer than this, in page widths, a corner has arrived: under a third of a screen pixel. */
+const ARRIVED = 0.0005;
+
+/** Moves a held corner toward the pointer by `near`; false once it is there. */
+export function follow(at: Target, goal: Target, near: number) {
+  at.x += (goal.x - at.x) * near;
+  at.y += (goal.y - at.y) * near;
+  if (Math.abs(goal.x - at.x) + Math.abs(goal.y - at.y) > ARRIVED) return true;
+  at.x = goal.x;
+  at.y = goal.y;
+  return false;
+}
+
 /** How far over a turn is when the corner is at `x`. */
 export const progressAt = (sheet: Sheet, x: number) => {
   const reach = sheet.gutter + sheet.width;

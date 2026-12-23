@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bendPoint, foldFor, newBent, newFold, pathAt, type Sheet } from "./curl";
+import { bendPoint, foldFor, follow, newBent, newFold, pathAt, type Sheet } from "./curl";
 
 const sheet: Sheet = { width: 1, height: 4 / 3, gutter: 0.008 };
 const reach = sheet.gutter + sheet.width;
@@ -108,5 +108,19 @@ describe("the bending sheet", () => {
     expect(pathAt(sheet, 0, 0)).toEqual({ x: reach, y: 0 });
     expect(pathAt(sheet, 0, 0.5).y).toBeGreaterThan(0.15);
     expect(pathAt(sheet, sheet.height, 0.5).y).toBeLessThan(sheet.height - 0.15);
+  });
+});
+
+describe("a held corner", () => {
+  it("closes on the pointer, and says when nothing is left to move", () => {
+    const at = { x: 1, y: 0 };
+    const goal = { x: 0.5, y: 0.2 };
+    expect(follow(at, goal, 0.8)).toBe(true);
+    expect(at.x).toBeCloseTo(0.6);
+    expect(at.y).toBeCloseTo(0.16);
+    let frames = 1;
+    while (follow(at, goal, 0.8)) frames++;
+    expect(frames).toBeLessThan(10);
+    expect(at).toEqual(goal);
   });
 });
