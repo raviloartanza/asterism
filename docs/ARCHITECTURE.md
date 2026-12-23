@@ -128,12 +128,12 @@ FR-31 adds a web app manifest, the install icons, and a service worker of our ow
 
 | Path | Holds |
 | --- | --- |
-| `src/` | The folders of Components |
+| `src/` | The folders of Components, and `proxy.ts`, which sets the Content Security Policy with a new nonce for each response |
 | `content/` | The example book |
-| `public/` | Icons, the manifest, the service worker, textures, sounds |
+| `public/` | Icons, the manifest, the link preview picture, the copies of the logo, the service worker, textures, sounds |
 | `tests/` | End-to-end and page drawing tests; unit tests sit beside the code they test |
-| `assets/` | The sources of the stickers and the tape patterns |
-| `scripts/` | The script that derives the icons from the logo files, and the one that renders the stickers and their contact sheets |
+| `assets/` | The sources of the stickers and the tape patterns, and the Antonio font file with its licence (`assets/fonts/antonio-latin-700.woff2`, from https://fonts.gstatic.com/s/antonio/v22/gNMbW3NwSYq_9WD34ngK5F8vR8T0PVyW9itPaWE.woff2, SIL Open Font License 1.1) |
+| `scripts/` | The script that derives the icons from the logo files, the one that renders the stickers and their contact sheets, and `start.mjs`, which runs the built application for the end-to-end and performance tests |
 | `docs/` | These documents and the research behind them |
 
 Textures are made in code first. Sounds are CC0 recordings, and so are the photos of the example book and any texture code cannot make. Each such file is listed here with its address and its licence when the Engineer adds it.
