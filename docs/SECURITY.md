@@ -1,41 +1,80 @@
-# Security — AppFour
+# Security — Foldlore
 
 <!-- SECURITY owns what is protected and how in this application. The security baseline every application shares lives in the workspace's STACK.md and is not repeated here; the general architecture lives in ARCHITECTURE.md. A section that does not apply keeps its heading and says why in one line. -->
 
 ## Assets and Threats
 
-<!-- What is valuable (data, accounts, services), who might attack, and what they are after. -->
+| Asset | Threat | Answer |
+| --- | --- | --- |
+| What a visitor writes, pastes, and draws: private by nature | A script that is not ours runs in the page and sends books away | No third-party script except Cloudflare's analytics; the content security policy below allows no other address to run code or receive data |
+| The same | The owner of Foldlore, or its host, reads it | It never leaves the browser (PRD FR-23); no server route accepts it |
+| The place a photo was taken | A shared picture or backup gives away a home address | Photos are written anew on import, without metadata (Input Validation) |
+| A visitor's books as a whole | They are lost: storage cleared, full, or removed by the browser | Automatic saving, a warning when storage fails, the backup file and its reminder (PRD FR-22, FR-24, FR-30) |
+| The visitor's browser | A backup file made to do harm is opened | The file is read as data and checked field by field (Input Validation) |
+
+Who might attack: someone who sends a visitor a prepared backup file or picture, or who gets code into a dependency. There is no account to steal and no database to break into.
 
 ## Trust Boundaries
 
-<!-- The points where data moves from an untrusted party to a trusted one, and the check at each point. -->
+| Boundary | Check |
+| --- | --- |
+| A file from the device to a book (photo, backup file) | Type, size, and content checks before anything is stored |
+| Browser storage to the application | Each record is read through the same schema as a backup file; one that does not fit is set aside and reported, never guessed at |
+| Text a visitor typed to the page, a picture, or a PDF | Always text: set through `textContent` or a form control, drawn with `fillText`, never as HTML |
+| The application to the internet | Nothing crosses but the application's own files and Cloudflare's analytics |
 
 ## Authentication and Authorization
 
-<!-- How users are identified, how sessions are kept safe, and who may do what. -->
+Does not apply: there are no accounts, and nothing on the server belongs to a visitor. Whoever uses the same browser profile can open the books in it; the interface says so where it explains the backup.
 
 ## Data Protection
 
-<!-- Data classification, encryption at rest and in transit, retention, and deletion. -->
+- Books are private data. They are kept in the browser's storage, not encrypted by Foldlore, and protected by the device's own lock. Foldlore offers no lock on a book, because one without encryption would only look safe.
+- A backup file is not encrypted either; the dialog that saves it says that whoever has the file can read the book.
+- Removing a book removes its record and every photo no other book uses.
+- Analytics see an address and a visit, never a title: a book's title is in no URL, no page title, and no log.
 
 ## Secrets Management
 
-<!-- Where keys and passwords are stored, who can reach them, and how they are rotated. Secrets never enter the repository. -->
+Does not apply: Foldlore has no key, no outside service, and no secret, in staging and in production alike.
 
 ## Input Validation
 
-<!-- The validation rules for every external input, and the injection defense for each kind of output. -->
+- **Photos.** Accepted: JPEG, PNG, and WebP by content and not by name, up to 40 MB and 50 megapixels. Each one is decoded by the browser, scaled to at most 2,048 px on its longer side, and written anew, which leaves its metadata behind; the original is not kept. SVG files are refused, because an SVG can carry a script.
+- **Backup files.** The header, the version, and the length of the manifest are checked first, then the size of the whole file. The manifest is checked against a schema that lists every field, with ranges for every number and lengths for every text; an unknown field is dropped, a wrong one stops the import with a sentence that says so. Each photo's offset and length must lie inside the file, and its bytes go through the same path as a photo from the device. The format holds nothing compressed besides the photos, so a small file cannot unpack into a huge one.
+- **Numbers.** Positions, sizes, and angles are held inside fixed ranges, so that a file cannot ask for a canvas the browser cannot give.
+- **Address.** The application reads no parameter from its address except the skip of the opening, compared with a fixed value.
+
+## Content Security Policy
+
+Stricter than the host's (STACK.md, Headers), set in the Next.js configuration and its proxy, with a new nonce for each response:
+
+| Directive | Allows |
+| --- | --- |
+| `default-src` | `'self'` |
+| `script-src` | `'self'`, the nonce, `https://static.cloudflareinsights.com` |
+| `style-src` | `'self'`, `'unsafe-inline'`, because items are placed with inline styles |
+| `img-src`, `media-src` | `'self'`, `blob:`, `data:` |
+| `font-src`, `connect-src` | `'self'` |
+| `worker-src` | `'self'` |
+| `form-action`, `frame-ancestors`, `object-src` | `'none'` |
+| `base-uri` | `'self'` |
+
+`Permissions-Policy` turns off the camera, the microphone, and the location, which Foldlore does not use.
 
 ## Dependencies
 
-<!-- Only what this application adds to the baseline: a dependency that needs special care, and why. -->
+Every package runs in the same page as a visitor's diary, so each one is a way in. Foldlore keeps to those `docs/ARCHITECTURE.md` (Technology Stack) names, and a new one is the Tech Lead's decision, never the Engineer's.
 
 ## Logging and Audit
 
-<!-- Which events are logged, which data must never be logged, and who can read the logs. -->
+The server logs requests for static files only. The application sends no errors anywhere: a failure is shown to the visitor, and the console never holds text, titles, or file names from a book.
 
 ## Review Checklist
 
-<!-- What the Engineer checks on every change to this application, beyond the baseline. Each item has a yes or no answer. -->
-
-- [ ] 
+- [ ] No new request leaves the browser, and the content security policy is unchanged or stricter.
+- [ ] Nothing a visitor typed or loaded reaches `innerHTML`, `dangerouslySetInnerHTML`, or an SVG that is parsed as markup.
+- [ ] Every new field of a book is in the schema, with its range or its length, and in the test that opens a damaged backup file.
+- [ ] A photo with a location in its metadata has none after import; the test still proves it.
+- [ ] No title, text, or file name is written to the console, a URL, or the page title.
+- [ ] No package was added that `docs/ARCHITECTURE.md` does not name.

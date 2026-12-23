@@ -1,39 +1,128 @@
-# Architecture — AppFour
+# Architecture — Foldlore
 
 <!-- ARCHITECTURE owns the "how". Every decision is written with its reason; when a decision changes, its section is overwritten. Security controls live in SECURITY.md. -->
 
 ## Technology Stack
 
-<!-- Start from the workspace's STACK.md. One row per choice this application uses. For a standard choice the reason is "workspace standard". For a choice beyond the standard: the PRD requirement that needs it, why it won over the alternatives, and the free-tier limits that could stop the application. For a tool that builds an effect: the effects in DESIGN.md that bring it, as the workspace's TOOLKIT.md names them. For a deviation: why the standard could not meet the requirement. -->
+The workspace standard (`STACK.md`) in full, without a deviation. Beyond it:
 
 | Layer | Technology | Reason |
 | --- | --- | --- |
-|  |  |  |
+| 3D scene | Three.js, used directly with `WebGPURenderer` and TSL, pinned to an exact version | The opening, the shelf, the book, and the page turn (`DESIGN.md`, Effects). Foldlore owns its render loop, so no React stands in the render path. It falls back to WebGL 2 by itself (NFR-09) |
+| Motion | GSAP with ScrollTrigger | One long authored sequence tied to the scroll, and timelines for the pull, the cover, and the bloom. Its own scrub does the lag, so no smooth-scroll library is added. Movements of the interface that CSS can do are CSS |
+| Icons | Lucide | The tool strip and controls |
+| Storage | IndexedDB, behind one module | FR-22, FR-23: the only browser storage that holds photos in quantity. Its interface is small enough to use without a package |
+| Video files | mediabunny, loaded when a video is asked for | FR-27: the browser encodes H.264 and writes no file; this is the maintained way to write one. MPL-2.0, free, used unchanged |
+| PDF files | Our own writer, about 100 lines | FR-26: the file is one picture per page. The packages are over 180 kB each, one unmaintained and one with critical advisories this year |
+| Backup file | Our own container | FR-24: photos are compressed already, so an archive format adds nothing |
+| Page editor | The browser's own elements | FR-11: the device's keyboard, selection, and input methods work as everywhere else. A canvas editor would have to imitate them, badly on phones |
+| Ink | Canvas and `Path2D`, with our own outline from pointer speed and pressure | FR-15 |
+
+The facts behind these choices are in [docs/research/browser-capabilities.md](research/browser-capabilities.md) and [docs/research/libraries.md](research/libraries.md).
+
+**No outside service** is used: no database, no sign-in, no storage, no email. Nothing has a quota that could stop the application, and the PO supplies no key.
 
 ## Components
 
-<!-- The parts of the system, what each is responsible for, and the boundaries between them. Add a diagram where it helps. -->
+| Folder | Responsible for | May import |
+| --- | --- | --- |
+| `src/book` | What a book is: types, the schema that checks a stored or imported one, the commands that change it, undo, filled pages, and the bloom step | Nothing |
+| `src/store` | The open book and the list of books: applies commands, tells the interface, hands changes to storage | `book`, `storage` |
+| `src/storage` | Reading and writing books and photos in IndexedDB, with an in-memory twin for tests; asking the browser to keep the data | `book` |
+| `src/page` | The flat page: items as elements, moving, resizing, tilting, text editing, ink capture; and `drawPage`, which draws the same page on any canvas | `book`, `stickers` |
+| `src/stickers` | The sticker catalogue: SVG files, names, groups, search words | Nothing |
+| `src/scene` | The room, the shelf, the book, the turning sheet, light, camera, quality steps, and the render loop. Entered through one module | `book`, three, gsap |
+| `src/export` | Picture, PDF, video, and backup file | `book`, `page`, `scene` for the video, `storage` |
+| `src/ui` | Panels, menus, dialogs, the tool strip, and the hidden list of buttons that mirrors the shelf | `store`, `page`, `stickers` |
+| `src/app` | The one route, its metadata, its first paint, and the wiring of the parts | All |
+
+**The two halves of a book.** While a page rests it is a *flat page*: real elements, laid exactly over the 3D book by one CSS transform that comes from the camera. When it turns it is a *sheet*: a bending mesh whose front and back are textures drawn by `drawPage`. The hand-over goes: draw both pages, upload the textures once, show the sheet with its exact colours, hide the flat page in the same frame, then bring the light in while it bends; and the reverse when it lands. Neighbouring pages are drawn while the browser is idle, so a turn starts without a pause.
+
+**One drawing for everything.** `drawPage(context, page, size)` is the only code that draws a page on a canvas. The sheet, the thumbnails, the pictures, the PDF, and the video all call it, which is what makes an export equal to the page (NFR-05).
+
+**Text.** A text box is laid out in page units and the page is scaled as a whole, so its line breaks do not depend on the window. When editing ends, the lines are read from the browser and stored with the text; from then on the flat page and `drawPage` both use the stored lines. Typefaces are awaited before a page is drawn.
+
+**First paint.** The server sends the folded sheet as inline SVG with the name and "Scroll to unfold." as text. The scene's code is loaded when the browser is idle after that, is built in slices shorter than 50 ms, and takes over from the same picture. A visitor who scrolls first sees the sheet answer at once in CSS until the scene is ready.
+
+**Quality steps.** The scene measures its frame time and steps down: pixel ratio, then depth of field, shadow map size, and the number of small paper pieces. It draws only when something moves.
 
 ## Data Model
 
-<!-- Entities, their important attributes, and how they relate. Terms follow GLOSSARY.md. -->
+Terms follow [GLOSSARY.md](../GLOSSARY.md). IndexedDB database `foldlore`, with four stores and no unique index besides the keys.
+
+| Store | Key | Holds |
+| --- | --- | --- |
+| `books` | `id` | Title, model, order of page ids, created and changed times, time of the last backup, schema version |
+| `pages` | `id` | Book id, paper (kind and colour), items in drawing order |
+| `photos` | `id` | The re-encoded picture as a Blob, its width and height |
+| `settings` | name | Theme mode, last ink and typeface, whether the opening was seen |
+
+Every item has an `id`, a place (`x`, `y`), a size, a tilt, and one of four kinds:
+
+| Kind | Its own fields |
+| --- | --- |
+| Text box | Text, stored lines, typeface, size, weight, italic, colour, alignment, line spacing |
+| Sticker | Name in the catalogue |
+| Photo | Photo id, crop, mount, description |
+| Drawing | Strokes: tool, colour, width, points with pressure |
+
+A page is stored by itself, so saving one change writes one page and not the book. Theme mode is also kept in `localStorage`, because it has to be known before the first paint.
 
 ## Data Flow
 
-<!-- The path data takes through the main flows, from user input to storage and back to the screen. -->
+1. **A change.** Gesture or key → command → `book` returns the changed page → the store shows it and records it for undo → storage writes that page after 400 ms without another change, and at once when the page is hidden. The interface says "Saved" when the write is complete, not before.
+2. **A photo.** File from the device → checked and re-encoded (`SECURITY.md`, Input Validation) → stored → a photo item refers to it. The file input names JPEG, PNG, and WebP, because that makes an iPhone hand over a converted picture instead of HEIC.
+3. **A turn.** Flat page → `drawPage` → sheet → flat page of the next spread.
+4. **A picture or a PDF.** Pages → `drawPage` at the export size → PNG, or JPEG inside the PDF.
+5. **A video.** The scene runs its own clock at 30 frames per second on a separate 1080×1920 target; every frame is encoded in turn, faster than real time where the device can. A test frame decides first whether this browser can encode H.264. Where it cannot, among them Firefox on Android, the interface says so and offers pictures and PDF.
+6. **Sharing.** When a file is ready the dialog shows a Share and a Download button. Sharing starts from that new tap, because browsers refuse it when the first tap is more than a few seconds old.
+7. **A backup.** Books, pages, and photos → one `.foldlore` file: a fixed header, the length of the manifest, the manifest as JSON, then the photos at the offsets it names. Opening one checks it, gives every record a new id, and adds the books beside those already there.
+
+**The view** (opening, shelf, book in hand, open book) is kept in the browser's history without changing the address, so the Back button closes a book and nothing about a book is in the URL.
 
 ## API Contracts
 
-<!-- Interfaces between components and to the outside: address or function, input, output, and errors. -->
+There is no server route. The contracts between the parts:
+
+| Interface | Input | Output | Errors |
+| --- | --- | --- | --- |
+| `storage.savePage(page)`, `saveBook`, `loadBook`, `listBooks`, `removeBook`, `putPhoto`, `getPhoto` | A record or an id | The record, or done | `full`, `refused`, `damaged` |
+| `applyCommand(book, command)` | A book and one command | The changed book and the command that undoes it | None: a command that does not fit changes nothing |
+| `drawPage(context, page, size)` | A 2D context, a page with its photos loaded, a size in pixels | The page, drawn | `photo-missing`, drawn as an empty mount |
+| `scene.show(view)`, `scene.turn(direction)`, `scene.setMode(mode)`, `scene.on(event)` | What the interface wants | Events when a movement ends or something is picked | `no-graphics`, which selects the flat presentation (NFR-09) |
+| `exportPicture`, `exportPdf`, `exportVideo` | Pages, a shape, a progress callback, a signal to cancel | A file | `cannot-encode`, `cancelled`, `failed` |
+| `openBackup(file)` | A file | The books it holds | `not-a-backup`, `damaged`, `newer-version` |
 
 ## Environments and Deployment
 
-<!-- The staging and production addresses, the variable names each environment needs (never values), and anything this application does differently from the Hosting and Deployment sections of STACK.md. -->
+| Environment | Address | Variables |
+| --- | --- | --- |
+| Staging | https://staging-foldlore.piloo.site | None |
+| Production | https://foldlore.piloo.site | None |
+
+As in `STACK.md` (Hosting, Deployment). Books made at staging stay at staging's address: the browser keeps each address's storage apart.
+
+FR-31 adds a web app manifest, the install icons, and a service worker of our own that keeps the application's files for use without a connection. On an iPhone or iPad the installed application has storage of its own, so books made in Safari are not in it; the interface says so where it offers installing, and the backup file carries them over.
 
 ## Testing Strategy
 
-<!-- What each kind of test covers in this application. The tools are in STACK.md. -->
+| Kind | Covers |
+| --- | --- |
+| Unit (Vitest) | `book`: every command and its undo, filled pages and bloom steps, the schema against damaged and hostile backup files. The PDF writer and the backup container, read back byte by byte |
+| Component (Vitest) | Panels, dialogs, and the page's keyboard control, with the in-memory storage |
+| End to end (Playwright) | The path of each persona at the three sizes of `STACK.md`: open, take a book, fill it, close, come back, back up, open the backup, export. The scene is driven through its list of buttons, and its pixels are not compared, because CI has no graphics hardware |
+| Page drawing (Playwright, in Chromium, Firefox, and WebKit) | The flat page against `drawPage` at 1080 px, with each typeface: same line breaks, positions within 1 px (NFR-05). Photo import: orientation kept, location gone |
+| Performance (Lighthouse CI) | The one page, with the budgets of `STACK.md` |
+| By the PO at staging | Frame rate, the hand-over, how ink and paper feel, video on a real phone |
 
 ## Directory Structure
 
-<!-- A map of the top-level folders and what lives in each. -->
+| Path | Holds |
+| --- | --- |
+| `src/` | The folders of Components |
+| `public/` | Icons, the manifest, the service worker, textures |
+| `tests/` | End-to-end and page drawing tests; unit tests sit beside the code they test |
+| `scripts/` | The script that derives the icons from the logo files |
+| `docs/` | These documents and the research behind them |
+
+Textures are made in code first. One that is not is CC0, and its address and licence are listed here.

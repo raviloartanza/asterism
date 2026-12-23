@@ -1,18 +1,24 @@
-# AppFour
+# Foldlore
 
 <!-- The README is the front door. It holds only what a newcomer needs; details live in the linked documents and are not repeated here. -->
 
 ## About
 
-<!-- One paragraph: what this application is, who it is for, and which problem it solves. -->
+Foldlore is a digital scrapbook in a room made of folded paper. A visitor scrolls the room open, takes a book from the shelf, and fills its pages with writing, stickers, photos, and drawings; paper flowers grow around a book as it fills. It is for people who keep a diary or decorate pages and want the pleasure of a real book, without an account: books stay in the visitor's own browser, and any page can leave as a picture, a PDF, or a short video.
 
 ## Install
 
-<!-- Prerequisites only (the Node.js version). The commands are in the Commands table of [CLAUDE.md](CLAUDE.md) and are not repeated here. -->
+Node.js, in the major version `engines.node` in `package.json` names. The commands are in the Commands table of [CLAUDE.md](CLAUDE.md).
 
 ## Usage
 
-<!-- The production address, and how to use the main features. -->
+Production address: https://foldlore.piloo.site, from the first release on.
+
+1. Scroll to unfold the room, or skip to the shelf.
+2. Take a blank book, open it, and give it a title.
+3. Write, add stickers and photos, draw, and change the paper. Everything is saved in your browser by itself.
+4. Share a page, or the whole book, from the Share button.
+5. Save a backup file now and then: clearing the browser's data removes your books, and the backup brings them back, on another device too.
 
 ## Documentation
 

@@ -1,4 +1,4 @@
-# AppFour
+# Foldlore
 
 This repository is one project of the Piloo workspace. The workflow, commits and branches, checks, and file ownership are defined in the workspace `CLAUDE.md` two folders up and apply here unchanged. This file holds only what is specific to this codebase.
 
@@ -21,7 +21,13 @@ The workspace standard (`STACK.md`, Project conventions). The Tech Lead changes 
 
 ## Code conventions
 
-Conventions a reader cannot infer from the code or the tooling: naming, module boundaries, error handling, patterns to prefer. Anything a linter enforces stays out. The Tech Lead seeds this before the build starts; it grows from the Engineer's `DOCS:` lines.
+- **Terms.** Names in code follow `GLOSSARY.md`: `Book`, `Page`, `Item`, `Mount`, `Sheet`, never their synonyms.
+- **Module boundaries.** The folders and what may import what are in `docs/ARCHITECTURE.md` (Components). `src/book` is plain TypeScript with no React, no DOM, and no Three.js, so its rules are tested without a browser. The scene never imports React, and React never imports a file inside `src/scene` except its entry module.
+- **One way to change a book.** Every change is a command applied by the book store, which records it for undo and hands it to storage. No component changes a book by itself.
+- **Units.** Positions and sizes on a page are in page units (`GLOSSARY.md`, Unit) everywhere in the model. Conversion to pixels happens in one function.
+- **Colour and motion values** come from the tokens that carry out `DESIGN.md`. The scene reads the same tokens as the CSS; no colour or duration is typed into a component.
+- **Errors.** A failure the visitor can act on (storage full, a photo that cannot be read, an export that stops) becomes a typed result that the interface turns into a sentence. It is never swallowed and never only logged. Logs never hold what a visitor wrote.
+- **Frame loop.** Nothing is allocated inside it, and it stops when nothing moves.
 
 ## Agent skills
 
