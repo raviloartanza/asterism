@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { newBook, newTextBox } from "./new";
+import { readBook, readItem, readPage } from "./schema";
+import { TYPEFACES } from "./typefaces";
+
+const make = () => {
+  let next = 0;
+  const book = newBook({ model: "linen", title: "Diary", now: 5, makeId: () => `id${next++}` });
+  book.pages[0].items.push(
+    newTextBox({ id: "t", x: 540, y: 120, width: 600, text: "one\ntwo", lines: ["one", "two"] }),
+  );
+  return book;
+};
+
+/** A copy with one value changed, addressed by a path like "pages.0.items.0.x". */
+function changed(path: string, value: unknown) {
+  const copy = JSON.parse(JSON.stringify(make()));
+  const keys = path.split(".");
+  let at = copy;
+  for (const key of keys.slice(0, -1)) at = at[key];
+  if (value === undefined) delete at[keys.at(-1)!];
+  else at[keys.at(-1)!] = value;
+  return copy;
+}
+
+describe("the schema of a stored or imported book", () => {
+  it("reads a book it wrote", () => {
+    const book = make();
+    expect(readBook(JSON.parse(JSON.stringify(book)))).toEqual({ ok: true, value: book });
+  });
+
+  it("drops a field it does not know", () => {
+    const read = readBook(changed("pages.0.items.0.onclick", "alert(1)"));
+    expect(read.ok && read.value).toEqual(make());
+  });
+
+  it.each([
+    ["schemaVersion", 2],
+    ["title", 7],
+    ["title", "x".repeat(121)],
+    ["model", "leather-jacket"],
+    ["pages", []],
+    ["pages", Array(61).fill(null)],
+    ["pages.0.paper.kind", "squared"],
+    ["pages.0.paper.tone", "neon"],
+    ["pages.0.items.0.kind", "video"],
+    ["pages.0.items.0.x", -1],
+    ["pages.0.items.0.y", 1441],
+    ["pages.0.items.0.width", 1e9],
+    ["pages.0.items.0.tilt", 181],
+    ["pages.0.items.0.text", "x".repeat(5001)],
+    ["pages.0.items.0.lines", Array(201).fill("")],
+    ["pages.0.items.0.lines.0", 3],
+    ["pages.0.items.0.typeface", "comic-sans"],
+    ["pages.0.items.0.size", 0],
+    ["pages.0.items.0.weight", "bold"],
+    ["pages.0.items.0.italic", "yes"],
+    ["pages.0.items.0.colour", "url(https://example.com)"],
+    ["pages.0.items.0.colour", "#12345"],
+    ["pages.0.items.0.align", "justify"],
+    ["pages.0.items.0.lineSpacing", Number.POSITIVE_INFINITY],
+    ["pages.0.items.0.id", undefined],
+    ["pages.0.id", ""],
+    ["createdAt", "yesterday"],
+    ["backedUpAt", -5],
+  ])("refuses %s = %j and says where", (path, value) => {
+    const read = readBook(changed(path, value));
+    expect(read.ok).toBe(false);
+    if (!read.ok) expect(read.at).toBe(path.split(".").slice(0, read.at.split(".").length).join("."));
+  });
+
+  it("accepts a free colour from the picker", () => {
+    expect(readBook(changed("pages.0.items.0.colour", "#a1B2c3")).ok).toBe(true);
+  });
+
+  it("refuses two pages or two items of one page with the same id", () => {
+    expect(readBook(changed("pages.1.id", "id1")).ok).toBe(false);
+    const copy = make();
+    copy.pages[0].items.push(copy.pages[0].items[0]);
+    expect(readBook(copy).ok).toBe(false);
+  });
+
+  it("reads a page and an item by themselves", () => {
+    expect(readPage(make().pages[0]).ok).toBe(true);
+    expect(readItem(make().pages[0].items[0]).ok).toBe(true);
+    expect(readItem(null).ok).toBe(false);
+    expect(readPage([]).ok).toBe(false);
+  });
+
+  it("knows the twenty typefaces of DESIGN.md in their five groups", () => {
+    expect(TYPEFACES).toHaveLength(20);
+    const groups = new Set(TYPEFACES.map((face) => face.group));
+    expect([...groups]).toEqual(["handwriting", "marker", "storybook", "typewriter", "plain"]);
+    expect(TYPEFACES[0].id).toBe("caveat");
+  });
+});

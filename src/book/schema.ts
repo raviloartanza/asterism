@@ -1,0 +1,167 @@
+/**
+ * The schema a stored or imported book is read through (docs/SECURITY.md, Input Validation):
+ * every field is listed with its range or its length, an unknown field is dropped, and a
+ * wrong one stops the reading.
+ */
+import { TYPEFACES } from "./typefaces";
+import {
+  ALIGNMENTS,
+  CARD_COLOURS,
+  MAX_PAGES,
+  MODELS,
+  PAGE_HEIGHT,
+  PAGE_WIDTH,
+  PAPER_KINDS,
+  PAPER_TONES,
+  SCHEMA_VERSION,
+  type Book,
+  type Colour,
+  type Item,
+  type Page,
+  type Paper,
+  type TextBox,
+} from "./types";
+
+export type Read<T> = { ok: true; value: T } | { ok: false; at: string };
+
+class Refused {
+  constructor(readonly at: string) {}
+}
+
+type Reader<T> = (value: unknown, at: string) => T;
+
+const refuseUnless = (fits: boolean, at: string) => {
+  if (!fits) throw new Refused(at);
+};
+
+const number =
+  (min: number, max: number, whole = false): Reader<number> =>
+  (value, at) => {
+    refuseUnless(typeof value === "number" && value >= min && value <= max, at);
+    refuseUnless(!whole || Number.isInteger(value), at);
+    return value as number;
+  };
+
+const text =
+  (max: number, min = 0): Reader<string> =>
+  (value, at) => {
+    refuseUnless(typeof value === "string" && value.length >= min && value.length <= max, at);
+    return value as string;
+  };
+
+const flag: Reader<boolean> = (value, at) => {
+  refuseUnless(typeof value === "boolean", at);
+  return value as boolean;
+};
+
+const oneOf =
+  <const T extends string | number>(...allowed: readonly T[]): Reader<T> =>
+  (value, at) => {
+    refuseUnless(allowed.includes(value as T), at);
+    return value as T;
+  };
+
+const list =
+  <T>(item: Reader<T>, max: number, min = 0): Reader<T[]> =>
+  (value, at) => {
+    refuseUnless(Array.isArray(value) && value.length >= min && value.length <= max, at);
+    return (value as unknown[]).map((entry, index) => item(entry, join(at, String(index))));
+  };
+
+const record =
+  <T>(fields: { [K in keyof T]: Reader<T[K]> }): Reader<T> =>
+  (value, at) => {
+    refuseUnless(typeof value === "object" && value !== null && !Array.isArray(value), at);
+    const source = value as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(fields) as (keyof T & string)[]) {
+      out[key] = fields[key](source[key], join(at, key));
+    }
+    return out as T;
+  };
+
+const join = (at: string, key: string) => (at ? `${at}.${key}` : key);
+
+const id = text(64, 1);
+const time = number(0, Number.MAX_SAFE_INTEGER);
+
+const colour: Reader<Colour> = (value, at) => {
+  refuseUnless(
+    typeof value === "string" &&
+      ((CARD_COLOURS as readonly string[]).includes(value) || /^#[0-9a-f]{6}$/i.test(value)),
+    at,
+  );
+  return value as Colour;
+};
+
+const textBox = record<TextBox>({
+  id,
+  kind: oneOf("text"),
+  x: number(0, PAGE_WIDTH),
+  y: number(0, PAGE_HEIGHT),
+  width: number(1, PAGE_WIDTH * 2),
+  height: number(0, PAGE_HEIGHT * 2),
+  tilt: number(-180, 180),
+  text: text(5000),
+  lines: list(text(500), 200),
+  typeface: oneOf(...TYPEFACES.map((face) => face.id)),
+  size: number(8, 400),
+  weight: number(100, 900, true),
+  italic: flag,
+  underline: flag,
+  colour,
+  align: oneOf(...ALIGNMENTS),
+  lineSpacing: number(0.8, 3),
+});
+
+const item: Reader<Item> = textBox;
+
+const paper = record<Paper>({ kind: oneOf(...PAPER_KINDS), tone: oneOf(...PAPER_TONES) });
+
+const distinct = (entries: { id: string }[], at: string) => {
+  refuseUnless(new Set(entries.map((entry) => entry.id)).size === entries.length, at);
+};
+
+const page: Reader<Page> = (value, at) => {
+  const read = record<Page>({ id, bookId: id, paper, items: list(item, 500) })(value, at);
+  distinct(read.items, join(at, "items"));
+  return read;
+};
+
+const book: Reader<Book> = (value, at) => {
+  const read = record<Book>({
+    id,
+    title: text(120),
+    model: oneOf(...MODELS),
+    pages: list(page, MAX_PAGES, 1),
+    lastPage: number(0, MAX_PAGES - 1, true),
+    mostFilledPages: number(0, MAX_PAGES, true),
+    createdAt: time,
+    openedAt: time,
+    backedUpAt: (entry, path) => (entry === null ? null : time(entry, path)),
+    changedSinceBackup: list(id, MAX_PAGES * 4),
+    isExample: flag,
+    schemaVersion: oneOf(SCHEMA_VERSION),
+  })(value, at);
+  distinct(read.pages, join(at, "pages"));
+  read.pages.forEach((entry, index) => {
+    refuseUnless(entry.bookId === read.id, join(at, `pages.${index}.bookId`));
+  });
+  return read;
+};
+
+function reading<T>(reader: Reader<T>) {
+  return (value: unknown): Read<T> => {
+    try {
+      return { ok: true, value: reader(value, "") };
+    } catch (problem) {
+      if (problem instanceof Refused) return { ok: false, at: problem.at };
+      throw problem;
+    }
+  };
+}
+
+export const readBook = reading(book);
+export const readPage = reading(page);
+export const readItem = reading(item);
+export const readPaper = reading(paper);

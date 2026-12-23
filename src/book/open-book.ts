@@ -1,0 +1,184 @@
+/**
+ * How an open book lies: which pages are seen, what a turn shows, and where the pages are
+ * on the screen. The 3D book and the flat page are both placed by this one layout, so that
+ * one lies exactly over the other.
+ */
+import { PAGE_HEIGHT, PAGE_WIDTH } from "./types";
+
+export type Viewport = { width: number; height: number; dpr: number };
+export type Rect = { x: number; y: number; width: number; height: number };
+
+/** In page units: the channel on each side of the spine, the page block's and the cover's rim. */
+export const BINDING = { gutter: 9, block: 16, cover: 30, sliver: 56 } as const;
+
+export type PagesShown = 1 | 2;
+
+/** DESIGN.md, Layout: two facing pages from 1024 px; a tablet follows the way it is held. */
+export function pagesShown({ width, height }: Viewport): PagesShown {
+  if (width >= 1024) return 2;
+  if (width >= 768 && width > height) return 2;
+  return 1;
+}
+
+export type Layout = {
+  viewport: Viewport;
+  shown: PagesShown;
+  /** One page in device pixels: what its pictures are drawn at. */
+  page: { width: number; height: number };
+  /** CSS pixels per page unit. */
+  scale: number;
+  /** The spine's place from the left, and half the channel about it, in CSS pixels. */
+  spine: number;
+  gutter: number;
+  left: Rect | null;
+  right: Rect;
+};
+
+/** Room kept above the book, and below it for the controls, in CSS pixels. */
+const KEPT = { top: 20, bottom: 76 };
+
+export function openBookLayout(viewport: Viewport): Layout {
+  const { width, height, dpr } = viewport;
+  const shown = pagesShown(viewport);
+  const rim = BINDING.block + BINDING.cover;
+  const half = BINDING.gutter + PAGE_WIDTH + rim;
+  const bookWidth = shown === 2 ? half * 2 : half + BINDING.sliver;
+  const margin = shown === 2 ? Math.max(16, width * 0.03) : 0;
+  const room = height - KEPT.top - KEPT.bottom;
+  const fit = Math.min((width - margin * 2) / bookWidth, room / (PAGE_HEIGHT + rim * 2));
+
+  // A page is 3k by 4k device pixels, so that both sides are whole and the shape is exact.
+  const across = Math.max(3, Math.floor((PAGE_WIDTH * fit * dpr) / 3) * 3);
+  const page = { width: across, height: (across / 3) * 4 };
+  const scale = page.width / dpr / PAGE_WIDTH;
+  const gutter = Math.max(1, Math.round(BINDING.gutter * scale * dpr));
+
+  const spine =
+    shown === 2
+      ? Math.round((width * dpr) / 2)
+      : Math.round(((width - bookWidth * scale) / 2 + BINDING.sliver * scale) * dpr);
+  const top = Math.round((KEPT.top + (room - page.height / dpr) / 2) * dpr);
+  const at = (x: number): Rect => ({
+    x: x / dpr,
+    y: top / dpr,
+    width: page.width / dpr,
+    height: page.height / dpr,
+  });
+
+  return {
+    viewport,
+    shown,
+    page,
+    scale,
+    spine: spine / dpr,
+    gutter: gutter / dpr,
+    left: shown === 2 ? at(spine - gutter - page.width) : null,
+    right: at(spine + gutter),
+  };
+}
+
+/** The pages seen when `index` is on view: a pair, or one page on a small screen. */
+export function viewOf(index: number, shown: PagesShown, count = Infinity) {
+  if (shown === 1) return { first: index, left: null, right: index };
+  const first = index - (index % 2);
+  return { first, left: first, right: first + 1 < count ? first + 1 : null };
+}
+
+export type Turn = {
+  /** The first page seen once the sheet has landed. */
+  to: number;
+  /** The sheet's two sides, by page index. A back of null is the paper's own back. */
+  front: number;
+  back: number | null;
+  /** What lies under the sheet while it is in the air. */
+  under: { left: number | null; right: number | null };
+};
+
+export function turnOf(first: number, direction: 1 | -1, shown: PagesShown, count: number): Turn | null {
+  const to = first + direction * shown;
+  if (to < 0 || to >= count) return null;
+  // The sheet and what lies under it are the same whichever way it goes.
+  const low = Math.min(first, to);
+  if (shown === 1) return { to, front: low, back: null, under: { left: null, right: low + 1 } };
+  return {
+    to,
+    front: low + 1,
+    back: low + 2,
+    under: { left: low, right: low + 3 < count ? low + 3 : null },
+  };
+}
+
+/** One picture: a page, on the side of the spine it lies on. */
+export type Side = {
+  index: number;
+  /** The page itself; its paper alone; or its back, with the writing faintly through it. */
+  face: "page" | "blank" | "through";
+  spine: "left" | "right";
+};
+export type Sides = [left: Side | null, right: Side | null];
+
+const onLeft = (index: number): Side => ({ index, face: "page", spine: "right" });
+const onRight = (index: number): Side => ({ index, face: "page", spine: "left" });
+const paperOf = (index: number): Side => ({ index, face: "blank", spine: "right" });
+
+/** What lies at rest on each side of the spine with `first` on view. */
+export function restingSides(first: number, shown: PagesShown, count: number): Sides {
+  if (shown === 2) return [onLeft(first), first + 1 < count ? onRight(first + 1) : null];
+  // One page: what shows left of it is the paper of the sheets already turned.
+  return [first > 0 ? paperOf(first - 1) : null, onRight(first)];
+}
+
+/** The two sides of the sheet in the air, and the pages at rest before, under, and after. */
+export function sheetSides(first: number, direction: 1 | -1, shown: PagesShown, count: number) {
+  const turn = turnOf(first, direction, shown, count);
+  if (!turn) return null;
+  const { to, front, back, under } = turn;
+  const beneath: Sides =
+    shown === 2
+      ? [under.left === null ? null : onLeft(under.left), under.right === null ? null : onRight(under.right)]
+      : [front > 0 ? paperOf(front - 1) : null, under.right === null ? null : onRight(under.right)];
+  return {
+    to,
+    front: onRight(front),
+    back: back === null ? ({ index: front, face: "through", spine: "right" } as Side) : onLeft(back),
+    before: restingSides(first, shown, count),
+    under: beneath,
+    after: restingSides(to, shown, count),
+  };
+}
+
+/** The corner of the sheet that is held: at the head of the page or at its foot. */
+export type Held = "top" | "bottom";
+
+/** How far into the page a corner reaches, and how far past its edge, in CSS pixels. */
+const CORNER = { in: 48, out: 20 };
+
+/** The page corner at a point, if a turn can be started by dragging it. */
+export function cornerAt(layout: Layout, point: { x: number; y: number }) {
+  const { left, right } = layout;
+  const zones = [
+    { direction: 1 as const, edge: right.x + right.width, inward: -1 },
+    { direction: -1 as const, edge: (left ?? right).x, inward: 1 },
+  ];
+  for (const { direction, edge, inward } of zones) {
+    const across = (point.x - edge) * inward;
+    if (across < -CORNER.out || across > CORNER.in) continue;
+    for (const [held, end, toward] of [
+      ["top", right.y, 1],
+      ["bottom", right.y + right.height, -1],
+    ] as const) {
+      const down = (point.y - end) * toward;
+      if (down >= -CORNER.out && down <= CORNER.in) return { direction, held: held as Held };
+    }
+  }
+  return null;
+}
+
+/** Where the held corner lies before a turn: on the right going on, on the left going back. */
+export function cornerOf(layout: Layout, direction: 1 | -1, held: Held) {
+  const { spine, gutter, right } = layout;
+  return {
+    x: spine + direction * (gutter + right.width),
+    y: held === "top" ? right.y : right.y + right.height,
+  };
+}

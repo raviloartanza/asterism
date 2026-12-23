@@ -1,0 +1,74 @@
+import { describe, expect, it, vi } from "vitest";
+import { newBook, newTextBox } from "@/book/new";
+import { createBookStore } from "./book-store";
+
+const make = () => {
+  let next = 0;
+  return newBook({ model: "linen", title: "", now: 1, makeId: () => `id${next++}` });
+};
+
+const writeOn = (pageId: string, id = "a") => ({
+  type: "add-item" as const,
+  pageId,
+  item: newTextBox({ id, x: 500, y: 100, width: 400, text: "hi", lines: ["hi"] }),
+});
+
+describe("the open book", () => {
+  it("is nothing until a book is opened, and nothing after it is closed", () => {
+    const store = createBookStore();
+    expect(store.book()).toBeNull();
+    store.open(make());
+    expect(store.book()?.pages).toHaveLength(12);
+    store.close();
+    expect(store.book()).toBeNull();
+  });
+
+  it("applies commands and tells whoever listens", () => {
+    const store = createBookStore();
+    store.open(make());
+    const listener = vi.fn();
+    const stop = store.subscribe(listener);
+    const pageId = store.book()!.pages[0].id;
+
+    expect(store.apply(writeOn(pageId))).toBe(true);
+    expect(store.book()!.pages[0].items).toHaveLength(1);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    expect(store.apply(writeOn("nope"))).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    stop();
+    store.apply(writeOn(pageId, "b"));
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes changes back and does them again (FR-20)", () => {
+    const store = createBookStore();
+    store.open(make());
+    store.apply(writeOn(store.book()!.pages[0].id));
+    store.undo();
+    expect(store.book()!.pages[0].items).toHaveLength(0);
+    store.redo();
+    expect(store.book()!.pages[0].items).toHaveLength(1);
+  });
+
+  it("forgets the history when a book is closed", () => {
+    const store = createBookStore();
+    const book = make();
+    store.open(book);
+    store.apply(writeOn(book.pages[0].id));
+    const changed = store.book()!;
+    store.close();
+    store.open(changed);
+    store.undo();
+    expect(store.book()!.pages[0].items).toHaveLength(1);
+  });
+
+  it("does nothing without a book", () => {
+    const store = createBookStore();
+    expect(store.apply(writeOn("x"))).toBe(false);
+    store.undo();
+    store.redo();
+    expect(store.book()).toBeNull();
+  });
+});

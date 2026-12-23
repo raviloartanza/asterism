@@ -1,0 +1,165 @@
+import { describe, expect, it } from "vitest";
+import { applyCommand, type Command } from "./commands";
+import { filledPages } from "./filled";
+import { newBook, newTextBox } from "./new";
+import { MAX_PAGES, type Book } from "./types";
+
+function book(): Book {
+  let next = 0;
+  return newBook({ model: "linen", title: "", now: 1, makeId: () => `id${next++}` });
+}
+
+const box = (id: string, text = "hello") => newTextBox({ id, x: 540, y: 200, width: 600, text, lines: [text] });
+
+/** Applies a command and then its undo; the pages must be what they were. */
+function roundTrip(start: Book, command: Command) {
+  const done = applyCommand(start, command);
+  expect(done.undo).not.toBeNull();
+  const back = applyCommand(done.book, done.undo!);
+  expect(back.book.pages).toEqual(start.pages);
+  return done.book;
+}
+
+describe("a new book", () => {
+  it("has twelve blank pages of the model's first paper", () => {
+    const made = book();
+    expect(made.pages).toHaveLength(12);
+    expect(made.pages.every((page) => page.items.length === 0)).toBe(true);
+    expect(made.pages[0].paper).toEqual({ kind: "plain", tone: "white" });
+    expect(new Set(made.pages.map((page) => page.id)).size).toBe(12);
+    expect(made.pages.every((page) => page.bookId === made.id)).toBe(true);
+  });
+});
+
+describe("text boxes", () => {
+  it("starts in Caveat, 28 units, black, aligned left", () => {
+    expect(box("a")).toMatchObject({
+      kind: "text",
+      typeface: "caveat",
+      size: 28,
+      weight: 400,
+      italic: false,
+      underline: false,
+      colour: "black",
+      align: "left",
+      tilt: 0,
+    });
+  });
+
+  it("is added to its page, and the undo takes it away", () => {
+    const start = book();
+    const after = roundTrip(start, { type: "add-item", pageId: start.pages[2].id, item: box("a") });
+    expect(after.pages[2].items.map((item) => item.id)).toEqual(["a"]);
+    expect(after.pages[1]).toBe(start.pages[1]);
+  });
+
+  it("is changed in place, keeping its order", () => {
+    let start = book();
+    const pageId = start.pages[0].id;
+    start = applyCommand(start, { type: "add-item", pageId, item: box("a") }).book;
+    start = applyCommand(start, { type: "add-item", pageId, item: box("b") }).book;
+    const after = roundTrip(start, {
+      type: "change-item",
+      pageId,
+      item: { ...box("a"), tilt: 12, x: 300 },
+    });
+    expect(after.pages[0].items.map((item) => [item.id, item.tilt])).toEqual([
+      ["a", 12],
+      ["b", 0],
+    ]);
+  });
+
+  it("is removed, and the undo puts it back where it was in the order", () => {
+    let start = book();
+    const pageId = start.pages[0].id;
+    for (const id of ["a", "b", "c"]) {
+      start = applyCommand(start, { type: "add-item", pageId, item: box(id) }).book;
+    }
+    const after = roundTrip(start, { type: "remove-item", pageId, itemId: "b" });
+    expect(after.pages[0].items.map((item) => item.id)).toEqual(["a", "c"]);
+  });
+});
+
+describe("paper and pages", () => {
+  it("changes one page's paper", () => {
+    const start = book();
+    const after = roundTrip(start, {
+      type: "set-paper",
+      pageId: start.pages[3].id,
+      paper: { kind: "lined", tone: "white" },
+    });
+    expect(after.pages[3].paper.kind).toBe("lined");
+    expect(after.pages[2].paper.kind).toBe("plain");
+  });
+
+  it("adds, removes, and moves pages", () => {
+    const start = book();
+    const page = { ...start.pages[0], id: "extra" };
+    expect(roundTrip(start, { type: "add-page", page, index: 5 }).pages[5].id).toBe("extra");
+    expect(roundTrip(start, { type: "remove-page", pageId: start.pages[4].id }).pages).toHaveLength(11);
+    const moved = roundTrip(start, { type: "move-page", pageId: start.pages[0].id, to: 3 });
+    expect(moved.pages[3].id).toBe(start.pages[0].id);
+  });
+});
+
+describe("a command that does not fit changes nothing", () => {
+  const unchanged = (start: Book, command: Command) => {
+    const result = applyCommand(start, command);
+    expect(result.book).toBe(start);
+    expect(result.undo).toBeNull();
+  };
+
+  it("for a page or an item that is not there", () => {
+    const start = book();
+    unchanged(start, { type: "add-item", pageId: "nope", item: box("a") });
+    unchanged(start, { type: "remove-item", pageId: start.pages[0].id, itemId: "nope" });
+    unchanged(start, { type: "change-item", pageId: start.pages[0].id, item: box("nope") });
+    unchanged(start, { type: "remove-page", pageId: "nope" });
+  });
+
+  it("for an item whose id is taken, or that the schema would refuse", () => {
+    let start = book();
+    const pageId = start.pages[0].id;
+    start = applyCommand(start, { type: "add-item", pageId, item: box("a") }).book;
+    unchanged(start, { type: "add-item", pageId, item: box("a") });
+    unchanged(start, { type: "change-item", pageId, item: { ...box("a"), x: Number.NaN } });
+    unchanged(start, { type: "change-item", pageId, item: { ...box("a"), size: 100000 } });
+  });
+
+  it("for more than 60 pages, fewer than one, or a move to nowhere", () => {
+    let start = book();
+    while (start.pages.length < MAX_PAGES) {
+      const page = { ...start.pages[0], id: `p${start.pages.length}` };
+      start = applyCommand(start, { type: "add-page", page, index: start.pages.length }).book;
+    }
+    unchanged(start, { type: "add-page", page: { ...start.pages[0], id: "over" }, index: 0 });
+    unchanged(start, { type: "move-page", pageId: start.pages[0].id, to: 60 });
+    unchanged(start, { type: "move-page", pageId: start.pages[0].id, to: 0 });
+    const single = { ...start, pages: [start.pages[0]] };
+    unchanged(single, { type: "remove-page", pageId: single.pages[0].id });
+  });
+});
+
+describe("filled pages", () => {
+  it("counts the pages that hold at least one item", () => {
+    let made = book();
+    expect(filledPages(made)).toBe(0);
+    for (const [page, id] of [
+      [0, "a"],
+      [0, "b"],
+      [7, "c"],
+    ] as const) {
+      made = applyCommand(made, { type: "add-item", pageId: made.pages[page].id, item: box(id) }).book;
+    }
+    expect(filledPages(made)).toBe(2);
+  });
+
+  it("keeps the most the book ever had, so that it never shrinks (FR-06)", () => {
+    const start = book();
+    const added = applyCommand(start, { type: "add-item", pageId: start.pages[0].id, item: box("a") });
+    expect(added.book.mostFilledPages).toBe(1);
+    const back = applyCommand(added.book, added.undo!).book;
+    expect(filledPages(back)).toBe(0);
+    expect(back.mostFilledPages).toBe(1);
+  });
+});
