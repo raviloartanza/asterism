@@ -102,6 +102,7 @@ Performance, devices, and the frame rate of the 3D scene follow the Quality bar 
 | NFR-07 | Export time | A PDF of 24 pages within 15 s, a 15-second video within 30 s, on a laptop; progress is shown and the export can be cancelled |
 | NFR-08 | Accessibility | WCAG 2.2 level AA for the interface; every feature works by keyboard except those that are the path of a hand: drawing (FR-15) and cutting out (FR-32) |
 | NFR-09 | Works without WebGPU | The same scene on WebGL 2; without either, the shelf and the book appear as flat pages with every feature present |
+| NFR-10 | Every asset is finished work | Each sticker, tape, paper, model, flower, room piece, and sound meets the six points of `DESIGN.md` (Craft of Every Asset), shown by its rendering at 64 px, at full size, and beside its group; no placeholder is in `v1.0.0` |
 
 ## Success Metrics
 

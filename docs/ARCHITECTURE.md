@@ -32,7 +32,7 @@ The facts behind these choices are in [docs/research/browser-capabilities.md](re
 | `src/store` | The open book and the list of books: applies commands, tells the interface, hands changes to storage | `book`, `storage` |
 | `src/storage` | Reading and writing books and photos in IndexedDB, with an in-memory twin for tests; asking the browser to keep the data | `book` |
 | `src/page` | The flat page: items as elements, moving, resizing, tilting, text editing, ink capture; and `drawPage`, which draws the same page on any canvas | `book`, `stickers` |
-| `src/stickers` | The sticker catalogue: SVG files, names, groups, search words; the tape patterns; the edge and shadow every sticker shares, cut-outs included | `book` |
+| `src/stickers` | The sticker catalogue: rendered pictures, names, groups, search words; the tape patterns; the edge and shadow every sticker shares, cut-outs included | `book` |
 | `src/scene` | The room, the shelf, the book, the turning sheet, light, camera, quality steps, and the render loop. Entered through one module | `book`, three, gsap |
 | `src/export` | Picture, PDF, video, and backup file | `book`, `page`, `scene` for the video, `storage` |
 | `src/sound` | Loading the sound files after the first act, playing a variant, muting | Nothing |
@@ -44,6 +44,8 @@ The facts behind these choices are in [docs/research/browser-capabilities.md](re
 **One drawing for everything.** `drawPage(context, page, size)` is the only code that draws a page on a canvas. The sheet, the thumbnails, the pictures, the PDF, and the video all call it, which is what makes an export equal to the page (NFR-05).
 
 **Text.** A text box is laid out in page units and the page is scaled as a whole, so its line breaks do not depend on the window. When editing ends, the lines are read from the browser and stored with the text; from then on the flat page and `drawPage` both use the stored lines. Typefaces are awaited before a page is drawn.
+
+**Stickers are rendered ahead.** Each one is a source file of cut shapes with heights, folds, and card colours. A script lays the shapes out as sheets of card in Three.js, with the paper material and the key light of the room, and writes a picture with a transparent background: 1,024 px on the longer side for the page and 192 px for the catalogue, as WebP. The application ships only the pictures, so a sticker costs a page no more than a photo does, and every export has it as it is. Source and pictures are both in the repository; a changed source is rendered again by the same script. The same script writes a contact sheet of each group, which is what the Engineer looks at while refining it (`DESIGN.md`, Craft of Every Asset). Flat SVG was set aside: it cannot show the depth, the light, and the fibre that make the stickers belong to the room.
 
 **First paint.** The server sends the folded sheet as inline SVG with the name and "Scroll to unfold." as text. The scene's code is loaded when the browser is idle after that, is built in slices shorter than 50 ms, and takes over from the same picture. A visitor who scrolls first sees the sheet answer at once in CSS until the scene is ready.
 
@@ -130,7 +132,8 @@ FR-31 adds a web app manifest, the install icons, and a service worker of our ow
 | `content/` | The example book |
 | `public/` | Icons, the manifest, the service worker, textures, sounds |
 | `tests/` | End-to-end and page drawing tests; unit tests sit beside the code they test |
-| `scripts/` | The script that derives the icons from the logo files |
+| `assets/` | The sources of the stickers and the tape patterns |
+| `scripts/` | The script that derives the icons from the logo files, and the one that renders the stickers and their contact sheets |
 | `docs/` | These documents and the research behind them |
 
 Textures are made in code first. Sounds are CC0 recordings, and so are the photos of the example book and any texture code cannot make. Each such file is listed here with its address and its licence when the Engineer adds it.

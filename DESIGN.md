@@ -152,6 +152,19 @@ Icons are from Lucide at 22 px with a stroke of 2.25, which sits well beside Bag
 
 ## Things in the Room
 
+### Craft of Every Asset
+
+Stickers, tape, papers, book models, flowers, the pieces of the room, the example book, and the sounds are finished work, each made and refined by itself. None is a placeholder, a quick shape, or a variation made by changing a colour. An asset is done when all of these hold:
+
+1. **It is recognised at once** by its outline alone, at 64 px, without its name.
+2. **It is built like paper.** At least three layers of card with their own height, a visible cut edge, a fibre in the surface, and folds or curls where the real thing would have them. The light and the shadows are real ones, from the same side as in the room.
+3. **It has a detail worth finding** when it is enlarged: a second cut inside the shape, a pin, a stitch, a turned corner. A plain silhouette with a flat fill is not finished.
+4. **It is cut by hand.** Curves are drawn, not assembled from circles and rectangles; edges are clean, and no two halves mirror each other exactly.
+5. **It belongs.** Beside the others of its group it has the same scale of detail, the same light, and the same colours, and it is still a drawing of its own.
+6. **It holds at every size:** clear at 64 px in the catalogue, sharp when it fills half a page and in an export at 1080 px.
+
+How it gets there: study what the real thing looks like, draw it, render it, look at it large, at its real size, and beside its group, write down what is weakest, and redo that. At least two such rounds for each asset, and the weakest quarter of a group gets a third. The PO judges the result at staging, and an asset the PO rejects is drawn again, not adjusted.
+
 ### Book Models
 
 Each model has its own material, binding, first paper, label, and flower. The label holds the title and is the only thing on the cover; its lettering is the model's own.
@@ -173,7 +186,7 @@ Four plain ones: plain, lined, squared, dotted. Eight patterns: gingham, wide st
 
 ### Stickers
 
-**Ready-made stickers** are cut paper too: flat shapes in two to four card colours, a thin white die-cut edge, a soft shadow, all drawn for Foldlore and shipped as SVG. There are 72 in six groups of twelve: Flowers, Pins and clips, Weather and sky, Little things, Words and labels, Shapes and frames. They carry no faces, no brands, and no emoji.
+**Ready-made stickers** are small paper models: layered card in three to six tones, a thin white die-cut edge, real light and real shadows between the layers, all made for Foldlore. Each is designed as cut shapes with heights and folds, then rendered once with the paper material and the light of the room, so a sticker looks as real as the shelf it came from. There are 72 in six groups of twelve: Flowers, Pins and clips, Weather and sky, Little things, Words and labels, Shapes and frames. They carry no faces, no brands, and no emoji.
 
 **My stickers** are the visitor's own cut-outs: a photo inside the line they drew, smoothed a little, with the same white edge and the same shadow.
 

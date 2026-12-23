@@ -27,6 +27,7 @@ The workspace standard (`STACK.md`, Project conventions). The Tech Lead changes 
 - **Units.** Positions and sizes on a page are in page units (`GLOSSARY.md`, Unit) everywhere in the model. Conversion to pixels happens in one function.
 - **Colour and motion values** come from the tokens that carry out `DESIGN.md`. The scene reads the same tokens as the CSS; no colour or duration is typed into a component.
 - **Errors.** A failure the visitor can act on (storage full, a photo that cannot be read, an export that stops) becomes a typed result that the interface turns into a sentence. It is never swallowed and never only logged. Logs never hold what a visitor wrote.
+- **Assets.** An asset is finished only when it meets `DESIGN.md` (Craft of Every Asset). Its return names the renderings that were looked at and what each round changed. A group of assets is a part of its own, never a leftover of another part.
 - **Frame loop.** Nothing is allocated inside it, and it stops when nothing moves.
 
 ## Agent skills
