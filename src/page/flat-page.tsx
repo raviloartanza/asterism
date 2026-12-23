@@ -93,7 +93,8 @@ function Writing({ box, underlinesOnly = false }: { box: TextBox; underlinesOnly
                 x={line.x}
                 y={line.baseline}
                 textAnchor={line.anchor}
-                style={{ font, whiteSpace: "pre", textRendering: "geometricPrecision", fontKerning: "normal" }}
+                className="page-line"
+                style={{ font, whiteSpace: "pre", fontKerning: "normal" }}
               >
                 {line.text}
               </text>

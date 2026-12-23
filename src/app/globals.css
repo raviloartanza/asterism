@@ -140,6 +140,19 @@
     }
   }
 
+  /* A line of writing as the flat page shows it, set where drawPage sets it (PRD NFR-05). */
+  .page-line {
+    text-rendering: geometricPrecision;
+  }
+
+  /* Gecko lays precise SVG text out at a far larger size and scales it down, which puts
+     letters up to 2 px from where a canvas puts them. Its ordinary setting matches. */
+  @supports (-moz-orient: inline) {
+    .page-line {
+      text-rendering: auto;
+    }
+  }
+
   /* The field is as wide as its box, so that it breaks its lines where the page does; left
      alone, a field is as wide as twenty characters. Its words can be selected, unlike the
      rest of the open book. */
