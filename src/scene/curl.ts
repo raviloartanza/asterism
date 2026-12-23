@@ -74,16 +74,19 @@ export function foldFor(sheet: Sheet, cornerY: number, target: Target, fold: Fol
   const reach = sheet.gutter + sheet.width;
   let { x, y } = target;
   // The corner is held by the paper: it cannot be farther from the spine's ends than the
-  // page is wide, or its diagonal long.
-  for (const [spineY, far] of [
-    [cornerY, reach],
-    [sheet.height - cornerY, Math.hypot(reach, sheet.height)],
-  ]) {
-    const length = Math.hypot(x, y - spineY);
-    if (length > far) {
-      x *= far / length;
-      y = spineY + ((y - spineY) * far) / length;
-    }
+  // page is wide, or its diagonal long. Written out twice: this runs on every frame of a
+  // turn, which allocates nothing.
+  let away = Math.hypot(x, y - cornerY);
+  if (away > reach) {
+    x *= reach / away;
+    y = cornerY + ((y - cornerY) * reach) / away;
+  }
+  const otherEnd = sheet.height - cornerY;
+  const diagonal = Math.hypot(reach, sheet.height);
+  away = Math.hypot(x, y - otherEnd);
+  if (away > diagonal) {
+    x *= diagonal / away;
+    y = otherEnd + ((y - otherEnd) * diagonal) / away;
   }
 
   fold.cx = reach;
