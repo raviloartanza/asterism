@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { TYPEFACES } from "@/book/typefaces";
+import { connection } from "next/server";
 import { Lab } from "./lab";
 
 /**
@@ -7,9 +7,9 @@ import { Lab } from "./lab";
  * page as drawPage draws it, at 1080 px (PRD NFR-05). It exists only where the test asks for
  * it, by FOLDLORE_LAB at run time; everywhere else there is no such page.
  */
-export default async function Page({ searchParams }: PageProps<"/drawing-lab">) {
+export default async function Page() {
+  // Asked at run time, never while building.
+  await connection();
   if (process.env.FOLDLORE_LAB !== "1") notFound();
-  const { face } = await searchParams;
-  const typeface = TYPEFACES.find(({ id }) => id === face)?.id ?? "caveat";
-  return <Lab typeface={typeface} />;
+  return <Lab />;
 }

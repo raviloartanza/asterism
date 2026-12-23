@@ -70,7 +70,8 @@ async function apart(tool: Page, shot: Buffer, a: number, b: number): Promise<Ap
 
 for (const { id, name } of TYPEFACES) {
   test(`${name}: the flat page and the drawn page agree`, async ({ page, context }, info) => {
-    await page.goto(`/drawing-lab?face=${id}`);
+    await page.goto("/drawing-lab");
+    await page.getByLabel("Typeface").selectOption(id);
     await expect(page.locator("[data-ready=true]")).toBeAttached({ timeout: 30_000 });
     // Nothing but the writing: no frame, no handles, no caret.
     await page.addStyleTag({

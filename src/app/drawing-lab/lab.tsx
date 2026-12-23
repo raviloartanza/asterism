@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { newBook, newTextBox, textHeight } from "@/book/new";
-import type { TypefaceId } from "@/book/typefaces";
+import { TYPEFACES, type TypefaceId } from "@/book/typefaces";
 import type { TextBox } from "@/book/types";
 import { drawPage, loadPage } from "@/page/draw-page";
 import { FlatPage } from "@/page/flat-page";
@@ -33,7 +33,32 @@ const SAMPLES = [
 
 const SIZE = { width: 1080, height: 1440 };
 
-export function Lab({ typeface }: { typeface: TypefaceId }) {
+const never = () => () => {};
+
+/** The test picks the face on the page: the application reads nothing from its address. */
+export function Lab() {
+  const [typeface, setTypeface] = useState<TypefaceId>();
+  // Off until the page listens, so that a choice is never made too soon to be heard.
+  const listening = useSyncExternalStore(never, () => true, () => false);
+  if (typeface) return <Compared typeface={typeface} />;
+  return (
+    <label className="block p-4">
+      Typeface
+      <select disabled={!listening} defaultValue="" onChange={(event) => setTypeface(event.target.value as TypefaceId)}>
+        <option value="" disabled>
+          Choose one
+        </option>
+        {TYPEFACES.map(({ id, name }) => (
+          <option key={id} value={id}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function Compared({ typeface }: { typeface: TypefaceId }) {
   const [store] = useState(() => {
     const made = createBookStore();
     let next = 0;
