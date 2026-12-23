@@ -32,11 +32,11 @@ describe("a new book", () => {
 });
 
 describe("text boxes", () => {
-  it("starts in Caveat, 28 units, black, aligned left", () => {
+  it("starts in Caveat, 44 units, black, aligned left", () => {
     expect(box("a")).toMatchObject({
       kind: "text",
       typeface: "caveat",
-      size: 28,
+      size: 44,
       weight: 400,
       italic: false,
       underline: false,

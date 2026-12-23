@@ -129,7 +129,7 @@ function fibres(
   context.globalAlpha = 1;
 }
 
-export const LINED = { first: 180, pitch: 48, margin: 116 } as const;
+export const LINED = { first: 180, pitch: 55, margin: 116 } as const;
 
 function lines(context: Context, random: Random) {
   const rule = { colour: "paper-rule", width: 1.9, alpha: 0.62 };

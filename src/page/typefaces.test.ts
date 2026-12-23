@@ -17,14 +17,14 @@ vi.mock("next/font/google", () => {
   );
 });
 
-const box = { typeface: "caveat", size: 28, weight: 400, italic: false } as const;
+const box = { typeface: "caveat", size: 44, weight: 400, italic: false } as const;
 
 describe("loading a typeface", () => {
   it("asks for the typeface alone: a device without the stand-in's font refuses the pair", async () => {
     const load = vi.fn(() => Promise.resolve([]));
     vi.stubGlobal("document", { fonts: { load } });
     await loadTypeface({ ...box, text: "Sea air" });
-    expect(load).toHaveBeenCalledExactlyOnceWith("400 28px 'Caveat'", "Sea air");
+    expect(load).toHaveBeenCalledExactlyOnceWith("400 44px 'Caveat'", "Sea air");
     vi.unstubAllGlobals();
   });
 
@@ -35,6 +35,6 @@ describe("loading a typeface", () => {
   });
 
   it("still names the stand-in where text is set, for the moment before the typeface is there", () => {
-    expect(fontOf(box)).toBe("400 28px 'Caveat', 'Caveat Fallback'");
+    expect(fontOf(box)).toBe("400 44px 'Caveat', 'Caveat Fallback'");
   });
 });

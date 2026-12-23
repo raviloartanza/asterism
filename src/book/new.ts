@@ -5,7 +5,7 @@ const FIRST_PAPER: Record<Model, Paper> = { linen: { kind: "plain", tone: "white
 /** What a text box is like until the font menu changes it (DESIGN.md, Typography). */
 export const TEXT_DEFAULTS = {
   typeface: "caveat",
-  size: 28,
+  size: 44,
   weight: 400,
   italic: false,
   underline: false,

@@ -69,12 +69,12 @@ describe("writing on a page", () => {
       text: "Dear diary,\nhello",
       lines: ["Dear diary,", "hello"],
       typeface: "caveat",
-      size: 28,
+      size: 44,
     });
     // The tap at (100, 200) on a page shown at half size: 200 and 400 units.
     const written = items(store)[0];
     expect(written.x - written.width / 2).toBeCloseTo(200);
-    expect(written.y - written.height / 2).toBeCloseTo(400 - (28 * 1.25) / 2);
+    expect(written.y - written.height / 2).toBeCloseTo(400 - (44 * 1.25) / 2);
   });
 
   it("starts one from the keyboard too", () => {
