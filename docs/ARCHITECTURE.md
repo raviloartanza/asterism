@@ -8,7 +8,7 @@ The workspace standard (`STACK.md`) in full, without a deviation. Beyond it:
 
 | Layer | Technology | Reason |
 | --- | --- | --- |
-| 3D scene | Three.js, used directly with `WebGPURenderer` and TSL, pinned to an exact version | The opening, the shelf, the book, and the page turn (`DESIGN.md`, Effects). Foldlore owns its render loop, so no React stands in the render path. It falls back to WebGL 2 by itself (NFR-09) |
+| 3D scene | Three.js, used directly with `WebGPURenderer` and TSL, pinned to an exact version | The opening, the shelf, the book, and the page turn (`DESIGN.md`, Effects). Foldlore owns its render loop, so no React stands in the render path. It falls back to WebGL 2 by itself (NFR-09). Its types, `@types/three` in the same version, are a development dependency |
 | Motion | GSAP with ScrollTrigger | One long authored sequence tied to the scroll, and timelines for the pull, the cover, and the bloom. Its own scrub does the lag, so no smooth-scroll library is added. Movements of the interface that CSS can do are CSS |
 | Icons | Lucide | The tool strip and controls |
 | Storage | IndexedDB, behind one module | FR-22, FR-23: the only browser storage that holds photos in quantity. Its interface is small enough to use without a package |
@@ -39,7 +39,7 @@ The facts behind these choices are in [docs/research/browser-capabilities.md](re
 | `src/ui` | Panels, menus, dialogs, the tool strip, and the hidden list of buttons that mirrors the shelf | `store`, `page`, `stickers`, `export`, `sound` |
 | `src/app` | The one route, its metadata, its first paint, and the wiring of the parts | All |
 
-**The two halves of a book.** While a page rests it is a *flat page*: real elements, laid exactly over the 3D book by one CSS transform that comes from the camera. When it turns it is a *sheet*: a bending mesh whose front and back are textures drawn by `drawPage`. The hand-over goes: draw both pages, upload the textures once, show the sheet with its exact colours, hide the flat page in the same frame, then bring the light in while it bends; and the reverse when it lands. Neighbouring pages are drawn while the browser is idle, so a turn starts without a pause.
+**The two halves of a book.** While a page rests it is a *flat page*: real elements, laid exactly over the 3D book: one layout (`src/book/open-book.ts`) places the flat pages, and the camera is derived from the same layout. When it turns it is a *sheet*: a bending mesh whose front and back are textures drawn by `drawPage`. The hand-over goes: draw both pages, upload the textures once, show the sheet with its exact colours, hide the flat page in the same frame, then bring the light in while it bends; and the reverse when it lands. Neighbouring pages are drawn while the browser is idle, so a turn starts without a pause.
 
 **One drawing for everything.** `drawPage(context, page, size)` is the only code that draws a page on a canvas. The sheet, the thumbnails, the pictures, the PDF, and the video all call it, which is what makes an export equal to the page (NFR-05).
 
@@ -98,7 +98,7 @@ There is no server route. The contracts between the parts:
 | `storage.savePage(page)`, `saveBook`, `loadBook`, `listBooks`, `removeBook`, `putPhoto`, `getPhoto` | A record or an id | The record, or done | `full`, `refused`, `damaged` |
 | `applyCommand(book, command)` | A book and one command | The changed book and the command that undoes it | None: a command that does not fit changes nothing |
 | `drawPage(context, page, size)` | A 2D context, a page with its photos loaded, a size in pixels | The page, drawn | `photo-missing`, drawn as an empty mount |
-| `scene.show(view)`, `scene.turn(direction)`, `scene.setMode(mode)`, `scene.on(event)` | What the interface wants | Events when a movement ends or something is picked | `no-graphics`, which selects the flat presentation (NFR-09) |
+| `createScene(host, onLost)`; `scene.show(view)`, `prepare(pictures)`, `turn(sheet, done)` returning `play()`, `drag(x, y)`, `release(velocity)`, `finish()`; `theme()`; `dispose()` | The element to draw in and what the interface wants | `done` when the sheet lands, turned or fallen back; `onLost` when graphics are lost | `no-graphics` (`NoGraphics`), which selects the flat presentation (NFR-09) |
 | `exportPicture`, `exportPdf`, `exportVideo` | Pages, a shape, a progress callback, a signal to cancel | A file | `cannot-encode`, `cancelled`, `failed` |
 | `openBackup(file)` | A file | The books it holds | `not-a-backup`, `damaged`, `newer-version` |
 
@@ -120,7 +120,7 @@ FR-31 adds a web app manifest, the install icons, and a service worker of our ow
 | Unit (Vitest) | `book`: every command and its undo, filled pages and bloom steps, the schema against damaged and hostile backup files. The PDF writer and the backup container, read back byte by byte |
 | Component (Vitest) | Panels, dialogs, and the page's keyboard control, with the in-memory storage |
 | End to end (Playwright) | The path of each persona at the three sizes of `STACK.md`: open, take a book, fill it with every kind of item, close, come back, back up, open the backup, export; a second tab on the same book; the application without a connection. The scene is driven through its list of buttons, and its pixels are not compared, because CI has no graphics hardware |
-| Page drawing (Playwright, in Chromium, Firefox, and WebKit) | The flat page against `drawPage` at 1080 px, with each typeface: same line breaks, positions within 1 px (NFR-05). Photo import: orientation kept, location gone |
+| Page drawing (Playwright, in Chromium, Firefox, and WebKit) | The flat page against `drawPage` at 1080 px, with each typeface: same line breaks, and every ink pixel of the resting page within 1 px both ways (NFR-05). The field being typed in is compared too, and held to what was measured where an engine sets a field differently: Caveat 5 px in Chromium and Firefox, and a tilted field in WebKit 2 px in Playfair Display and Special Elite; the line breaks are the same. The test page `/drawing-lab` exists only when the server runs with `FOLDLORE_LAB=1`. Photo import: orientation kept, location gone |
 | Performance (Lighthouse CI) | The one page, with the budgets of `STACK.md` |
 | By the PO at staging | Frame rate, the hand-over, how ink and paper feel, video on a real phone |
 

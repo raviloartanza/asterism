@@ -83,7 +83,7 @@ The interface uses these through role tokens:
 | `success` | `oklch(0.46 0.09 155)` | `oklch(0.78 0.11 155)` | Saved, done |
 | `focus` | `oklch(0.45 0.09 240)` | `sky` | The focus ring |
 
-A page's own colours do not change with the mode. The ink, paper, and marker colours a visitor picks from are the card colours, `black`, `white`, and the deep and light tones of the role tokens, plus a free colour picker.
+A page's own colours do not change with the mode. Printed on its paper are the ruled line, `oklch(0.63 0.085 232)`, and the fibres, `oklch(0.45 0.045 70)`. The ink, paper, and marker colours a visitor picks from are the card colours, `black`, `white`, and the deep and light tones of the role tokens, plus a free colour picker.
 
 ## Typography
 
@@ -107,7 +107,7 @@ Bagel Fat One is round and heavy, like letters cut with scissors. It is for a fe
 | Typewriter | Special Elite, Courier Prime, Cutive Mono |
 | Plain and loud | Hanken Grotesk, Nunito, Bagel Fat One, Shrikhand, Chango |
 
-A new text box starts in Caveat, 28 px on a page 1080 px wide.
+A new text box starts in Caveat, 44 units high on a page 1080 units wide, with a line spacing of 1.25: about 23 px on a laptop and 15 px on a phone. The lines of lined paper stand 55 units apart, so writing in the starting size keeps their pace.
 
 ## Layout and Spacing
 
@@ -140,6 +140,7 @@ Interface parts are made of the same card as the room, but flat, still, and exac
 | Tool tab | Six tools | The selected one stands taller and turns `corn` |
 | Panel | Left, bottom | Opening, open, closing; one at a time |
 | Selection frame | Text, sticker, photo, drawing | A dashed cutting line with one handle for size, one for tilt, and a small bar for order, copy, and remove |
+| Arrange buttons | Move left, up, down, right; narrower, wider; tilt left, tilt right | Take the place of the page buttons while an item is selected, so nothing needs a drag (WCAG 2.5.7) |
 | Sticker sheet | Ready-made groups, "My stickers", tape rolls, search result | Empty search: one line and a way to clear it; a peeled sticker leaves its outline behind; an empty "My stickers" shows how to cut one out |
 | Swatch row | Ink, paper, marker | Selected: a ring and a tick |
 | Slider | Size, width, spacing | Shows its value while dragged |
