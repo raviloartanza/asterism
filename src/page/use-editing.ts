@@ -5,9 +5,9 @@
  * written it is a draft here; the book changes once, when writing ends.
  */
 import { useMemo, useRef, useState } from "react";
+import type { Command } from "@/book/commands";
 import { newTextBox, textHeight, TEXT_DEFAULTS } from "@/book/new";
-import { PAGE_HEIGHT, PAGE_WIDTH, type TextBox } from "@/book/types";
-import type { BookStore } from "@/store/book-store";
+import { PAGE_HEIGHT, PAGE_WIDTH, type Book, type TextBox } from "@/book/types";
 import { longestThatFits } from "./fit";
 import { grownFromTop, moved, resized, tilted, withinBottom, type Point } from "./geometry";
 import { measureLines } from "./measure-lines";
@@ -24,6 +24,9 @@ export type Selection = {
 };
 
 export type Editing = ReturnType<typeof useEditing>;
+
+/** What writing needs of the open book: to read it, and to change it by a command. */
+type Changes = { book(): Book | null; apply(command: Command): unknown };
 
 /** One step of a text box, by a key or a button: no dragging needed. */
 export type Step = "left" | "right" | "up" | "down" | "narrower" | "wider" | "tilt-left" | "tilt-right";
@@ -50,7 +53,7 @@ const holds = (box: TextBox) =>
   box.lines.length <= 200 &&
   box.lines.every((line) => line.length <= 500);
 
-export function useEditing(store: BookStore) {
+export function useEditing(store: Changes) {
   const [selection, setSelection] = useState<Selection | null>(null);
   // Handlers ask for the latest selection, also twice in one event (blur, then click).
   const latest = useRef(selection);
