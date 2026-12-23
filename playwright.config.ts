@@ -15,10 +15,13 @@ export default defineConfig({
     {
       name: "tablet",
       use: { ...chrome, viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true },
+      // The drawing tests set their own screen: once in each engine is enough.
+      testIgnore: "**/drawing/**",
     },
     {
       name: "phone",
       use: { ...chrome, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+      testIgnore: "**/drawing/**",
     },
     // Page drawing is also compared in the other engines (docs/ARCHITECTURE.md, Testing Strategy).
     { name: "firefox", testMatch: "**/drawing/**", use: devices["Desktop Firefox"] },
@@ -27,7 +30,8 @@ export default defineConfig({
   webServer: {
     command: "node scripts/start.mjs",
     url: `http://127.0.0.1:${PORT}`,
-    env: { PORT: String(PORT) },
+    // The drawing test's own page exists only when asked for.
+    env: { PORT: String(PORT), FOLDLORE_LAB: "1" },
     reuseExistingServer: false,
   },
 });
