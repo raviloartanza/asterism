@@ -60,6 +60,11 @@ const MIDDLE_LEAF =
 const FRONT_LEAF =
   "M64 116 C132 109 252 112 353 105 C356 232 357 388 360 505 C262 504 156 510 66 509 C55 509 50 503 50 492 C47 380 44 240 45 132 C45 121 52 117 64 116 Z";
 
+// The back of the front leaf's fold, which holds it to the leaves inside. The front leaf
+// hides it until the Opening turns that leaf over.
+const SPINE =
+  "M48 134 C50 127 56 123 65 122 L82 123 L81 500 L64 501 C56 501 52 497 51 490 C49 380 46 240 48 134 Z";
+
 // The bottom of the sheet, folded up so that its coloured side shows. A tongue on its
 // upper edge tucks into a slot in the front leaf; the upper right corner is turned down.
 const FLAP =
@@ -161,6 +166,11 @@ export function FoldedPaper() {
         </clipPath>
       </defs>
 
+      {/*
+        Three layers, which the Opening unfolds one from another; scripts/render-sheet.mts
+        takes each one's picture for the room (public/room).
+      */}
+      <g data-layer="back">
       {/* By night a lamp behind the paper spills around it. */}
       <ellipse className="night-only" cx="216" cy="300" rx="250" ry="296" fill="url(#lamp)" />
 
@@ -175,7 +185,9 @@ export function FoldedPaper() {
       <g filter="url(#lift)">
         <Card d={BACK_LEAF} face="fold-back" side="fold-side" depth={3.2} />
       </g>
+      </g>
 
+      <g data-layer="inside">
       {/* Folded inside: pandan blades, a ladder for the shelf, a flower, and a pull tab. */}
       <Blade
         lit="M146 162 C132 132 112 92 82 56 C112 70 138 104 154 158 Z"
@@ -254,6 +266,7 @@ export function FoldedPaper() {
       <g filter="url(#lift)">
         <Card d={MIDDLE_LEAF} face="fold-back" side="fold-side" depth={2.8} />
       </g>
+      <Card d={SPINE} face="fold-side" side="fold-side" depth={0} />
 
       {/* By night the lamp behind shows along the edges of the thin leaves. */}
       <path
@@ -265,6 +278,9 @@ export function FoldedPaper() {
         style={{ stroke: "var(--color-corn)", opacity: 0.32 }}
       />
 
+      </g>
+
+      <g data-layer="cover">
       {/* The front leaf, lifted a little off what it covers. */}
       <g filter="url(#lift-high)">
         <Card d={FRONT_LEAF} face="fold-face" side="fold-side" depth={3.4} />
@@ -323,6 +339,7 @@ export function FoldedPaper() {
 
       <image className="day-only" href="/logo/foldlore_black.svg" x="130" y="160" width="148" height="148" />
       <image className="night-only" href="/logo/foldlore_white.svg" x="130" y="160" width="148" height="148" />
+      </g>
     </svg>
   );
 }

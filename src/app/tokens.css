@@ -61,6 +61,79 @@
   --color-paper-rule: oklch(0.63 0.085 232);
   --color-paper-fibre: oklch(0.45 0.045 70);
 
+  /*
+   * The room's card, each sheet by day and by night. The scene blends from one to the other
+   * over the day-to-night change; the flat room takes whichever the theme mode shows.
+   */
+  --color-day-wall: var(--color-sky);
+  --color-day-wall-deep: oklch(0.72 0.082 232);
+  --color-day-wall-lit: oklch(0.855 0.062 228);
+  --color-day-floor: oklch(0.85 0.044 78);
+  --color-day-floor-deep: oklch(0.75 0.052 72);
+  --color-day-cream: var(--color-white);
+  --color-day-cream-deep: oklch(0.865 0.022 85);
+  --color-day-kraft: var(--color-kraft);
+  --color-day-kraft-deep: oklch(0.57 0.062 62);
+  --color-day-chili: var(--color-chili);
+  --color-day-chili-deep: oklch(0.51 0.172 30);
+  --color-day-corn: var(--color-corn);
+  --color-day-corn-deep: oklch(0.77 0.135 82);
+  --color-day-pandan: var(--color-pandan);
+  --color-day-pandan-deep: oklch(0.49 0.092 158);
+  --color-day-pandan-lit: oklch(0.73 0.11 150);
+  --color-day-plum: oklch(0.47 0.09 325);
+  --color-day-hill-far: oklch(0.74 0.062 195);
+  --color-day-sky: oklch(0.905 0.042 222);
+  --color-day-night: oklch(0.3 0.072 288);
+  --color-day-moon: oklch(0.95 0.045 92);
+  --color-day-ink: oklch(0.42 0.025 55);
+  --color-night-wall: oklch(0.37 0.075 300);
+  --color-night-wall-deep: oklch(0.31 0.07 302);
+  --color-night-wall-lit: oklch(0.45 0.08 298);
+  --color-night-floor: oklch(0.36 0.042 325);
+  --color-night-floor-deep: oklch(0.28 0.04 322);
+  --color-night-cream: oklch(0.55 0.05 310);
+  --color-night-cream-deep: oklch(0.46 0.055 310);
+  --color-night-kraft: oklch(0.43 0.05 45);
+  --color-night-kraft-deep: oklch(0.33 0.042 35);
+  --color-night-chili: oklch(0.52 0.165 28);
+  --color-night-chili-deep: oklch(0.41 0.135 25);
+  --color-night-corn: oklch(0.68 0.115 82);
+  --color-night-corn-deep: oklch(0.56 0.1 76);
+  --color-night-pandan: oklch(0.47 0.082 172);
+  --color-night-pandan-deep: oklch(0.36 0.065 182);
+  --color-night-pandan-lit: oklch(0.56 0.085 165);
+  --color-night-plum: oklch(0.32 0.065 318);
+  --color-night-hill-far: oklch(0.34 0.055 285);
+  --color-night-sky: oklch(0.4 0.08 285);
+  --color-night-night: oklch(0.24 0.062 283);
+  --color-night-moon: oklch(0.93 0.062 92);
+  --color-night-ink: oklch(0.64 0.035 310);
+  --color-card-wall: var(--color-day-wall);
+  --color-card-wall-deep: var(--color-day-wall-deep);
+  --color-card-wall-lit: var(--color-day-wall-lit);
+  --color-card-floor: var(--color-day-floor);
+  --color-card-floor-deep: var(--color-day-floor-deep);
+  --color-card-cream: var(--color-day-cream);
+  --color-card-cream-deep: var(--color-day-cream-deep);
+  --color-card-kraft: var(--color-day-kraft);
+  --color-card-kraft-deep: var(--color-day-kraft-deep);
+  --color-card-chili: var(--color-day-chili);
+  --color-card-chili-deep: var(--color-day-chili-deep);
+  --color-card-corn: var(--color-day-corn);
+  --color-card-corn-deep: var(--color-day-corn-deep);
+  --color-card-pandan: var(--color-day-pandan);
+  --color-card-pandan-deep: var(--color-day-pandan-deep);
+  --color-card-pandan-lit: var(--color-day-pandan-lit);
+  --color-card-plum: var(--color-day-plum);
+  --color-card-hill-far: var(--color-day-hill-far);
+  --color-card-sky: var(--color-day-sky);
+  --color-card-night: var(--color-day-night);
+  --color-card-moon: var(--color-day-moon);
+  --color-card-ink: var(--color-day-ink);
+  /* The light a lamp throws through thin card. */
+  --color-lamplight: oklch(0.84 0.13 78);
+
   /* Typography. The families are loaded by next/font in layout.tsx. */
   --font-*: initial;
   --font-name: var(--font-antonio);
@@ -116,6 +189,10 @@
   --duration-page-turn: 700ms;
   --ease-page-turn: cubic-bezier(0.22, 0.7, 0.25, 1); /* eases out */
   --duration-scroll-lag: 600ms;
+  /* Day to night: the light sinks, the sky sheet slides, the lamps come on. */
+  --duration-nightfall: 1200ms;
+  /* The pointer's parallax follows with this time. */
+  --duration-parallax: 260ms;
   --duration-reduced: 150ms;
   /* The page's material between lit and its exact colours. */
   --duration-handover: 200ms;
@@ -158,6 +235,29 @@
     --color-paper-kraft: oklch(0.55 0.06 70);
     --color-paper-kraft-side: oklch(0.39 0.045 70);
     --color-paper-kraft-lit: oklch(0.69 0.06 70);
+
+    --color-card-wall: var(--color-night-wall);
+    --color-card-wall-deep: var(--color-night-wall-deep);
+    --color-card-wall-lit: var(--color-night-wall-lit);
+    --color-card-floor: var(--color-night-floor);
+    --color-card-floor-deep: var(--color-night-floor-deep);
+    --color-card-cream: var(--color-night-cream);
+    --color-card-cream-deep: var(--color-night-cream-deep);
+    --color-card-kraft: var(--color-night-kraft);
+    --color-card-kraft-deep: var(--color-night-kraft-deep);
+    --color-card-chili: var(--color-night-chili);
+    --color-card-chili-deep: var(--color-night-chili-deep);
+    --color-card-corn: var(--color-night-corn);
+    --color-card-corn-deep: var(--color-night-corn-deep);
+    --color-card-pandan: var(--color-night-pandan);
+    --color-card-pandan-deep: var(--color-night-pandan-deep);
+    --color-card-pandan-lit: var(--color-night-pandan-lit);
+    --color-card-plum: var(--color-night-plum);
+    --color-card-hill-far: var(--color-night-hill-far);
+    --color-card-sky: var(--color-night-sky);
+    --color-card-night: var(--color-night-night);
+    --color-card-moon: var(--color-night-moon);
+    --color-card-ink: var(--color-night-ink);
   }
 }
 
