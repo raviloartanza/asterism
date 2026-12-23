@@ -1,0 +1,86 @@
+"use client";
+
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { newBook, newTextBox, textHeight } from "@/book/new";
+import type { TypefaceId } from "@/book/typefaces";
+import type { TextBox } from "@/book/types";
+import { drawPage, loadPage } from "@/page/draw-page";
+import { FlatPage } from "@/page/flat-page";
+import { measureLines } from "@/page/measure-lines";
+import { loadTypeface } from "@/page/typefaces";
+import { useEditing } from "@/page/use-editing";
+import { createBookStore } from "@/store/book-store";
+
+/** Short words, breaks typed by hand, long words that wrap, each way of aligning, a tilt. */
+const SAMPLES = [
+  { id: "left", y: 150, text: "An ox in a fog is on to us, as it is to be", align: "left" },
+  { id: "centre", y: 470, text: "Sea air\nGulls, all morning\n\nLemon cake at four", align: "centre" },
+  {
+    id: "right",
+    y: 790,
+    text: "Extraordinarily unhurried photosynthesis; misunderstandings everywhere, notwithstanding 1234567890.",
+    align: "right",
+  },
+  {
+    id: "tilted",
+    y: 1180,
+    text: "A tilted note, underlined, that runs onto a second line and a third",
+    align: "left",
+    tilt: -11,
+    underline: true,
+  },
+] as const;
+
+const SIZE = { width: 1080, height: 1440 };
+
+export function Lab({ typeface }: { typeface: TypefaceId }) {
+  const [store] = useState(() => {
+    const made = createBookStore();
+    let next = 0;
+    // The same ids every time, so the paper is the same sheet.
+    made.open(newBook({ model: "linen", title: "Drawing lab", now: 0, makeId: () => `lab-${next++}` }));
+    return made;
+  });
+  const book = useSyncExternalStore(store.subscribe, store.book, store.book)!;
+  const editing = useEditing(store);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [ready, setReady] = useState(false);
+  const page = book.pages[0];
+
+  useEffect(() => {
+    let gone = false;
+    void (async () => {
+      for (const sample of SAMPLES) {
+        const { y, ...given } = sample;
+        const box = newTextBox({ ...given, x: 540, y, width: 620, size: 46, typeface, lines: [""] });
+        await loadTypeface(box);
+        if (gone || store.book()!.pages[0].items.some((item) => item.id === box.id)) continue;
+        const lines = measureLines(box.text, box);
+        const item: TextBox = { ...box, lines, height: textHeight({ ...box, lines }) };
+        store.apply({ type: "add-item", pageId: store.book()!.pages[0].id, item });
+      }
+      const made = store.book()!.pages[0];
+      await loadPage(made);
+      if (gone) return;
+      drawPage(canvas.current!.getContext("2d")!, made, SIZE);
+      setReady(true);
+    })();
+    return () => {
+      gone = true;
+    };
+  }, [store, typeface]);
+
+  return (
+    <div data-ready={ready} data-lines={JSON.stringify(page.items.map((box) => box.lines))} className="relative h-360 w-540 bg-surface">
+      <FlatPage
+        page={page}
+        number={1}
+        rect={{ x: 0, y: 0, ...SIZE }}
+        pixels={SIZE}
+        spine="right"
+        editing={editing}
+      />
+      <canvas ref={canvas} {...SIZE} data-drawn className="absolute top-0 left-270" />
+    </div>
+  );
+}

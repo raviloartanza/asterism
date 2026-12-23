@@ -1,4 +1,5 @@
 import { ThemeModeControl } from "@/ui/theme-mode-control";
+import { BlankBook } from "./blank-book";
 import { FoldedPaper } from "./folded-paper";
 import { NightSky } from "./night-sky";
 
@@ -18,6 +19,7 @@ export default function Page() {
         <div>
           <h1 className="name font-name text-name uppercase">Foldlore</h1>
           <p className="mt-3">Scroll to unfold.</p>
+          <BlankBook />
         </div>
       </main>
       <footer className="relative flex justify-center px-3 pt-4 pb-[max(--spacing(3),env(safe-area-inset-bottom))]">
