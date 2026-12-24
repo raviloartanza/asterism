@@ -8,8 +8,11 @@ import type { Model } from "./types";
 
 export type ModelDescription = {
   name: string;
-  /** The label on the front cover, in page units, and where its middle stands above the book's. */
-  label: { width: number; height: number; raised: number };
+  /**
+   * The label on the front cover, in page units, where its middle stands above the book's, and
+   * how far toward the fore edge of it.
+   */
+  label: { width: number; height: number; raised: number; aside?: number };
   /** The label on the spine: how long it is, and how much of the spine's width it takes. */
   spine: { length: number; share: number; raised: number };
   lettering: TypefaceId;
