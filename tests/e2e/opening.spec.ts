@@ -164,10 +164,12 @@ test.describe("with reduced motion", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
     await expect(opening(page)).toHaveAttribute("data-view", "shelf");
-    await expect(take(page)).toBeInViewport(WHOLE);
     await expect(skip(page)).toHaveCount(0);
     await expect(page.getByText("Scroll to unfold.")).toBeHidden();
+    // The books' buttons arrive with the room's code, fetched once the page is idle. Beside
+    // another test's drawing in software that takes longer than one assertion waits.
     await ready(page);
+    await expect(take(page)).toBeInViewport(WHOLE);
     await expect(page.locator(".opening-scene canvas")).toBeVisible();
     await unfoldTags(page);
     await expect(button(page, "Replay the opening")).toHaveCount(0);
