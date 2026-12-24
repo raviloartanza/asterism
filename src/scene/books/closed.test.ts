@@ -98,6 +98,12 @@ describe("black boards by night", () => {
   });
 });
 
+describe("Linen, the first of the sewn books", () => {
+  it("stays as finely cut in the hand as it was made", () => {
+    expect(triangles("linen", true)).toBeGreaterThan(10_000);
+  });
+});
+
 describe.each(MODELS)("%s's labels by night", (model) => {
   it("keep more than half of their light, so that the ink still reads (DESIGN.md, Accessibility)", () => {
     const taken: Color[] = [];
