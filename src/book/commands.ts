@@ -4,9 +4,11 @@
  */
 import { filledPages } from "./filled";
 import { readItem, readPage, readPaper } from "./schema";
+import { cleanTitle } from "./title";
 import { MAX_PAGES, type Book, type Item, type Page, type Paper } from "./types";
 
 export type Command =
+  | { type: "set-title"; title: string }
   | { type: "add-item"; pageId: string; item: Item; index?: number }
   | { type: "change-item"; pageId: string; item: Item }
   | { type: "remove-item"; pageId: string; itemId: string }
@@ -17,15 +19,16 @@ export type Command =
 
 export type Applied = { book: Book; undo: Command | null };
 
-type Made = { pages: Page[]; undo: Command } | null;
+type Made = { pages?: Page[]; title?: string; undo: Command } | null;
 
 export function applyCommand(book: Book, command: Command): Applied {
   const made = change(book, command);
   if (!made) return { book, undo: null };
-  const next = { ...book, pages: made.pages };
+  const { undo, ...changed } = made;
+  const next = { ...book, ...changed };
   return {
     book: { ...next, mostFilledPages: Math.max(book.mostFilledPages, filledPages(next)) },
-    undo: made.undo,
+    undo,
   };
 }
 
@@ -33,6 +36,12 @@ const inRange = (index: number, last: number) => Number.isInteger(index) && inde
 
 function change(book: Book, command: Command): Made {
   const { pages } = book;
+
+  if (command.type === "set-title") {
+    // Only a title as it is kept: tidied, and no longer than the field allows.
+    if (command.title === book.title || command.title !== cleanTitle(command.title)) return null;
+    return { title: command.title, undo: { type: "set-title", title: book.title } };
+  }
 
   if (command.type === "add-page") {
     const { page, index } = command;

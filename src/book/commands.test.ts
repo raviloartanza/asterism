@@ -163,3 +163,21 @@ describe("filled pages", () => {
     expect(back.mostFilledPages).toBe(1);
   });
 });
+
+describe("the title", () => {
+  it("is changed, and the change taken back", () => {
+    const start = { ...book(), title: "Before" };
+    const done = applyCommand(start, { type: "set-title", title: "After" });
+    expect(done.book.title).toBe("After");
+    expect(applyCommand(done.book, done.undo!).book.title).toBe("Before");
+  });
+
+  it("is left alone by a title that is the same, too long, or not tidied", () => {
+    const start = { ...book(), title: "Days" };
+    for (const title of ["Days", "x".repeat(61), " Days ", "two  spaces"]) {
+      const done = applyCommand(start, { type: "set-title", title });
+      expect(done.undo, title).toBeNull();
+      expect(done.book).toBe(start);
+    }
+  });
+});
