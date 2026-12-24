@@ -22,6 +22,7 @@ import {
   ShapeGeometry,
   Texture,
   TubeGeometry,
+  Vector2,
   Vector3,
   type Material,
 } from "three/webgpu";
@@ -290,8 +291,11 @@ export type Board = {
 export type Dress = {
   /** How far its back rounds out, closed. */
   bulge: number;
-  /** How its boards are cut: how round their corners, how soft their edges, how their sides stray. */
-  cut: { round: number; bevel: number; wander: number };
+  /**
+   * How its boards are cut: how round their corners, how soft their edges, how their sides
+   * stray; and whether what covers them is one picture, wrapped round their edges.
+   */
+  cut: { round: number; bevel: number; wander: number; wrap?: boolean };
   /** The boards' paint, and the shut cover's face with its light painted on. */
   boards: Material;
   face: Material;
@@ -315,6 +319,13 @@ export type Dress = {
   bind?(board: Board): void;
   /** What binds the fold, open. */
   sew?(fold: Fold): void;
+};
+
+const placeOf = (vertices: number[], i: number) => new Vector2(vertices[3 * i], vertices[3 * i + 1]);
+/** A board's picture coordinates on its edges as on its faces: each vertex's own place. */
+const wrapped = {
+  generateTopUV: (_: unknown, vertices: number[], ...corners: number[]) => corners.map((i) => placeOf(vertices, i)),
+  generateSideWallUV: (_: unknown, vertices: number[], ...corners: number[]) => corners.map((i) => placeOf(vertices, i)),
 };
 
 /** Splits a geometry of two groups, as `ExtrudeGeometry` cuts one, into its faces and its sides. */
@@ -525,7 +536,7 @@ export function codex(kit: BookKit, made: Stuffs, dress: Dress, description: Mod
       const own = side > 0 ? back : front;
       const [x0, x1] = side > 0 ? [-0.002, reach] : [-reach, 0.002];
       // The board, covered, and the endpaper pasted over what is turned in.
-      const { round, bevel, wander } = dress.cut;
+      const { round, bevel, wander, wrap } = dress.cut;
       const board = new ExtrudeGeometry(cut(x0, -TOP, x1, TOP, round, wander, side > 0 ? 5 : 6, side > 0 ? "left" : "right"), {
         depth: BOARD - 2 * bevel,
         bevelEnabled: true,
@@ -533,6 +544,7 @@ export function codex(kit: BookKit, made: Stuffs, dress: Dress, description: Mod
         bevelSize: bevel,
         bevelSegments: fine ? 4 : 2,
         curveSegments: fine ? 6 : 3,
+        ...(wrap && { UVGenerator: wrapped }),
       });
       // Its outer face is at BACK, however soft its edges.
       const [faces, rims] = dress.rim ? split(board) : [board];

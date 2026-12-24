@@ -23,29 +23,29 @@ function triangles(name: Model, lit: boolean) {
   return total;
 }
 
+beforeAll(() => {
+  const nothing: unknown = new Proxy(function () {}, {
+    get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : nothing),
+    set: () => true,
+    apply: () => nothing,
+  });
+  const painted = (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(4 * width * height) });
+  const context = new Proxy(
+    {},
+    { get: (_, key) => (key === "createImageData" || key === "getImageData" ? painted : nothing), set: () => true },
+  );
+  vi.stubGlobal("document", { createElement: () => ({ getContext: () => context }) });
+  vi.stubGlobal(
+    "OffscreenCanvas",
+    class {
+      getContext = () => context;
+    },
+  );
+  vi.stubGlobal("Path2D", class {});
+});
+
 describe.each(MODELS)("%s, closed", (model) => {
   // Its pictures are painted on a canvas, which there is none of here: what is painted is not asked.
-  beforeAll(() => {
-    const nothing: unknown = new Proxy(function () {}, {
-      get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : nothing),
-      set: () => true,
-      apply: () => nothing,
-    });
-    const painted = (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(4 * width * height) });
-    const context = new Proxy(
-      {},
-      { get: (_, key) => (key === "createImageData" || key === "getImageData" ? painted : nothing), set: () => true },
-    );
-    vi.stubGlobal("document", { createElement: () => ({ getContext: () => context }) });
-    vi.stubGlobal(
-      "OffscreenCanvas",
-      class {
-        getContext = () => context;
-      },
-    );
-    vi.stubGlobal("Path2D", class {});
-  });
-
   it("is cut coarser on the shelf, where it is a few dozen pixels wide, than in the hand", () => {
     // Twenty of them stand on a full shelf, which has 60,000 triangles for them.
     const shelf = triangles(model, false);
@@ -58,5 +58,21 @@ describe.each(MODELS)("%s, closed", (model) => {
     const made = shelved(closed(model, false));
     expect(made.parts.length).toBeLessThanOrEqual(2);
     expect(made.labels.getAttribute("position").count).toBeGreaterThan(0);
+  });
+});
+
+describe("boards covered in marbled paper", () => {
+  it("have it wrapped round their edges as it lies on their faces", () => {
+    let boards = 0;
+    closed("marbled", true).group.traverse((object) => {
+      if (!(object instanceof Mesh) || object.geometry.type !== "ExtrudeGeometry") return;
+      const { position, uv } = object.geometry.attributes;
+      for (let i = 0; i < position.count; i++) {
+        expect(uv.getX(i)).toBeCloseTo(position.getX(i), 5);
+        expect(uv.getY(i)).toBeCloseTo(position.getY(i), 5);
+      }
+      boards++;
+    });
+    expect(boards).toBe(2);
   });
 });

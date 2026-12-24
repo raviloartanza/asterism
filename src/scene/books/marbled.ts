@@ -176,7 +176,7 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
 
   return {
     bulge: BULGE,
-    cut: { round: ROUND, bevel: 0.008, wander: 0.0012 },
+    cut: { round: ROUND, bevel: 0.008, wander: 0.0012, wrap: true },
     boards,
     face,
     spine: cloth,
