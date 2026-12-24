@@ -11,7 +11,7 @@ import {
   type Side,
   type Texture,
 } from "three/webgpu";
-import { attribute, float, mix, neutralToneMapping, normalMap, normalWorld, output, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
+import { attribute, float, mix, neutralToneMapping, normalMap, normalWorld, output, sin, smoothstep, step, texture, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
 
 /**
  * Card, cloth, and thread under the key light. Tone mapped here, for each material, and not
@@ -99,6 +99,13 @@ export function paperPage({
 // ——— A closed book ———
 
 /**
+ * The lamp's light on a closed book by night (DESIGN.md, Book Models): its key and its fill,
+ * and how much more a label takes of it than the book round it, so that its title reads.
+ */
+export const BY_NIGHT = { facing: 0.5, low: 0.24, high: 0.38, label: 1.45 };
+export const LAMPWARD = new Vector3(0.45, 0.6, 0.66).normalize();
+
+/**
  * What lights a closed book. The room on the shelf and the book's own scene each draw it,
  * and the eye must see one book: so it is lit by these numbers alone, the same in both, and
  * by no lamp of the scene it happens to be in (DESIGN.md, Effects: Book pull).
@@ -115,9 +122,18 @@ export function bookLight(colour: (name: string) => Color) {
     /** 0: lit as on the shelf; 1: by the scene's lights, as the open book is. */
     evenness: uniform(0),
     sun: uniform(colour("white").lerp(colour("corn"), 0.1)),
-    moon: uniform(colour("glint").lerp(colour("day-hill-far"), 0.7)),
+    /** Towards the lamp, which hangs at the upper right; and its light, and the room's air. */
+    lampward: uniform(LAMPWARD.clone()),
+    lamp: uniform(colour("white").lerp(colour("lamplight"), 0.5)),
+    air: uniform(colour("white").lerp(colour("lamplight"), 0.22)),
   };
 }
+
+/** The share of a picture's coordinates that a rectangle of them takes: 1 inside, 0 out. */
+const within = (at: Node<"vec2">, from: Node<"vec2">, to: Node<"vec2">) => {
+  const inside = step(from, at).mul(step(at, to));
+  return inside.x.mul(inside.y);
+};
 
 /** What a bound material is made of, for a room that draws many books at once. */
 export type Bound = {
@@ -128,25 +144,35 @@ export type Bound = {
   relief: number;
   shade?: { map: Texture; from: [number, number]; size: [number, number] };
   lift: Color;
+  /** Where in its picture the gain by night lies, from and to; all of it, without. */
+  slip?: [number, number, number, number];
 };
 
 /**
- * A closed book's own light: one key from the window side and a soft fill that is brighter
- * from above; `tint` is what the night takes from the paint, and `lift` what it adds: the moon
- * on a paint too dark for a tint to work on.
+ * A closed book's own light: one key, from the window side by day and from the lamp by night,
+ * and a soft fill that is brighter from above. By night no paint is given a hue of its own:
+ * `gain` is how much more of the lamp it takes than the rest, and `lift` what is added to a
+ * paint too dark to stand off the niche.
  */
-function lying(light: BookLight, base: Node<"vec3">, tint: Node<"vec3">, lift: Node<"vec3"> = vec3(0)) {
+function lying(light: BookLight, base: Node<"vec3">, gain: Node<"vec3">, lift: Node<"vec3"> = vec3(0)) {
   const facing = normalWorld.dot(light.key).max(0);
   const sky = normalWorld.dot(light.up).mul(0.5).add(0.5);
   const byDay = light.sun.mul(facing.mul(0.78)).add(mix(float(0.36), float(0.6), sky));
-  const byNight = light.moon.mul(facing.mul(0.6)).add(mix(float(0.34), float(0.5), sky));
-  const night = base.mul(mix(vec3(1), tint, light.night)).add(lift.mul(light.night));
-  return neutralToneMapping(night.mul(mix(byDay, byNight, light.night)), float(1)) as unknown as Node<"vec3">;
+  const lampward = normalWorld.dot(light.lampward).max(0);
+  const byNight = light.lamp
+    .mul(lampward.mul(BY_NIGHT.facing))
+    .add(light.air.mul(mix(float(BY_NIGHT.low), float(BY_NIGHT.high), sky)));
+  const mapped = (colour: Node<"vec3">) => neutralToneMapping(colour, float(1)) as unknown as Node<"vec3">;
+  // By night a paint is the day's as the eye knows it, sunk under the lamp. It is mapped first:
+  // the mapping takes much of a dim colour, and turned kraft to mustard and black to olive.
+  const night = mapped(base.mul(gain)).mul(byNight).add(lift.mul(lampward.mul(0.7).add(0.6)));
+  return mix(mapped(base.mul(byDay)), night, light.night);
 }
 
 /**
- * The paper, cloth, and thread of a book that is closed, or opening. `tint` is what the night
- * takes from its paint and `lift` what it adds to it. With `lit` it goes over to the scene's own light as `evenness` rises.
+ * The paper, cloth, and thread of a book that is closed, or opening. By night `tint` is how
+ * much of the lamp it takes beside the rest, within `slip` of its picture, and `lift` what is
+ * added to it. With `lit` it goes over to the scene's own light as `evenness` rises.
  */
 export function bound(
   light: BookLight,
@@ -160,6 +186,7 @@ export function bound(
     lift = new Color(0, 0, 0),
     cut = false,
     shade,
+    slip,
   }: {
     colour?: Color;
     map?: Texture;
@@ -175,6 +202,7 @@ export function bound(
      * rectangle of the geometry's own coordinates that `from` and `size` give.
      */
     shade?: { map: Texture; from: [number, number]; size: [number, number] };
+    slip?: [number, number, number, number];
   },
   lit: boolean,
 ) {
@@ -187,9 +215,11 @@ export function bound(
   const base = shade ? plain.mul(texture(shade.map, uv().sub(vec2(...shade.from)).div(vec2(...shade.size))).r.mul(2)) : plain;
   material.colorNode = vec4(base, sample ? sample.a : 1);
   if (normals) material.normalNode = normalMap(texture(normals), vec2(relief));
-  material.userData.bound = { paint: colour ?? new Color(1, 1, 1), tint, map, normals, relief: normals ? relief : 0, shade, lift } satisfies Bound;
+  material.userData.bound = { paint: colour ?? new Color(1, 1, 1), tint, map, normals, relief: normals ? relief : 0, shade, lift, slip } satisfies Bound;
 
-  const self = lying(light, base, vec3(tint.r, tint.g, tint.b), vec3(lift.r, lift.g, lift.b));
+  const whole = vec3(tint.r, tint.g, tint.b);
+  const gain = slip ? mix(vec3(1), whole, within(uv(), vec2(slip[0], slip[1]), vec2(slip[2], slip[3]))) : whole;
+  const self = lying(light, base, gain, vec3(lift.r, lift.g, lift.b));
   const lamps = lit ? mix(self, neutralToneMapping(output.rgb, float(1)) as unknown as Node<"vec3">, light.evenness) : self;
   material.outputNode = vec4(lamps, 1);
   return { material, sample: sample! };
@@ -230,6 +260,7 @@ export function labelsMany(light: BookLight, atlas: Texture) {
   const at = mix(attribute<"vec4">("spineAt", "vec4"), attribute<"vec4">("coverAt", "vec4"), tint.w);
   const sample = texture(atlas, at.xy.add(uv().mul(at.zw)));
   material.colorNode = vec4(sample.rgb, sample.a);
-  material.outputNode = vec4(lying(light, sample.rgb, tint.xyz), 1);
+  const slip = attribute<"vec4">("slipAt", "vec4");
+  material.outputNode = vec4(lying(light, sample.rgb, mix(vec3(1), tint.xyz, within(uv(), slip.xy, slip.zw))), 1);
   return material;
 }

@@ -5,9 +5,10 @@ export const BOOK_COLOURS = [
   "sky",
   "chili",
   "kraft",
-  ...["chili", "kraft", "cream", "cream-deep", "ink", "sky-deep"].flatMap((paint) => [`day-${paint}`, `night-${paint}`]),
+  ...["chili", "kraft", "cream", "cream-deep", "ink", "sky-deep"].map((paint) => `day-${paint}`),
   "corn",
   "glint",
   "day-hill-far",
   "night-slate",
+  "lamplight",
 ];

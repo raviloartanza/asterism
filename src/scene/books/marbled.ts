@@ -82,7 +82,7 @@ function joined(pieces: BufferGeometry[]) {
 }
 
 function dressing(kit: BookKit, made: Stuffs): Dress {
-  const { colour, tint, card, keep, fibres } = made;
+  const { colour, card, keep, fibres } = made;
   const { label } = DESCRIPTIONS.marbled;
 
   const paper = keep(marblePicture(colour));
@@ -90,7 +90,7 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
   paper.repeat.set(1 / REACH, 1 / (2 * TOP));
   paper.offset.set(0, 0.5);
   // In hand the paper's grain shows; on the shelf the marbling is all there is to see.
-  const sized = { map: paper, normals: kit.lit ? fibres : undefined, relief: 0.45, roughness: 0.55, tint: tint("cream") };
+  const sized = { map: paper, normals: kit.lit ? fibres : undefined, relief: 0.45, roughness: 0.55 };
   const boards = card(sized);
   const face = card({
     ...sized,
@@ -115,15 +115,15 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
   const weave = kit.lit ? linen(paint) : linen(paint, 512, 112);
   keep(weave.map).repeat.set(1.6, 1.6);
   keep(weave.normals).repeat.set(1.6, 1.6);
-  const cloth = card({ map: weave.map, normals: weave.normals, relief: 0.75, roughness: 0.82, tint: tint("sky-deep") });
+  const cloth = card({ map: weave.map, normals: weave.normals, relief: 0.75, roughness: 0.82 });
   // On the shelf it is a few pixels of one colour.
   cloth.userData.flat = blue;
-  const shade = card({ colour: blue.clone().multiplyScalar(0.4), tint: tint("sky-deep") });
-  const lip = card({ colour: blue.clone().multiplyScalar(1.35), tint: tint("sky-deep") });
+  const shade = card({ colour: blue.clone().multiplyScalar(0.4) });
+  const lip = card({ colour: blue.clone().multiplyScalar(1.35) });
 
-  const endpaper = card({ map: paper, normals: fibres, relief: 0.45, roughness: 0.6, tint: tint("cream") });
+  const endpaper = card({ map: paper, normals: fibres, relief: 0.45, roughness: 0.6 });
   endpaper.userData.flat = colour("sky");
-  const thread = card({ colour: colour("white").clone().multiplyScalar(1.02), roughness: 0.6, tint: tint("cream") });
+  const thread = card({ colour: colour("white").clone().multiplyScalar(1.02), roughness: 0.6 });
 
   const bound = ({ side, reach, inside, add }: Board) => {
     if (inside) {

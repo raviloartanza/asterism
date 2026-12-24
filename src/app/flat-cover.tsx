@@ -11,6 +11,7 @@ import { durationOf, type Rect } from "@/scene";
 import { labelPlaces } from "./label-places";
 import { paintLabels } from "./labels";
 import { marbledPaper } from "./marbled-paper";
+import { SpineLabel } from "./spine-label";
 
 /** A closed book's cover for its height, and its thickness for its height. */
 const WIDE = 0.76;
@@ -147,8 +148,7 @@ export function FlatCover({
         style={{ ...labelPlaces(model), ...(model === "marbled" && { "--marble": `url(${marbledPaper()})` }), left: at.x, top: at.y, width: at.width, height: at.height, "--thick": `${at.height * thickness}px` } as CSSProperties}
       >
         <div className="flat-closed-spine">
-          {/* eslint-disable-next-line @next/next/no-img-element -- painted here, in the browser */}
-          {labels && <img alt="" src={labels.spine} />}
+          {labels && <SpineLabel model={model} src={labels.spine} />}
         </div>
         <div className="flat-closed-block" />
         <div ref={cover} className="flat-closed-front">

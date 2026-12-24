@@ -20,11 +20,11 @@ const THREAD = 0.0046;
 const TWIST = 0.034;
 
 function dressing(kit: BookKit, made: Stuffs): Dress {
-  const { colour, tint, card, keep, fibres } = made;
+  const { colour, card, keep, fibres } = made;
   const { label } = DESCRIPTIONS.kraft;
   const pulp = keep(kraftPicture(colour, 41));
   pulp.repeat.set(1.7, 1.7);
-  const boards = { map: pulp, normals: fibres, relief: 0.9, roughness: 0.96, tint: tint("kraft") };
+  const boards = { map: pulp, normals: fibres, relief: 0.9, roughness: 0.96 };
   const kraftCard = card(boards);
   const faceCard = card({
     ...boards,
@@ -41,19 +41,19 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
       size: [REACH, 2 * TOP],
     },
   });
-  const crease = card({ colour: colour("day-kraft").clone().multiplyScalar(0.6), tint: tint("kraft") });
-  const lip = card({ colour: colour("day-kraft").clone().multiplyScalar(1.25), tint: tint("kraft") });
+  const crease = card({ colour: colour("day-kraft").clone().multiplyScalar(0.6) });
+  const lip = card({ colour: colour("day-kraft").clone().multiplyScalar(1.25) });
   const endMap = keep(sheetPicture(colour, "day-cream", 43));
   endMap.repeat.set(2.4, 2.4);
-  const endpaper = card({ map: endMap, normals: fibres, relief: 0.6, tint: tint("cream") });
+  const endpaper = card({ map: endMap, normals: fibres, relief: 0.6 });
   endpaper.userData.flat = colour("day-cream");
   // Waxed, so that it keeps a little light along its top.
   // Waxed brown-black: light enough to show that it is round.
   // Red waxed thread, the red of the label's frame: it shows against the kraft by day, and still
   // does by night.
-  const thread = card({ colour: colour("day-chili-deep").clone(), roughness: 0.42, tint: tint("chili-deep") });
+  const thread = card({ colour: colour("day-chili-deep").clone(), roughness: 0.42 });
   // Where the thread lies on the card, it keeps a little light from it.
-  const lain = card({ colour: colour("day-kraft").clone().multiplyScalar(0.62), tint: tint("kraft") });
+  const lain = card({ colour: colour("day-kraft").clone().multiplyScalar(0.62) });
 
   /**
    * A run of thread through `points`, with as many cuts as the eye at this distance wants.

@@ -49,6 +49,7 @@ export function shelved(body: BookBody): Shelved {
     const { tint } = bound;
     if (object.userData.label) {
       every(geometry, "tintAt", [tint.r, tint.g, tint.b, object.userData.label === "cover" ? 1 : 0]);
+      every(geometry, "slipAt", bound.slip ?? [0, 0, 1, 1]);
       return void labels.push(geometry);
     }
     const flat = material.userData.flat as Color | undefined;

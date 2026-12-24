@@ -15,7 +15,7 @@ const BULGE = 0.022;
 
 /** Linen's cloth, endpaper, and thread, made once for a renderer. */
 function dressing(kit: BookKit, made: Stuffs): Dress {
-  const { colour, tint, card, keep, fibres } = made;
+  const { colour, card, keep, fibres } = made;
   const red = colour("day-chili").clone().convertLinearToSRGB();
   const paint: [number, number, number] = [red.r * 255, red.g * 255, red.b * 255];
   const { label } = DESCRIPTIONS.linen;
@@ -24,7 +24,7 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
   // A tile is most of the cover's width, so that it is not seen to come round.
   keep(weave.map).repeat.set(1.4, 1.4);
   keep(weave.normals).repeat.set(1.4, 1.4);
-  const cloth = { map: weave.map, normals: weave.normals, relief: 0.8, roughness: 0.84, tint: tint("chili") };
+  const cloth = { map: weave.map, normals: weave.normals, relief: 0.8, roughness: 0.84 };
   const linenCard = card(cloth);
   const coverCard = card({
     ...cloth,
@@ -43,14 +43,14 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
     },
   });
   // Where the cloth is creased it shows its own shade.
-  const crease = card({ colour: colour("day-chili").clone().multiplyScalar(0.42), tint: tint("chili") });
+  const crease = card({ colour: colour("day-chili").clone().multiplyScalar(0.42) });
   const endMap = keep(sheetPicture(colour, "day-kraft", 31));
   endMap.repeat.set(2.4, 2.4);
-  const endpaper = card({ map: endMap, normals: fibres, relief: 0.55, tint: tint("kraft") });
+  const endpaper = card({ map: endMap, normals: fibres, relief: 0.55 });
   // On the shelf only a sliver of it shows between the boards, and its colour is enough.
   endpaper.userData.flat = colour("day-kraft");
-  const thread = card({ colour: colour("white").clone().multiplyScalar(1.02), roughness: 0.6, tint: tint("cream") });
-  const threadShade = card({ colour: colour("day-kraft").clone().multiplyScalar(0.55), roughness: 0.8, tint: tint("kraft") });
+  const thread = card({ colour: colour("white").clone().multiplyScalar(1.02), roughness: 0.6 });
+  const threadShade = card({ colour: colour("day-kraft").clone().multiplyScalar(0.55), roughness: 0.8 });
 
   // Sewn through the spine: long stitches across the closed back, each pulled askew.
   const stitched = ({ spine, face, fine, add, keep: own }: Shut) => {

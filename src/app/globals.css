@@ -717,6 +717,36 @@
     background-size: 16% 11.6%;
   }
 
+  /* ——— The flat books by night ——— */
+
+  /* In the light of the lamp, their colours sunk and still themselves (DESIGN.md, Book Models). */
+  :root[data-theme="dark"] :is(.flat-spine, .flat-closed) {
+    --lamp: color-mix(in oklab, var(--color-lamplight) 30%, var(--color-black));
+    --color-card-chili: color-mix(in oklab, var(--color-day-chili) 72%, var(--lamp));
+    --color-card-chili-deep: color-mix(in oklab, var(--color-day-chili-deep) 72%, var(--lamp));
+    --color-card-kraft: color-mix(in oklab, var(--color-day-kraft) 72%, var(--lamp));
+    --color-card-sky-deep: color-mix(in oklab, var(--color-day-sky-deep) 72%, var(--lamp));
+    --color-card-cream: color-mix(in oklab, var(--color-day-cream) 72%, var(--lamp));
+    --color-card-cream-deep: color-mix(in oklab, var(--color-day-cream-deep) 72%, var(--lamp));
+    /* A label is pale paper under warm light, dimmed less than the book round it. */
+    --label-light: brightness(0.86) sepia(0.35);
+    --strip-light: brightness(0.7) sepia(0.3);
+  }
+
+  :root[data-theme="dark"] :is(.flat-spine, .flat-closed) img {
+    filter: var(--label-light);
+  }
+
+  /* A spine's strip of paper is the book's own stuff, so that it never outshines the cover. */
+  :root[data-theme="dark"] :is(.flat-spine, .flat-closed-spine) img:has(+ .flat-slip) {
+    filter: var(--strip-light);
+  }
+
+  .flat-spine img.flat-slip,
+  .flat-closed-spine img.flat-slip {
+    clip-path: inset(var(--slip-inset));
+  }
+
   /* ——— A book off the shelf ——— */
 
   /*

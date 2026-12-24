@@ -30,7 +30,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { ModelDescription } from "@/book/models";
 import { BINDING } from "@/book/open-book";
 import { PAGE_WIDTH } from "@/book/types";
-import { bound } from "../materials";
+import { BY_NIGHT, bound } from "../materials";
 import { contactPicture, cut, gather, gutterPicture, leafPicture, seeded } from "./kit";
 import { BACK, BLOCK, BOARD, COVER, HEIGHT, REACH, TOP, type BookBody, type BookKit } from "./model";
 
@@ -201,11 +201,6 @@ export function stuffs(kit: BookKit) {
     return thing;
   };
   const colour = kit.colour;
-  /** What the night takes from a paint. */
-  const tint = (name: string) => {
-    const [day, night] = [colour(`day-${name}`), colour(`night-${name}`)];
-    return new Color(night.r / day.r, night.g / day.g, night.b / day.b);
-  };
   type Options = Parameters<typeof bound>[1];
   const card = (options: Options) => keep(bound(kit.light, options, kit.lit).material);
 
@@ -214,25 +209,20 @@ export function stuffs(kit: BookKit) {
   fibres.repeat.set(2.4, 2.4);
   fibres.needsUpdate = true;
   const paper = (shade: number) =>
-    card({ colour: colour("white").clone().multiplyScalar(shade), normals: fibres, relief: 0.35, tint: tint("cream") });
+    card({ colour: colour("white").clone().multiplyScalar(shade), normals: fibres, relief: 0.35 });
   const hollow = card({ colour: colour("black").clone(), roughness: 1 });
-  const gutterCard = card({ map: keep(gutterPicture(colour)), normals: fibres, relief: 0.25, tint: tint("cream") });
-  const edges = card({ colour: colour("day-kraft").clone().multiplyScalar(0.72), roughness: 0.95, tint: tint("kraft") });
+  const gutterCard = card({ map: keep(gutterPicture(colour)), normals: fibres, relief: 0.25 });
+  const edges = card({ colour: colour("day-kraft").clone().multiplyScalar(0.72), roughness: 0.95 });
   const leafMap = keep(leafPicture(colour("white").clone().multiplyScalar(0.86)));
-  const leaves = card({ map: leafMap, roughness: 0.95, tint: tint("cream") });
+  const leaves = card({ map: leafMap, roughness: 0.95 });
   const sheets = Array.from({ length: LAYERS }, (_, layer) => paper(0.985 - layer * 0.035));
   const shadeOf = (spread: number, strength: number) => {
     const map = keep(contactPicture(colour, spread));
     return keep(new MeshBasicNodeMaterial({ map, transparent: true, depthWrite: false, opacity: strength, side: DoubleSide }));
   };
   const underBlock = shadeOf(0.09, 0.42);
-  // A label gives the night two fifths of what the paper round it does: the ink would be lost
-  // against it otherwise (DESIGN.md, Accessibility).
-  const labelTint = tint("cream").lerp(new Color(1, 1, 1), 0.6);
-
   return {
     colour,
-    tint,
     card,
     keep,
     fibres,
@@ -243,8 +233,9 @@ export function stuffs(kit: BookKit) {
     sheets,
     underCover: () => shadeOf(0.07, 0.34),
     underBlock,
-    /** The material of a label, whose picture the page paints. */
-    label: () => bound(kit.light, { map: new Texture(), cut: true, tint: labelTint }, kit.lit),
+    /** The material of a label, whose picture the page paints; `gain` and `slip` as in materials.ts. */
+    label: (gain: number, slip?: [number, number, number, number]) =>
+      bound(kit.light, { map: new Texture(), cut: true, tint: new Color().setScalar(gain), slip }, kit.lit),
     dispose() {
       owned.forEach((thing) => thing.dispose());
     },
@@ -410,7 +401,9 @@ export function codex(kit: BookKit, made: Stuffs, dress: Dress, description: Mod
 
   // The labels, their pictures painted by the page.
   const labelled = (name: "spine" | "cover", into: Object3D, geometry: BufferGeometry, x: number, y: number, z: number) => {
-    const { material, sample } = made.label();
+    const slip = name === "spine" ? description.spine.slip : undefined;
+    const [across, along] = slip ? [(1 - slip.across) / 2, (1 - slip.along) / 2] : [0, 0];
+    const { material, sample } = made.label(BY_NIGHT.label, slip && [across, along, 1 - across, 1 - along]);
     keep(sample.value);
     const own = mesh(into, geometry, keep(material), x, y, z);
     own.userData.label = name;

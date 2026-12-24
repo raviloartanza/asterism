@@ -10,6 +10,7 @@ import { linen } from "../textures";
 import { around, codex, DEPTH, onSpine, stuffs, type Board as Cover, type Dress, type Fold, type Shut, type Stuffs } from "./codex";
 import { boardPicture, rawPicture, seeded } from "./kit";
 import { BACK, BOARD, REACH, TOP, type BookKit, type BookModel } from "./model";
+import { BY_NIGHT } from "../materials";
 
 /** Its back is all but square. */
 const BULGE = 0.004;
@@ -41,7 +42,7 @@ function joined(pieces: BufferGeometry[]) {
 }
 
 function dressing(kit: BookKit, made: Stuffs): Dress {
-  const { colour, tint, card, keep, fibres } = made;
+  const { colour, card, keep, fibres } = made;
 
   // Black, lifted a hair so that its grain and its corners can still be seen.
   const black = (lift: number) => colour("black").clone().lerp(colour("white"), lift);
@@ -51,10 +52,10 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
   // By night the moon lies on the black, so that it stands out from the niche behind it
   // (DESIGN.md, Book Models).
   const lift = colour("night-slate");
-  const slab = card({ map: grain, normals: kit.lit ? fibres : undefined, relief: 1.1, roughness: 0.82, tint: tint("cream"), lift });
+  const slab = card({ map: grain, normals: kit.lit ? fibres : undefined, relief: 1.1, roughness: 0.82, lift });
   // Spine out, the boards' faces are not seen: the shelf spends its picture on the tape.
   slab.userData.flat = black(0.03);
-  const back = card({ colour: black(0.05), normals: fibres, relief: 0.8, roughness: 0.9, tint: tint("cream"), lift });
+  const back = card({ colour: black(0.05), normals: fibres, relief: 0.8, roughness: 0.9, lift });
   back.userData.flat = black(0.05);
 
   const layers = keep(rawPicture(colour));
@@ -72,10 +73,11 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
   keep(weave.map).repeat.set(2.2, 2.2);
   keep(weave.normals).repeat.set(2.2, 2.2);
   // The two pale bands are how this book is told from the others: the night takes less of them.
-  const taped = tint("cream-deep").lerp(new Color(1, 1, 1), 0.35);
+  // Pale by night, as the labels are: the tape is what tells this book from a shadow.
+  const taped = new Color().setScalar((1 + BY_NIGHT.label) / 2);
   const tape = card({ map: weave.map, normals: weave.normals, relief: 1.3, roughness: 0.9, tint: taped });
   // Unbleached linen thread: a little darker than the tape it goes over.
-  const thread = card({ colour: colour("day-cream-deep").clone().multiplyScalar(0.62), roughness: 0.6, tint: tint("cream-deep") });
+  const thread = card({ colour: colour("day-cream-deep").clone().multiplyScalar(0.62), roughness: 0.6 });
 
   const banded = ({ spine, face, fine, add, keep: own }: Shut) => {
     for (const y of BANDS) {
@@ -161,7 +163,7 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
     for (const at of [-1, 1]) stitch(new Vector3(0, at * 0.64, z), new Vector3(0.002, at * (TOP - 0.012), -0.004), 0.002);
   };
 
-  const endMap = card({ colour: black(0.09), normals: fibres, relief: 0.6, tint: tint("cream") });
+  const endMap = card({ colour: black(0.09), normals: fibres, relief: 0.6 });
   endMap.userData.flat = black(0.09);
   return {
     bulge: BULGE,
@@ -170,7 +172,7 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
     face: slab,
     rim: raw,
     spine: back,
-    grooves: [card({ colour: colour("black").clone(), tint: tint("cream") }), back],
+    grooves: [card({ colour: colour("black").clone() }), back],
     endpaper: endMap,
     dress: banded,
     bind: ends,

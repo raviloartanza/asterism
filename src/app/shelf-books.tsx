@@ -12,6 +12,7 @@ import { titleShown } from "@/book/title";
 import { labelPlaces } from "./label-places";
 import { paintLabels } from "./labels";
 import type { Niche, Row, Spot } from "./shelf-layout";
+import { SpineLabel } from "./spine-label";
 
 /** Room about a row for a leaning book and a focus ring. */
 const AIR = 10;
@@ -143,10 +144,7 @@ export function ShelfBooks({
                     >
                       {flat && (
                         <span className="flat-spine" data-model={spot.model} style={labelPlaces(spot.model)} aria-hidden="true">
-                          {pictures[`${spot.model} ${spot.title}`] && (
-                            // eslint-disable-next-line @next/next/no-img-element -- painted here, in the browser
-                            <img alt="" src={pictures[`${spot.model} ${spot.title}`]} />
-                          )}
+                          {pictures[`${spot.model} ${spot.title}`] && <SpineLabel model={spot.model} src={pictures[`${spot.model} ${spot.title}`]} />}
                         </span>
                       )}
                     </button>

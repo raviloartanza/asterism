@@ -30,7 +30,7 @@ import { inHand, matrixOf, newPlacement, onShelf } from "./books/place";
 import { foldFor, follow, newFold, pathAt, progressAt, type Sheet, type Target } from "./curl";
 import { stagingReadout } from "./canvas";
 import { createRenderer } from "./graphics";
-import { bookLight, exactness, paperPage } from "./materials";
+import { bookLight, exactness, LAMPWARD, paperPage } from "./materials";
 import type { Pose, Rect } from "./room/framing";
 import { budgetFor, ratioAt, QUALITY, stepFor } from "./room/quality";
 import { BOOK, SCALE, type Stand } from "./room/rows";
@@ -581,6 +581,7 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     camera.far = 60 / SCALE;
     camera.updateProjectionMatrix();
     light.key.value.copy(SHELF_KEY).applyQuaternion(turnedBack);
+    light.lampward.value.copy(LAMPWARD).applyQuaternion(turnedBack);
     light.up.value.copy(UP).applyQuaternion(turnedBack);
   };
 
@@ -658,6 +659,7 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     light.evenness.value = smooth(0.45, 1, t);
     seeFrom(placeAt(1));
     light.key.value.lerp(OPEN_KEY, rise).normalize();
+    light.lampward.value.lerp(OPEN_KEY, rise).normalize();
     // The camera swings from where it saw the book in hand to straight above it, passing
     // a little to the foot of it, as one does who lays a book down before oneself.
     from.copy(hand.position).lerp(flatPose.position, rise);

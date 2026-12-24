@@ -1,7 +1,10 @@
-import { Color, DataTexture, Mesh } from "three/webgpu";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { Color, DataTexture, Mesh, Vector3 } from "three/webgpu";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { DESCRIPTIONS } from "@/book/models";
 import { MODELS, type Model } from "@/book/types";
-import { bookLight } from "../materials";
+import { BY_NIGHT, bookLight } from "../materials";
 import { BOOK_MODELS } from ".";
 import { shelved } from "./shelved";
 
@@ -97,20 +100,6 @@ describe("boards covered in marbled paper", () => {
   });
 });
 
-describe("black boards by night", () => {
-  /** What the night adds to the paint of a model's vertices on the shelf, at the most. */
-  const lifted = (name: Model) => {
-    const moonlit = (paint: string) => (paint === "night-slate" ? new Color(0.06, 0.05, 0.1) : new Color(0.5, 0.4, 0.3));
-    const lifts = shelved(closed(name, false, moonlit)).parts.flatMap(({ geometry }) => [...geometry.getAttribute("liftAt").array]);
-    return Math.max(...lifts);
-  };
-
-  it("lifts Board off the niche behind it, and no other model", () => {
-    expect(lifted("board")).toBeCloseTo(0.1);
-    for (const model of MODELS) if (model !== "board") expect(lifted(model)).toBe(0);
-  });
-});
-
 describe("Linen, the first of the sewn books", () => {
   it("stays as finely cut in the hand as it was made", () => {
     expect(triangles("linen", true)).toBeGreaterThan(10_000);
@@ -131,28 +120,120 @@ describe("Board on the shelf", () => {
     };
     expect(asked(false)).toEqual(asked(true));
   });
-
-  it("keeps the tape pale by night, which is what tells this book from a shadow", () => {
-    const dim = (paint: string) => new Color(0.8, 0.8, 0.8).multiplyScalar(paint.startsWith("night-") ? 0.2 : 1);
-    const [tape] = shelved(closed("board", false, dim)).parts.filter(({ normals }) => normals);
-    const tint = tape.geometry.getAttribute("tintAt");
-    // The tape's vertices are those that wear its weave; what else is merged with it has no picture.
-    const worn = Array.from({ length: tint.count }, (_, i) => i).filter((i) => tint.getW(i) === 1);
-    expect(worn.length).toBeGreaterThan(0);
-    expect(Math.min(...worn.map((i) => tint.getX(i)))).toBeGreaterThan(0.4);
-  });
 });
 
-describe.each(MODELS)("%s's labels by night", (model) => {
-  // Board's label, the darkest paper, read 4.26:1 by night at three fifths of its light.
-  it("keep two thirds of their light, so that the ink still reads at 4.5:1 (DESIGN.md, Accessibility)", () => {
-    const taken: Color[] = [];
-    // A night that leaves a fifth of every paint, about what it leaves of cream paper.
-    const dim = (paint: string) => new Color(0.8, 0.8, 0.8).multiplyScalar(paint.startsWith("night-") ? 0.2 : 1);
-    closed(model, false, dim).group.traverse((object) => {
-      if (object instanceof Mesh && object.userData.label) taken.push(object.material.userData.bound.tint);
+/** A colour token of tokens.css as Three.js takes it, so that the night is judged by the real paints. */
+function token(name: string): Color {
+  const value = readFileSync(resolve(__dirname, "../../app/tokens.css"), "utf8").match(new RegExp(`--color-${name}:\\s*([^;]+);`))![1];
+  const alias = value.match(/^var\(--color-([a-z-]+)\)$/);
+  if (alias) return token(alias[1]);
+  const [light, chroma, hue] = value.match(/[\d.]+/g)!.map(Number);
+  const [a, b] = [chroma * Math.cos((hue * Math.PI) / 180), chroma * Math.sin((hue * Math.PI) / 180)];
+  const l = (light + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (light - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const n = (light - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return new Color(
+    Math.max(0, 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * n),
+    Math.max(0, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * n),
+    Math.max(0, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * n),
+  );
+}
+
+/** By night the books stand in the light of the lamp (DESIGN.md, Book Models). */
+describe("a book by night", () => {
+  const luminance = ({ r, g, b }: Color) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const contrast = (one: Color, other: Color) =>
+    (Math.max(luminance(one), luminance(other)) + 0.05) / (Math.min(luminance(one), luminance(other)) + 0.05);
+
+  /** Three's neutral tone mapping, at an exposure of 1. */
+  const mapped = (colour: Color) => {
+    const least = Math.min(colour.r, colour.g, colour.b);
+    const off = least < 0.08 ? least - 6.25 * least * least : 0.04;
+    const [r, g, b] = [colour.r - off, colour.g - off, colour.b - off];
+    const peak = Math.max(r, g, b);
+    if (peak < 0.76) return new Color(r, g, b);
+    const top = 1 - 0.24 ** 2 / (peak + 0.24 - 0.76);
+    const grey = 1 - 1 / (0.15 * (peak - top) + 1);
+    const toward = (value: number) => ((value * top) / peak) * (1 - grey) + top * grey;
+    return new Color(toward(r), toward(g), toward(b));
+  };
+
+  /** A paint as a spine facing the room shows it, `gain` times as bright as the book round it. */
+  const seen = (paint: Color, gain = 1) => {
+    const light = bookLight(token);
+    const facing = new Vector3(0, 0, 1).dot(light.lampward.value);
+    const lit = light.lamp.value
+      .clone()
+      .multiplyScalar(facing * BY_NIGHT.facing)
+      .add(light.air.value.clone().multiplyScalar((BY_NIGHT.low + BY_NIGHT.high) / 2));
+    return mapped(paint.clone().multiplyScalar(gain)).multiply(lit);
+  };
+
+  it("is lit warm, and not by a moon", () => {
+    const { r, b } = bookLight(token).lamp.value;
+    expect(r).toBeGreaterThan(2 * b);
+  });
+
+  it("is sunk, and not left as by day", () => {
+    const white = seen(new Color(1, 1, 1));
+    expect(luminance(white)).toBeGreaterThan(0.35);
+    expect(luminance(white)).toBeLessThan(0.65);
+  });
+
+  // The mapping takes a like amount from every channel, which is much of a dim colour: after
+  // the lamp it turned kraft to mustard.
+  it("keeps a paint the colour it is by day, warmed by the lamp and no more", () => {
+    const kraft = token("day-kraft");
+    const [day, night] = [mapped(kraft.clone()), seen(kraft)];
+    const warmth = bookLight(token).lamp.value;
+    expect(night.r / night.b).toBeLessThan((day.r / day.b) * (warmth.r / warmth.b));
+  });
+
+  it.each(MODELS)("gives no paint of %s a hue of its own, so that each sinks and stays itself", (model) => {
+    for (const { geometry } of shelved(closed(model, false, token)).parts) {
+      const tint = geometry.getAttribute("tintAt");
+      for (let i = 0; i < tint.count; i++) {
+        expect(tint.getY(i)).toBeCloseTo(tint.getX(i), 5);
+        expect(tint.getZ(i)).toBeCloseTo(tint.getX(i), 5);
+      }
+    }
+  });
+
+  it("lifts Board off the niche behind it with a warm grey, and no other model", () => {
+    for (const model of MODELS) {
+      const lifts = shelved(closed(model, false, token)).parts.flatMap(({ geometry }) => {
+        const lift = geometry.getAttribute("liftAt");
+        return Array.from({ length: lift.count }, (_, i) => [lift.getX(i), lift.getZ(i)]);
+      });
+      if (model !== "board") expect(Math.max(...lifts.map(([red]) => red))).toBe(0);
+      else expect(Math.max(...lifts.map(([red]) => red))).toBeGreaterThan(0);
+      // A black lifted a little, never toward blue.
+      if (model === "board") for (const [red, blue] of lifts) expect(red).toBeGreaterThanOrEqual(blue);
+    }
+  });
+
+  it.each(MODELS)("keeps the title of %s at 4.5:1, its label dimmed less than the book", (model) => {
+    expect(BY_NIGHT.label).toBeGreaterThan(1.2);
+    const { paint } = DESCRIPTIONS[model];
+    const gain = BY_NIGHT.label;
+    expect(contrast(seen(token(`day-${paint.label}`), gain), seen(token(`day-${paint.ink}`), gain))).toBeGreaterThan(4.5);
+    const gains: number[] = [];
+    closed(model, false, token).group.traverse((object) => {
+      if (object instanceof Mesh && object.userData.label) gains.push(object.material.userData.bound.tint.r);
     });
-    expect(taken).toHaveLength(2);
-    for (const tint of taken) expect(Math.min(...tint.toArray())).toBeGreaterThan(0.65);
+    expect(gains).toEqual([gain, gain]);
+  });
+
+  it("dims the marbled paper along the spine as it does the boards, and only the slip on it less", () => {
+    const at = shelved(closed("marbled", false, token)).labels;
+    const [slip, tint] = [at.getAttribute("slipAt"), at.getAttribute("tintAt")];
+    const { across, along } = DESCRIPTIONS.marbled.spine.slip!;
+    for (let i = 0; i < slip.count; i++) {
+      const whole = tint.getW(i) === 1;
+      expect(slip.getX(i)).toBeCloseTo(whole ? 0 : (1 - across) / 2, 5);
+      expect(slip.getY(i)).toBeCloseTo(whole ? 0 : (1 - along) / 2, 5);
+      expect(slip.getZ(i)).toBeCloseTo(whole ? 1 : (1 + across) / 2, 5);
+      expect(slip.getW(i)).toBeCloseTo(whole ? 1 : (1 + along) / 2, 5);
+    }
   });
 });

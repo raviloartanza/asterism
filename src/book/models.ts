@@ -13,8 +13,12 @@ export type ModelDescription = {
    * how far toward the fore edge of it.
    */
   label: { width: number; height: number; raised: number; aside?: number };
-  /** The label on the spine: how long it is, and how much of the spine's width it takes. */
-  spine: { length: number; share: number; raised: number };
+  /**
+   * The label on the spine: how long it is, and how much of the spine's width it takes. Where
+   * the label is a slip on a strip of the model's own paper, `slip` is the share of the strip
+   * the slip takes, across and along.
+   */
+  spine: { length: number; share: number; raised: number; slip?: { across: number; along: number } };
   lettering: TypefaceId;
   /** What the labels are: a sewn patch, a slip of paper, an oval bookplate, or masking tape. */
   shape: "patch" | "slip" | "oval" | "tape";
@@ -48,7 +52,7 @@ export const DESCRIPTIONS: Record<Model, ModelDescription> = {
     name: "Marbled",
     // Past the strip of cloth along the hinge.
     label: { width: 0.66, height: 0.46, raised: 0.16, aside: 0.04 },
-    spine: { length: 0.76, share: 0.82, raised: 0.06 },
+    spine: { length: 0.76, share: 0.82, raised: 0.06, slip: { across: 0.62, along: 0.72 } },
     lettering: "playfair-display",
     shape: "oval",
     thickness: 1.05,

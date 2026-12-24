@@ -23,6 +23,8 @@ export function labelPlaces(model: Model) {
     "--spine-height": percent(spine.length / (2 * TOP)),
     "--spine-left": percent((1 - spine.share) / 2),
     "--spine-width": percent(spine.share),
+    // Where the slip lies on a spine's strip of paper: what is left of it above and beside.
+    ...(spine.slip && { "--slip-inset": `${percent((1 - spine.slip.along) / 2)} ${percent((1 - spine.slip.across) / 2)}` }),
     "--cover-top": from(label.raised, label.height),
     "--cover-height": percent(label.height / (2 * TOP)),
     "--cover-left": percent((middle - label.width / 2) / REACH),

@@ -299,7 +299,8 @@ function marbledSlip(width: number, height: number, paper: string, rule: string,
   paintMarbling(context, marbling(MARBLE.seed), (name) => style.getPropertyValue(`--color-${name}`).trim());
   context.restore();
   cutOut(context, outline(w, h, seeded(seed)));
-  const title = slip(w * 0.62, h * 0.72, paper, rule, seed + 1);
+  const share = DESCRIPTIONS.marbled.spine.slip!;
+  const title = slip(w * share.across, h * share.along, paper, rule, seed + 1);
   context.drawImage(title.canvas, (w - title.canvas.width) / 2, (h - title.canvas.height) / 2);
   return { canvas, context };
 }
