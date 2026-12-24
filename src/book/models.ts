@@ -16,8 +16,8 @@ export type ModelDescription = {
   /** The label on the spine: how long it is, and how much of the spine's width it takes. */
   spine: { length: number; share: number; raised: number };
   lettering: TypefaceId;
-  /** What the labels are: a sewn patch, an upright slip of paper, or an oval bookplate. */
-  shape: "patch" | "slip" | "oval";
+  /** What the labels are: a sewn patch, a slip of paper, an oval bookplate, or masking tape. */
+  shape: "patch" | "slip" | "oval" | "tape";
   /** How thick the book stands beside a book of the usual thickness. */
   thickness: number;
   /** The paint of the label, and of the letters on it. */
@@ -48,10 +48,21 @@ export const DESCRIPTIONS: Record<Model, ModelDescription> = {
     name: "Marbled",
     // Past the strip of cloth along the hinge.
     label: { width: 0.66, height: 0.46, raised: 0.16, aside: 0.04 },
-    spine: { length: 0.56, share: 0.64, raised: 0.12 },
+    spine: { length: 0.76, share: 0.82, raised: 0.06 },
     lettering: "playfair-display",
     shape: "oval",
     thickness: 1.05,
     paint: { label: "cream", ink: "ink", stitch: "night" },
+  },
+  board: {
+    name: "Board",
+    // Between the two bands of tape, clear of the ends that lap round from the spine.
+    label: { width: 0.72, height: 0.28, raised: 0.02, aside: 0.05 },
+    spine: { length: 0.56, share: 0.84, raised: 0.02 },
+    lettering: "rock-salt",
+    shape: "tape",
+    thickness: 1.12,
+    // Masking tape: pale paper with a little yellow in it.
+    paint: { label: "cream-deep", ink: "ink", stitch: "corn" },
   },
 };

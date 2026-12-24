@@ -4,13 +4,17 @@
  * here, where the typefaces are, and the scene and the flat room both show these very
  * pictures.
  */
+import { MARBLE, marbling, paintMarbling, warmMarbling } from "@/book/marble";
 import { DESCRIPTIONS } from "@/book/models";
+import { BINDING } from "@/book/open-book";
 import { spineLines, titleLines } from "@/book/title";
-import type { Model } from "@/book/types";
+import { PAGE_WIDTH, type Model } from "@/book/types";
 import { fontOf, loadTypeface } from "./typefaces";
 
 /** A label's picture, in pixels for each unit of book space. */
 const FINE = 900;
+/** Pixels of a label for each of the marbled sheet's, which lies once across a board. */
+const MARBLED = (FINE * ((BINDING.gutter + PAGE_WIDTH + BINDING.block + BINDING.cover) / PAGE_WIDTH)) / MARBLE.width;
 /** The letters on a spine stand this tall, at the most. */
 const SPINE_SIZE = 0.125 * FINE;
 
@@ -199,23 +203,113 @@ function oval(width: number, height: number, paper: string, rule: string, seed: 
   return { canvas, context };
 }
 
-/** How each shape is made, and how much of its height the letters on its cover may stand. */
+/**
+ * A strip of masking tape torn off and stuck on: crepe paper with its wrinkles across, its
+ * two ends ragged, a little of the board showing through at its edges.
+ */
+function tape(width: number, height: number, paper: string, tinge: string, seed: number) {
+  const { canvas, context } = canvasOf(width, height);
+  if (!context) return { canvas, context };
+  const random = seeded(seed);
+  const { width: w, height: h } = canvas;
+  const long = w >= h;
+  // Its length runs along the longer side; the ends of the length are torn.
+  const [along, across] = long ? [w, h] : [h, w];
+  const at = (u: number, v: number) => (long ? ([u, v] as const) : ([v, u] as const));
+
+  const tear = Math.min(14, along * 0.03);
+  context.beginPath();
+  context.moveTo(...at(tear, 2));
+  for (const [end, from, to] of [
+    [along - tear, 2, across - 2],
+    [tear, across - 2, 2],
+  ]) {
+    for (let i = 0; i <= 14; i++) {
+      context.lineTo(...at(end + (random() - 0.5) * 2 * tear * 0.9, from + ((to - from) * i) / 14));
+    }
+  }
+  context.closePath();
+  context.fillStyle = paper;
+  context.fill();
+  context.save();
+  context.clip();
+  context.globalAlpha = 0.3;
+  context.fillStyle = tinge;
+  context.fillRect(0, 0, w, h);
+  context.globalAlpha = 1;
+  // Crepe: fine folds across the strip, a light one beside each dark.
+  context.lineWidth = 1.5;
+  for (let u = 4; u < along; u += 5 + random() * 7) {
+    const lean = (random() - 0.5) * 8;
+    for (const [colour, shift] of [
+      ["rgb(105 80 40 / 0.14)", 0],
+      ["rgb(255 255 255 / 0.3)", 2],
+    ] as const) {
+      context.strokeStyle = colour;
+      context.beginPath();
+      context.moveTo(...at(u + shift, 0));
+      context.lineTo(...at(u + shift + lean, across));
+      context.stroke();
+    }
+  }
+  // Stuck down less well along its edges, which take up the dark of the board.
+  context.strokeStyle = "rgb(60 45 25 / 0.2)";
+  context.lineWidth = 12;
+  for (const v of [2, across - 2]) {
+    context.beginPath();
+    context.moveTo(...at(0, v));
+    context.lineTo(...at(along, v));
+    context.stroke();
+  }
+  context.restore();
+  return { canvas, context };
+}
+
+/**
+ * The Marbled book's own paper pasted along its spine, cut by hand, with a slip for the title
+ * on it: on the shelf, where the boards are not seen, it is what says which book this is.
+ */
+function marbledSlip(width: number, height: number, paper: string, rule: string, seed: number) {
+  const { canvas, context } = canvasOf(width, height);
+  if (!context) return { canvas, context };
+  const { width: w, height: h } = canvas;
+  const style = getComputedStyle(document.documentElement);
+  context.save();
+  outline(context, w, h, seeded(seed));
+  context.clip();
+  context.scale(MARBLED, MARBLED);
+  // A stretch of the sheet where the combs ran thick.
+  context.translate(-190, -230);
+  paintMarbling(context, marbling(MARBLE.seed), (name) => style.getPropertyValue(`--color-${name}`).trim());
+  context.restore();
+  const title = slip(w * 0.74, h * 0.8, paper, rule, seed + 1);
+  context.drawImage(title.canvas, (w - title.canvas.width) / 2, (h - title.canvas.height) / 2);
+  return { canvas, context };
+}
+
+/**
+ * How each shape is made, how much of its height the letters on its cover may stand, and how
+ * much of a spine's length they may run.
+ */
 const SHAPES = {
-  patch: { make: patch, size: 0.2, across: 0.78 },
-  slip: { make: slip, size: 0.105, across: 0.72 },
-  oval: { make: oval, size: 0.15, across: 0.64 },
+  patch: { make: patch, spine: patch, size: 0.2, across: 0.78, along: 0.84 },
+  slip: { make: slip, spine: slip, size: 0.105, across: 0.72, along: 0.84 },
+  oval: { make: oval, spine: marbledSlip, size: 0.15, across: 0.64, along: 0.7 },
+  tape: { make: tape, spine: tape, size: 0.2, across: 0.86, along: 0.84 },
 } as const;
 
 /** `across` is the spine label's width in units of book space. */
 export async function paintLabels(model: Model, title: string, across: number): Promise<Labels> {
   const { lettering, label, spine, paint, shape } = DESCRIPTIONS[model];
-  const { make, size: share, across: room } = SHAPES[shape];
+  const { make, spine: makeSpine, size: share, across: room, along } = SHAPES[shape];
   const font = (size: number) => fontOf({ typeface: lettering, size, weight: 400, italic: false });
   await loadTypeface({ typeface: lettering, size: 40, weight: 400, italic: false, text: title });
+  // Worked out in slices, so that painting it holds nothing up.
+  if (shape === "oval") await warmMarbling(MARBLE.seed, () => new Promise((resume) => setTimeout(resume)));
   const [cloth, ink, stitch] = [paint.label, paint.ink, paint.stitch].map(paintOf);
 
   const cover = make(label.width * FINE, label.height * FINE, cloth, stitch, 11);
-  const back = make(across * FINE, spine.length * FINE, cloth, stitch, 23);
+  const back = makeSpine(across * FINE, spine.length * FINE, cloth, stitch, 23);
   const made = { spine: back.canvas, cover: cover.canvas };
   if (!title) return made;
 
@@ -236,9 +330,9 @@ export async function paintLabels(model: Model, title: string, across: number): 
   if (back.context) {
     const context = back.context;
     const { width, height } = back.canvas;
-    const size = Math.min(SPINE_SIZE, width * 0.36);
+    const size = Math.min(SPINE_SIZE, width * (shape === "oval" ? 0.29 : 0.36));
     context.font = font(size);
-    const { lines, scale } = spineLines(title, (text) => context.measureText(text).width, height * 0.84);
+    const { lines, scale } = spineLines(title, (text) => context.measureText(text).width, height * along);
     context.font = font(size * scale);
     // Read from the head down, as a spine on an English shelf is.
     context.translate(width / 2, height / 2);

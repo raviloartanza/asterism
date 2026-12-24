@@ -4,6 +4,7 @@ export const FIRST_PAPER: Record<Model, Paper> = {
   linen: { kind: "plain", tone: "white" },
   kraft: { kind: "kraft", tone: "kraft" },
   marbled: { kind: "plain", tone: "white" },
+  board: { kind: "plain", tone: "white" },
 };
 
 /** What a text box is like until the font menu changes it (DESIGN.md, Typography). */

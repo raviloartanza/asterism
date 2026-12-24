@@ -681,6 +681,37 @@
       linear-gradient(to top left, var(--cloth) 50%, transparent 50%) bottom right / 19% 14% no-repeat;
   }
 
+  /* Board: black board with its sides left raw, and two bands of tape round its spine. */
+  .flat-spine[data-model="board"],
+  [data-model="board"] .flat-closed-spine,
+  [data-model="board"] .flat-closed-cover {
+    background-color: var(--color-black);
+    background-image: var(--grain);
+    background-blend-mode: soft-light;
+    border-radius: 1px;
+    box-shadow: inset 0 0 0 2px var(--color-card-kraft-deep);
+  }
+
+  .flat-spine[data-model="board"]::after,
+  [data-model="board"] .flat-closed-spine::after,
+  [data-model="board"] .flat-closed-cover::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    /* The bands stand at these heights (scene/books/board.ts). */
+    --tape: repeating-linear-gradient(90deg, var(--color-card-cream-deep) 0 3px, color-mix(in oklab, var(--color-card-cream-deep) 80%, var(--color-cast)) 3px 4px);
+    background-image: var(--tape), var(--tape);
+    background-position:
+      0 15.7%,
+      0 84.3%;
+    background-size: 100% 11.6%;
+    background-repeat: no-repeat;
+  }
+
+  [data-model="board"] .flat-closed-cover::before {
+    background-size: 16% 11.6%;
+  }
+
   /* ——— A book off the shelf ——— */
 
   /*

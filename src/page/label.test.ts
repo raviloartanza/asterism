@@ -12,6 +12,8 @@ vi.mock("./typefaces", () => ({
 type Line = { text: string; width: number; y: number; canvas: HTMLCanvasElement };
 
 const lines: Line[] = [];
+/** What each canvas was filled with. */
+const filled = new Map<HTMLCanvasElement, Set<string>>();
 /** The canvases that had a running stitch drawn on them. */
 const sewn = new Set<HTMLCanvasElement>();
 
@@ -36,12 +38,13 @@ beforeAll(() => {
                 : nothing,
         set: (_, key, value) => {
           if (key === "font") size = parseFloat(value);
+          if (key === "fillStyle") filled.set(this, (filled.get(this) ?? new Set()).add(value));
           return true;
         },
       },
     ) as unknown as RenderingContext;
   } as typeof HTMLCanvasElement.prototype.getContext);
-  vi.spyOn(window, "getComputedStyle").mockReturnValue({ getPropertyValue: () => "black" } as unknown as CSSStyleDeclaration);
+  vi.spyOn(window, "getComputedStyle").mockReturnValue({ getPropertyValue: (name: string) => name } as unknown as CSSStyleDeclaration);
 });
 
 const TITLE = "The long way home, and everything that grew beside it in May";
@@ -74,6 +77,11 @@ describe.each(MODELS)("the labels of %s", (model) => {
       const far = (Math.abs(line.y - b) + tall * 0.6) / b;
       expect(line.width / 2).toBeLessThan(a * Math.sqrt(1 - far * far) * 0.96);
     }
+  });
+
+  it("show the marbled paper along the spine of the Marbled book, and of no other", async () => {
+    const { spine } = await paintLabels(model, "", 0.2);
+    expect(filled.get(spine)?.has("--color-sky") ?? false).toBe(model === "marbled");
   });
 
   it("are sewn only where they are patches of cloth", async () => {

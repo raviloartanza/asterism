@@ -359,6 +359,30 @@ export function plied(path: Curve<Vector3>, thickness: number, twist: number) {
 }
 const [X, Z] = [new Vector3(1, 0, 0), new Vector3(0, 0, 1)];
 
+/**
+ * The cut side of a board left bare: the layers it was pressed from, none as dark as the
+ * next, with the knife's nicks across them.
+ */
+export function rawPicture(colour: Colour) {
+  const [width, height] = [128, 64];
+  const { canvas, context } = canvasOf(width, height);
+  const board = colour("black").clone().lerp(colour("day-kraft"), 0.5);
+  const random = seeded(167);
+  for (let y = 0; y < height; ) {
+    const layer = 4 + Math.floor(random() * 9);
+    context.fillStyle = css(board.clone().multiplyScalar(0.55 + random() * 0.9));
+    context.fillRect(0, y, width, layer);
+    y += layer;
+  }
+  context.fillStyle = css(colour("black"));
+  context.globalAlpha = 0.35;
+  for (let i = 0; i < 90; i++) context.fillRect(random() * width, random() * height, 1 + random(), 3 + random() * 9);
+  context.globalAlpha = 1;
+  const texture = picture(canvas);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  return texture;
+}
+
 /** The Marbled book's paper (@/book/marble), in the tokens' sky, white, and black. */
 export function marblePicture(colour: Colour) {
   const { canvas, context } = canvasOf(MARBLE.width, MARBLE.height);

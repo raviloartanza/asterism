@@ -48,8 +48,10 @@ describe.each(MODELS)("%s, closed", (model) => {
 
   it("is cut coarser on the shelf, where it is a few dozen pixels wide, than in the hand", () => {
     // Twenty of them stand on a full shelf, which has 60,000 triangles for them.
-    expect(triangles(model, false)).toBeLessThan(3000);
-    expect(triangles(model, true)).toBeGreaterThan(7_000);
+    const shelf = triangles(model, false);
+    expect(shelf).toBeLessThan(3000);
+    // A plain book has less to be fine about than a sewn one, and is finer all the same.
+    expect(triangles(model, true)).toBeGreaterThan(1.5 * shelf);
   });
 
   it("is drawn on the shelf in three draws: two pictures' worth and the labels", () => {
