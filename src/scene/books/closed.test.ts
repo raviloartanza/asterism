@@ -109,6 +109,16 @@ describe("Board on the shelf", () => {
     // In the room only the tape has a relief: the boards' own is for the hand.
     expect(shelved(closed("board", false)).parts.filter(({ normals }) => normals)).toHaveLength(1);
   });
+
+  it("keeps the tape pale by night, which is what tells this book from a shadow", () => {
+    const dim = (paint: string) => new Color(0.8, 0.8, 0.8).multiplyScalar(paint.startsWith("night-") ? 0.2 : 1);
+    const [tape] = shelved(closed("board", false, dim)).parts.filter(({ normals }) => normals);
+    const tint = tape.geometry.getAttribute("tintAt");
+    // The tape's vertices are those that wear its weave; what else is merged with it has no picture.
+    const worn = Array.from({ length: tint.count }, (_, i) => i).filter((i) => tint.getW(i) === 1);
+    expect(worn.length).toBeGreaterThan(0);
+    expect(Math.min(...worn.map((i) => tint.getX(i)))).toBeGreaterThan(0.4);
+  });
 });
 
 describe.each(MODELS)("%s's labels by night", (model) => {

@@ -3,7 +3,7 @@
  * knife cut them, held together by two bands of woven cloth tape round the spine, a strip of
  * masking tape for its label, and its sheets sewn through onto the same tapes.
  */
-import { CatmullRomCurve3, Shape, ShapeGeometry, TubeGeometry, Vector3, type BufferGeometry } from "three/webgpu";
+import { CatmullRomCurve3, Color, Shape, ShapeGeometry, TubeGeometry, Vector3, type BufferGeometry } from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { DESCRIPTIONS } from "@/book/models";
 import { linen } from "../textures";
@@ -71,7 +71,9 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
   const weave = kit.lit ? linen(paint, 512, 72) : linen(paint, 256, 36);
   keep(weave.map).repeat.set(2.2, 2.2);
   keep(weave.normals).repeat.set(2.2, 2.2);
-  const tape = card({ map: weave.map, normals: weave.normals, relief: 1.3, roughness: 0.9, tint: tint("cream-deep") });
+  // The two pale bands are how this book is told from the others: the night takes less of them.
+  const taped = tint("cream-deep").lerp(new Color(1, 1, 1), 0.35);
+  const tape = card({ map: weave.map, normals: weave.normals, relief: 1.3, roughness: 0.9, tint: taped });
   // Unbleached linen thread: a little darker than the tape it goes over.
   const thread = card({ colour: colour("day-cream-deep").clone().multiplyScalar(0.62), roughness: 0.6, tint: tint("cream-deep") });
 
