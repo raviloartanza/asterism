@@ -89,6 +89,8 @@
   --color-day-night: oklch(0.3 0.072 288);
   --color-day-moon: oklch(0.95 0.045 92);
   --color-day-ink: oklch(0.42 0.025 55);
+  /* A marker's black, on the Board book's tape. */
+  --color-day-black: var(--color-black);
   --color-night-wall: oklch(0.37 0.075 300);
   --color-night-wall-deep: oklch(0.31 0.07 302);
   --color-night-wall-lit: oklch(0.45 0.08 298);

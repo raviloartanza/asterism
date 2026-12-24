@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { TEXT_DEFAULTS } from "@/book/new";
+import { DESCRIPTIONS } from "@/book/models";
+import { MODELS } from "@/book/types";
 import { LINED, paintPaper } from "./paper";
 
 describe("lined paper", () => {
@@ -14,8 +16,11 @@ describe("lined paper", () => {
 /** The lightness of black's and kraft's card, read from the tokens that are painted. */
 const luminance = (name: string) => {
   const css = readFileSync(join(__dirname, "../app/tokens.css"), "utf8");
-  const all = css.matchAll(/--color-([a-z-]+): oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)/g);
-  const [l, c, h] = [...all].find((token) => token[1] === name)!.slice(2).map(Number);
+  const all = [...css.matchAll(/--color-([a-z-]+): (?:var\(--color-([a-z-]+)\)|oklch\(([\d.]+) ([\d.]+) ([\d.]+)\))/g)];
+  // A token may stand for another; its first value is the day's.
+  let token = all.find((found) => found[1] === name)!;
+  while (token[2]) token = all.find((found) => found[1] === token[2])!;
+  const [l, c, h] = token.slice(3).map(Number);
   const [a, b] = [c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)];
   const long = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const medium = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3;
@@ -27,6 +32,14 @@ const luminance = (name: string) => {
   ].map((v) => Math.min(1, Math.max(0, v)));
   return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
 };
+
+describe.each(MODELS)("%s's label", (model) => {
+  it("is lettered dark enough to read by night too (DESIGN.md, Accessibility)", () => {
+    const { label, ink } = DESCRIPTIONS[model].paint;
+    // By day the lettering has more than it needs: the night's light takes about a third of it.
+    expect((luminance(`day-${label}`) + 0.05) / (luminance(`day-${ink}`) + 0.05)).toBeGreaterThan(6.5);
+  });
+});
 
 describe("kraft paper", () => {
   it("keeps black text at 4.5 to 1 and more (DESIGN.md, Papers)", () => {

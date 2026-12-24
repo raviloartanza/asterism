@@ -63,6 +63,6 @@ export const DESCRIPTIONS: Record<Model, ModelDescription> = {
     shape: "tape",
     thickness: 1.12,
     // Masking tape: pale paper with a little yellow in it.
-    paint: { label: "cream-deep", ink: "ink", stitch: "corn" },
+    paint: { label: "cream-deep", ink: "black", stitch: "corn" },
   },
 };
