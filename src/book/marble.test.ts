@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MARBLE, marbling, paintMarbling, warmMarbling, type Marbling } from "./marble";
 
 /** The ink that lies on top at a point of the sheet; 0 is the water. */
@@ -17,6 +17,13 @@ function inkAt({ points, starts, inks }: Marbling, x: number, y: number) {
 
 describe("marbled paper", () => {
   const sheet = marbling(3);
+  afterEach(() => void vi.restoreAllMocks());
+
+  /** A clock that moves on a millisecond each time it is looked at. */
+  const ticking = () => {
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => (now += 1));
+  };
 
   it("comes out the same every time from the same seed, and another from another", () => {
     expect(marbling(3).points).toEqual(sheet.points);
@@ -68,7 +75,17 @@ describe("marbled paper", () => {
     expect(points.length / 2).toBeLessThan(70_000);
   });
 
+  it("never works on for long at a stretch, so that it holds nothing up", async () => {
+    ticking();
+    let pauses = 0;
+    await warmMarbling(23, async () => void pauses++);
+    // It looks at the clock many times in the working out of one spot, and pauses every few
+    // milliseconds: a spot at a time, the first ones took some 40 ms of a phone's thread each.
+    expect(pauses).toBeGreaterThan(200);
+  });
+
   it("can be worked out between other work, and is then kept", async () => {
+    ticking();
     let pauses = 0;
     const warmed = await warmMarbling(21, async () => void pauses++);
     expect(pauses).toBeGreaterThan(10);
@@ -76,6 +93,7 @@ describe("marbled paper", () => {
   });
 
   it("is worked out once, however often it is asked for ahead", async () => {
+    ticking();
     let pauses = 0;
     const pause = async () => void pauses++;
     const [first, second] = [warmMarbling(22, pause), warmMarbling(22, pause)];

@@ -129,12 +129,12 @@ function* work(seed: number): Generator<void, Marbling> {
   const starts = new Int32Array(DROPS + 1);
   const arcs = 24;
   for (let drop = 0; drop < DROPS; drop++) {
-    if (drop % RINGS === 0) yield;
     starts[drop] = count;
     carry(drop, 0);
     const [firstX, firstY] = [atX, atY];
     let [x, y] = [firstX, firstY];
     for (let arc = 1; arc <= arcs; arc++) {
+      yield;
       const angle = (arc / arcs) * 2 * Math.PI;
       if (arc < arcs) carry(drop, angle);
       const [nextX, nextY] = arc < arcs ? [atX, atY] : [firstX, firstY];
@@ -161,13 +161,20 @@ export function marbling(seed: number): Marbling {
 
 const warming = new Map<number, Promise<Marbling>>();
 
+/** How long it works before it lets others: a phone takes four times as long, under 50 ms. */
+const STRETCH = 8;
+
 async function slowly(seed: number, pause: () => Promise<void>) {
   const steps = work(seed);
   let step = steps.next();
+  let since = performance.now();
   while (!step.done) {
-    await pause();
-    const known = made.get(seed);
-    if (known) return known;
+    if (performance.now() - since >= STRETCH) {
+      await pause();
+      const known = made.get(seed);
+      if (known) return known;
+      since = performance.now();
+    }
     step = steps.next();
   }
   made.set(seed, step.value);
@@ -175,8 +182,8 @@ async function slowly(seed: number, pause: () => Promise<void>) {
 }
 
 /**
- * The same, with a `pause` between its spots, so that a page that has other things to do
- * works it out ahead and nothing waits for it when the book is taken.
+ * The same, with a `pause` every few milliseconds, so that a page that has other things to
+ * do works it out ahead and nothing waits for it when the book is taken.
  */
 export function warmMarbling(seed: number, pause: () => Promise<void>): Promise<Marbling> {
   let pending = warming.get(seed);
