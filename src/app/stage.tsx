@@ -50,7 +50,8 @@ export function Stage({ paper }: { paper: ReactNode }) {
   const sheet = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Size | null>(null);
-  const [skipped, setSkipped] = useState(false);
+  /** The control last used to move through the Opening: what it led to takes the focus. */
+  const [way, setWay] = useState<"skip" | "replay" | null>(null);
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
   const phone = useMedia("(max-width: 47.999rem)");
   const fine = useMedia("(hover: hover) and (pointer: fine)");
@@ -148,8 +149,9 @@ export function Stage({ paper }: { paper: ReactNode }) {
               {!reduced && size && (
                 <Button
                   className="mr-auto px-4"
+                  autoFocus={way === "replay"}
                   onClick={() => {
-                    setSkipped(true);
+                    setWay("skip");
                     skip();
                   }}
                 >
@@ -176,7 +178,7 @@ export function Stage({ paper }: { paper: ReactNode }) {
         {atShelf && (
           // A region of its own, so that a screen reader finds the shelf.
           <section aria-label="Shelf">
-            <Shelf places={places} phone={phone} focusTake={skipped} onBook={book}>
+            <Shelf places={places} phone={phone} focusTake={way !== null} onBook={book}>
               {[
                 <ThemeModeControl key="theme" />,
                 !reduced && !flat && (
@@ -185,7 +187,7 @@ export function Stage({ paper }: { paper: ReactNode }) {
                     type="button"
                     className="tag-face"
                     onClick={() => {
-                      setSkipped(false);
+                      setWay("replay");
                       replay();
                     }}
                   >

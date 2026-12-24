@@ -66,8 +66,11 @@ test("Skip arrives at the shelf at once, and the replay plays the Opening again"
   await unfoldTags(page);
   await button(page, "Replay the opening").click();
   await expect(opening(page)).toHaveAttribute("data-view", "opening");
+  // The tag that was pressed is gone: the focus waits on the way back, not on the page's body.
+  await expect(skip(page)).toBeFocused();
   // Played through by itself, it ends at the shelf again.
   await expect(opening(page)).toHaveAttribute("data-view", "shelf", { timeout: 150_000 });
+  await expect(take(page)).toBeFocused();
 });
 
 test("the shelf's tags are all there, hang inside the screen, and can be tapped", async ({ page }) => {
