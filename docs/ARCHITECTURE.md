@@ -28,18 +28,20 @@ The facts behind these choices are in [docs/research/browser-capabilities.md](re
 
 | Folder | Responsible for | May import |
 | --- | --- | --- |
-| `src/book` | What a book is: types, the schema that checks a stored or imported one, the commands that change it, undo, filled pages, and the bloom step | Nothing |
+| `src/book` | What a book is: types, the schema that checks a stored or imported one, the commands that change it, undo, filled pages, and the bloom step; the description of each model (its label, the measures of its spine) and the rules of a title | Nothing |
 | `src/store` | The open book and the list of books: applies commands, tells the interface, hands changes to storage | `book`, `storage` |
 | `src/storage` | Reading and writing books and photos in IndexedDB, with an in-memory twin for tests; asking the browser to keep the data | `book` |
-| `src/page` | The flat page: items as elements, moving, resizing, tilting, text editing, ink capture; and `drawPage`, which draws the same page on any canvas | `book`, `stickers` |
+| `src/page` | The flat page: items as elements, moving, resizing, tilting, text editing, ink capture; `drawPage`, which draws the same page on any canvas; and the painting of a book's title labels | `book`, `stickers` |
 | `src/stickers` | The sticker catalogue: rendered pictures, names, groups, search words; the tape patterns; the edge and shadow every sticker shares, cut-outs included | `book` |
-| `src/scene` | The room, the shelf, the book, the turning sheet, light, camera, quality steps, and the render loop. Entered through one module | `book`, three, gsap |
+| `src/scene` | The room, the shelf, the book, the turning sheet, light, camera, quality steps, and the render loop; the closed books (`books/`, one module per model with its geometry and materials). Entered through one module | `book`, three, gsap |
 | `src/export` | Picture, PDF, video, and backup file | `book`, `page`, `scene` for the video, `storage` |
 | `src/sound` | Loading the sound files after the first act, playing a variant, muting | Nothing |
-| `src/ui` | Panels, menus, dialogs, the tool strip, and the hidden list of buttons that mirrors the shelf | `store`, `page`, `stickers`, `export`, `sound` |
-| `src/app` | The one route, its metadata, its first paint, and the wiring of the parts | All |
+| `src/ui` | Panels, menus, dialogs, and the tool strip | `store`, `page`, `stickers`, `export`, `sound` |
+| `src/app` | The one route, its metadata, its first paint, and the wiring of the parts; the buttons over the shelf's spines that mirror it, the path of a book from the shelf into the hand and back, and the soft picture of the room behind it | All |
 
 **The two halves of a book.** While a page rests it is a *flat page*: real elements, laid exactly over the 3D book: one layout (`src/book/open-book.ts`) places the flat pages, and the camera is derived from the same layout. When it turns it is a *sheet*: a bending mesh whose front and back are textures drawn by `drawPage`. The hand-over goes: draw both pages, upload the textures once, show the sheet with its exact colours, hide the flat page in the same frame, then bring the light in while it bends; and the reverse when it lands. Neighbouring pages are drawn while the browser is idle, so a turn starts without a pause.
+
+**A book off the shelf.** The room's worker and the page's thread draw the same closed book: both build it from `src/scene/books` and place it by `books/place.ts`, under the same light. The room draws it on the shelf; when it is taken, the book's scene draws its first frame exactly over it with the room's own camera, and only then does the room hide its book and pause. From there the camera moves and not the book, so the open book and the hand-over to the flat pages stay as they are. Closing runs the same way backwards. Title labels are painted by the page (`src/page/label.ts`), which has the typefaces, and sent to both.
 
 **One drawing for everything.** `drawPage(context, page, size)` is the only code that draws a page on a canvas. The sheet, the thumbnails, the pictures, the PDF, and the video all call it, which is what makes an export equal to the page (NFR-05).
 
@@ -49,7 +51,7 @@ The facts behind these choices are in [docs/research/browser-capabilities.md](re
 
 **First paint.** The server sends the folded sheet as inline SVG with the name and "Scroll to unfold." as text. The room's code is loaded when the browser is idle after that, or at the visitor's first sign. The room is built and drawn in a worker on a canvas handed to it (`src/scene/room/client.ts`), so it does not hold up the page; where a browser cannot hand a canvas over, it runs on the page's thread. It takes over from the same picture: its first frame shows pictures of the sheet's layers (`public/room/`), made from that SVG by `npm run sheet`. A visitor who scrolls first sees the sheet answer at once in CSS until the room is ready.
 
-**Quality steps.** The scene measures its frame time and steps down: pixel ratio, then depth of field, shadow map size, and the number of small paper pieces. It draws only when something moves.
+**Quality steps.** The scene measures its frame time and steps down: pixel ratio, then depth of field, shadow map size, and the number of small paper pieces. It draws only when something moves. The book in hand starts at the room's step: its movements are drawn at that step's pixel ratio and shadow map size, and it steps down further from its own movements; at rest it is drawn at the device's own pixels. The room behind it is one small picture, blurred beforehand. No step removes a movement, a model, or a feature.
 
 ## Data Model
 
@@ -98,8 +100,8 @@ There is no server route. The contracts between the parts:
 | `storage.savePage(page)`, `saveBook`, `loadBook`, `listBooks`, `removeBook`, `putPhoto`, `getPhoto` | A record or an id | The record, or done | `full`, `refused`, `damaged` |
 | `applyCommand(book, command)` | A book and one command | The changed book and the command that undoes it | None: a command that does not fit changes nothing |
 | `drawPage(context, page, size)` | A 2D context, a page with its photos loaded, a size in pixels | The page, drawn | `photo-missing`, drawn as an empty mount |
-| `createRoom(host, {sheet, progress, night, onLost})`; `room.progress(p)`, `theme(night, within)`, `pointer(x, y)`, `still(still)`, `pause(paused)`, `dispose()` | The element to draw in, where the sheet of the first paint stands, how far the opening has gone, and the theme mode | A room that draws itself, on `webgl2` or `webgpu`; `onLost` when graphics are lost | `no-graphics` (`NoGraphics`), which selects the flat room (NFR-09) |
-| `createScene(host, onLost)`; `scene.show(view)`, `prepare(pictures)`, `turn(sheet, done)` returning `play()`, `drag(x, y)`, `release(velocity)`, `finish()`; `theme()`; `dispose()` | The element to draw in and what the interface wants | `done` when the sheet lands, turned or fallen back; `onLost` when graphics are lost | `no-graphics` (`NoGraphics`), which selects the flat presentation (NFR-09) |
+| `createRoom(host, {sheet, progress, night, onLost})`; `room.progress(p)`, `theme(night, within)`, `pointer(x, y)`, `still(still)`, `pause(paused)`, `dispose()`; for the books `shelve(books, away)`, `lean(key)`, `slide(row, offset)`, `grab(key)` (how far the book leans, where the camera is, the quality step), `lift(key)`, `release()`, `picture()` (the room as it stands, for the soft background) | The element to draw in, where the sheet of the first paint stands, how far the opening has gone, and the theme mode | A room that draws itself, on `webgl2` or `webgpu`; `onLost` when graphics are lost | `no-graphics` (`NoGraphics`), which selects the flat room (NFR-09) |
+| `createScene(host, onLost)`; `scene.show(view)`, `prepare(pictures)`, `turn(sheet, done)` returning `play()`, `drag(x, y)`, `release(velocity)`, `finish()`; `theme()`; `dispose()`; for the closed book `ready(model, stand)`, `hold(taken)`, `dress(labels)`, `pull(done)`, `putBack(stand, done)`, `still(still)`, `outline()`, `opening(view, done)`, `closing(view, home, done)`, `reframe(frame, camera, stand)` | The element to draw in and what the interface wants | `done` when the sheet lands, turned or fallen back; `onLost` when graphics are lost | `no-graphics` (`NoGraphics`), which selects the flat presentation (NFR-09) |
 | `exportPicture`, `exportPdf`, `exportVideo` | Pages, a shape, a progress callback, a signal to cancel | A file | `cannot-encode`, `cancelled`, `failed` |
 | `openBackup(file)` | A file | The books it holds | `not-a-backup`, `damaged`, `newer-version` |
 

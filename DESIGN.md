@@ -50,6 +50,7 @@ By **day** the sheets are lit from the window. By **night** the same sheets stan
 3. **Movement explains.** Things unfold from where they come from and fold back to where they go. Nothing fades in from nowhere.
 4. **One surprise at a time.** Each moment has one movement to look at; the rest waits.
 5. **Never lose a page.** Saving, storage, and removing are said in plain words, without a joke.
+6. **Beautiful and light, on every device.** Neither pays for the other: a costly effect is first built another way that looks the same, and only when no other way is left does the PO choose between the two (NFR-11).
 
 ## Color
 
@@ -261,7 +262,7 @@ Techniques for realistic scenes that Foldlore leaves out: planar reflection, cau
 ## Accessibility
 
 - WCAG 2.2 level AA. Text has a contrast of at least 4.5:1 and controls at least 3:1; every pair in the role table meets it.
-- The 3D scene is described by a list of real buttons under it, one per book model and one per book, in reading order. What the pointer can do on the shelf, the keyboard can do there.
+- The 3D scene is described by a list of real buttons laid over the spines, one per book model and one per book, in reading order. What the pointer can do on the shelf, the keyboard can do there.
 - Sound never carries information by itself: whatever is heard is also seen.
 - Keyboard: Tab moves between items on a page in reading order, arrow keys move the selected item by 8 units (1 with Alt), `+` and `-` change its size, `[` and `]` tilt it, Delete removes it, and with nothing selected the arrow keys turn the page.
 - Screen readers read a page as its text boxes in reading order, photos with the description the visitor gave, and stickers by name.

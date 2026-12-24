@@ -103,6 +103,7 @@ Performance, devices, and the frame rate of the 3D scene follow the Quality bar 
 | NFR-08 | Accessibility | WCAG 2.2 level AA for the interface; every feature works by keyboard except those that are the path of a hand: drawing (FR-15) and cutting out (FR-32) |
 | NFR-09 | Works without WebGPU | The same scene on WebGL 2; without either, the shelf and the book appear as flat pages with every feature present |
 | NFR-10 | Every asset is finished work | Each sticker, tape, paper, model, flower, room piece, and sound meets the six points of `DESIGN.md` (Craft of Every Asset), shown by its rendering at 64 px, at full size, and beside its group; no placeholder is in `v1.0.0` |
+| NFR-11 | The highest visual quality without giving up performance, on any device | The frame rates of the workspace's `STACK.md` (Quality bar) are held with every effect of `DESIGN.md` present. Where both cannot be had, every alternative is tried first; a trade-off that remains is the PO's to decide and is never made silently |
 
 ## Success Metrics
 
