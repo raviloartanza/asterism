@@ -366,7 +366,7 @@ const [X, Z] = [new Vector3(1, 0, 0), new Vector3(0, 0, 1)];
 export function rawPicture(colour: Colour) {
   const [width, height] = [128, 64];
   const { canvas, context } = canvasOf(width, height);
-  const board = colour("black").clone().lerp(colour("day-kraft"), 0.5);
+  const board = colour("black").clone().lerp(colour("day-kraft"), 0.72);
   const random = seeded(167);
   for (let y = 0; y < height; ) {
     const layer = 4 + Math.floor(random() * 9);
@@ -380,6 +380,66 @@ export function rawPicture(colour: Colour) {
   context.globalAlpha = 1;
   const texture = picture(canvas);
   texture.wrapS = texture.wrapT = RepeatWrapping;
+  return texture;
+}
+
+/**
+ * The face of a black board, once across it from the spine to the fore edge: the grain of the
+ * pressed pulp, scuffs, and the grey it shows where its corners and edges have been knocked.
+ */
+export function boardPicture(colour: Colour) {
+  const [width, height] = [512, 704];
+  const { canvas, context } = canvasOf(width, height);
+  const base = colour("black").clone().lerp(colour("white"), 0.03);
+  const worn = colour("black").clone().lerp(colour("day-kraft"), 0.55);
+  context.fillStyle = css(base);
+  context.fillRect(0, 0, width, height);
+  const random = seeded(173);
+  for (const [count, tone, alpha, size] of [
+    [2600, colour("white"), 0.07, 2.2],
+    [2200, colour("black"), 0.5, 2.6],
+    [260, worn, 0.45, 2],
+  ] as const) {
+    context.fillStyle = css(tone);
+    context.globalAlpha = alpha;
+    for (let i = 0; i < count; i++) context.fillRect(random() * width, random() * height, random() * size + 0.6, random() * size + 0.6);
+  }
+  // Scuffs: short pale strokes, most of them near the fore edge and the foot.
+  context.strokeStyle = css(colour("white"));
+  context.lineCap = "round";
+  for (let i = 0; i < 46; i++) {
+    const [x, y] = [width * (1 - random() ** 2), height * (1 - random() ** 1.6)];
+    const angle = -0.5 + random() * 0.4;
+    const long = 6 + random() * 34;
+    context.globalAlpha = 0.03 + random() * 0.07;
+    context.lineWidth = 0.8 + random() * 1.4;
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(x + Math.cos(angle) * long, y + Math.sin(angle) * long);
+    context.stroke();
+  }
+  // Rubbed through at the two corners that are knocked, and worn along the edges.
+  context.fillStyle = css(worn);
+  for (const [x, y] of [
+    [width, 0],
+    [width, height],
+  ]) {
+    for (let i = 0; i < 420; i++) {
+      const [far, turn] = [random() ** 2 * 46, random() * Math.PI * 2];
+      context.globalAlpha = Math.max(0, 0.85 - far / 52);
+      context.fillRect(x + Math.cos(turn) * far, y + Math.sin(turn) * far, 2 + random() * 4, 2 + random() * 3);
+    }
+  }
+  for (let i = 0; i < 900; i++) {
+    const along = random();
+    const [x, y] = i % 3 === 0 ? [width - random() * 5, along * height] : [along * width, i % 3 === 1 ? random() * 5 : height - random() * 5];
+    context.globalAlpha = random() * 0.6;
+    context.fillRect(x, y, 2 + random() * 5, 1.5 + random() * 2);
+  }
+  context.globalAlpha = 1;
+  const texture = picture(canvas);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.anisotropy = 8;
   return texture;
 }
 

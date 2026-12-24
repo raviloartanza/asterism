@@ -233,22 +233,25 @@ function tape(width: number, height: number, paper: string, tinge: string, seed:
   context.fill();
   context.save();
   context.clip();
-  context.globalAlpha = 0.3;
+  context.globalAlpha = 0.18;
   context.fillStyle = tinge;
   context.fillRect(0, 0, w, h);
   context.globalAlpha = 1;
-  // Crepe: fine folds across the strip, a light one beside each dark.
-  context.lineWidth = 1.5;
-  for (let u = 4; u < along; u += 5 + random() * 7) {
-    const lean = (random() - 0.5) * 8;
+  // Crepe: short crooked folds every which way but along, a light one beside each dark.
+  context.lineWidth = 1.3;
+  const folds = Math.round((along * across) / 320);
+  for (let i = 0; i < folds; i++) {
+    const [u, v] = [random() * along, random() * across];
+    const long = 6 + random() * across * 0.22;
+    const [lean, bend] = [(random() - 0.5) * 7, (random() - 0.5) * 6];
     for (const [colour, shift] of [
-      ["rgb(105 80 40 / 0.14)", 0],
-      ["rgb(255 255 255 / 0.3)", 2],
+      ["rgb(105 80 40 / 0.11)", 0],
+      ["rgb(255 255 255 / 0.3)", 1.6],
     ] as const) {
       context.strokeStyle = colour;
       context.beginPath();
-      context.moveTo(...at(u + shift, 0));
-      context.lineTo(...at(u + shift + lean, across));
+      context.moveTo(...at(u + shift, v));
+      context.quadraticCurveTo(...at(u + shift + bend, v + long / 2), ...at(u + shift + lean, v + long));
       context.stroke();
     }
   }
@@ -282,7 +285,7 @@ function marbledSlip(width: number, height: number, paper: string, rule: string,
   context.translate(-190, -230);
   paintMarbling(context, marbling(MARBLE.seed), (name) => style.getPropertyValue(`--color-${name}`).trim());
   context.restore();
-  const title = slip(w * 0.74, h * 0.8, paper, rule, seed + 1);
+  const title = slip(w * 0.62, h * 0.72, paper, rule, seed + 1);
   context.drawImage(title.canvas, (w - title.canvas.width) / 2, (h - title.canvas.height) / 2);
   return { canvas, context };
 }
@@ -292,16 +295,17 @@ function marbledSlip(width: number, height: number, paper: string, rule: string,
  * much of a spine's length they may run.
  */
 const SHAPES = {
-  patch: { make: patch, spine: patch, size: 0.2, across: 0.78, along: 0.84 },
-  slip: { make: slip, spine: slip, size: 0.105, across: 0.72, along: 0.84 },
-  oval: { make: oval, spine: marbledSlip, size: 0.15, across: 0.64, along: 0.7 },
-  tape: { make: tape, spine: tape, size: 0.2, across: 0.86, along: 0.84 },
+  patch: { make: patch, spine: patch, size: 0.2, across: 0.78, along: 0.84, leading: 1.12 },
+  slip: { make: slip, spine: slip, size: 0.105, across: 0.72, along: 0.84, leading: 1.12 },
+  oval: { make: oval, spine: marbledSlip, size: 0.15, across: 0.64, along: 0.64, leading: 1.12 },
+  // A marker's hand runs tall above and below its line.
+  tape: { make: tape, spine: tape, size: 0.18, across: 0.86, along: 0.84, leading: 1.45 },
 } as const;
 
 /** `across` is the spine label's width in units of book space. */
 export async function paintLabels(model: Model, title: string, across: number): Promise<Labels> {
   const { lettering, label, spine, paint, shape } = DESCRIPTIONS[model];
-  const { make, spine: makeSpine, size: share, across: room, along } = SHAPES[shape];
+  const { make, spine: makeSpine, size: share, across: room, along, leading } = SHAPES[shape];
   const font = (size: number) => fontOf({ typeface: lettering, size, weight: 400, italic: false });
   await loadTypeface({ typeface: lettering, size: 40, weight: 400, italic: false, text: title });
   // Worked out in slices, so that painting it holds nothing up.
@@ -323,14 +327,14 @@ export async function paintLabels(model: Model, title: string, across: number): 
     context.fillStyle = ink;
     context.textAlign = "center";
     context.textBaseline = "middle";
-    const step = size * scale * 1.12;
+    const step = size * scale * leading;
     lines.forEach((line, i) => context.fillText(line, width / 2, height / 2 + (i - (lines.length - 1) / 2) * step));
   }
 
   if (back.context) {
     const context = back.context;
     const { width, height } = back.canvas;
-    const size = Math.min(SPINE_SIZE, width * (shape === "oval" ? 0.29 : 0.36));
+    const size = Math.min(SPINE_SIZE, width * (shape === "oval" ? 0.25 : shape === "tape" ? 0.3 : 0.36));
     context.font = font(size);
     const { lines, scale } = spineLines(title, (text) => context.measureText(text).width, height * along);
     context.font = font(size * scale);
@@ -340,7 +344,7 @@ export async function paintLabels(model: Model, title: string, across: number): 
     context.fillStyle = ink;
     context.textAlign = "center";
     context.textBaseline = "middle";
-    const step = size * scale * 1.08;
+    const step = size * scale * (leading - 0.04);
     lines.forEach((line, i) => context.fillText(line, 0, (i - (lines.length - 1) / 2) * step));
   }
   return made;

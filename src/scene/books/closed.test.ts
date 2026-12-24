@@ -54,6 +54,14 @@ describe.each(MODELS)("%s, closed", (model) => {
     expect(triangles(model, true)).toBeGreaterThan(1.5 * shelf);
   });
 
+  it.each([true, false])("has every vertex somewhere (lit: %s)", (lit) => {
+    let lost = 0;
+    closed(model, lit).group.traverse((object) => {
+      if (object instanceof Mesh) lost += object.geometry.getAttribute("position").array.filter((at: number) => !Number.isFinite(at)).length;
+    });
+    expect(lost).toBe(0);
+  });
+
   it("is drawn on the shelf in three draws: two pictures' worth and the labels", () => {
     const made = shelved(closed(model, false));
     expect(made.parts.length).toBeLessThanOrEqual(2);

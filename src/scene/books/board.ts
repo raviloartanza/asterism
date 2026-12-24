@@ -8,8 +8,8 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { DESCRIPTIONS } from "@/book/models";
 import { linen } from "../textures";
 import { around, codex, DEPTH, onSpine, stuffs, type Board as Cover, type Dress, type Fold, type Shut, type Stuffs } from "./codex";
-import { rawPicture, seeded } from "./kit";
-import { BACK, BOARD, TOP, type BookKit, type BookModel } from "./model";
+import { boardPicture, rawPicture, seeded } from "./kit";
+import { BACK, BOARD, REACH, TOP, type BookKit, type BookModel } from "./model";
 
 /** Its back is all but square. */
 const BULGE = 0.004;
@@ -45,8 +45,10 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
 
   // Black, lifted a hair so that its grain and its corners can still be seen.
   const black = (lift: number) => colour("black").clone().lerp(colour("white"), lift);
-  const slab = card({ colour: black(0.028), normals: fibres, relief: 1.1, roughness: 0.88, tint: tint("cream") });
-  slab.userData.flat = black(0.028);
+  const grain = keep(boardPicture(colour));
+  grain.repeat.set(1 / REACH, 1 / (2 * TOP));
+  grain.offset.set(0, 0.5);
+  const slab = card({ map: grain, normals: kit.lit ? fibres : undefined, relief: 1.1, roughness: 0.82, tint: tint("cream") });
   const back = card({ colour: black(0.05), normals: fibres, relief: 0.8, roughness: 0.9, tint: tint("cream") });
   back.userData.flat = black(0.05);
 
@@ -54,7 +56,7 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
   // Once through the board's thickness, and round its edges as often as it takes.
   layers.repeat.set(3, 1 / BOARD);
   const raw = card({ map: layers, roughness: 1, tint: tint("cream") });
-  raw.userData.flat = colour("black").clone().lerp(colour("day-kraft"), 0.4);
+  raw.userData.flat = colour("black").clone().lerp(colour("day-kraft"), 0.6);
 
   const pale = colour("day-cream-deep");
   const rgb = pale.clone().convertLinearToSRGB();
@@ -64,11 +66,12 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
   keep(weave.normals).repeat.set(2.2, 2.2);
   const tape = card({ map: weave.map, normals: weave.normals, relief: 1.3, roughness: 0.9, tint: tint("cream-deep") });
   tape.userData.flat = pale;
-  const thread = card({ colour: colour("white").clone(), roughness: 0.6, tint: tint("cream") });
+  // Unbleached linen thread: a little darker than the tape it goes over.
+  const thread = card({ colour: colour("day-cream-deep").clone().multiplyScalar(0.62), roughness: 0.6, tint: tint("cream-deep") });
 
   const banded = ({ spine, face, fine, add, keep: own }: Shut) => {
     for (const y of BANDS) {
-      const round = onSpine(face, BULGE, -0.001, 1.001, y - HALF_BAND, y + HALF_BAND, 0.0016);
+      const round = onSpine(face, BULGE, 0, 1, y - HALF_BAND, y + HALF_BAND, 0.0016);
       // Its weave at the pace of the weave on the boards.
       const uv = round.getAttribute("uv");
       for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (face - BACK), uv.getY(i) * 2 * HALF_BAND);
@@ -85,7 +88,7 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
           around(s + lean * (t - 0.5), face, BULGE, at);
           return new Vector3(at.x - 0.0024 - 0.0016 * Math.sin(Math.PI * t), y + (t - 0.5) * (2 * HALF_BAND + 0.03), at.z);
         });
-        add(spine, own(new TubeGeometry(new CatmullRomCurve3(points), fine ? 24 : 4, 0.0042, fine ? 7 : 3)), thread);
+        add(spine, own(new TubeGeometry(new CatmullRomCurve3(points), fine ? 24 : 4, 0.0031, fine ? 7 : 3)), thread);
       }
     }
   };
