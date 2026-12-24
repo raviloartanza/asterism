@@ -49,7 +49,9 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
   endpaper.userData.flat = colour("day-cream");
   // Waxed, so that it keeps a little light along its top.
   // Waxed brown-black: light enough to show that it is round.
-  const thread = card({ colour: colour("black").clone().lerp(colour("day-kraft"), 0.16), roughness: 0.42, tint: tint("cream") });
+  // Red waxed thread, the red of the label's frame: it shows against the kraft by day, and still
+  // does by night.
+  const thread = card({ colour: colour("day-chili-deep").clone(), roughness: 0.42, tint: tint("chili-deep") });
   // Where the thread lies on the card, it keeps a little light from it.
   const lain = card({ colour: colour("day-kraft").clone().multiplyScalar(0.62), tint: tint("kraft") });
 

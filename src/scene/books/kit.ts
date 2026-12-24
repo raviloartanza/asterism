@@ -404,37 +404,53 @@ export function boardPicture(colour: Colour) {
     context.globalAlpha = alpha;
     for (let i = 0; i < count; i++) context.fillRect(random() * width, random() * height, random() * size + 0.6, random() * size + 0.6);
   }
-  // Scuffs: short pale strokes, most of them near the fore edge and the foot.
+  // Where hands and shelves have rubbed the surface: broad, faint greyness with no edge to it.
+  for (const [x, y, across] of [
+    [0.94, 0.7, 150],
+    [0.66, 0.95, 190],
+    [0.9, 0.16, 100],
+  ]) {
+    const rubbed = context.createRadialGradient(x * width, y * height, 0, x * width, y * height, across);
+    rubbed.addColorStop(0, css(colour("white")));
+    rubbed.addColorStop(1, "transparent");
+    context.fillStyle = rubbed;
+    context.globalAlpha = 0.035;
+    context.fillRect(x * width - across, y * height - across, 2 * across, 2 * across);
+  }
+  // Scratches: pale strokes, most of them near the fore edge and the foot, a few of them long.
   context.strokeStyle = css(colour("white"));
   context.lineCap = "round";
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < 60; i++) {
     const [x, y] = [width * (1 - random() ** 2), height * (1 - random() ** 1.6)];
     const angle = -0.5 + random() * 0.4;
-    const long = 6 + random() * 34;
-    context.globalAlpha = 0.03 + random() * 0.07;
+    const deep = i % 15 === 0;
+    const long = deep ? 70 + random() * 90 : 6 + random() * 34;
+    context.globalAlpha = deep ? 0.16 : 0.05 + random() * 0.09;
     context.lineWidth = 0.8 + random() * 1.4;
     context.beginPath();
     context.moveTo(x, y);
     context.lineTo(x + Math.cos(angle) * long, y + Math.sin(angle) * long);
     context.stroke();
   }
-  // Rubbed through at the two corners that are knocked, and worn along the edges.
+  // Rubbed through at the two corners that are knocked, and along the edges between them: fine
+  // specks, close together, so that it reads as wear and not as a pattern.
   context.fillStyle = css(worn);
   for (const [x, y] of [
     [width, 0],
     [width, height],
   ]) {
-    for (let i = 0; i < 420; i++) {
-      const [far, turn] = [random() ** 2 * 46, random() * Math.PI * 2];
-      context.globalAlpha = Math.max(0, 0.85 - far / 52);
-      context.fillRect(x + Math.cos(turn) * far, y + Math.sin(turn) * far, 2 + random() * 4, 2 + random() * 3);
+    for (let i = 0; i < 520; i++) {
+      const [far, turn] = [random() ** 2 * 30, random() * Math.PI * 2];
+      context.globalAlpha = Math.max(0, 0.6 - far / 56);
+      context.fillRect(x + Math.cos(turn) * far, y + Math.sin(turn) * far, 1 + random() * 2, 1 + random() * 2);
     }
   }
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 2600; i++) {
     const along = random();
-    const [x, y] = i % 3 === 0 ? [width - random() * 5, along * height] : [along * width, i % 3 === 1 ? random() * 5 : height - random() * 5];
-    context.globalAlpha = random() * 0.6;
-    context.fillRect(x, y, 2 + random() * 5, 1.5 + random() * 2);
+    const inward = random() ** 3 * 6;
+    const [x, y] = i % 3 === 0 ? [width - inward - 1, along * height] : [along * width, i % 3 === 1 ? inward : height - inward - 1];
+    context.globalAlpha = 0.04 + random() * 0.24;
+    context.fillRect(x, y, 1 + random() * 2.5, 1 + random());
   }
   context.globalAlpha = 1;
   const texture = picture(canvas);

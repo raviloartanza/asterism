@@ -48,15 +48,20 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
   const grain = keep(boardPicture(colour));
   grain.repeat.set(1 / REACH, 1 / (2 * TOP));
   grain.offset.set(0, 0.5);
-  const slab = card({ map: grain, normals: kit.lit ? fibres : undefined, relief: 1.1, roughness: 0.82, tint: tint("cream") });
-  const back = card({ colour: black(0.05), normals: fibres, relief: 0.8, roughness: 0.9, tint: tint("cream") });
+  // By night the moon lies on the black, so that it stands out from the niche behind it
+  // (DESIGN.md, Book Models).
+  const lift = colour("night-slate");
+  const slab = card({ map: grain, normals: kit.lit ? fibres : undefined, relief: 1.1, roughness: 0.82, tint: tint("cream"), lift });
+  const back = card({ colour: black(0.05), normals: fibres, relief: 0.8, roughness: 0.9, tint: tint("cream"), lift });
   back.userData.flat = black(0.05);
 
   const layers = keep(rawPicture(colour));
   // Once through the board's thickness, and round its edges as often as it takes.
   layers.repeat.set(3, 1 / BOARD);
-  const raw = card({ map: layers, roughness: 1, tint: tint("cream") });
-  raw.userData.flat = colour("black").clone().lerp(colour("day-kraft"), 0.6);
+  // The night takes nothing from the raw edges: the moon finds them, and they draw the black
+  // book's outline against the niche behind it (DESIGN.md, Book Models).
+  const raw = card({ map: layers, roughness: 1 });
+  raw.userData.flat = colour("black").clone().lerp(colour("day-kraft"), 0.8);
 
   const pale = colour("day-cream-deep");
   const rgb = pale.clone().convertLinearToSRGB();

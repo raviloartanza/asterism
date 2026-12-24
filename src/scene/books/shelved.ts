@@ -57,6 +57,7 @@ export function shelved(body: BookBody): Shelved {
     const paint = flat ?? bound.paint;
     every(geometry, "paintAt", [paint.r, paint.g, paint.b, normals ? bound.relief : 0]);
     every(geometry, "tintAt", [tint.r, tint.g, tint.b, map ? 1 : 0]);
+    every(geometry, "liftAt", [bound.lift.r, bound.lift.g, bound.lift.b]);
 
     // Where the painted light falls is told by the geometry's own coordinates, and the
     // picture is tiled over them: both are written out here, once.

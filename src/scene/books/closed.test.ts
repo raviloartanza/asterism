@@ -6,8 +6,7 @@ import { BOOK_MODELS } from ".";
 import { shelved } from "./shelved";
 
 /** The book of a model, closed: as the room has it, or as the hand does. */
-function closed(name: Model, lit: boolean) {
-  const colour = () => new Color(0.5, 0.4, 0.3);
+function closed(name: Model, lit: boolean, colour: (paint: string) => Color = () => new Color(0.5, 0.4, 0.3)) {
   const model = BOOK_MODELS[name]({ colour, fibres: new DataTexture(new Uint8Array(4), 1, 1), light: bookLight(colour), lit });
   // As deep as a book stands on a wide screen's shelf.
   const body = model.make(0.37);
@@ -82,5 +81,19 @@ describe("boards covered in marbled paper", () => {
       boards++;
     });
     expect(boards).toBe(2);
+  });
+});
+
+describe("black boards by night", () => {
+  /** What the night adds to the paint of a model's vertices on the shelf, at the most. */
+  const lifted = (name: Model) => {
+    const moonlit = (paint: string) => (paint === "night-slate" ? new Color(0.06, 0.05, 0.1) : new Color(0.5, 0.4, 0.3));
+    const lifts = shelved(closed(name, false, moonlit)).parts.flatMap(({ geometry }) => [...geometry.getAttribute("liftAt").array]);
+    return Math.max(...lifts);
+  };
+
+  it("lifts Board off the niche behind it, and no other model", () => {
+    expect(lifted("board")).toBeCloseTo(0.1);
+    for (const model of MODELS) if (model !== "board") expect(lifted(model)).toBe(0);
   });
 });

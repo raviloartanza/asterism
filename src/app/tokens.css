@@ -113,6 +113,9 @@
   --color-night-night: oklch(0.24 0.062 283);
   --color-night-moon: oklch(0.93 0.062 92);
   --color-night-ink: oklch(0.64 0.035 310);
+  /* The moon on a black book: what keeps it off the aubergine niche by night. */
+  --color-night-slate: oklch(0.4 0.04 295);
+  --color-card-slate: var(--color-black);
   --color-card-wall: var(--color-day-wall);
   --color-card-wall-deep: var(--color-day-wall-deep);
   --color-card-wall-lit: var(--color-day-wall-lit);
@@ -243,6 +246,7 @@
     --color-paper-kraft-side: oklch(0.39 0.045 70);
     --color-paper-kraft-lit: oklch(0.69 0.06 70);
 
+    --color-card-slate: var(--color-night-slate);
     --color-card-wall: var(--color-night-wall);
     --color-card-wall-deep: var(--color-night-wall-deep);
     --color-card-wall-lit: var(--color-night-wall-lit);

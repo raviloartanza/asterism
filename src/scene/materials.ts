@@ -127,24 +127,26 @@ export type Bound = {
   normals?: Texture;
   relief: number;
   shade?: { map: Texture; from: [number, number]; size: [number, number] };
+  lift: Color;
 };
 
 /**
  * A closed book's own light: one key from the window side and a soft fill that is brighter
- * from above; `tint` is what the night takes from the paint.
+ * from above; `tint` is what the night takes from the paint, and `lift` what it adds: the moon
+ * on a paint too dark for a tint to work on.
  */
-function lying(light: BookLight, base: Node<"vec3">, tint: Node<"vec3">) {
+function lying(light: BookLight, base: Node<"vec3">, tint: Node<"vec3">, lift: Node<"vec3"> = vec3(0)) {
   const facing = normalWorld.dot(light.key).max(0);
   const sky = normalWorld.dot(light.up).mul(0.5).add(0.5);
   const byDay = light.sun.mul(facing.mul(0.78)).add(mix(float(0.36), float(0.6), sky));
   const byNight = light.moon.mul(facing.mul(0.6)).add(mix(float(0.34), float(0.5), sky));
-  const night = base.mul(mix(vec3(1), tint, light.night));
+  const night = base.mul(mix(vec3(1), tint, light.night)).add(lift.mul(light.night));
   return neutralToneMapping(night.mul(mix(byDay, byNight, light.night)), float(1)) as unknown as Node<"vec3">;
 }
 
 /**
  * The paper, cloth, and thread of a book that is closed, or opening. `tint` is what the night
- * takes from its paint. With `lit` it goes over to the scene's own light as `evenness` rises.
+ * takes from its paint and `lift` what it adds to it. With `lit` it goes over to the scene's own light as `evenness` rises.
  */
 export function bound(
   light: BookLight,
@@ -155,6 +157,7 @@ export function bound(
     relief = 0.45,
     roughness = 0.9,
     tint = new Color(1, 1, 1),
+    lift = new Color(0, 0, 0),
     cut = false,
     shade,
   }: {
@@ -164,6 +167,7 @@ export function bound(
     relief?: number;
     roughness?: number;
     tint?: Color;
+    lift?: Color;
     /** The picture's clear parts are cut away. */
     cut?: boolean;
     /**
@@ -183,9 +187,9 @@ export function bound(
   const base = shade ? plain.mul(texture(shade.map, uv().sub(vec2(...shade.from)).div(vec2(...shade.size))).r.mul(2)) : plain;
   material.colorNode = vec4(base, sample ? sample.a : 1);
   if (normals) material.normalNode = normalMap(texture(normals), vec2(relief));
-  material.userData.bound = { paint: colour ?? new Color(1, 1, 1), tint, map, normals, relief: normals ? relief : 0, shade } satisfies Bound;
+  material.userData.bound = { paint: colour ?? new Color(1, 1, 1), tint, map, normals, relief: normals ? relief : 0, shade, lift } satisfies Bound;
 
-  const self = lying(light, base, vec3(tint.r, tint.g, tint.b));
+  const self = lying(light, base, vec3(tint.r, tint.g, tint.b), vec3(lift.r, lift.g, lift.b));
   const lamps = lit ? mix(self, neutralToneMapping(output.rgb, float(1)) as unknown as Node<"vec3">, light.evenness) : self;
   material.outputNode = vec4(lamps, 1);
   return { material, sample: sample! };
@@ -196,7 +200,8 @@ export function bound(
 /**
  * Lit as `bound` lights one book, for every book of a model in one draw: each vertex says its
  * paint and how deep its weave shows (`paintAt`), its tint and whether the picture lies on it
- * (`tintAt`), and where the painted light falls on it, if it does (`shadeAt`).
+ * (`tintAt`), what the night adds to it (`liftAt`), and where the painted light falls on it, if
+ * it does (`shadeAt`).
  */
 export function boundMany(light: BookLight, { map, normals, shade }: { map?: Texture; normals?: Texture; shade?: Texture }) {
   const material = new MeshBasicNodeMaterial({ side: DoubleSide });
@@ -209,7 +214,7 @@ export function boundMany(light: BookLight, { map, normals, shade }: { map?: Tex
     base = base.mul(mix(float(1), texture(shade, at.xy).r.mul(2), at.z));
   }
   if (normals) material.normalNode = normalMap(texture(normals, uv()), vec2(paint.w, paint.w));
-  material.outputNode = vec4(lying(light, base, tint.xyz), 1);
+  material.outputNode = vec4(lying(light, base, tint.xyz, attribute<"vec3">("liftAt", "vec3")), 1);
   return material;
 }
 

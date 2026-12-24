@@ -19,4 +19,5 @@ export const BOOK_COLOURS = [
   "corn",
   "glint",
   "day-hill-far",
+  "night-slate",
 ];

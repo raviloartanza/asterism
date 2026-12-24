@@ -224,9 +224,13 @@ function tape(width: number, height: number, paper: string, tinge: string, seed:
     [along - tear, 2, across - 2],
     [tear, across - 2, 2],
   ]) {
-    for (let i = 0; i <= 14; i++) {
-      context.lineTo(...at(end + (random() - 0.5) * 2 * tear * 0.9, from + ((to - from) * i) / 14));
+    // Torn by hand: a slant across the strip, and teeth that are no two alike.
+    const slant = (random() - 0.5) * tear;
+    for (let done = 0; done < 1; done = Math.min(1, done + 0.02 + random() ** 2 * 0.13)) {
+      const bite = (random() - 0.5) * (random() < 0.15 ? 2 : 0.9) * tear;
+      context.lineTo(...at(end + slant * (done - 0.5) + bite, from + (to - from) * done));
     }
+    context.lineTo(...at(end + slant / 2, to));
   }
   context.closePath();
   context.fillStyle = paper;
@@ -237,16 +241,16 @@ function tape(width: number, height: number, paper: string, tinge: string, seed:
   context.fillStyle = tinge;
   context.fillRect(0, 0, w, h);
   context.globalAlpha = 1;
-  // Crepe: short crooked folds every which way but along, a light one beside each dark.
-  context.lineWidth = 1.3;
-  const folds = Math.round((along * across) / 320);
+  // Crepe: many small wrinkles across the strip, each a light one beside a dark.
+  context.lineWidth = 1.2;
+  const folds = Math.round((along * across) / 150);
   for (let i = 0; i < folds; i++) {
     const [u, v] = [random() * along, random() * across];
-    const long = 6 + random() * across * 0.22;
-    const [lean, bend] = [(random() - 0.5) * 7, (random() - 0.5) * 6];
+    const long = 4 + random() ** 2 * 18;
+    const [lean, bend] = [(random() - 0.5) * 6, (random() - 0.5) * 6];
     for (const [colour, shift] of [
-      ["rgb(105 80 40 / 0.11)", 0],
-      ["rgb(255 255 255 / 0.3)", 1.6],
+      ["rgb(105 80 40 / 0.14)", 0],
+      ["rgb(255 255 255 / 0.26)", 1.5],
     ] as const) {
       context.strokeStyle = colour;
       context.beginPath();
