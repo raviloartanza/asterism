@@ -78,12 +78,14 @@ export function useOpening(
     apply(scrolled());
 
     void Promise.all([import("gsap"), import("gsap/ScrollTrigger"), import("@/scene")]).then(
-      ([{ gsap }, { ScrollTrigger }, { NOMINAL }]) => {
+      ([{ gsap }, { ScrollTrigger }, { NOMINAL, durationOf }]) => {
         if (gone) return;
         gsap.registerPlugin(ScrollTrigger);
-        const lag = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--duration-scroll-lag")) / 1000;
+        const lag = durationOf(getComputedStyle(document.documentElement).getPropertyValue("--duration-scroll-lag")) / 1000;
         const followed = { p: scrolled() };
-        apply(followed.p);
+        // GSAP draws a tween's start as it makes one: nothing is told until the followed place
+        // stands where the scroll is, or a room already unfolding would fold up again.
+        let live = false;
         const tween = gsap.fromTo(
           followed,
           { p: 0 },
@@ -91,7 +93,7 @@ export function useOpening(
             p: 1,
             ease: "none",
             immediateRender: false,
-            onUpdate: () => apply(followed.p),
+            onUpdate: () => live && apply(followed.p),
             scrollTrigger: { trigger: track.current, start: "top top", end: "bottom bottom", scrub: lag },
           },
         );
@@ -105,6 +107,8 @@ export function useOpening(
           tween.progress(scrolled());
           apply(scrolled());
         };
+        settle();
+        live = true;
 
         let replay: ReturnType<typeof gsap.to> | null = null;
         const hands = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
