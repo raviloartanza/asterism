@@ -15,6 +15,7 @@ export const PAINTS = [
   "wall-deep",
   "wall-lit",
   "floor",
+  "floor-lit",
   "floor-deep",
   "cream",
   "cream-deep",
@@ -228,9 +229,9 @@ function floor(layout: Layout, cards: Card[], hinges: Record<string, Hinge>) {
   };
   // The middle flap comes over from behind and covers the sheet that was opened.
   hinges.floor = { at: [0, 0, -8], axis: "x", folded: -PI * 0.995, rest: 0, move: "floorMid", appears: "floorMid" };
-  const sheet = (hinge: string, x0: number, x1: number, z0: number, z1: number, seed: number) => {
+  const sheet = (hinge: string, x0: number, x1: number, z0: number, z1: number, seed: number, paint: Paint = "floor") => {
     const cut = cutter(cards, "floor", hinge);
-    cut("floor", -1.2, slab(x0, z0, x1, z1, seed, 1.5), { plane: "floor", t: 2.4 });
+    cut(paint, -1.2, slab(x0, z0, x1, z1, seed, 1.5), { plane: "floor", t: 2.4 });
     // The fold of the spread shows as a pressed line, a hair over the card.
     if (x1 - x0 < 300) cut("floor-deep", 1.25, slab(x1 - 1.4, z0 + 1, x1 - 0.2, z1 - 1, seed + 1, 0, 0.3), { plane: "floor", t: 0.3 });
   };
@@ -241,14 +242,15 @@ function floor(layout: Layout, cards: Card[], hinges: Record<string, Hinge>) {
   for (let i = 0; i < 3; i++) {
     const x = left - i * span;
     panel(`floorLeft${i}`, [x, 0], parent, i % 2 ? PI * 0.995 : -PI * 0.995, ([`floorLeft`, `floorLeft1`, `floorLeft2`] as const)[i]);
-    sheet(`floorLeft${i}`, x - span, x, -8, front, 20 + i);
+    // Every other panel catches the light, as the folds of a map do.
+    sheet(`floorLeft${i}`, x - span, x, -8, front, 20 + i, i % 2 ? "floor" : "floor-lit");
     parent = `floorLeft${i}`;
   }
   parent = undefined;
   for (let i = 0; i < 3; i++) {
     const x = right + i * span;
     panel(`floorRight${i}`, [x, 0], parent, i % 2 ? -PI * 0.995 : PI * 0.995, ([`floorRight`, `floorRight1`, `floorRight2`] as const)[i]);
-    sheet(`floorRight${i}`, x, x + span, -8, front, 30 + i);
+    sheet(`floorRight${i}`, x, x + span, -8, front, 30 + i, i % 2 ? "floor" : "floor-lit");
     parent = `floorRight${i}`;
   }
   // A way traced across the map to the shelf: dashes of no one length.
@@ -267,7 +269,9 @@ function floor(layout: Layout, cards: Card[], hinges: Record<string, Hinge>) {
       const to = Math.min(length, at + 5 + random() * 4);
       const point = (d: number, side: number) =>
         [ax + ((bx - ax) * d - (bz - az) * side) / length, az + ((bz - az) * d + (bx - ax) * side) / length] as Corner;
-      const panelUnder = point(at, 0)[0] < left - span ? "floorLeft1" : "floorLeft0";
+      const [x, z] = point(at, 0);
+      // Past a crease it belongs to the next panel, or it would hang in the air as that one turns.
+      const panelUnder = z > front - 2 ? "floorFront" : x < left - span ? "floorLeft1" : "floorLeft0";
       dashes[panelUnder] = `${dashes[panelUnder] ?? ""}${poly([point(at, -1.3), point(to, -1.1), point(to, 1.3), point(at, 1.1)], { seed: 44 + i, wander: 0.25 })} `;
     }
   }
@@ -275,7 +279,9 @@ function floor(layout: Layout, cards: Card[], hinges: Record<string, Hinge>) {
     cutter(cards, "floor", hinge)("cream", 1.3, d.trim(), { plane: "floor", t: 0.5, small: true });
   }
 
-  panel("floorFront", [0, front], undefined, -PI * 0.995, "floorFront");
+  // The near panel comes out from underneath: turning over the top, it would stand before the
+  // eye and hide the room.
+  panel("floorFront", [0, front], undefined, PI * 0.995, "floorFront");
   sheet("floorFront", -514, 510, front, 470, 41);
   cutter(cards, "floor", "floorFront")("floor-deep", 1.25, slab(-500, front + 1, 500, front + 2.6, 42, 0, 0.5), {
     plane: "floor",
@@ -403,7 +409,9 @@ function wall(layout: Layout, cards: Card[], hinges: Record<string, Hinge>) {
     const cut = cutter(cards, "wall", hinge);
     // Most are a shade paler than the wall; every third is a shade deeper, a few are cream.
     const paint = i % 7 === 3 ? "cream" : i % 3 === 1 ? "wall-deep" : "wall-lit";
-    cut(paint, 0, cutting(kind, x, y, turn, 70 + i).join(" "), { t: 1.8, small: true });
+    // Each is mounted a little off a deeper one, so that it reads as laid on and not printed.
+    cut("wall-deep", 0, cutting(kind, x + 2.4, y + 3.2, turn, 70 + i).join(" "), { t: 0.8, small: true });
+    cut(paint, 0.9, cutting(kind, x, y, turn, 70 + i).join(" "), { t: 1.6, small: true });
   });
 }
 
@@ -679,7 +687,8 @@ function lamp(layout: Layout, cards: Card[], hinges: Record<string, Hinge>) {
 function rug(layout: Layout, cards: Card[], hinges: Record<string, Hinge>) {
   const { left, right, back, front } = layout.rug;
   const middle = (back + front) / 2;
-  hinges.rug = { at: [0, 0, 0], axis: "x", folded: 0, rest: 0, drop: [-700, 0, 40], move: "rug", appears: "rug" };
+  // It comes up through the floor folded in two.
+  hinges.rug = { at: [0, 0, 0], axis: "x", folded: 0, rest: 0, drop: [0, 9, 0], move: "rug", appears: "rug" };
   // The near half comes folded over the far one, and opens toward the visitor.
   hinges.rugNear = { parent: "rug", at: [0, -7, middle], axis: "x", folded: -PI * 0.995, rest: 0, move: "rug", appears: "rug" };
 
