@@ -177,11 +177,13 @@ Each model has its own material, binding, first paper, label, and flower. The la
 | Linen | `chili` linen, spine sewn with pale thread | Plain | A sewn cotton patch, Courier Prime | Poppy |
 | Leather | `aubergine` leather, closed with a strap | Lined | A plate pressed into the leather, IM Fell English | Iris |
 | Flannel | `pandan` flannel, closed with a button | Dotted | A felt patch, Caveat | Daisy |
-| Kraft | Brown kraft card, Japanese thread binding | Kraft | An upright paper slip, Special Elite | Camellia |
-| Marbled | Paper marbled in `sky` and `white`, cloth corners | Plain | An oval bookplate, Playfair Display | Hydrangea |
+| Kraft | Brown kraft card, Japanese binding in red waxed thread | Kraft | An upright paper slip, Special Elite | Camellia |
+| Marbled | Paper marbled in `sky` and `white`, cloth spine and corners | Plain | An oval bookplate, Playfair Display | Hydrangea |
 | Ring | `corn` card on a wire ring | Squared | An index tab, Permanent Marker | Sunflower |
 | Patchwork | Scraps of cloth in all card colours, quilted | Gingham | A quilted square, Bagel Fat One | Cosmos, in mixed colours |
 | Board | Plain `black` board, spine held with cloth tape | Plain | A strip of masking tape, Rock Salt | White anemone |
+
+By night the books stand in the light of the lamp. Their colours sink and stay themselves: Board reads black and not blue, Kraft keeps its fibres, the marbling keeps its pale veins, and a spine never outshines its own cover. A label is pale paper under warm light, never a neutral grey, and is dimmed less than the book around it, so that its title keeps a contrast of 4.5:1. Every model stands out from the `aubergine` niche, Board by its raw edges, its cloth tape, and a black lifted a little.
 
 ### Papers
 
