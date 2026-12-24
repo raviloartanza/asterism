@@ -14,22 +14,30 @@ type Line = { text: string; width: number; y: number; canvas: HTMLCanvasElement 
 const lines: Line[] = [];
 /** What each canvas was filled with. */
 const filled = new Map<HTMLCanvasElement, Set<string>>();
+/** How each canvas asked for its context. */
+const asked = new Map<HTMLCanvasElement, unknown>();
+/** What each canvas was cut to its edge with: the brush and its strength. */
+const cuts: { brush: unknown; alpha: unknown }[] = [];
 /** The canvases that had a running stitch drawn on them. */
 const sewn = new Set<HTMLCanvasElement>();
 
 beforeAll(() => {
   // A canvas that measures by the letter, and keeps what is written on it.
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (this: HTMLCanvasElement) {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (this: HTMLCanvasElement, ...[, options]: unknown[]) {
+    asked.set(this, options);
     const note = (text: string, width: number, y: number) => lines.push({ text, width, y, canvas: this });
     const stitch = () => sewn.add(this);
     let size = 10;
+    const state: Record<string | symbol, unknown> = { fillStyle: "#000", globalAlpha: 1, globalCompositeOperation: "source-over" };
     const nothing: unknown = new Proxy(function () {}, { get: () => nothing, apply: () => nothing });
     const measure = (text: string) => ({ width: text.length * size * 0.6 });
     return new Proxy(
       {},
       {
         get: (_, key) =>
-          key === "measureText"
+          key === "fill" && state.globalCompositeOperation === "destination-in"
+            ? () => cuts.push({ brush: state.fillStyle, alpha: state.globalAlpha })
+            : key === "measureText"
             ? measure
             : key === "fillText"
               ? (text: string, _: number, y: number) => note(text, measure(text).width, y)
@@ -37,6 +45,7 @@ beforeAll(() => {
                 ? (dashes: number[]) => dashes.length && stitch()
                 : nothing,
         set: (_, key, value) => {
+          state[key] = value;
           if (key === "font") size = parseFloat(value);
           if (key === "fillStyle") filled.set(this, (filled.get(this) ?? new Set()).add(value));
           return true;
@@ -88,6 +97,18 @@ describe.each(MODELS)("the labels of %s", (model) => {
     const { cover, spine } = await paintLabels(model, "", 0.18);
     const patch = DESCRIPTIONS[model].shape === "patch";
     expect([sewn.has(cover), sewn.has(spine)]).toEqual([patch, patch]);
+  });
+
+  it("are painted where the processor keeps them, to be handed on without a wait for the graphics card", async () => {
+    const { cover, spine } = await paintLabels(model, "", 0.18);
+    for (const canvas of [cover, spine]) expect(asked.get(canvas)).toEqual({ willReadFrequently: true });
+  });
+
+  it("are cut to their edge with a solid brush, which leaves what is inside as it was painted", async () => {
+    cuts.length = 0;
+    await paintLabels(model, "", 0.18);
+    expect(cuts.length).toBeGreaterThanOrEqual(2);
+    for (const cut of cuts) expect(cut).toEqual({ brush: "#000", alpha: 1 });
   });
 
   it("are as large as the description says", async () => {

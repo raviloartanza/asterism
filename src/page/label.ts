@@ -34,12 +34,16 @@ function canvasOf(width: number, height: number): Piece {
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width);
   canvas.height = Math.round(height);
-  return { canvas, context: canvas.getContext("2d") };
+  // Kept by the processor: a label is handed to the room's worker as soon as it is painted, and
+  // one painted by the graphics card is first read back from it, which holds up the page.
+  return { canvas, context: canvas.getContext("2d", { willReadFrequently: true }) };
 }
 
+type Point = [number, number];
+
 /** A rectangle cut by hand: its edge wanders as scissors leave it. */
-function outline(context: CanvasRenderingContext2D, w: number, h: number, random: () => number) {
-  context.beginPath();
+function outline(w: number, h: number, random: () => number) {
+  const points: Point[] = [];
   const corners = [
     [3, 3],
     [w - 3, 3],
@@ -51,10 +55,31 @@ function outline(context: CanvasRenderingContext2D, w: number, h: number, random
     for (let step = 0; step < 8; step++) {
       const t = step / 8;
       const stray = step ? (random() - 0.5) * 4 : 0;
-      context.lineTo(x + (nx - x) * t + (ny === y ? 0 : stray), y + (ny - y) * t + (ny === y ? stray : 0));
+      points.push([x + (nx - x) * t + (ny === y ? 0 : stray), y + (ny - y) * t + (ny === y ? stray : 0)]);
     }
   });
+  return points;
+}
+
+function trace(context: CanvasRenderingContext2D, points: Point[]) {
+  context.beginPath();
+  points.forEach(([x, y], i) => (i ? context.lineTo(x, y) : context.moveTo(x, y)));
   context.closePath();
+}
+
+/**
+ * Cuts what has been painted to the outline, in one stroke of the scissors. Painted first and
+ * cut after: clipped to a hand-cut edge, every thread of a weave is masked by itself, which
+ * cost a label twenty times as long.
+ */
+function cutOut(context: CanvasRenderingContext2D, points: Point[]) {
+  trace(context, points);
+  context.globalCompositeOperation = "destination-in";
+  // Solid: what is kept is as strong as the brush that keeps it.
+  context.fillStyle = "#000";
+  context.globalAlpha = 1;
+  context.fill();
+  context.globalCompositeOperation = "source-over";
 }
 
 /** A piece of cotton cut by hand and sewn on with a running stitch. */
@@ -64,11 +89,9 @@ function patch(width: number, height: number, cloth: string, stitch: string, see
   const random = seeded(seed);
   const { width: w, height: h } = canvas;
 
-  outline(context, w, h, random);
+  const edge = outline(w, h, random);
   context.fillStyle = cloth;
-  context.fill();
-  context.save();
-  context.clip();
+  context.fillRect(0, 0, w, h);
   // Its weave: threads across and down, no two alike.
   for (let y = 0; y < h; y += 3) {
     context.fillStyle = `rgb(${random() < 0.5 ? "255 255 255" : "80 60 40"} / ${(random() * 0.09).toFixed(3)})`;
@@ -78,7 +101,7 @@ function patch(width: number, height: number, cloth: string, stitch: string, see
     context.fillStyle = `rgb(${random() < 0.5 ? "255 255 255" : "80 60 40"} / ${(random() * 0.07).toFixed(3)})`;
     context.fillRect(x, 0, 1.5, h);
   }
-  context.restore();
+  cutOut(context, edge);
 
   // Sewn: short stitches just inside the edge, each with the shade it sits in.
   const inset = Math.max(9, Math.min(w, h) * 0.075);
@@ -105,11 +128,9 @@ function slip(width: number, height: number, paper: string, rule: string, seed: 
   const random = seeded(seed);
   const { width: w, height: h } = canvas;
 
-  outline(context, w, h, random);
+  const edge = outline(w, h, random);
   context.fillStyle = paper;
-  context.fill();
-  context.save();
-  context.clip();
+  context.fillRect(0, 0, w, h);
   // Pulp: short fibres lying every way, darker and lighter than the sheet.
   context.lineWidth = 1.2;
   context.lineCap = "round";
@@ -131,7 +152,7 @@ function slip(width: number, height: number, paper: string, rule: string, seed: 
   context.lineTo(w - 3, h - 3);
   context.lineTo(3, h - 3);
   context.stroke();
-  context.restore();
+  cutOut(context, edge);
 
   // Ruled by hand, twice: a heavier line and a hair inside it.
   const inset = Math.max(8, Math.min(w, h) * 0.065);
@@ -155,22 +176,16 @@ function oval(width: number, height: number, paper: string, rule: string, seed: 
   if (!context) return { canvas, context };
   const random = seeded(seed);
   const { width: w, height: h } = canvas;
-  const ring = (inset: number, stray: number) => {
-    const points = 72;
-    context.beginPath();
-    for (let i = 0; i < points; i++) {
-      const angle = (i / points) * Math.PI * 2;
+  const ring = (inset: number, stray: number) =>
+    Array.from({ length: 72 }, (_, i): Point => {
+      const angle = (i / 72) * Math.PI * 2;
       const off = (random() - 0.5) * stray;
-      context.lineTo(w / 2 + (w / 2 - inset + off) * Math.cos(angle), h / 2 + (h / 2 - inset + off) * Math.sin(angle));
-    }
-    context.closePath();
-  };
+      return [w / 2 + (w / 2 - inset + off) * Math.cos(angle), h / 2 + (h / 2 - inset + off) * Math.sin(angle)];
+    });
 
-  ring(3, 2.4);
+  const edge = ring(3, 2.4);
   context.fillStyle = paper;
-  context.fill();
-  context.save();
-  context.clip();
+  context.fillRect(0, 0, w, h);
   context.lineWidth = 1.2;
   context.lineCap = "round";
   const fibres = Math.round((w * h) / 900);
@@ -188,7 +203,7 @@ function oval(width: number, height: number, paper: string, rule: string, seed: 
   context.beginPath();
   context.ellipse(w / 2, h / 2, w / 2 - 4, h / 2 - 4, 0, 0, Math.PI);
   context.stroke();
-  context.restore();
+  cutOut(context, edge);
 
   const inset = Math.max(8, Math.min(w, h) * 0.06);
   context.strokeStyle = rule;
@@ -197,7 +212,7 @@ function oval(width: number, height: number, paper: string, rule: string, seed: 
     [inset + Math.max(7, inset * 0.45), Math.max(1.5, inset * 0.09)],
   ]) {
     context.lineWidth = weight;
-    ring(at, 0);
+    trace(context, ring(at, 0));
     context.stroke();
   }
   return { canvas, context };
@@ -218,8 +233,7 @@ function tape(width: number, height: number, paper: string, tinge: string, seed:
   const at = (u: number, v: number) => (long ? ([u, v] as const) : ([v, u] as const));
 
   const tear = Math.min(14, along * 0.03);
-  context.beginPath();
-  context.moveTo(...at(tear, 2));
+  const edge: Point[] = [[...at(tear, 2)]];
   for (const [end, from, to] of [
     [along - tear, 2, across - 2],
     [tear, across - 2, 2],
@@ -228,15 +242,12 @@ function tape(width: number, height: number, paper: string, tinge: string, seed:
     const slant = (random() - 0.5) * tear;
     for (let done = 0; done < 1; done = Math.min(1, done + 0.02 + random() ** 2 * 0.13)) {
       const bite = (random() - 0.5) * (random() < 0.15 ? 2 : 0.9) * tear;
-      context.lineTo(...at(end + slant * (done - 0.5) + bite, from + (to - from) * done));
+      edge.push([...at(end + slant * (done - 0.5) + bite, from + (to - from) * done)]);
     }
-    context.lineTo(...at(end + slant / 2, to));
+    edge.push([...at(end + slant / 2, to)]);
   }
-  context.closePath();
   context.fillStyle = paper;
-  context.fill();
-  context.save();
-  context.clip();
+  context.fillRect(0, 0, w, h);
   context.globalAlpha = 0.18;
   context.fillStyle = tinge;
   context.fillRect(0, 0, w, h);
@@ -268,7 +279,7 @@ function tape(width: number, height: number, paper: string, tinge: string, seed:
     context.lineTo(...at(along, v));
     context.stroke();
   }
-  context.restore();
+  cutOut(context, edge);
   return { canvas, context };
 }
 
@@ -282,13 +293,12 @@ function marbledSlip(width: number, height: number, paper: string, rule: string,
   const { width: w, height: h } = canvas;
   const style = getComputedStyle(document.documentElement);
   context.save();
-  outline(context, w, h, seeded(seed));
-  context.clip();
   context.scale(MARBLED, MARBLED);
   // A stretch of the sheet where the combs ran thick.
   context.translate(-190, -230);
   paintMarbling(context, marbling(MARBLE.seed), (name) => style.getPropertyValue(`--color-${name}`).trim());
   context.restore();
+  cutOut(context, outline(w, h, seeded(seed)));
   const title = slip(w * 0.62, h * 0.72, paper, rule, seed + 1);
   context.drawImage(title.canvas, (w - title.canvas.width) / 2, (h - title.canvas.height) / 2);
   return { canvas, context };
