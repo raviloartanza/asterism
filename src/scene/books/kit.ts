@@ -3,7 +3,21 @@
  * and the soft shade a thing leaves. Nothing here needs the page, so that the room can make
  * a book in its worker as the book's own scene makes it.
  */
-import { CanvasTexture, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, Shape, SRGBColorSpace } from "three/webgpu";
+import {
+  CanvasTexture,
+  Color,
+  DataTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  Mesh,
+  RepeatWrapping,
+  Shape,
+  SRGBColorSpace,
+  type BufferGeometry,
+  type Material,
+  type Object3D,
+} from "three/webgpu";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 /** A colour token, in linear light. */
 export type Colour = (name: string) => Color;
@@ -248,4 +262,53 @@ export function leafPicture(paper: Color) {
   texture.anisotropy = 8;
   texture.needsUpdate = true;
   return texture;
+}
+
+/** Takes the corners of each face the other way round. */
+function reverse(geometry: BufferGeometry) {
+  for (const { array, itemSize, count } of Object.values(geometry.attributes)) {
+    for (let i = 0; i < count; i += 3) {
+      for (let k = 0; k < itemSize; k++) {
+        const [b, c] = [(i + 1) * itemSize + k, (i + 2) * itemSize + k];
+        [array[b], array[c]] = [array[c], array[b]];
+      }
+    }
+  }
+}
+
+/**
+ * Makes a part's meshes into one for each material, each piece placed as it stood, so that
+ * they are drawn at once. The geometries made are the caller's to dispose of, as the
+ * sources' are.
+ */
+export function gather(part: Object3D) {
+  const pieces = new Map<Material, { geometries: BufferGeometry[]; casts: boolean; receives: boolean }>();
+  for (const child of [...part.children]) {
+    if (!(child instanceof Mesh)) continue;
+    child.updateMatrix();
+    const geometry: BufferGeometry = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone();
+    geometry.applyMatrix4(child.matrix);
+    // A mirrored piece is inside out.
+    if (child.matrix.determinant() < 0) reverse(geometry);
+    const material = child.material as Material;
+    const piece = pieces.get(material) ?? { geometries: [], casts: false, receives: false };
+    piece.geometries.push(geometry);
+    piece.casts ||= child.castShadow;
+    piece.receives ||= child.receiveShadow;
+    pieces.set(material, piece);
+    child.removeFromParent();
+  }
+  const meshes: Mesh[] = [];
+  const geometries: BufferGeometry[] = [];
+  for (const [material, piece] of pieces) {
+    const merged = mergeGeometries(piece.geometries);
+    piece.geometries.forEach((geometry) => geometry.dispose());
+    const mesh = new Mesh(merged, material);
+    mesh.castShadow = piece.casts;
+    mesh.receiveShadow = piece.receives;
+    part.add(mesh);
+    meshes.push(mesh);
+    geometries.push(merged);
+  }
+  return { meshes, geometries };
 }

@@ -15,6 +15,8 @@ import {
   Path,
   PlaneGeometry,
   Shape,
+  type Curve,
+  type Vector2,
   Vector3,
   type BufferGeometry,
   type Material,
@@ -92,20 +94,40 @@ function shapesOf(card: Card): Shape[] {
 
 type Colours = [day: Color, night: Color, dayEdge: Color, nightEdge: Color];
 
+/** How far apart, in the drawing's units, the points of a curve are set. */
+const STEP = 2.5;
+
+/**
+ * A path's points: a straight run by its ends, a curve by as many as its length shows. The
+ * camera stands close to the window, whose arches and clouds must stay curves there, while a
+ * card's rounded corner is over in a few pixels and takes two.
+ */
+function pointsOf(path: Path) {
+  return path.curves.flatMap((curve: Curve<Vector2> & { isLineCurve?: boolean }, i) => {
+    const pieces = curve.isLineCurve ? 1 : Math.min(12, Math.max(2, Math.ceil((curve.getLength() * UNIT) / STEP)));
+    return curve.getPoints(pieces).slice(i ? 1 : 0);
+  });
+}
+
+/** An outline and its holes, their curves already cut into points. */
+function cutAlong(shape: Shape) {
+  const flat = new Shape(pointsOf(shape));
+  flat.holes.push(...shape.holes.map((hole) => new Path(pointsOf(hole))));
+  return flat;
+}
+
 /** One sheet of card, cut and placed on its crease. */
 function cutCard(card: Card, hinge: Hinge, [day, night, dayEdge, nightEdge]: Colours): BufferGeometry {
   const thick = card.t / UNIT;
   // A sheet shows a rounded, paler edge; the finest strips are too thin to be rounded.
   const bevel = card.t >= 1.5 ? Math.min(0.55, card.t / 4) / UNIT : 0;
-  const geometry = new ExtrudeGeometry(shapesOf(card), {
+  const geometry = new ExtrudeGeometry(shapesOf(card).map(cutAlong), {
     depth: thick - 2 * bevel,
     bevelEnabled: bevel > 0,
     bevelThickness: bevel,
     bevelSize: bevel,
     bevelOffset: -bevel,
     bevelSegments: 1,
-    // The camera stands close to the window: its arches and clouds must stay curves there.
-    curveSegments: 12,
   });
   geometry.translate(0, 0, bevel);
 

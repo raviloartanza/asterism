@@ -32,7 +32,7 @@ import { BINDING } from "@/book/open-book";
 import { PAGE_WIDTH } from "@/book/types";
 import { bound } from "../materials";
 import { linen } from "../textures";
-import { contactPicture, coverShadePicture, cut, gutterPicture, leafPicture, seeded, sheetPicture } from "./kit";
+import { contactPicture, coverShadePicture, cut, gather, gutterPicture, leafPicture, seeded, sheetPicture } from "./kit";
 import { BACK, BLOCK, BOARD, COVER, HEIGHT, REACH, TOP, type BookBody, type BookKit, type BookModel } from "./model";
 
 const LAYERS = 4;
@@ -63,8 +63,8 @@ function around(s: number, front: number, out: { x: number; z: number }) {
 }
 
 /** The three open sides of a block: leaves seen edge on, none flush with the next. z runs 0 to 1. */
-function walls(side: 1 | -1) {
-  const ROWS = 16;
+function walls(side: 1 | -1, fine: boolean) {
+  const ROWS = fine ? 16 : 6;
   const x0 = 0.25 * CLOSED_GUTTER;
   const x1 = CLOSED_GUTTER + 1 + BLOCK;
   const yb = half + BLOCK;
@@ -73,9 +73,9 @@ function walls(side: 1 | -1) {
   const [position, normal, uv, index]: number[][] = [[], [], [], []];
   let run = 0;
   for (const [ax, ay, bx, by, pieces] of [
-    [x0, -yb, x1, -yb, 10],
-    [x1, -yb, x1, yb, 24],
-    [x1, yb, x0, yb, 10],
+    [x0, -yb, x1, -yb, fine ? 10 : 4],
+    [x1, -yb, x1, yb, fine ? 24 : 8],
+    [x1, yb, x0, yb, fine ? 10 : 4],
   ] as const) {
     const length = Math.hypot(bx - ax, by - ay);
     const [nx, ny] = [(by - ay) / length, -(bx - ax) / length];
@@ -286,6 +286,11 @@ function materials(kit: BookKit) {
 
 function book(kit: BookKit, made: ReturnType<typeof materials>, depth: number): BookBody {
   const description = DESCRIPTIONS.linen;
+  /**
+   * In hand the book is near; on the shelf it is a few dozen pixels wide, one of many, and its
+   * thread and leaves are cut coarser to the same look.
+   */
+  const fine = kit.lit;
   /** The leaves of the closed book, between the two boards. */
   const block = Math.max(0.07, depth - 2 * BOARD);
   /** The cover's outer face, closed. */
@@ -321,7 +326,7 @@ function book(kit: BookKit, made: ReturnType<typeof materials>, depth: number): 
 
   const sides = [-1, 1] as const;
   const blockWalls = sides.map((side) => {
-    const made = mesh(side > 0 ? back : front, keep(walls(side)), leaves, 0, 0, -SHALLOW);
+    const made = mesh(side > 0 ? back : front, keep(walls(side, fine)), leaves, 0, 0, -SHALLOW);
     return made;
   });
 
@@ -351,9 +356,11 @@ function book(kit: BookKit, made: ReturnType<typeof materials>, depth: number): 
       // It goes down into the cloth at each end, and lies half sunk in it between.
       return new Vector3(at.x - 0.0016 * Math.min(1, Math.sin(Math.PI * t) * 3), y + lean * (t - 0.5), at.z);
     });
-    mesh(stitches, keep(new TubeGeometry(new CatmullRomCurve3(points), 32, 0.0038, 6)), thread);
+    mesh(stitches, keep(new TubeGeometry(new CatmullRomCurve3(points), fine ? 32 : 10, 0.0038, fine ? 6 : 4)), thread);
     for (const end of [0, 16]) mesh(stitches, knot, hollow, points[end].x - 0.0006, points[end].y, points[end].z);
   }
+  // Each part of many small pieces is drawn at once.
+  for (const part of [grooves, stitches]) gather(part).geometries.forEach(keep);
 
   // The labels: cotton patches, their pictures painted by the page.
   const patch = (into: Object3D, geometry: BufferGeometry, x: number, y: number, z: number) => {
@@ -418,9 +425,9 @@ function book(kit: BookKit, made: ReturnType<typeof materials>, depth: number): 
         new Vector3(0.0055, 0.016, 0.0004),
         new Vector3(0.011, -0.002, 0.0012),
       ]),
-      10,
+      fine ? 10 : 4,
       0.0038,
-      6,
+      fine ? 6 : 3,
     ),
   );
   const heads = new Group();
@@ -594,6 +601,10 @@ function book(kit: BookKit, made: ReturnType<typeof materials>, depth: number): 
         add(sewing, hole, hollow, -lean * end * (length / 2), y + end * (length / 2 + 0.002), DEPTH.gutter + 0.0003);
       }
     }
+    // Some hundred and twenty pieces, drawn as four.
+    const sewn = gather(sewing);
+    built.push(...sewn.meshes);
+    geometries.push(...sewn.geometries);
   };
 
   // ——— The movement ———

@@ -34,6 +34,14 @@ describe("the room cut from its drawing", () => {
     }
   });
 
+  it("spends its triangles where a curve shows, not on every rounded corner", () => {
+    // With every curve as finely cut as the window's arch, the cards came to over 100,000.
+    const triangles = meshes(made().group)
+      .filter((mesh) => mesh.userData.kind === "card")
+      .reduce((sum, mesh) => sum + (mesh.geometry.index?.count ?? mesh.geometry.getAttribute("position").count) / 3, 0);
+    expect(triangles).toBeLessThan(65_000);
+  });
+
   it("cuts card that carries its paint by day and by night, and its lamplight", () => {
     for (const mesh of meshes(made().group).filter((mesh) => mesh.userData.kind === "card")) {
       for (const attribute of ["position", "normal", "uv", "dayPaint", "nightPaint", "glow"]) {
