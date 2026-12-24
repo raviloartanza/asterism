@@ -14,7 +14,8 @@ describe("lined paper", () => {
 /** The lightness of black's and kraft's card, read from the tokens that are painted. */
 const luminance = (name: string) => {
   const css = readFileSync(join(__dirname, "../app/tokens.css"), "utf8");
-  const [, l, c, h] = css.match(new RegExp(`--color-${name}: oklch\\(([\\d.]+) ([\\d.]+) ([\\d.]+)\\)`))!.map(Number);
+  const all = css.matchAll(/--color-([a-z-]+): oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)/g);
+  const [l, c, h] = [...all].find((token) => token[1] === name)!.slice(2).map(Number);
   const [a, b] = [c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)];
   const long = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const medium = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3;
