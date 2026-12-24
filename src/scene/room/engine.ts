@@ -192,8 +192,9 @@ export async function createEngine(
 
   const light = (n: number) => {
     key.color.copy(dayKey).lerp(moonKey, n);
-    key.intensity = 2.7 - 1.7 * n;
-    stage.environmentIntensity = 0.46 - 0.18 * n;
+    // The night's paints are dark already; the light only cools and softens.
+    key.intensity = 2.7 - 0.8 * n;
+    stage.environmentIntensity = 0.46 - 0.02 * n;
     for (const { lamp, power } of lamps) lamp.intensity = power * Math.max(0, n * 1.4 - 0.4);
   };
 
