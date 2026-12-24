@@ -12,6 +12,14 @@ export function withoutGraphics() {
 }
 
 /**
+ * Waits until the browser has drawn the page. In a browser that has just drawn the room in
+ * software, a new page can go seconds without a frame, and a page that draws none is told of
+ * no scroll. A visitor scrolls what they see.
+ */
+export const presented = (page: Page) =>
+  page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+
+/**
  * Scrolls to a place in the Opening's track, 0 to 1, as a wheel would: in steps under half a
  * screen, a moment apart (workspace TOOLKIT.md, GSAP).
  */

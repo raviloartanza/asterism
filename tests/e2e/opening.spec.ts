@@ -1,6 +1,6 @@
 // The room and its Opening (PRD FR-02, FR-03, FR-29, NFR-09), at the three sizes.
 import { expect, test, type Page } from "@playwright/test";
-import { blankSpine, scrollOpening, skipToShelf, titleField, unfoldTags, withoutGraphics } from "./helpers";
+import { blankSpine, presented, scrollOpening, skipToShelf, titleField, unfoldTags, withoutGraphics } from "./helpers";
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -53,10 +53,29 @@ test("the sheet answers a visitor who scrolls before the room is ready", async (
   expect(await drawn(".folded-paper", "transform")).toBe("none");
   expect(await drawn(".opening-title", "opacity")).toBe("1");
 
+  await presented(page);
   await scrollOpening(page, 0.05);
   await expect.poll(() => drawn(".folded-paper", "transform")).toMatch(/^matrix3d/);
   await expect.poll(async () => Number(await drawn(".opening-title", "opacity"))).toBeLessThan(1);
   await expect(opening(page)).toHaveAttribute("data-graphics", "loading");
+});
+
+test("the sheet answers a scroll before the page's code has run", async ({ page, context }) => {
+  // On a slow line the first paint is all there is for a while: no script has arrived.
+  await context.route("**/_next/static/**/*.js", () => {});
+  await page.goto("/", { waitUntil: "commit" });
+  const drawn = (selector: string, property: "transform" | "opacity") =>
+    page.locator(selector).evaluate((element, property) => getComputedStyle(element)[property], property);
+  await expect(page.getByText("Scroll to unfold.")).toBeVisible();
+  // The track is as tall as it will be once the style has arrived.
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(0);
+  expect(await drawn(".folded-paper", "transform")).toBe("none");
+  expect(await drawn(".opening-title", "opacity")).toBe("1");
+
+  await presented(page);
+  await scrollOpening(page, 0.05);
+  await expect.poll(() => drawn(".folded-paper", "transform")).toMatch(/^matrix3d/);
+  await expect.poll(async () => Number(await drawn(".opening-title", "opacity"))).toBeLessThan(1);
 });
 
 test("Skip arrives at the shelf at once, and the replay plays the Opening again", async ({ page }) => {

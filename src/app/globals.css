@@ -326,6 +326,42 @@
     opacity: calc(1 - var(--unfold) * 9);
   }
 
+  /* Where the browser can tie a movement to the scroll by itself, the answer above waits for
+     no script: not for the page's code to arrive, nor for a thread that is busy building the
+     room. It moves as the rules above do, and takes their place while it can. Nothing is
+     filled before the first pixel of scroll: the sheet at rest is not transformed. */
+  @supports (animation-timeline: scroll()) {
+    @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+      [data-graphics="loading"] .opening-paper > svg {
+        animation: sheet-answers linear forwards;
+        animation-timeline: scroll(root);
+        animation-range: 1px 100%;
+      }
+
+      [data-graphics="loading"] .opening-title {
+        animation: title-leaves linear forwards;
+        animation-timeline: scroll(root);
+        animation-range: 1px 100%;
+      }
+    }
+  }
+
+  @keyframes sheet-answers {
+    from {
+      transform: perspective(1100px) rotateX(0deg) scale(1);
+    }
+    to {
+      transform: perspective(1100px) rotateX(40deg) scale(1.4);
+    }
+  }
+
+  @keyframes title-leaves {
+    11.111%,
+    to {
+      opacity: 0;
+    }
+  }
+
   [data-view="shelf"] .opening-line {
     visibility: hidden;
   }
