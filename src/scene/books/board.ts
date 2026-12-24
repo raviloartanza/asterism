@@ -68,7 +68,7 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
   const pale = colour("day-cream-deep");
   const rgb = pale.clone().convertLinearToSRGB();
   const paint: [number, number, number] = [rgb.r * 255, rgb.g * 255, rgb.b * 255];
-  const weave = kit.lit ? linen(paint, 512, 72) : linen(paint, 256, 36);
+  const weave = linen(paint, kit.lit ? 512 : 256, 72);
   keep(weave.map).repeat.set(2.2, 2.2);
   keep(weave.normals).repeat.set(2.2, 2.2);
   // The two pale bands are how this book is told from the others: the night takes less of them.

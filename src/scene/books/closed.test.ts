@@ -5,6 +5,19 @@ import { bookLight } from "../materials";
 import { BOOK_MODELS } from ".";
 import { shelved } from "./shelved";
 
+/** The threads of every weave a model asked for. */
+const woven = vi.hoisted(() => [] as number[]);
+vi.mock("../textures", async (original) => {
+  const real = await original<typeof import("../textures")>();
+  return {
+    ...real,
+    linen: (...[colour, size, threads = 168]: Parameters<typeof real.linen>) => {
+      woven.push(threads);
+      return real.linen(colour, size, threads);
+    },
+  };
+});
+
 /** The book of a model, closed: as the room has it, or as the hand does. */
 function closed(name: Model, lit: boolean, colour: (paint: string) => Color = () => new Color(0.5, 0.4, 0.3)) {
   const model = BOOK_MODELS[name]({ colour, fibres: new DataTexture(new Uint8Array(4), 1, 1), light: bookLight(colour), lit });
@@ -108,6 +121,15 @@ describe("Board on the shelf", () => {
   it("keeps the weave of its cloth tape, so that the hand takes the book the shelf showed", () => {
     // In the room only the tape has a relief: the boards' own is for the hand.
     expect(shelved(closed("board", false)).parts.filter(({ normals }) => normals)).toHaveLength(1);
+  });
+
+  it("has as many threads in its tape as in the hand, so that the weave does not change as it is taken", () => {
+    const asked = (lit: boolean) => {
+      woven.length = 0;
+      closed("board", lit);
+      return [...woven];
+    };
+    expect(asked(false)).toEqual(asked(true));
   });
 
   it("keeps the tape pale by night, which is what tells this book from a shadow", () => {
