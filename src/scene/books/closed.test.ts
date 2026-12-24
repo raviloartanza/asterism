@@ -122,9 +122,15 @@ describe("Board on the shelf", () => {
   });
 });
 
-/** A colour token of tokens.css as Three.js takes it, so that the night is judged by the real paints. */
+/** Each colour token of tokens.css as it is first written: the day's theme. */
+const TOKENS = new Map<string, string>();
+for (const [, name, value] of readFileSync(resolve(__dirname, "../../app/tokens.css"), "utf8").matchAll(/--color-([a-z0-9-]+):\s*([^;]+);/g)) {
+  if (!TOKENS.has(name)) TOKENS.set(name, value);
+}
+
+/** A colour token as Three.js takes it, so that the night is judged by the real paints. */
 function token(name: string): Color {
-  const value = readFileSync(resolve(__dirname, "../../app/tokens.css"), "utf8").match(new RegExp(`--color-${name}:\\s*([^;]+);`))![1];
+  const value = TOKENS.get(name)!;
   const alias = value.match(/^var\(--color-([a-z-]+)\)$/);
   if (alias) return token(alias[1]);
   const [light, chroma, hue] = value.match(/[\d.]+/g)!.map(Number);
