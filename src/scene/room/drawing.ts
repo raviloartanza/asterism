@@ -720,6 +720,17 @@ function rug(layout: Layout, cards: Card[], hinges: Record<string, Hinge>) {
       }
       zz += deep;
     }
+    // Under the near half, which shows while it is folded over: the strips' ends, tucked and stitched.
+    if (near) {
+      for (const [zat, seed_] of [[z0 + 13, 160], [z1 - 17, 161]] as const) {
+        cut("corn", 0.6, slab(left + 14, zat, right - 18, zat + 5, seed_, 1, 0.9), { plane: "floor", t: 0.8 });
+      }
+      let stitches = "";
+      for (let x = left + 24 + random() * 6; x < right - 30; x += 15 + random() * 12) {
+        stitches += `${slab(x, middle + 22, x + 3.4 + random() * 3, middle + 36, seed + Math.round(x) + 3, 0, 0.6)} `;
+      }
+      cut("cream", 0.6, stitches.trim(), { plane: "floor", t: 0.8 });
+    }
     // Fringe cut into both ends, no two strips the same.
     for (const [from, sign] of [
       [left, -1],

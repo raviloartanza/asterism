@@ -88,6 +88,54 @@ const PETALS = [
   { turn: 287, size: 0.98 },
 ];
 
+// The endpapers: little pieces pasted inside the fold, which show once the cover is opened.
+const SCRAPS = {
+  moon: "M0 -9 C-7 -8 -11 0 -7 6 C-2 12 7 11 10 5 C4 8 -2 5 -3 0 C-4 -4 -2 -7 0 -9 Z",
+  star: "M0 -10 C1 -3 3 -1 9 0 C3 1 1 3 0 10 C-1 3 -3 1 -9 0 C-3 -1 -1 -3 0 -10 Z",
+  leaf: "M0 -12 C7 -7 8 4 1 12 C-7 6 -7 -5 0 -12 Z M-0.4 -6 L0.8 -6 L1 12 L-0.2 12 Z",
+  dot: "M-3.6 -0.6 C-3 -4.4 2.8 -4.6 3.8 -0.8 C4.6 3 -0.6 5 -3 2.8 C-3.6 2 -3.8 0.8 -3.6 -0.6 Z",
+  cloud: "M-15 5 C-19 -2 -10 -8 -5 -5 C-4 -13 9 -13 10 -4 C17 -7 21 3 14 5 C6 6.4 -8 6.2 -15 5 Z",
+} as const;
+
+type Scrap = readonly [keyof typeof SCRAPS, x: number, y: number, turn: number, size: number, face: string];
+
+// Placed by eye: no two alike in size, turn, and spacing.
+const RIGHT_PAGE: Scrap[] = [
+  ["moon", 118, 168, -14, 1.5, "paper-corn"],
+  ["star", 214, 150, 9, 0.8, "paper-chili"],
+  ["cloud", 292, 196, -6, 1.3, "cut"],
+  ["leaf", 134, 254, 38, 1.2, "paper-pandan"],
+  ["dot", 190, 232, 0, 1.6, "paper-corn"],
+  ["star", 316, 288, -18, 1.45, "paper-corn"],
+  ["cloud", 172, 326, 4, 0.85, "cut"],
+  ["leaf", 262, 340, -52, 0.95, "paper-chili"],
+  ["dot", 106, 362, 0, 1.45, "paper-chili"],
+  ["moon", 314, 400, 22, 0.8, "paper-corn"],
+  ["star", 140, 438, -7, 1.05, "paper-pandan"],
+];
+
+const LEFT_PAGE: Scrap[] = [
+  ["star", 112, 150, 14, 1.2, "paper-corn"],
+  ["leaf", 236, 168, -33, 1.15, "paper-pandan"],
+  ["dot", 312, 218, 0, 1.2, "paper-chili"],
+  ["cloud", 160, 232, 7, 1.15, "cut"],
+  ["moon", 272, 292, 31, 1.3, "paper-corn"],
+  ["dot", 98, 306, 0, 1.3, "paper-corn"],
+  ["leaf", 180, 372, 56, 0.9, "paper-chili"],
+  ["star", 306, 396, -11, 0.85, "paper-pandan"],
+  ["cloud", 112, 440, -5, 0.8, "cut"],
+  ["star", 232, 452, 24, 1.1, "paper-corn"],
+];
+
+function Scraps({ of }: { of: Scrap[] }) {
+  return of.map(([shape, x, y, turn, size, face]) => (
+    <g key={`${x} ${y}`} transform={`translate(${x} ${y}) rotate(${turn}) scale(${size * 1.3})`}>
+      <path d={SCRAPS[shape]} transform="translate(0.9 1.7)" style={{ fill: "var(--color-cast)", opacity: 0.3 }} />
+      <path d={SCRAPS[shape]} style={{ fill: `var(--color-${face})` }} />
+    </g>
+  ));
+}
+
 export function FoldedPaper() {
   return (
     <svg className="folded-paper" viewBox="0 0 440 560" aria-hidden="true" focusable="false">
@@ -267,6 +315,18 @@ export function FoldedPaper() {
         <Card d={MIDDLE_LEAF} face="fold-back" side="fold-side" depth={2.8} />
       </g>
       <Card d={SPINE} face="fold-side" side="fold-side" depth={0} />
+      {/* A stitched path winds up the page, as one does across the floor it becomes. */}
+      <g data-under="inside">
+        <path
+          d="M96 486 C170 470 250 450 236 404 C222 362 128 372 122 326 C116 278 240 300 256 260 C272 220 196 210 224 184"
+          fill="none"
+          strokeWidth={4.2}
+          strokeLinecap="round"
+          strokeDasharray="12 11"
+          style={{ stroke: "var(--color-paper-kraft)" }}
+        />
+        <Scraps of={RIGHT_PAGE} />
+      </g>
 
       {/* By night the lamp behind shows along the edges of the thin leaves. */}
       <path
@@ -339,6 +399,11 @@ export function FoldedPaper() {
 
       <image className="day-only" href="/logo/foldlore_black.svg" x="130" y="160" width="148" height="148" />
       <image className="night-only" href="/logo/foldlore_white.svg" x="130" y="160" width="148" height="148" />
+      </g>
+
+      {/* The back of the front leaf, which only the room sees. */}
+      <g data-under="flap">
+        <Scraps of={LEFT_PAGE} />
       </g>
     </svg>
   );

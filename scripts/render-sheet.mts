@@ -37,6 +37,10 @@ async function picture(page: Page, layer: (typeof LAYERS)[number]): Promise<Buff
       for (const group of svg.querySelectorAll<SVGGElement>("g[data-layer]")) {
         group.style.display = group.dataset.layer === layer ? "" : "none";
       }
+      // What is pasted inside the fold shows in the picture of its own leaf alone.
+      for (const under of svg.querySelectorAll<SVGGElement>("g[data-under]")) {
+        under.style.display = under.dataset.under === layer ? "inline" : "none";
+      }
       if (layer !== "flap") return;
       // The back of the front leaf: the same outline in the card's other face.
       const face = svg.querySelector('g[data-layer="cover"] g[filter="url(#lift-high)"] path:nth-of-type(2)')!;
@@ -52,7 +56,7 @@ async function picture(page: Page, layer: (typeof LAYERS)[number]): Promise<Buff
         if (filter) path.setAttribute("filter", filter);
         group.append(path);
       }
-      svg.append(group);
+      svg.insertBefore(group, svg.querySelector('g[data-under="flap"]'));
     },
     { layer, box: BOX },
   );

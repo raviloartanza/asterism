@@ -228,6 +228,11 @@
     flex: none;
   }
 
+  /* Pasted inside the fold, under the cover: only the room, which opens it, draws it. */
+  .folded-paper [data-under] {
+    display: none;
+  }
+
   /* The name stands on the sheet as cut card: a hard edge, then a soft shadow. */
   .name {
     letter-spacing: 0.03em;
