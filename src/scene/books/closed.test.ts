@@ -122,7 +122,8 @@ describe("Board on the shelf", () => {
 });
 
 describe.each(MODELS)("%s's labels by night", (model) => {
-  it("keep more than half of their light, so that the ink still reads (DESIGN.md, Accessibility)", () => {
+  // Board's label, the darkest paper, read 4.26:1 by night at three fifths of its light.
+  it("keep two thirds of their light, so that the ink still reads at 4.5:1 (DESIGN.md, Accessibility)", () => {
     const taken: Color[] = [];
     // A night that leaves a fifth of every paint, about what it leaves of cream paper.
     const dim = (paint: string) => new Color(0.8, 0.8, 0.8).multiplyScalar(paint.startsWith("night-") ? 0.2 : 1);
@@ -130,6 +131,6 @@ describe.each(MODELS)("%s's labels by night", (model) => {
       if (object instanceof Mesh && object.userData.label) taken.push(object.material.userData.bound.tint);
     });
     expect(taken).toHaveLength(2);
-    for (const tint of taken) expect(Math.min(...tint.toArray())).toBeGreaterThan(0.5);
+    for (const tint of taken) expect(Math.min(...tint.toArray())).toBeGreaterThan(0.65);
   });
 });

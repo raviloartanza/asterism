@@ -226,9 +226,9 @@ export function stuffs(kit: BookKit) {
     return keep(new MeshBasicNodeMaterial({ map, transparent: true, depthWrite: false, opacity: strength, side: DoubleSide }));
   };
   const underBlock = shadeOf(0.09, 0.42);
-  // A label gives the night half of what the paper round it does: the ink would be lost against
-  // it otherwise (DESIGN.md, Accessibility).
-  const labelTint = tint("cream").lerp(new Color(1, 1, 1), 0.5);
+  // A label gives the night two fifths of what the paper round it does: the ink would be lost
+  // against it otherwise (DESIGN.md, Accessibility).
+  const labelTint = tint("cream").lerp(new Color(1, 1, 1), 0.6);
 
   return {
     colour,
