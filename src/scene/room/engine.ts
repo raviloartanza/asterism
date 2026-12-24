@@ -27,6 +27,7 @@ import { drawRoom } from "./drawing";
 import { FOV, framingFor, frontalPose, newPose, poseAt, type Rect, type View } from "./framing";
 import { cardMaterial, grainTexture, haloMaterial, haloTexture, shadeMaterial, shadeTexture } from "./materials";
 import { lag, parallax } from "./motion";
+import { travel } from "./opening";
 import { budgetFor, createFrameTimes, QUALITY, stepFor } from "./quality";
 import { sheetAddress, sheetLeaves, SHEET_LAYERS } from "./sheet";
 import { farView, liveFocus } from "./soft";
@@ -207,6 +208,7 @@ export async function createEngine(
   const to = new Vector3();
   const right = new Vector3();
   const up = new Vector3(0, 1, 0);
+  const way = travel(0);
   const turned = { yaw: 0, pitch: 0 };
   const goal = { yaw: 0, pitch: 0 };
 
@@ -297,7 +299,9 @@ export async function createEngine(
     const travelling = p > 0.3 && p < 1 && p !== drawnP;
     blur = lag(blur, travelling ? Math.min(1, speed / FAST) : 0, elapsed || 16, 110);
     if (blur < 0.02) blur = 0;
-    far?.show(blur);
+    // Close to the window the hills are what is looked at: they stay sharp there.
+    travel(p, way);
+    far?.show(blur * (1 - way.atWindow * (1 - way.back)));
     if (live && blur > 0 && QUALITY[quality].depthOfField) live.render(blur, camera.position.distanceTo(to));
     else renderer.render(stage, camera);
     drawnP = p;

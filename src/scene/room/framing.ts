@@ -23,11 +23,17 @@ export type Framing = {
   shelf: number;
   /** What the camera must see at rest, at the shelf's front. */
   box: { left: number; right: number; bottom: number; top: number };
+  /** Where the window stands on the wall, in drawing units (x right, y down). */
+  window: { x: number; sill: number; width: number; spring: number; top: number };
 };
 
-const WIDE: Framing = { kind: "wide", shelf: 300, box: { left: -2.78, right: 2.78, bottom: -0.5, top: 3.02 } };
-const TABLET: Framing = { kind: "tall", shelf: 260, box: { left: -1.5, right: 1.5, bottom: -0.8, top: 4.12 } };
-const PHONE: Framing = { kind: "tall", shelf: 210, box: { left: -1.16, right: 1.16, bottom: -0.9, top: 4.1 } };
+/** A wide screen has the window beside the shelf; a tall one above it. */
+const BESIDE = { x: -217, sill: -98, width: 74, spring: -194, top: -236 };
+const ABOVE = { x: -30, sill: -296, width: 86, spring: -358, top: -398 };
+
+const WIDE: Framing = { kind: "wide", shelf: 300, window: BESIDE, box: { left: -2.78, right: 2.78, bottom: -0.5, top: 3.02 } };
+const TABLET: Framing = { kind: "tall", shelf: 260, window: ABOVE, box: { left: -1.5, right: 1.5, bottom: -0.8, top: 4.12 } };
+const PHONE: Framing = { kind: "tall", shelf: 210, window: ABOVE, box: { left: -1.16, right: 1.16, bottom: -0.9, top: 4.1 } };
 
 export const framingFor = ({ width, height }: View): Framing =>
   width / height >= 1.15 ? WIDE : width >= 768 ? TABLET : PHONE;
@@ -61,6 +67,20 @@ function overviewPose(framing: Framing, view: View): Pose {
   return lookingAt(centre, fit(framing, view) * far, pitch * DEGREE);
 }
 
+/**
+ * Close to the window, nearly square on to it, so that the hills outside fill the view: the
+ * opening takes three quarters of a wide screen's height, or four fifths of a tall one's
+ * width, with the window's frame and sill still in sight.
+ */
+function windowPose({ kind, window }: Framing, view: View): Pose {
+  const { x, sill, width, top } = window;
+  const tall = (sill - top) / 100;
+  const half = { up: tall * 0.645, across: (width / 100) * (kind === "wide" ? 1 : 0.62) };
+  const distance = Math.max(half.up / HALF, half.across / HALF / (view.width / view.height));
+  // A little high in the view: a control has the bottom of its middle.
+  return lookingAt([x / 100, -(sill + top) / 200 - tall * 0.035, 0], distance, 4 * DEGREE);
+}
+
 /** Square on to the sheet, so that it covers `rect` of the view exactly. */
 export function frontalPose(rect: Rect, view: View): Pose {
   const { height, base, z, drawn } = SHEET;
@@ -74,8 +94,8 @@ export function frontalPose(rect: Rect, view: View): Pose {
 export const newPose = (): Pose => ({ from: [0, 0, 1], to: [0, 0, 0] });
 
 const mix = (a: number, b: number, t: number) => a * (1 - t) + b * t;
-const travelled: Travel = { away: 0, toShelf: 0 };
-let kept: { framing: Framing; width: number; height: number; overview: Pose; shelf: Pose } | null = null;
+const travelled: Travel = { away: 0, atWindow: 0, back: 0, toShelf: 0 };
+let kept: { framing: Framing; width: number; height: number; overview: Pose; window: Pose; shelf: Pose } | null = null;
 
 /** The camera at `p` of the opening, written into `out`: nothing is made on the way. */
 export function poseAt(p: number, framing: Framing, view: View, frontal: Pose, out: Pose): Pose {
@@ -85,15 +105,22 @@ export function poseAt(p: number, framing: Framing, view: View, frontal: Pose, o
       width: view.width,
       height: view.height,
       overview: overviewPose(framing, view),
+      window: windowPose(framing, view),
       shelf: shelfPose(framing, view),
     };
   }
-  const { away, toShelf } = travel(p, travelled);
-  const { overview, shelf } = kept;
-  for (const end of ["from", "to"] as const) {
-    for (let axis = 0; axis < 3; axis++) {
-      out[end][axis] = mix(mix(frontal[end][axis], overview[end][axis], away), shelf[end][axis], toShelf);
-    }
+  const { away, atWindow, back, toShelf } = travel(p, travelled);
+  const { overview, window, shelf } = kept;
+  // On the way in, the window is turned to sooner than it is reached, so that the bare wall
+  // beside it is soon out of the middle of the view.
+  const turnedTo = atWindow * (2 - atWindow);
+  for (let axis = 0; axis < 3; axis++) {
+    const seenTo = mix(frontal.to[axis], overview.to[axis], away);
+    const seenFrom = mix(frontal.from[axis], overview.from[axis], away);
+    const to = mix(seenTo, window.to[axis], turnedTo);
+    const from = to + mix(seenFrom - seenTo, window.from[axis] - window.to[axis], atWindow);
+    out.to[axis] = mix(mix(to, overview.to[axis], back), shelf.to[axis], toShelf);
+    out.from[axis] = mix(mix(from, overview.from[axis], back), shelf.from[axis], toShelf);
   }
   return out;
 }

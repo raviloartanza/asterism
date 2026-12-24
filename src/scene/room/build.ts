@@ -104,7 +104,8 @@ function cutCard(card: Card, hinge: Hinge, [day, night, dayEdge, nightEdge]: Col
     bevelSize: bevel,
     bevelOffset: -bevel,
     bevelSegments: 1,
-    curveSegments: 5,
+    // The camera stands close to the window: its arches and clouds must stay curves there.
+    curveSegments: 12,
   });
   geometry.translate(0, 0, bevel);
 

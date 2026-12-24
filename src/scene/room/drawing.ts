@@ -190,7 +190,7 @@ function cutter(cards: Card[], piece: Piece, hinge: string) {
 type Layout = {
   half: number;
   wide: boolean;
-  window: { x: number; sill: number; width: number; spring: number; top: number };
+  window: Framing["window"];
   lamp: { x: number; bottom: number };
   plant: { x: number; z: number; scale: number };
   cactus: { x: number; z: number; scale: number };
@@ -198,13 +198,13 @@ type Layout = {
   side: number;
 };
 
-function layoutOf({ kind, shelf }: Framing): Layout {
+function layoutOf({ kind, shelf, window }: Framing): Layout {
   const half = shelf / 2;
   if (kind === "wide") {
     return {
       half,
       wide: true,
-      window: { x: -217, sill: -98, width: 74, spring: -194, top: -236 },
+      window,
       lamp: { x: 222, bottom: -238 },
       plant: { x: half + 90, z: 66, scale: 0.9 },
       cactus: { x: -(half + 58), z: 74, scale: 1 },
@@ -216,7 +216,7 @@ function layoutOf({ kind, shelf }: Framing): Layout {
   return {
     half,
     wide: false,
-    window: { x: -30, sill: -296, width: 86, spring: -358, top: -398 },
+    window,
     lamp: { x: phone ? 62 : 74, bottom: -316 },
     plant: { x: -(half - (phone ? 28 : 8)), z: phone ? 232 : 176, scale: phone ? 0.36 : 0.54 },
     cactus: { x: half - 16, z: phone ? 236 : 184, scale: phone ? 0.42 : 0.66 },
@@ -506,6 +506,20 @@ function ridge(points: Corner[], foot: number): string {
   return `${d} L${last[0]} ${last[1]} L${last[0]} ${foot} Z`;
 }
 
+/**
+ * A house at the end of the path, small as it is far: walls, a roof folded over them, a
+ * door, a chimney with its curl of smoke, and one window that a lamp stands behind by night.
+ */
+function house(cut: ReturnType<typeof cutter>, x: number, y: number) {
+  cut("kraft-deep", -16.6, slab(x + 3.4, y - 17, x + 6.6, y - 9, 150, 0, 0.1), { t: 1 });
+  cut("cream", -16, `M${x - 8} ${y + 4} L${x - 7.6} ${y - 9} L${x + 0.2} ${y - 14} L${x + 8} ${y - 8.6} L${x + 8.4} ${y + 4} Z`, { t: 1.8 });
+  cut("chili", -14.2, `M${x - 10.6} ${y - 7.6} L${x + 0.1} ${y - 17.4} L${x + 10.8} ${y - 7} L${x + 8.6} ${y - 5.6} L${x + 0.2} ${y - 13} L${x - 8.4} ${y - 5.8} Z`, { t: 1.4 });
+  cut("chili-deep", -13, `M${x - 4.4} ${y + 3.6} L${x - 4.2} ${y - 3.4} Q${x - 2} ${y - 6} ${x + 0.2} ${y - 3.2} L${x + 0.4} ${y + 3.6} Z`, { t: 0.6 });
+  cut("kraft-deep", -14.2, slab(x + 2.2, y - 6, x + 6.8, y - 1.2, 151, 0.6, 0.1), { t: 0.4 });
+  cut("corn", -13.7, slab(x + 2.8, y - 5.4, x + 6.2, y - 1.8, 152, 0.4, 0.1), { t: 0.5, glow: 1, order: 0.55 });
+  cut("cream", -17, `M${x + 4.6} ${y - 18.4} C${x + 2} ${y - 21} ${x + 5} ${y - 24.4} ${x + 7.4} ${y - 22.6} C${x + 7.6} ${y - 26.6} ${x + 13.6} ${y - 26.4} ${x + 13} ${y - 22.4} C${x + 16} ${y - 22} ${x + 14.6} ${y - 18.8} ${x + 12.4} ${y - 19.6} C${x + 10.6} ${y - 17.4} ${x + 7} ${y - 18.2} ${x + 7.4} ${y - 20} C${x + 6.4} ${y - 18.6} ${x + 5.4} ${y - 18} ${x + 4.6} ${y - 18.4} Z`, { t: 0.5, small: true });
+}
+
 /** A cloud: a flat-bottomed heap of bumps, none the size of the next. */
 function cloud(x: number, y: number, width: number, height: number, seed: number): string {
   const random = seeded(seed);
@@ -536,8 +550,28 @@ function outside(layout: Layout, cards: Card[], hinges: Record<string, Hinge>) {
 
   const sky = cutter(cards, "sky", "daySky");
   sky("sky", -34, slab(x0, high, x1, low, 101), { t: 2 });
+  // The sun, two discs on a wheel of rays, no ray the length of another.
+  const [sunX, sunY] = [w.x + 17, w.top + 24];
+  const turns = seeded(108);
+  const rays = Array.from({ length: 11 }, (_, i) => {
+    const turn = ((i + turns() * 0.4) / 11) * 2 * PI;
+    const far = 12.5 + turns() * 3.5;
+    const at = (a: number, r: number) => `${(sunX + Math.sin(a) * r).toFixed(1)} ${(sunY - Math.cos(a) * r).toFixed(1)}`;
+    return `M${at(turn - 0.2, 7)} Q${at(turn - 0.08, far - 2)} ${at(turn, far)} Q${at(turn + 0.14, far - 3)} ${at(turn + 0.2, 7)} Z`;
+  }).join(" ");
+  sky("corn-deep", -32, rays, { t: 0.7 });
+  sky("corn", -31.3, oval(sunX, sunY, 8, 8, 109, 11), { t: 1 });
+  sky("cream", -30.2, `M${sunX - 4.6} ${sunY - 0.8} C${sunX - 4} ${sunY - 4.6} ${sunX - 0.6} ${sunY - 5.8} ${sunX + 1.6} ${sunY - 5} C${sunX - 1.6} ${sunY - 4.2} ${sunX - 3.4} ${sunY - 3} ${sunX - 4.6} ${sunY - 0.8} Z`, { t: 0.3 });
   sky("cream", -31.4, cloud(w.x + 18, w.top + 44, 34, 9, 102), { t: 0.6 });
+  sky("cream-deep", -31.8, cloud(w.x - 23.6, w.top + 68, 24, 6, 107), { t: 0.5 });
   sky("wall-lit", -31.4, cloud(w.x - 26, w.top + 66, 26, 7, 103), { t: 0.6 });
+  // Two birds, each a scrap folded down its middle, far off and not alike.
+  for (const [bx, by, size, lean] of [
+    [w.x - 16, w.top + 18, 1, 0.8],
+    [w.x - 7, w.top + 25, 0.66, -0.4],
+  ]) {
+    sky("ink", -30.6, `M${bx - 6 * size} ${by - 2 * size + lean} Q${bx - 2.4 * size} ${by - 4 * size} ${bx} ${by} Q${bx + 2.2 * size} ${by - 4.4 * size} ${bx + 6.4 * size} ${by - 2.6 * size - lean} Q${bx + 2.6 * size} ${by - 2.4 * size} ${bx} ${by + 1.8 * size} Q${bx - 2.6 * size} ${by - 2 * size} ${bx - 6 * size} ${by - 2 * size + lean} Z`, { t: 0.4, small: true });
+  }
 
   const night = cutter(cards, "sky", "nightSky");
   night("night", -40, slab(x0, high, x1, low, 104), { t: 2 });
@@ -593,7 +627,20 @@ function outside(layout: Layout, cards: Card[], hinges: Record<string, Hinge>) {
     { t: 2.4 },
   );
   // A path cut into the near hill shows the cream sheet under it.
-  hill("floor", -9.4, `M${w.x - 30} ${sill + 6} C${w.x - 8} ${sill - 2} ${w.x + 4} ${sill - 8} ${w.x - 6} ${sill - 16} C${w.x - 14} ${sill - 22} ${w.x - 24} ${sill - 24} ${w.x - 27} ${sill - 31} C${w.x - 18} ${sill - 27} ${w.x - 2} ${sill - 25} ${w.x + 3} ${sill - 16} C${w.x + 8} ${sill - 6} ${w.x - 2} ${sill} ${w.x - 10} ${sill + 6} Z`, { t: 0.8 });
+  hill("floor", -9.4, `M${w.x - 30} ${sill + 6} C${w.x - 8} ${sill - 2} ${w.x + 4} ${sill - 8} ${w.x - 6} ${sill - 16} C${w.x - 14} ${sill - 22} ${w.x - 20} ${sill - 26} ${w.x - 21} ${sill - 36} L${w.x - 17} ${sill - 36} C${w.x - 15} ${sill - 27} ${w.x - 2} ${sill - 25} ${w.x + 3} ${sill - 16} C${w.x + 8} ${sill - 6} ${w.x - 2} ${sill} ${w.x - 10} ${sill + 6} Z`, { t: 0.8 });
+  house(hill, w.x - 19, sill - 36);
+  // Flowers cut small in the near grass, each on its stalk.
+  for (const [fx, fy, size, paint] of [
+    [w.x - 28, sill - 14, 1, "chili"],
+    [w.x - 21, sill - 8, 0.7, "corn"],
+    [w.x + 12, sill - 3, 0.8, "cream"],
+    [w.x + 30, sill - 12, 1.1, "chili"],
+    [w.x + 24, sill - 17, 0.6, "corn"],
+  ] as const) {
+    hill("pandan", -9.4, `M${fx - 0.5} ${fy} L${fx - 0.2} ${fy + 6 * size} L${fx + 0.8} ${fy + 6 * size} L${fx + 0.5} ${fy} Z`, { t: 0.5, small: true });
+    hill(paint, -8.6, oval(fx, fy, 2.6 * size, 2.4 * size, 140 + Math.round(fx + fy), 5), { t: 0.7, small: true });
+    hill(paint === "corn" ? "chili-deep" : "corn-deep", -7.8, oval(fx + 0.2, fy - 0.1, 0.9 * size, 0.9 * size, 141, 5), { t: 0.4, small: true });
+  }
   for (const [gx, gy] of [
     [w.x + 20, sill - 6],
     [w.x - 36, sill - 24],

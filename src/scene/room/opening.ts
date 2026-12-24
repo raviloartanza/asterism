@@ -37,28 +37,30 @@ export const MOVES = {
   // The near panel comes last, over floor already laid.
   floorFront: open(0.36, 0.1),
   wallMid: pop(0.22),
-  wallLeft: pop(0.27),
-  wallRight: pop(0.28),
-  // The window folds open.
-  outside: pop(0.36),
-  cloudNear: pop(0.42),
-  cloudFar: pop(0.43),
-  shutterLeft: pop(0.44, 0.11),
-  shutterRight: pop(0.45, 0.11),
-  lamp: pop(0.5, 0.11),
-  // The plants rise.
-  rug: open(0.58, 0.11),
-  pot: pop(0.62),
-  frondsLeft: pop(0.64, 0.11),
-  frondsRight: pop(0.65, 0.11),
-  cactus: pop(0.66),
-  ladder: pop(0.69),
-  // The shelf stands up out of its crease.
-  shelf: pop(0.76, 0.11),
-  boardLow: pop(0.8),
-  boardHigh: pop(0.81),
-  boardTop: pop(0.82),
-  pediment: pop(0.87),
+  wallLeft: pop(0.24),
+  wallRight: pop(0.25),
+  // The window folds open, with the camera close to it.
+  // What is outside comes up behind a wall that already stands.
+  outside: pop(0.335),
+  cloudNear: pop(0.365),
+  cloudFar: pop(0.37),
+  shutterLeft: pop(0.375, 0.1),
+  shutterRight: pop(0.385, 0.1),
+  // The camera draws back: the lamp comes down, and the plants rise.
+  lamp: pop(0.48, 0.1),
+  cactus: pop(0.48),
+  rug: open(0.465, 0.11),
+  pot: pop(0.475),
+  frondsLeft: pop(0.48, 0.11),
+  frondsRight: pop(0.49, 0.11),
+  ladder: pop(0.495),
+  // The shelf stands up out of its crease hard on their heels, so that the wall below the
+  // window is never left bare as the camera comes down it, and the camera goes in to it.
+  shelf: pop(0.5, 0.116),
+  boardLow: pop(0.56),
+  boardHigh: pop(0.57),
+  boardTop: pop(0.58),
+  pediment: pop(0.64),
 } satisfies Record<string, Move>;
 
 export type GroupName = keyof typeof MOVES;
@@ -81,11 +83,18 @@ export function unfolded(name: GroupName, p: number, popEase: Ease, openEase: Ea
 /** Whether a piece has begun to show at all. */
 export const isUp = (name: GroupName, p: number) => p > MOVES[name].from;
 
-export type Travel = { away: number; toShelf: number };
+/**
+ * The camera's way, leg by leg, each 0 to 1: from the sheet back to see the floor open, close
+ * to the window while that opens, back again as the furniture arrives, and in to the shelf.
+ */
+export type Travel = { away: number; atWindow: number; back: number; toShelf: number };
 
-/** How far the camera has drawn back from the sheet, and how far it has come to the shelf. */
-export function travel(p: number, out: Travel = { away: 0, toShelf: 0 }): Travel {
-  out.away = smooth(clamp01((p - 0.02) / 0.28));
-  out.toShelf = smooth(clamp01((p - 0.72) / 0.28));
+const leg = (p: number, from: number, to: number) => smooth(clamp01((p - from) / (to - from)));
+
+export function travel(p: number, out: Travel = { away: 0, atWindow: 0, back: 0, toShelf: 0 }): Travel {
+  out.away = leg(p, 0.02, 0.3);
+  out.atWindow = leg(p, 0.14, 0.38);
+  out.back = leg(p, 0.45, 0.63);
+  out.toShelf = leg(p, 0.5, 0.86);
   return out;
 }

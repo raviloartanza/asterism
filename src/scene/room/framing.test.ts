@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { drawRoom } from "./drawing";
 import { framingFor, frontalPose, newPose, poseAt, project, shelfPose, SHEET } from "./framing";
-import { parsePath } from "./path";
+import { MOVES } from "./opening";
 
 const laptop = { width: 1440, height: 900 };
 const tablet = { width: 820, height: 1180 };
@@ -49,19 +48,21 @@ describe("framing the room", () => {
     }
   });
 
-  it.each([tablet, phone])("sees the window open under the header on a tall screen at %o", (view) => {
+  it.each([laptop, tablet, phone])("stands close to the window while it opens at %o", (view) => {
     const framing = framingFor(view);
-    const window = drawRoom(framing).cards.filter((card) => card.piece === "window");
-    const heights = window.flatMap((card) =>
-      parsePath(card.d).flatMap((part) => part.flatMap(([, ...numbers]) => numbers.filter((_, i) => i % 2))),
-    );
-    const top = -Math.min(...heights) / 100;
     const frontal = frontalPose({ x: view.width * 0.2, y: 90, width: view.width * 0.6, height: view.width * 0.76 }, view);
-    // While the shutters open.
-    const pose = poseAt(0.5, framing, view, frontal, newPose());
-    // The header's controls keep the top 78 px (the row they stand in).
-    expect(project(pose, view, [-0.3, top, 0.05]).y).toBeGreaterThan(78);
-    expect(project(pose, view, [0, 0, 2.2]).y).toBeLessThan(view.height);
+    const pose = poseAt(MOVES.shutterRight.to - 0.02, framing, view, frontal, newPose());
+    const { x, width, sill, top } = framing.window;
+    const at = (u: number, v: number) => project(pose, view, [u / 100, -v / 100, 0]);
+    const [head, foot] = [at(x, top), at(x, sill)];
+    const [left, right] = [at(x - width / 2, sill), at(x + width / 2, sill)];
+    // The hills fill the view: the opening is over half of it one way or the other.
+    expect(Math.max((foot.y - head.y) / view.height, (right.x - left.x) / view.width)).toBeGreaterThan(0.6);
+    // All of the opening is in sight.
+    expect(head.y).toBeGreaterThan(0);
+    expect(foot.y).toBeLessThan(view.height);
+    expect(left.x).toBeGreaterThan(0);
+    expect(right.x).toBeLessThan(view.width);
   });
 
   it("goes from the first paint to the shelf without a jump", () => {
@@ -78,7 +79,8 @@ describe("framing the room", () => {
     for (let i = 1; i <= 200; i++) {
       poseAt(i / 200, framing, laptop, frontal, pose);
       const moved = Math.hypot(...pose.from.map((value, axis) => value - last.from[axis]));
-      expect(moved).toBeLessThan(0.12);
+      // No step of a two-hundredth of the scroll covers more than a twentieth of the way it looks.
+      expect(moved).toBeLessThan(Math.hypot(...pose.from.map((value, axis) => value - pose.to[axis])) / 20);
       poseAt(i / 200, framing, laptop, frontal, last);
     }
   });

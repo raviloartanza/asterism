@@ -63,13 +63,26 @@ describe("the opening", () => {
     expect(isUp("shelf", 1)).toBe(true);
   });
 
-  it("travels from the sheet, to see the room, to the shelf", () => {
-    expect(travel(0)).toEqual({ away: 0, toShelf: 0 });
-    expect(travel(1)).toEqual({ away: 1, toShelf: 1 });
-    expect(travel(0.5).toShelf).toBe(0);
+  it("travels from the sheet, close to the window, back for the furniture, and in to the shelf", () => {
+    expect(travel(0)).toEqual({ away: 0, atWindow: 0, back: 0, toShelf: 0 });
+    expect(travel(1)).toEqual({ away: 1, atWindow: 1, back: 1, toShelf: 1 });
+    // While the shutters open the camera stands at the window and nowhere else yet.
+    const opening = travel(MOVES.shutterRight.to - 0.02);
+    expect(opening).toMatchObject({ away: 1, atWindow: 1, toShelf: 0 });
+    expect(opening.back).toBeLessThan(0.05);
     for (let p = 0; p < 1; p += 0.01) {
-      expect(travel(p + 0.01).away).toBeGreaterThanOrEqual(travel(p).away);
-      expect(travel(p + 0.01).toShelf).toBeGreaterThanOrEqual(travel(p).toShelf);
+      for (const leg of ["away", "atWindow", "back", "toShelf"] as const) {
+        expect(travel(p + 0.01)[leg], leg).toBeGreaterThanOrEqual(travel(p)[leg]);
+      }
     }
+  });
+
+  it("draws back as the furniture arrives, and goes in as the shelf rises", () => {
+    for (const name of ["rug", "pot", "lamp", "cactus"] as const) {
+      expect(travel(MOVES[name].from).back, name).toBeLessThan(0.25);
+      expect(travel(MOVES[name].to).back, name).toBeGreaterThan(0.75);
+    }
+    expect(travel(MOVES.shelf.from).toShelf).toBe(0);
+    expect(travel(MOVES.shelf.to).toShelf).toBeGreaterThan(0.2);
   });
 });
