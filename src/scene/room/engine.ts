@@ -182,6 +182,7 @@ export async function createEngine(
     return { object: model.group.getObjectByName(name)!, at: new Vector3(x / UNIT, -y / UNIT, z / UNIT) };
   };
   const books = shelfBooks({
+    into: stage,
     room,
     boards: [board("boardHigh"), board("boardLow")],
     colour: colourOf,
@@ -324,6 +325,7 @@ export async function createEngine(
     if (p !== drawnP) key.shadow.needsUpdate = true;
 
     model.pose(p, night.value, idled);
+    books.follow();
     bookGlow.night.value = night.value;
     leaves.pose(p);
     light(night.value);
@@ -411,6 +413,7 @@ export async function createEngine(
   await pictures(init.night);
   await breathe();
   model.pose(1, 1, 0);
+  books.follow();
   leaves.pose(0);
   light(1);
   aim(1);

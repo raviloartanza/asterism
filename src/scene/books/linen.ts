@@ -246,6 +246,8 @@ function materials(kit: BookKit) {
   const endMap = keep(sheetPicture(colour, "day-kraft", 31));
   endMap.repeat.set(2.4, 2.4);
   const endpaper = card({ map: endMap, normals: fibres, relief: 0.55, tint: tint("kraft") });
+  // On the shelf only a sliver of it shows between the boards, and its colour is enough.
+  endpaper.userData.flat = colour("day-kraft");
   const thread = card({ colour: colour("white").clone().multiplyScalar(1.02), roughness: 0.6, tint: tint("cream") });
   const threadShade = card({ colour: colour("day-kraft").clone().multiplyScalar(0.55), roughness: 0.8, tint: tint("kraft") });
   const hollow = card({ colour: colour("black").clone(), roughness: 1 });
@@ -346,7 +348,7 @@ function book(kit: BookKit, made: ReturnType<typeof materials>, depth: number): 
   const stitches = new Group();
   group.add(stitches);
   const hand = seeded(97);
-  const knot = keep(new CircleGeometry(0.0072, 10).rotateY(-Math.PI / 2));
+  const knot = keep(new CircleGeometry(0.0072, fine ? 10 : 6).rotateY(-Math.PI / 2));
   const at = { x: 0, z: 0 };
   for (const y of [-0.56, -0.4, -0.24, 0.54, 0.62]) {
     const lean = (hand() - 0.5) * 0.02;
@@ -363,15 +365,16 @@ function book(kit: BookKit, made: ReturnType<typeof materials>, depth: number): 
   for (const part of [grooves, stitches]) gather(part).geometries.forEach(keep);
 
   // The labels: cotton patches, their pictures painted by the page.
-  const patch = (into: Object3D, geometry: BufferGeometry, x: number, y: number, z: number) => {
+  const patch = (name: "spine" | "cover", into: Object3D, geometry: BufferGeometry, x: number, y: number, z: number) => {
     const { material, sample } = made.label();
     keep(sample.value);
     const own = mesh(into, geometry, keep(material), x, y, z);
-    own.userData.label = true;
+    own.userData.label = name;
     own.visible = false;
     return { mesh: own, sample };
   };
   const onBack = patch(
+    "spine",
     group,
     keep(
       onSpine(
@@ -392,7 +395,7 @@ function book(kit: BookKit, made: ReturnType<typeof materials>, depth: number): 
   const rows = coverPatch.getAttribute("uv");
   for (let i = 0; i < rows.count; i++) rows.setY(i, 1 - rows.getY(i));
   coverPatch.rotateY(Math.PI);
-  const onCover = patch(front, coverPatch, -(CLOSED_GUTTER + 0.5), description.label.raised, BACK - 0.0012);
+  const onCover = patch("cover", front, coverPatch, -(CLOSED_GUTTER + 0.5), description.label.raised, BACK - 0.0012);
 
   // Headbands at the head and foot of the spine: silk wound close about a cord, in turns of
   // two colours.
@@ -425,8 +428,9 @@ function book(kit: BookKit, made: ReturnType<typeof materials>, depth: number): 
         new Vector3(0.0055, 0.016, 0.0004),
         new Vector3(0.011, -0.002, 0.0012),
       ]),
-      fine ? 10 : 4,
-      0.0038,
+      fine ? 10 : 3,
+      // On the shelf one fat turn stands for two.
+      fine ? 0.0038 : 0.0056,
       fine ? 6 : 3,
     ),
   );
@@ -434,8 +438,10 @@ function book(kit: BookKit, made: ReturnType<typeof materials>, depth: number): 
   group.add(heads);
   const turns: [BufferGeometry[], BufferGeometry[]] = [[], []];
   for (const end of sides) {
-    for (let k = 0, z = -SHALLOW + 0.006; z <= -SHALLOW + block - 0.006; z += 0.0062, k++) {
-      turns[k % 4 < 2 ? 0 : 1].push(
+    // Two turns of thread, then two of cloth.
+    const [pitch, of] = fine ? [0.0062, 2] : [0.0124, 1];
+    for (let k = 0, z = -SHALLOW + 0.006; z <= -SHALLOW + block - 0.006; z += pitch, k++) {
+      turns[Math.floor(k / of) % 2].push(
         over
           .clone()
           .rotateX(end > 0 ? 0 : Math.PI)
@@ -491,8 +497,8 @@ function book(kit: BookKit, made: ReturnType<typeof materials>, depth: number): 
         bevelEnabled: true,
         bevelThickness: 0.009,
         bevelSize: 0.009,
-        bevelSegments: 4,
-        curveSegments: 6,
+        bevelSegments: fine ? 4 : 2,
+        curveSegments: fine ? 6 : 3,
       });
       add(own, board, linenCard, 0, 0, DEPTH.cover - 0.031, true);
       if (side < 0) {
@@ -611,6 +617,8 @@ function book(kit: BookKit, made: ReturnType<typeof materials>, depth: number): 
 
   let opened = 1;
   let under_ = 0.5;
+  /** Whether the spine has its label's picture. */
+  let named = false;
 
   const pose = () => {
     const k = opened;
@@ -639,7 +647,7 @@ function book(kit: BookKit, made: ReturnType<typeof materials>, depth: number): 
     for (const wall of blockWalls) wall.visible = k < 0.97;
     heads.visible = k < 0.6;
     stitches.visible = k < 0.1;
-    onBack.mesh.visible = k < 0.1 && !!onBack.sample.value.image;
+    onBack.mesh.visible = k < 0.1 && named;
     grooves.visible = k > 0.92;
     sewing.visible = k >= 0.6;
     under.visible = underCover.opacity > 0;
@@ -682,6 +690,7 @@ function book(kit: BookKit, made: ReturnType<typeof materials>, depth: number): 
         if (map) label.sample.value = map;
         label.mesh.visible = !!map;
       }
+      named = !!spineMap;
       pose();
     },
     grounded(amount) {

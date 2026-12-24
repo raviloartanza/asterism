@@ -119,6 +119,29 @@ export function bookLight(colour: (name: string) => Color) {
   };
 }
 
+/** What a bound material is made of, for a room that draws many books at once. */
+export type Bound = {
+  paint: Color;
+  tint: Color;
+  map?: Texture;
+  normals?: Texture;
+  relief: number;
+  shade?: { map: Texture; from: [number, number]; size: [number, number] };
+};
+
+/**
+ * A closed book's own light: one key from the window side and a soft fill that is brighter
+ * from above; `tint` is what the night takes from the paint.
+ */
+function lying(light: BookLight, base: Node<"vec3">, tint: Node<"vec3">) {
+  const facing = normalWorld.dot(light.key).max(0);
+  const sky = normalWorld.dot(light.up).mul(0.5).add(0.5);
+  const byDay = light.sun.mul(facing.mul(0.78)).add(mix(float(0.36), float(0.6), sky));
+  const byNight = light.moon.mul(facing.mul(0.6)).add(mix(float(0.34), float(0.5), sky));
+  const night = base.mul(mix(vec3(1), tint, light.night));
+  return neutralToneMapping(night.mul(mix(byDay, byNight, light.night)), float(1)) as unknown as Node<"vec3">;
+}
+
 /**
  * The paper, cloth, and thread of a book that is closed, or opening. `tint` is what the night
  * takes from its paint. With `lit` it goes over to the scene's own light as `evenness` rises.
@@ -160,15 +183,48 @@ export function bound(
   const base = shade ? plain.mul(texture(shade.map, uv().sub(vec2(...shade.from)).div(vec2(...shade.size))).r.mul(2)) : plain;
   material.colorNode = vec4(base, sample ? sample.a : 1);
   if (normals) material.normalNode = normalMap(texture(normals), vec2(relief));
+  material.userData.bound = { paint: colour ?? new Color(1, 1, 1), tint, map, normals, relief: normals ? relief : 0, shade } satisfies Bound;
 
-  // One key from the window side and a soft fill that is brighter from above.
-  const facing = normalWorld.dot(light.key).max(0);
-  const sky = normalWorld.dot(light.up).mul(0.5).add(0.5);
-  const byDay = light.sun.mul(facing.mul(0.78)).add(mix(float(0.36), float(0.6), sky));
-  const byNight = light.moon.mul(facing.mul(0.6)).add(mix(float(0.34), float(0.5), sky));
-  const night = base.mul(mix(vec3(1), vec3(tint.r, tint.g, tint.b), light.night));
-  const self = neutralToneMapping(night.mul(mix(byDay, byNight, light.night)), float(1)) as unknown as Node<"vec3">;
+  const self = lying(light, base, vec3(tint.r, tint.g, tint.b));
   const lamps = lit ? mix(self, neutralToneMapping(output.rgb, float(1)) as unknown as Node<"vec3">, light.evenness) : self;
   material.outputNode = vec4(lamps, 1);
   return { material, sample: sample! };
+}
+
+// ——— Many closed books at once (books/shelved.ts) ———
+
+/**
+ * Lit as `bound` lights one book, for every book of a model in one draw: each vertex says its
+ * paint and how deep its weave shows (`paintAt`), its tint and whether the picture lies on it
+ * (`tintAt`), and where the painted light falls on it, if it does (`shadeAt`).
+ */
+export function boundMany(light: BookLight, { map, normals, shade }: { map?: Texture; normals?: Texture; shade?: Texture }) {
+  const material = new MeshBasicNodeMaterial({ side: DoubleSide });
+  const paint = attribute<"vec4">("paintAt", "vec4");
+  const tint = attribute<"vec4">("tintAt", "vec4");
+  let base: Node<"vec3"> = paint.xyz;
+  if (map) base = base.mul(mix(vec3(1), texture(map, uv()).rgb, tint.w));
+  if (shade) {
+    const at = attribute<"vec3">("shadeAt", "vec3");
+    base = base.mul(mix(float(1), texture(shade, at.xy).r.mul(2), at.z));
+  }
+  if (normals) material.normalNode = normalMap(texture(normals, uv()), vec2(paint.w, paint.w));
+  material.outputNode = vec4(lying(light, base, tint.xyz), 1);
+  return material;
+}
+
+/**
+ * The labels of every book of a model in one draw, their pictures in one atlas: each book says
+ * where its own lie (`spineAt`, `coverAt`: corner and size), and each vertex which of the two
+ * it belongs to (the fourth of `tintAt`).
+ */
+export function labelsMany(light: BookLight, atlas: Texture) {
+  const material = new MeshBasicNodeMaterial({ side: DoubleSide });
+  material.alphaTest = 0.5;
+  const tint = attribute<"vec4">("tintAt", "vec4");
+  const at = mix(attribute<"vec4">("spineAt", "vec4"), attribute<"vec4">("coverAt", "vec4"), tint.w);
+  const sample = texture(atlas, at.xy.add(uv().mul(at.zw)));
+  material.colorNode = vec4(sample.rgb, sample.a);
+  material.outputNode = vec4(lying(light, sample.rgb, tint.xyz), 1);
+  return material;
 }

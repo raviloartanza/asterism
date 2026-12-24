@@ -265,7 +265,7 @@ export function leafPicture(paper: Color) {
 }
 
 /** Takes the corners of each face the other way round. */
-function reverse(geometry: BufferGeometry) {
+export function reverse(geometry: BufferGeometry) {
   for (const { array, itemSize, count } of Object.values(geometry.attributes)) {
     for (let i = 0; i < count; i += 3) {
       for (let k = 0; k < itemSize; k++) {

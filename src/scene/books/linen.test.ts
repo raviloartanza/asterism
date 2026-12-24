@@ -7,7 +7,8 @@ import { Linen } from "./linen";
 function triangles(lit: boolean) {
   const colour = () => new Color(0.5, 0.4, 0.3);
   const model = Linen({ colour, fibres: new DataTexture(new Uint8Array(4), 1, 1), light: bookLight(colour), lit });
-  const body = model.make(0.2);
+  // As deep as a book stands on a wide screen's shelf.
+  const body = model.make(0.37);
   body.open(0, 0);
   let total = 0;
   body.group.traverseVisible((object) => {
@@ -40,8 +41,8 @@ describe("Linen, closed", () => {
   });
 
   it("is cut coarser on the shelf, where it is a few dozen pixels wide, than in the hand", () => {
-    // Eight and more of them stand on the shelf.
-    expect(triangles(false)).toBeLessThan(5000);
+    // Twenty of them stand on a full shelf, which has 60,000 triangles for them.
+    expect(triangles(false)).toBeLessThan(3000);
     expect(triangles(true)).toBeGreaterThan(10_000);
   });
 });
