@@ -107,7 +107,14 @@ function chainLines(context: Context, random: Random) {
 function fibres(
   context: Context,
   random: Random,
-  { count, colour, alpha, width, length }: { count: number; colour: string; alpha: number; width: number; length: number },
+  {
+    count,
+    colour,
+    alpha,
+    width,
+    length,
+    curl = 1,
+  }: { count: number; colour: string; alpha: number; width: number; length: number; curl?: number },
 ) {
   context.strokeStyle = pageColour(colour);
   context.lineCap = "round";
@@ -119,7 +126,7 @@ function fibres(
     const y = random() * PAGE_HEIGHT;
     const angle = random() * Math.PI * 2;
     const long = length * (0.4 + random());
-    const bend = (random() - 0.5) * long;
+    const bend = (random() - 0.5) * long * curl;
     const dx = Math.cos(angle) * long;
     const dy = Math.sin(angle) * long;
     context.moveTo(x, y);
@@ -146,6 +153,32 @@ function lines(context: Context, random: Random) {
   }
 }
 
+/**
+ * Kraft: unbleached pulp, clouded darker and paler, with long dark fibres of bark, pale ones
+ * lying over them, and specks. Sparse enough that black ink on it stays as black.
+ */
+function kraft(context: Context, random: Random) {
+  for (let i = 0; i < 70; i++) {
+    const x = random() * PAGE_WIDTH;
+    const y = random() * PAGE_HEIGHT;
+    const radius = 40 + random() * 150;
+    const colour = pageColour(i % 3 ? "paper-kraft-side" : "paper-kraft-lit");
+    const patch = context.createRadialGradient(x, y, 0, x, y, radius);
+    patch.addColorStop(0, colour);
+    patch.addColorStop(1, colour.replace(")", " / 0)"));
+    context.globalAlpha = 0.07;
+    context.fillStyle = patch;
+    context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  context.globalAlpha = 1;
+  // The long ones lie nearly straight; most are short.
+  fibres(context, random, { count: 2400, colour: "paper-kraft-side", alpha: 0.42, width: 1.2, length: 8, curl: 0.5 });
+  fibres(context, random, { count: 340, colour: "paper-kraft-side", alpha: 0.5, width: 1.6, length: 26, curl: 0.3 });
+  fibres(context, random, { count: 220, colour: "black", alpha: 0.2, width: 1.1, length: 13, curl: 0.4 });
+  fibres(context, random, { count: 1500, colour: "paper-kraft-lit", alpha: 0.6, width: 1.2, length: 9, curl: 0.5 });
+  fibres(context, random, { count: 2600, colour: "black", alpha: 0.26, width: 2.1, length: 0.7 });
+}
+
 /** The pale cut edge of the card: the side toward the window catches the light. */
 function cutEdge(context: Context, random: Random) {
   const side = (from: [number, number], to: [number, number], colour: string, alpha: number) =>
@@ -170,13 +203,16 @@ export function paintPaper(context: Context, paper: Paper, seed: string) {
     context.fillRect(0, 0, PAGE_WIDTH / 2, PAGE_HEIGHT / 2);
     context.restore();
   }
-  chainLines(context, random);
-  if (paper.kind === "lined") lines(context, random);
-  // Fibres lie over the printing, as ink sinks into paper.
-  fibres(context, random, { count: 1500, colour: "paper-fibre", alpha: 0.13, width: 0.9, length: 9 });
-  fibres(context, random, { count: 900, colour: "glint", alpha: 0.75, width: 1.3, length: 11 });
-  for (const colour of ["chili", "sky", "pandan", "kraft"]) {
-    fibres(context, random, { count: 16, colour, alpha: 0.42, width: 1.3, length: 6 });
+  if (paper.kind === "kraft") kraft(context, random);
+  else {
+    chainLines(context, random);
+    if (paper.kind === "lined") lines(context, random);
+    // Fibres lie over the printing, as ink sinks into paper.
+    fibres(context, random, { count: 1500, colour: "paper-fibre", alpha: 0.13, width: 0.9, length: 9 });
+    fibres(context, random, { count: 900, colour: "glint", alpha: 0.75, width: 1.3, length: 11 });
+    for (const colour of ["chili", "sky", "pandan", "kraft"]) {
+      fibres(context, random, { count: 16, colour, alpha: 0.42, width: 1.3, length: 6 });
+    }
   }
   cutEdge(context, random);
   context.restore();

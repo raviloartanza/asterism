@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { DESCRIPTIONS } from "@/book/models";
 import { titleShown } from "@/book/title";
+import { labelPlaces } from "./label-places";
 import { paintLabels } from "./labels";
 import type { Niche, Row, Spot } from "./shelf-layout";
 
@@ -141,7 +142,7 @@ export function ShelfBooks({
                       }}
                     >
                       {flat && (
-                        <span className="flat-spine" aria-hidden="true">
+                        <span className="flat-spine" data-model={spot.model} style={labelPlaces(spot.model)} aria-hidden="true">
                           {pictures[`${spot.model} ${spot.title}`] && (
                             // eslint-disable-next-line @next/next/no-img-element -- painted here, in the browser
                             <img alt="" src={pictures[`${spot.model} ${spot.title}`]} />

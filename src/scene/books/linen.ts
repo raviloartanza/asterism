@@ -3,7 +3,7 @@
  * endpaper, a thick block of leaves, two sewn cotton patches as its labels, and a spine sewn
  * with pale thread. Closed it is a heavy album; open it lies flat, its two pages up.
  */
-import { CatmullRomCurve3, CircleGeometry, Color, TubeGeometry, Vector3 } from "three/webgpu";
+import { CatmullRomCurve3, CircleGeometry, TubeGeometry, Vector3 } from "three/webgpu";
 import { DESCRIPTIONS } from "@/book/models";
 import { linen } from "../textures";
 import { around, CLOSED_GUTTER, codex, DEPTH, HALF, stuffs, type Dress, type Fold, type Shut, type Stuffs } from "./codex";

@@ -148,6 +148,117 @@ export function sheetPicture(colour: Colour, base: string, seed: number) {
 }
 
 /**
+ * Kraft card: unbleached pulp, clouded darker and paler, long dark fibres of bark with pale
+ * ones over them, and specks. It tiles without a seam.
+ */
+export function kraftPicture(colour: Colour, seed: number) {
+  const size = 512;
+  const { canvas, context } = canvasOf(size, size);
+  const base = colour("day-kraft");
+  const paint = (share: number) => css(base.clone().multiplyScalar(share));
+  context.fillStyle = paint(1);
+  context.fillRect(0, 0, size, size);
+  const random = seeded(seed);
+  // Clouds, drawn at the far sides too, so that the tile has no seam.
+  for (let i = 0; i < 90; i++) {
+    const [x, y, r] = [random() * size, random() * size, 18 + random() * 70];
+    const tone = paint(i % 2 ? 0.82 : 1.2);
+    for (const ox of [-size, 0, size]) {
+      for (const oy of [-size, 0, size]) {
+        const cloud = context.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+        cloud.addColorStop(0, `${tone}30`);
+        cloud.addColorStop(1, `${tone}00`);
+        context.fillStyle = cloud;
+        context.fillRect(x + ox - r, y + oy - r, 2 * r, 2 * r);
+      }
+    }
+  }
+  const strokes = (count: number, tone: string, alpha: number, width: number, length: number) => {
+    context.strokeStyle = tone;
+    context.globalAlpha = alpha;
+    context.lineWidth = width;
+    context.lineCap = "round";
+    context.beginPath();
+    for (let i = 0; i < count; i++) {
+      const [x, y, angle] = [random() * size, random() * size, random() * Math.PI * 2];
+      const long = length * (0.3 + random() * 1.4);
+      const [dx, dy] = [Math.cos(angle) * long, Math.sin(angle) * long];
+      const bend = (random() - 0.5) * 0.7;
+      for (const ox of [0, -size]) {
+        for (const oy of [0, -size]) {
+          context.moveTo(x + ox, y + oy);
+          context.quadraticCurveTo(x + ox + dx / 2 - dy * bend, y + oy + dy / 2 + dx * bend, x + ox + dx, y + oy + dy);
+        }
+      }
+    }
+    context.stroke();
+  };
+  strokes(520, paint(0.55), 0.75, 1.3, 11);
+  strokes(380, paint(1.55), 0.6, 1.5, 13);
+  strokes(90, css(colour("black")), 0.3, 1, 9);
+  strokes(1100, paint(0.4), 0.55, 2.2, 0.5);
+  context.globalAlpha = 1;
+  const texture = picture(canvas);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+/**
+ * How the light lies on a card cover folded softly at its hinge, seen as
+ * `coverShadePicture` sees one: the soft fold by the spine, edges gently rolled, and the
+ * shade a pasted slip leaves.
+ */
+export function foldShadePicture(label: { x: number; y: number; width: number; height: number }) {
+  const [width, height] = [256, 368];
+  const { canvas, context } = canvasOf(width, height);
+  context.fillStyle = "rgb(128 128 128)";
+  context.fillRect(0, 0, width, height);
+  const fill = (x0: number, y0: number, x1: number, y1: number, stops: [number, number, number][]) => {
+    const shade = context.createLinearGradient(x0, y0, x1, y1);
+    for (const [at, grey, alpha] of stops) shade.addColorStop(at, `rgb(${grey} ${grey} ${grey} / ${alpha})`);
+    context.fillStyle = shade;
+    context.fillRect(0, 0, width, height);
+  };
+  fill(0, 0, width, height, [
+    [0, 255, 0.12],
+    [0.5, 255, 0],
+    [0.55, 0, 0],
+    [1, 0, 0.14],
+  ]);
+  fill(0, 0, 0, height, [
+    [0, 255, 0.24],
+    [0.02, 255, 0],
+    [0.97, 0, 0],
+    [1, 0, 0.24],
+  ]);
+  fill(0, 0, width, 0, [
+    [0, 0, 0],
+    [0.95, 0, 0],
+    [1, 0, 0.2],
+  ]);
+  // Card folded without a board bends round: a broad, shallow dip, lit on its far side.
+  fill(0, 0, width, 0, [
+    [0, 255, 0.1],
+    [0.1, 255, 0],
+    [0.16, 0, 0.12],
+    [0.19, 0, 0.2],
+    [0.23, 0, 0.04],
+    [0.265, 255, 0.11],
+    [0.33, 255, 0],
+  ]);
+  context.save();
+  context.shadowColor = "rgb(0 0 0 / 0.5)";
+  context.shadowBlur = 6;
+  context.shadowOffsetX = 2;
+  context.shadowOffsetY = 3;
+  context.fillStyle = "rgb(112 112 112)";
+  context.fillRect(label.x * width + 1, label.y * height + 1, label.width * width - 2, label.height * height - 2);
+  context.restore();
+  return new CanvasTexture(canvas);
+}
+
+/**
  * How the light lies on a cover bound in cloth, seen from outside with its spine to the left
  * and its head up: the groove of the hinge, the boards' edges turned away or toward the
  * window, corners rubbed pale. It multiplies the cloth, so it holds by day and by night:

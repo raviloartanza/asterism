@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { DESCRIPTIONS } from "./models";
+import { FIRST_PAPER } from "./new";
+import { BINDING } from "./open-book";
+import { MODELS, PAGE_HEIGHT, PAGE_WIDTH } from "./types";
+
+/** The board's reach from the spine, and its half height, in units of a page's width. */
+const REACH = (BINDING.gutter + PAGE_WIDTH + BINDING.block + BINDING.cover) / PAGE_WIDTH;
+const TOP = (PAGE_HEIGHT / 2 + BINDING.block + BINDING.cover) / PAGE_WIDTH;
+
+describe("the models", () => {
+  it("stand in the order of the table of DESIGN.md, Book Models", () => {
+    expect(MODELS).toEqual(["linen", "kraft"]);
+  });
+
+  it("each start on their own paper", () => {
+    expect(MODELS.map((model) => FIRST_PAPER[model].kind)).toEqual(["plain", "kraft"]);
+  });
+
+  it.each(MODELS)("keeps %s's labels on its cover and its spine", (model) => {
+    const { label, spine, thickness } = DESCRIPTIONS[model];
+    const middle = BINDING.gutter / PAGE_WIDTH + 0.5 + (label.aside ?? 0);
+    expect(middle - label.width / 2).toBeGreaterThan(0.1);
+    expect(middle + label.width / 2).toBeLessThan(REACH - 0.05);
+    expect(Math.abs(label.raised) + label.height / 2).toBeLessThan(TOP - 0.05);
+    expect(Math.abs(spine.raised) + spine.length / 2).toBeLessThan(TOP - 0.05);
+    // Thinner than this, and a spine on a phone is narrower than a finger.
+    expect(thickness).toBeGreaterThanOrEqual(0.95);
+  });
+
+  it("gives each its own lettering", () => {
+    expect(new Set(MODELS.map((model) => DESCRIPTIONS[model].lettering)).size).toBe(MODELS.length);
+  });
+
+  it("stands the upright slip upright", () => {
+    const { label } = DESCRIPTIONS.kraft;
+    expect(label.height).toBeGreaterThan(label.width);
+  });
+});

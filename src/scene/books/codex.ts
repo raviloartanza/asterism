@@ -30,7 +30,7 @@ import type { ModelDescription } from "@/book/models";
 import { BINDING } from "@/book/open-book";
 import { PAGE_WIDTH } from "@/book/types";
 import { bound } from "../materials";
-import { contactPicture, cut, gather, gutterPicture, leafPicture, seeded, sheetPicture } from "./kit";
+import { contactPicture, cut, gather, gutterPicture, leafPicture, seeded } from "./kit";
 import { BACK, BLOCK, BOARD, COVER, HEIGHT, REACH, TOP, type BookBody, type BookKit } from "./model";
 
 const LAYERS = 4;

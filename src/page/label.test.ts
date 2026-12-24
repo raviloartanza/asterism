@@ -1,0 +1,76 @@
+// @vitest-environment jsdom
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { DESCRIPTIONS } from "@/book/models";
+import { MODELS } from "@/book/types";
+import { paintLabels } from "./label";
+
+vi.mock("./typefaces", () => ({
+  fontOf: ({ size }: { size: number }) => `${size}px lettering`,
+  loadTypeface: async () => true,
+}));
+
+type Line = { text: string; width: number; canvas: HTMLCanvasElement };
+
+const lines: Line[] = [];
+/** The canvases that had a running stitch drawn on them. */
+const sewn = new Set<HTMLCanvasElement>();
+
+beforeAll(() => {
+  // A canvas that measures by the letter, and keeps what is written on it.
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (this: HTMLCanvasElement) {
+    const note = (text: string, width: number) => lines.push({ text, width, canvas: this });
+    const stitch = () => sewn.add(this);
+    let size = 10;
+    const nothing: unknown = new Proxy(function () {}, { get: () => nothing, apply: () => nothing });
+    const measure = (text: string) => ({ width: text.length * size * 0.6 });
+    return new Proxy(
+      {},
+      {
+        get: (_, key) =>
+          key === "measureText"
+            ? measure
+            : key === "fillText"
+              ? (text: string) => note(text, measure(text).width)
+              : key === "setLineDash"
+                ? (dashes: number[]) => dashes.length && stitch()
+                : nothing,
+        set: (_, key, value) => {
+          if (key === "font") size = parseFloat(value);
+          return true;
+        },
+      },
+    ) as unknown as RenderingContext;
+  } as typeof HTMLCanvasElement.prototype.getContext);
+  vi.spyOn(window, "getComputedStyle").mockReturnValue({ getPropertyValue: () => "black" } as unknown as CSSStyleDeclaration);
+});
+
+const TITLE = "The long way home, and everything that grew beside it in May";
+
+describe.each(MODELS)("the labels of %s", (model) => {
+  it("hold a title of sixty characters, on the cover whole", async () => {
+    expect(TITLE).toHaveLength(60);
+    lines.length = 0;
+    const { spine, cover } = await paintLabels(model, TITLE, 0.18);
+    const onCover = lines.filter((line) => line.canvas === cover);
+    expect(onCover.map((line) => line.text).join(" ")).toBe(TITLE);
+    expect(onCover.length).toBeLessThanOrEqual(3);
+    for (const line of onCover) expect(line.width).toBeLessThan(cover.width * 0.86);
+    // Along the spine, where it may be cut short.
+    const onSpine = lines.filter((line) => line.canvas === spine);
+    expect(onSpine.length).toBeLessThanOrEqual(2);
+    for (const line of onSpine) expect(line.width).toBeLessThan(spine.height * 0.9);
+  });
+
+  it("are sewn only where they are patches of cloth", async () => {
+    const { cover, spine } = await paintLabels(model, "", 0.18);
+    const patch = DESCRIPTIONS[model].shape === "patch";
+    expect([sewn.has(cover), sewn.has(spine)]).toEqual([patch, patch]);
+  });
+
+  it("are as large as the description says", async () => {
+    const { cover, spine } = await paintLabels(model, "", 0.18);
+    const { label, spine: along } = DESCRIPTIONS[model];
+    expect(cover.width / cover.height).toBeCloseTo(label.width / label.height, 2);
+    expect(spine.width / spine.height).toBeCloseTo(0.18 / along.length, 2);
+  });
+});

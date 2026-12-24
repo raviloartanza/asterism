@@ -1,7 +1,8 @@
 /**
- * The labels of a closed book (DESIGN.md, Book Models): sewn cotton patches, on the spine and
- * on the cover, with the title in the model's lettering. They are painted here, where the
- * typefaces are, and the scene and the flat room both show these very pictures.
+ * The labels of a closed book (DESIGN.md, Book Models), on the spine and on the cover, each
+ * made of its model's own stuff, with the title in the model's lettering. They are painted
+ * here, where the typefaces are, and the scene and the flat room both show these very
+ * pictures.
  */
 import { DESCRIPTIONS } from "@/book/models";
 import { spineLines, titleLines } from "@/book/title";
@@ -23,17 +24,17 @@ function seeded(seed: number) {
   return () => ((state = Math.imul(state ^ (state >>> 13), 1540483477) + seed) >>> 0) / 4294967296;
 }
 
-/** A piece of cotton cut by hand and sewn on with a running stitch. */
-function patch(width: number, height: number, cloth: string, stitch: string, seed: number) {
+type Piece = { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D | null };
+
+function canvasOf(width: number, height: number): Piece {
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width);
   canvas.height = Math.round(height);
-  const context = canvas.getContext("2d");
-  if (!context) return { canvas, context: null };
-  const random = seeded(seed);
-  const { width: w, height: h } = canvas;
+  return { canvas, context: canvas.getContext("2d") };
+}
 
-  // The edge wanders as scissors leave it.
+/** A rectangle cut by hand: its edge wanders as scissors leave it. */
+function outline(context: CanvasRenderingContext2D, w: number, h: number, random: () => number) {
   context.beginPath();
   const corners = [
     [3, 3],
@@ -50,6 +51,16 @@ function patch(width: number, height: number, cloth: string, stitch: string, see
     }
   });
   context.closePath();
+}
+
+/** A piece of cotton cut by hand and sewn on with a running stitch. */
+function patch(width: number, height: number, cloth: string, stitch: string, seed: number) {
+  const { canvas, context } = canvasOf(width, height);
+  if (!context) return { canvas, context };
+  const random = seeded(seed);
+  const { width: w, height: h } = canvas;
+
+  outline(context, w, h, random);
   context.fillStyle = cloth;
   context.fill();
   context.save();
@@ -80,24 +91,82 @@ function patch(width: number, height: number, cloth: string, stitch: string, see
   return { canvas, context };
 }
 
+/**
+ * A slip of paper cut and pasted on, as a title is on a book bound with thread: pulp with
+ * fibres in it, a double rule drawn inside its edge, and its own thin shade where it lifts.
+ */
+function slip(width: number, height: number, paper: string, rule: string, seed: number) {
+  const { canvas, context } = canvasOf(width, height);
+  if (!context) return { canvas, context };
+  const random = seeded(seed);
+  const { width: w, height: h } = canvas;
+
+  outline(context, w, h, random);
+  context.fillStyle = paper;
+  context.fill();
+  context.save();
+  context.clip();
+  // Pulp: short fibres lying every way, darker and lighter than the sheet.
+  context.lineWidth = 1.2;
+  context.lineCap = "round";
+  const fibres = Math.round((w * h) / 900);
+  for (let i = 0; i < fibres; i++) {
+    const [x, y, angle] = [random() * w, random() * h, random() * Math.PI * 2];
+    const long = 3 + random() * 8;
+    context.strokeStyle = random() < 0.5 ? "rgb(255 255 255 / 0.5)" : "rgb(110 80 50 / 0.2)";
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(x + Math.cos(angle) * long, y + Math.sin(angle) * long);
+    context.stroke();
+  }
+  // Where it lifts a hair from the board, its lower and right edges are in shade.
+  context.strokeStyle = "rgb(70 45 20 / 0.22)";
+  context.lineWidth = 9;
+  context.beginPath();
+  context.moveTo(w - 3, 3);
+  context.lineTo(w - 3, h - 3);
+  context.lineTo(3, h - 3);
+  context.stroke();
+  context.restore();
+
+  // Ruled by hand, twice: a heavier line and a hair inside it.
+  const inset = Math.max(8, Math.min(w, h) * 0.065);
+  context.strokeStyle = rule;
+  for (const [at, weight] of [
+    [inset, Math.max(3, inset * 0.2)],
+    [inset + Math.max(7, inset * 0.42), Math.max(1.5, inset * 0.08)],
+  ]) {
+    context.lineWidth = weight;
+    context.strokeRect(at, at, w - 2 * at, h - 2 * at);
+  }
+  return { canvas, context };
+}
+
+/** How each shape is made, and how much of its height the letters on its cover may stand. */
+const SHAPES = {
+  patch: { make: patch, size: 0.2, across: 0.78 },
+  slip: { make: slip, size: 0.105, across: 0.72 },
+} as const;
+
 /** `across` is the spine label's width in units of book space. */
 export async function paintLabels(model: Model, title: string, across: number): Promise<Labels> {
-  const { lettering, label, spine, paint } = DESCRIPTIONS[model];
+  const { lettering, label, spine, paint, shape } = DESCRIPTIONS[model];
+  const { make, size: share, across: room } = SHAPES[shape];
   const font = (size: number) => fontOf({ typeface: lettering, size, weight: 400, italic: false });
   await loadTypeface({ typeface: lettering, size: 40, weight: 400, italic: false, text: title });
   const [cloth, ink, stitch] = [paint.label, paint.ink, paint.stitch].map(paintOf);
 
-  const cover = patch(label.width * FINE, label.height * FINE, cloth, stitch, 11);
-  const back = patch(across * FINE, spine.length * FINE, cloth, stitch, 23);
+  const cover = make(label.width * FINE, label.height * FINE, cloth, stitch, 11);
+  const back = make(across * FINE, spine.length * FINE, cloth, stitch, 23);
   const made = { spine: back.canvas, cover: cover.canvas };
   if (!title) return made;
 
   if (cover.context) {
     const context = cover.context;
     const { width, height } = cover.canvas;
-    const size = height * 0.2;
+    const size = height * share;
     context.font = font(size);
-    const { lines, scale } = titleLines(title, (text) => context.measureText(text).width, width * 0.78);
+    const { lines, scale } = titleLines(title, (text) => context.measureText(text).width, width * room);
     context.font = font(size * scale);
     context.fillStyle = ink;
     context.textAlign = "center";

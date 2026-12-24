@@ -41,7 +41,10 @@ export type Niche = {
 export function shelfSpots(kit: Kit, size: ViewSize, books: readonly Book[], flat: boolean, builtFor: ViewSize | null) {
   const framing = kit.framingFor(flat ? size : (builtFor ?? size));
   const room = kit.drawRoom(framing);
-  const rows = [kit.rowOf(framing, room, 0, kit.MODEL_PLACES), kit.rowOf(framing, room, 1, books.length)] as const;
+  const rows = [
+    kit.rowOf(framing, room, 0, MODELS),
+    kit.rowOf(framing, room, 1, books.map((book) => book.model)),
+  ] as const;
 
   let rectOf: (stand: Stand) => Rect;
   let xOf: (x: number, y: number, z: number) => number;

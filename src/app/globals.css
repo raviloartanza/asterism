@@ -536,16 +536,7 @@
     @apply text-label;
   }
 
-  /* ——— Cloth and thread in flat card ——— */
-
-  .flat-linen {
-    background-color: var(--color-card-chili);
-    background-image:
-      repeating-linear-gradient(0deg, color-mix(in oklab, var(--color-glint) 9%, transparent) 0 1px, transparent 1px 3px),
-      repeating-linear-gradient(90deg, color-mix(in oklab, var(--color-cast) 12%, transparent) 0 1px, transparent 1px 4px),
-      var(--grain);
-    background-blend-mode: normal, normal, soft-light;
-  }
+  /* ——— Each model in flat card: its stuff, its thread, and where its labels are ——— */
 
   .flat-spine,
   .flat-closed-spine {
@@ -562,26 +553,35 @@
     display: block;
   }
 
-  .flat-spine,
-  .flat-closed-spine {
+  .flat-spine img,
+  .flat-closed-spine img {
+    position: absolute;
+    top: var(--spine-top);
+    left: var(--spine-left);
+    width: var(--spine-width);
+    height: var(--spine-height);
+  }
+
+  /* Linen: its weave, the long stitches across the spine, and the head bands at its ends. */
+  .flat-spine[data-model="linen"],
+  [data-model="linen"] .flat-closed-spine,
+  [data-model="linen"] .flat-closed-cover {
     background-color: var(--color-card-chili);
     background-image:
       repeating-linear-gradient(0deg, color-mix(in oklab, var(--color-glint) 9%, transparent) 0 1px, transparent 1px 3px),
       repeating-linear-gradient(90deg, color-mix(in oklab, var(--color-cast) 12%, transparent) 0 1px, transparent 1px 4px);
   }
 
-  .flat-spine img,
-  .flat-closed-spine img {
-    position: absolute;
-    top: 16.8%;
-    left: 13%;
-    width: 74%;
-    height: 46.5%;
+  [data-model="linen"] .flat-closed-cover {
+    background-image:
+      repeating-linear-gradient(0deg, color-mix(in oklab, var(--color-glint) 9%, transparent) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, color-mix(in oklab, var(--color-cast) 12%, transparent) 0 1px, transparent 1px 4px),
+      var(--grain);
+    background-blend-mode: normal, normal, soft-light;
   }
 
-  /* The long stitches across the spine, and the headbands at its ends. */
-  .flat-spine::after,
-  .flat-closed-spine::after {
+  .flat-spine[data-model="linen"]::after,
+  [data-model="linen"] .flat-closed-spine::after {
     content: "";
     position: absolute;
     inset: 0;
@@ -597,8 +597,8 @@
     background-repeat: no-repeat;
   }
 
-  .flat-spine::before,
-  .flat-closed-spine::before {
+  .flat-spine[data-model="linen"]::before,
+  [data-model="linen"] .flat-closed-spine::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -606,6 +606,53 @@
     background:
       var(--band) top / 100% max(3px, 1.8%) no-repeat,
       var(--band) bottom / 100% max(3px, 1.8%) no-repeat;
+  }
+
+  /* Kraft: its pulp, and the waxed thread round the spine and down the cover. */
+  .flat-spine[data-model="kraft"],
+  [data-model="kraft"] .flat-closed-spine,
+  [data-model="kraft"] .flat-closed-cover {
+    background-color: var(--color-card-kraft);
+    background-image: var(--grain);
+    background-blend-mode: multiply;
+  }
+
+  .flat-spine[data-model="kraft"]::after,
+  [data-model="kraft"] .flat-closed-spine::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    --thread: linear-gradient(var(--color-black), var(--color-black));
+    background-image: var(--thread), var(--thread), var(--thread), var(--thread);
+    /* The holes stand at these heights (scene/books/kraft.ts). */
+    background-position:
+      0 3.4%,
+      0 21.1%,
+      0 78.9%,
+      0 96.6%;
+    background-size: 100% max(2px, 1%);
+    background-repeat: no-repeat;
+  }
+
+  [data-model="kraft"] .flat-closed-cover::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    --thread: linear-gradient(var(--color-black), var(--color-black));
+    background-image: var(--thread), var(--thread), var(--thread), var(--thread), var(--thread);
+    background-position:
+      8.9% 50%,
+      0 3.4%,
+      0 21.1%,
+      0 78.9%,
+      0 96.6%;
+    background-size:
+      max(2px, 1.1%) 93.2%,
+      9.4% max(2px, 0.8%),
+      9.4% max(2px, 0.8%),
+      9.4% max(2px, 0.8%),
+      9.4% max(2px, 0.8%);
+    background-repeat: no-repeat;
   }
 
   /* ——— A book off the shelf ——— */
@@ -778,10 +825,6 @@
       0 18px 34px color-mix(in oklab, var(--color-cast) 30%, transparent);
   }
 
-  .flat-closed-cover {
-    background-color: var(--color-card-chili);
-  }
-
   /* The groove where the board hinges. */
   .flat-closed-cover::after {
     content: "";
@@ -795,10 +838,10 @@
 
   .flat-closed-cover img {
     position: absolute;
-    top: 24%;
-    left: 22%;
-    width: 56%;
-    height: 24%;
+    top: var(--cover-top);
+    left: var(--cover-left);
+    width: var(--cover-width);
+    height: var(--cover-height);
   }
 
   .flat-closed-inside {

@@ -1,13 +1,14 @@
 "use client";
 
 /**
- * The book in hand without graphics (PRD NFR-09): a closed book in flat card, its cloth, its
- * stitches, and its labels, which leaves its spine on the shelf, turns its cover to the
+ * The book in hand without graphics (PRD NFR-09): a closed book in flat card, its stuff, its
+ * thread, and its labels, which leaves its spine on the shelf, turns its cover to the
  * visitor, and swings open. Under reduced motion each step is a cross-fade.
  */
 import { useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type Ref } from "react";
 import type { Model } from "@/book/types";
 import { durationOf, type Rect } from "@/scene";
+import { labelPlaces } from "./label-places";
 import { paintLabels } from "./labels";
 
 /** A closed book's cover for its height, and its thickness for its height. */
@@ -141,15 +142,16 @@ export function FlatCover({
       <div
         ref={book}
         className="flat-closed"
-        style={{ left: at.x, top: at.y, width: at.width, height: at.height, "--thick": `${at.height * thickness}px` } as CSSProperties}
+        data-model={model}
+        style={{ ...labelPlaces(model), left: at.x, top: at.y, width: at.width, height: at.height, "--thick": `${at.height * thickness}px` } as CSSProperties}
       >
-        <div className="flat-closed-spine flat-linen">
+        <div className="flat-closed-spine">
           {/* eslint-disable-next-line @next/next/no-img-element -- painted here, in the browser */}
           {labels && <img alt="" src={labels.spine} />}
         </div>
         <div className="flat-closed-block" />
         <div ref={cover} className="flat-closed-front">
-          <div className="flat-closed-cover flat-linen">
+          <div className="flat-closed-cover">
             {/* eslint-disable-next-line @next/next/no-img-element -- painted here, in the browser */}
             {labels && <img alt="" src={labels.cover} />}
           </div>

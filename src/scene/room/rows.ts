@@ -3,6 +3,8 @@
  * spine out, the models in eight places of their own above, the visitor's books below. The
  * room draws them there, and the page lays its buttons over them. World units; no drawing.
  */
+import { DESCRIPTIONS } from "@/book/models";
+import type { Model } from "@/book/types";
 import { TOP } from "../books/model";
 import type { Room } from "./drawing";
 import { project, type Framing, type Point, type Pose, type Rect, type View } from "./framing";
@@ -46,22 +48,26 @@ export type Row = {
   slides: number;
 };
 
-/** The row's `count` places: the eight models' above (`row` 0), the visitor's below (1). */
-export function rowOf(framing: Framing, room: Room, row: 0 | 1, count: number): Row {
+/**
+ * The places of a row: the models' above (`row` 0), the visitor's books below (1). `books` is
+ * the model of each, from the left, whose own thickness it takes; or, where only the places
+ * are asked for, how many.
+ */
+export function rowOf(framing: Framing, room: Room, row: 0 | 1, books: number | readonly Model[]): Row {
   const niche = room.rows[row];
   const [left, right] = [niche.left / 100, niche.right / 100];
-  const thickness = thicknessOn(framing);
+  const usual = thicknessOn(framing);
+  const thick = typeof books === "number" ? Array<number>(books).fill(1) : books.map((model) => DESCRIPTIONS[model].thickness);
   // The first book stands a little clear of the side, for its head to lean against it.
-  const first = left + MARGIN + thickness / 2;
-  const stands = Array.from({ length: count }, (_, place) => ({
-    x: first + place * (thickness + GAP),
-    y: -niche.floor / 100,
-    z: FACE,
-    thickness,
-    lean: LEANS[place % LEANS.length],
-  }));
+  let edge = left + MARGIN;
+  const stands = thick.map((share, place) => {
+    const thickness = usual * share;
+    const x = edge + thickness / 2;
+    edge = x + thickness / 2 + GAP;
+    return { x, y: -niche.floor / 100, z: FACE, thickness, lean: LEANS[place % LEANS.length] };
+  });
   const last = stands.at(-1);
-  const slides = last ? Math.max(0, last.x + thickness / 2 - (right - MARGIN)) : 0;
+  const slides = last ? Math.max(0, last.x + last.thickness / 2 - (right - MARGIN)) : 0;
   return { stands, left, right, slides };
 }
 

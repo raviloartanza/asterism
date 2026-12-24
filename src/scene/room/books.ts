@@ -20,7 +20,7 @@ import {
   type Material,
   type Object3D,
 } from "three/webgpu";
-import type { Model } from "@/book/types";
+import { MODELS, type Model } from "@/book/types";
 import { BOOK_MODELS } from "../books";
 import type { BookModel } from "../books/model";
 import { matrixOf, newPlacement, onShelf } from "../books/place";
@@ -98,7 +98,7 @@ export function shelfBooks({
   shade: Material;
 }) {
   const { framing } = room;
-  let rows: [Row, Row] = [rowOf(framing, room, 0, MODEL_PLACES), rowOf(framing, room, 1, 0)];
+  let rows: [Row, Row] = [rowOf(framing, room, 0, MODELS), rowOf(framing, room, 1, 0)];
   /** The most books in view at once: the models above, and what the row below has room for. */
   const [one, two] = rowOf(framing, room, 1, 2).stands;
   const places = MODEL_PLACES + Math.ceil((rows[1].right - rows[1].left) / (two.x - one.x)) + 2;
@@ -240,7 +240,8 @@ export function shelfBooks({
     /** The books on the shelf, in place of those that were; `away` is the one in hand. */
     set(list: ShelfBook[], away: string | null) {
       hidden = away;
-      rows = [rowOf(framing, room, 0, MODEL_PLACES), rowOf(framing, room, 1, list.filter((book) => book.row === 1).length)];
+      const below = list.filter((book) => book.row === 1).sort((a, b) => a.place - b.place);
+      rows = [rowOf(framing, room, 0, MODELS), rowOf(framing, room, 1, below.map((book) => book.model))];
       const kept = new Set(list.map((book) => book.key));
       for (const key of [...standing.keys()]) if (!kept.has(key)) remove(key);
       for (const book of list) {
@@ -251,6 +252,7 @@ export function shelfBooks({
           book.spine?.close();
           book.cover?.close();
           was.book = { ...book, spine: was.book.spine, cover: was.book.cover };
+          was.stand = { ...rows[book.row].stands[book.place] };
           continue;
         }
         const stand = { ...rows[book.row].stands[book.place] };

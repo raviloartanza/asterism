@@ -10,18 +10,18 @@ import {
   Vector3,
 } from "three/webgpu";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { MODELS, type Model } from "@/book/types";
 import { bookLight } from "../materials";
 import { shelfBooks, type ShelfBook } from "./books";
 import { drawRoom } from "./drawing";
 import { framingFor } from "./framing";
-import { MODEL_PLACES } from "./rows";
 
 /** A picture as the page sends one. */
 const bitmap = () => ({ width: 100, height: 100, close: vi.fn() }) as unknown as ImageBitmap;
 
-const book = (row: 0 | 1, place: number): ShelfBook => ({
+const book = (row: 0 | 1, place: number, model: Model = "linen"): ShelfBook => ({
   key: `${row}-${place}`,
-  model: "linen",
+  model,
   row,
   place,
   title: "Linen",
@@ -29,10 +29,10 @@ const book = (row: 0 | 1, place: number): ShelfBook => ({
   cover: bitmap(),
 });
 
-/** Eight models above, and `below` of the visitor's books. */
+/** Every model above, and `below` of the visitor's books, one model after another. */
 const books = (below: number) => [
-  ...Array.from({ length: MODEL_PLACES }, (_, place) => book(0, place)),
-  ...Array.from({ length: below }, (_, place) => book(1, place)),
+  ...MODELS.map((model, place) => book(0, place, model)),
+  ...Array.from({ length: below }, (_, place) => book(1, place, MODELS[place % MODELS.length])),
 ];
 
 function shelf(width = 1440, height = 900) {
@@ -112,13 +112,14 @@ describe("many books on the shelf", () => {
     vi.stubGlobal("Path2D", class {});
   });
 
-  it("asks for no more draws for twenty books than for one", () => {
+  it("asks for no more draws for a full shelf than for one book of each model", () => {
     const one = shelf();
-    one.made.set([book(0, 0)], null);
+    one.made.set(books(0), null);
     const full = shelf();
     full.made.set(books(12), null);
     expect(full.drawn().draws).toBe(one.drawn().draws);
-    expect(one.drawn().draws).toBeLessThanOrEqual(4);
+    // Two pictures' worth and the labels for each model, and one shade for all.
+    expect(one.drawn().draws).toBeLessThanOrEqual(3 * MODELS.length + 1);
   });
 
   it("draws a full shelf in 60,000 triangles at the most", () => {
@@ -143,11 +144,11 @@ describe("many books on the shelf", () => {
   it("leaves out the book in hand, and has it again when it is put back", () => {
     const { made, shades } = shelf();
     made.set(books(10), null);
-    expect(shades()).toHaveLength(18);
+    expect(shades()).toHaveLength(MODELS.length + 10);
     made.lift("1-3");
-    expect(shades()).toHaveLength(17);
+    expect(shades()).toHaveLength(MODELS.length + 9);
     made.lift(null);
-    expect(shades()).toHaveLength(18);
+    expect(shades()).toHaveLength(MODELS.length + 10);
   });
 
   it("stands its books on their boards as the boards rise", () => {

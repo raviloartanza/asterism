@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DESCRIPTIONS } from "@/book/models";
 import { drawRoom } from "./drawing";
 import { framingFor, project, shelfPose } from "./framing";
 import { parsePath } from "./path";
@@ -119,5 +120,15 @@ describe("the rows", () => {
   it("hold the same place for a book however many follow it", () => {
     const { framing, room } = shelfOf(SCREENS[0]);
     expect(rowOf(framing, room, 1, 2).stands[1]).toEqual(rowOf(framing, room, 1, 9).stands[1]);
+  });
+
+  it("give each model its own thickness, with the same gap between them", () => {
+    const { framing, room } = shelfOf(SCREENS[0]);
+    const { stands } = rowOf(framing, room, 1, ["linen", "kraft", "linen"]);
+    const [linen, kraft, last] = stands;
+    expect(kraft.thickness).toBeCloseTo(linen.thickness * DESCRIPTIONS.kraft.thickness);
+    const gap = (a: (typeof stands)[0], b: (typeof stands)[0]) => b.x - b.thickness / 2 - (a.x + a.thickness / 2);
+    expect(gap(linen, kraft)).toBeCloseTo(gap(kraft, last));
+    expect(gap(linen, kraft)).toBeGreaterThan(0.02);
   });
 });
