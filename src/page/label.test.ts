@@ -9,7 +9,7 @@ vi.mock("./typefaces", () => ({
   loadTypeface: async () => true,
 }));
 
-type Line = { text: string; width: number; canvas: HTMLCanvasElement };
+type Line = { text: string; width: number; y: number; canvas: HTMLCanvasElement };
 
 const lines: Line[] = [];
 /** The canvases that had a running stitch drawn on them. */
@@ -18,7 +18,7 @@ const sewn = new Set<HTMLCanvasElement>();
 beforeAll(() => {
   // A canvas that measures by the letter, and keeps what is written on it.
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (this: HTMLCanvasElement) {
-    const note = (text: string, width: number) => lines.push({ text, width, canvas: this });
+    const note = (text: string, width: number, y: number) => lines.push({ text, width, y, canvas: this });
     const stitch = () => sewn.add(this);
     let size = 10;
     const nothing: unknown = new Proxy(function () {}, { get: () => nothing, apply: () => nothing });
@@ -30,7 +30,7 @@ beforeAll(() => {
           key === "measureText"
             ? measure
             : key === "fillText"
-              ? (text: string) => note(text, measure(text).width)
+              ? (text: string, _: number, y: number) => note(text, measure(text).width, y)
               : key === "setLineDash"
                 ? (dashes: number[]) => dashes.length && stitch()
                 : nothing,
@@ -59,6 +59,21 @@ describe.each(MODELS)("the labels of %s", (model) => {
     const onSpine = lines.filter((line) => line.canvas === spine);
     expect(onSpine.length).toBeLessThanOrEqual(2);
     for (const line of onSpine) expect(line.width).toBeLessThan(spine.height * 0.9);
+  });
+
+  it("keep their letters inside the curve of an oval", async () => {
+    if (DESCRIPTIONS[model].shape !== "oval") return;
+    lines.length = 0;
+    const { cover } = await paintLabels(model, TITLE, 0.18);
+    const [a, b] = [cover.width / 2, cover.height / 2];
+    const onCover = lines.filter((line) => line.canvas === cover);
+    expect(onCover.length).toBeGreaterThan(0);
+    for (const line of onCover) {
+      // A line reaches this far above and below its middle.
+      const tall = (onCover.length > 1 ? Math.abs(onCover[1].y - onCover[0].y) : 0.2 * cover.height) / 2;
+      const far = (Math.abs(line.y - b) + tall * 0.6) / b;
+      expect(line.width / 2).toBeLessThan(a * Math.sqrt(1 - far * far) * 0.96);
+    }
   });
 
   it("are sewn only where they are patches of cloth", async () => {

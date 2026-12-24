@@ -277,6 +277,16 @@ export type Fold = {
   fine: boolean;
 };
 
+/** One board as it is cut now: the channel between the pages sets how far it reaches. */
+export type Board = {
+  /** -1 the front board, whose length runs toward -x; 1 the back. */
+  side: 1 | -1;
+  reach: number;
+  inside: boolean;
+  /** Lays a flat piece on the board, at this depth. */
+  add: (geometry: BufferGeometry, material: Material, z: number) => Mesh;
+};
+
 export type Dress = {
   /** How far its back rounds out, closed. */
   bulge: number;
@@ -298,6 +308,11 @@ export type Dress = {
   heads?: [Material, Material];
   /** What the shut book carries. */
   dress?(shut: Shut): void;
+  /**
+   * What is bound over each board besides its cover: outside before the endpaper is laid, and
+   * inside after it, on what is turned over the board's edges.
+   */
+  bind?(board: Board): void;
   /** What binds the fold, open. */
   sew?(fold: Fold): void;
 };
@@ -528,6 +543,9 @@ export function codex(kit: BookKit, made: Stuffs, dress: Dress, description: Mod
         const face = new ShapeGeometry(cut(0, -TOP + 0.001, reach - 0.001, TOP - 0.001, round, wander * 0.75, 6, "left"));
         add(own, face.rotateY(Math.PI), dress.face, 0, 0, BACK - 0.0003);
       }
+      const laid = (inside: boolean) =>
+        dress.bind?.({ side, reach, inside, add: (geometry, material, z) => add(own, geometry, material, 0, 0, z) });
+      laid(false);
       // All that is added from here lies inside the shut book.
       const outside = built.length;
       const [e0, e1] = side > 0 ? [-0.001, turned] : [-turned, 0.001];
@@ -551,6 +569,7 @@ export function codex(kit: BookKit, made: Stuffs, dress: Dress, description: Mod
         );
         fold.rotation.z = -side * sy * (Math.PI / 4);
       }
+      laid(true);
       // Where the block lies on the endpaper it keeps the light from it.
       add(
         own,

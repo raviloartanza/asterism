@@ -10,11 +10,11 @@ const TOP = (PAGE_HEIGHT / 2 + BINDING.block + BINDING.cover) / PAGE_WIDTH;
 
 describe("the models", () => {
   it("stand in the order of the table of DESIGN.md, Book Models", () => {
-    expect(MODELS).toEqual(["linen", "kraft"]);
+    expect(MODELS).toEqual(["linen", "kraft", "marbled"]);
   });
 
   it("each start on their own paper", () => {
-    expect(MODELS.map((model) => FIRST_PAPER[model].kind)).toEqual(["plain", "kraft"]);
+    expect(MODELS.map((model) => FIRST_PAPER[model].kind)).toEqual(["plain", "kraft", "plain"]);
   });
 
   it.each(MODELS)("keeps %s's labels on its cover and its spine", (model) => {
@@ -30,6 +30,11 @@ describe("the models", () => {
 
   it("gives each its own lettering", () => {
     expect(new Set(MODELS.map((model) => DESCRIPTIONS[model].lettering)).size).toBe(MODELS.length);
+  });
+
+  it("lays the oval bookplate on its side", () => {
+    const { label } = DESCRIPTIONS.marbled;
+    expect(label.width).toBeGreaterThan(label.height);
   });
 
   it("stands the upright slip upright", () => {

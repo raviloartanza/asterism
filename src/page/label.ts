@@ -142,10 +142,68 @@ function slip(width: number, height: number, paper: string, rule: string, seed: 
   return { canvas, context };
 }
 
+/**
+ * A bookplate cut as an oval and pasted on: paper with fibres in it, ruled round twice, and a
+ * hair of shade where its lower edge lifts. Outside the oval the picture is clear.
+ */
+function oval(width: number, height: number, paper: string, rule: string, seed: number) {
+  const { canvas, context } = canvasOf(width, height);
+  if (!context) return { canvas, context };
+  const random = seeded(seed);
+  const { width: w, height: h } = canvas;
+  const ring = (inset: number, stray: number) => {
+    const points = 72;
+    context.beginPath();
+    for (let i = 0; i < points; i++) {
+      const angle = (i / points) * Math.PI * 2;
+      const off = (random() - 0.5) * stray;
+      context.lineTo(w / 2 + (w / 2 - inset + off) * Math.cos(angle), h / 2 + (h / 2 - inset + off) * Math.sin(angle));
+    }
+    context.closePath();
+  };
+
+  ring(3, 2.4);
+  context.fillStyle = paper;
+  context.fill();
+  context.save();
+  context.clip();
+  context.lineWidth = 1.2;
+  context.lineCap = "round";
+  const fibres = Math.round((w * h) / 900);
+  for (let i = 0; i < fibres; i++) {
+    const [x, y, angle] = [random() * w, random() * h, random() * Math.PI * 2];
+    const long = 3 + random() * 8;
+    context.strokeStyle = random() < 0.5 ? "rgb(255 255 255 / 0.5)" : "rgb(110 80 50 / 0.2)";
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(x + Math.cos(angle) * long, y + Math.sin(angle) * long);
+    context.stroke();
+  }
+  context.strokeStyle = "rgb(70 45 20 / 0.2)";
+  context.lineWidth = 9;
+  context.beginPath();
+  context.ellipse(w / 2, h / 2, w / 2 - 4, h / 2 - 4, 0, 0, Math.PI);
+  context.stroke();
+  context.restore();
+
+  const inset = Math.max(8, Math.min(w, h) * 0.06);
+  context.strokeStyle = rule;
+  for (const [at, weight] of [
+    [inset, Math.max(3, inset * 0.24)],
+    [inset + Math.max(7, inset * 0.45), Math.max(1.5, inset * 0.09)],
+  ]) {
+    context.lineWidth = weight;
+    ring(at, 0);
+    context.stroke();
+  }
+  return { canvas, context };
+}
+
 /** How each shape is made, and how much of its height the letters on its cover may stand. */
 const SHAPES = {
   patch: { make: patch, size: 0.2, across: 0.78 },
   slip: { make: slip, size: 0.105, across: 0.72 },
+  oval: { make: oval, size: 0.15, across: 0.64 },
 } as const;
 
 /** `across` is the spine label's width in units of book space. */

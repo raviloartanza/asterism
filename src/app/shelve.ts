@@ -2,6 +2,7 @@
  * Puts the books in the drawn room: the models in their places above, the visitor's books
  * below, each with its labels painted (the typefaces are the page's).
  */
+import { MARBLE, warmMarbling } from "@/book/marble";
 import { MODELS, type Book, type Model } from "@/book/types";
 import type { RoomScene } from "@/scene";
 import { paintLabels } from "./labels";
@@ -21,5 +22,8 @@ export async function shelve(room: RoomScene, books: readonly Book[], away: stri
     ...MODELS.map((model, place) => bookOf(model, model, "", 0, place)),
     ...books.map((book, place) => bookOf(book.id, book.model, book.title, 1, place)),
   ]);
-  if (mine === asked) await room.shelve(list, away);
+  if (mine !== asked) return;
+  await room.shelve(list, away);
+  // The book in hand is drawn by this thread: its marbled paper is worked out ahead, in slices.
+  void warmMarbling(MARBLE.seed, () => new Promise((resume) => setTimeout(resume)));
 }

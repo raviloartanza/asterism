@@ -11,7 +11,7 @@ export const NEW_BOOK_PAGES = 12;
 export const MAX_PAGES = 60;
 
 /** Each model brings its own cover, binding, and first paper (DESIGN.md, Book Models). */
-export const MODELS = ["linen", "kraft"] as const;
+export const MODELS = ["linen", "kraft", "marbled"] as const;
 export type Model = (typeof MODELS)[number];
 
 export const PAPER_KINDS = ["plain", "lined", "kraft"] as const;

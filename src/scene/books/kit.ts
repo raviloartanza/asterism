@@ -13,11 +13,14 @@ import {
   RepeatWrapping,
   Shape,
   SRGBColorSpace,
+  Vector3,
   type BufferGeometry,
+  type Curve,
   type Material,
   type Object3D,
 } from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { MARBLE, marbling, paintMarbling } from "@/book/marble";
 
 /** A colour token, in linear light. */
 export type Colour = (name: string) => Color;
@@ -264,7 +267,7 @@ export function foldShadePicture(label: { x: number; y: number; width: number; h
  * window, corners rubbed pale. It multiplies the cloth, so it holds by day and by night:
  * mid grey leaves it as it is, paler lifts it, darker shades it.
  */
-export function coverShadePicture(label: { x: number; y: number; width: number; height: number }) {
+export function coverShadePicture(label: { x: number; y: number; width: number; height: number; round?: boolean }) {
   const [width, height] = [256, 368];
   const { canvas, context } = canvasOf(width, height);
   context.fillStyle = "rgb(128 128 128)";
@@ -311,7 +314,11 @@ export function coverShadePicture(label: { x: number; y: number; width: number; 
   context.shadowOffsetX = 2;
   context.shadowOffsetY = 3;
   context.fillStyle = "rgb(104 104 104)";
-  context.fillRect(label.x * width + 1, label.y * height + 1, label.width * width - 2, label.height * height - 2);
+  const [x, y, w, h] = [label.x * width + 1, label.y * height + 1, label.width * width - 2, label.height * height - 2];
+  context.beginPath();
+  if (label.round) context.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+  else context.rect(x, y, w, h);
+  context.fill();
   context.restore();
   // Corners, handled most, are rubbed pale.
   for (const [x, y] of [
@@ -325,6 +332,41 @@ export function coverShadePicture(label: { x: number; y: number; width: number; 
     context.fillRect(0, 0, width, height);
   }
   return new CanvasTexture(canvas);
+}
+
+/**
+ * The two plies of a thread twisted along `path`: each ply's way, `twist` turns to a unit of
+ * length, the two half a turn apart.
+ */
+export function plied(path: Curve<Vector3>, thickness: number, twist: number) {
+  const length = path.getLength();
+  const steps = Math.max(8, Math.ceil(length * twist * 8));
+  const [tangent, side, up] = [new Vector3(), new Vector3(), new Vector3()];
+  return [0, Math.PI].map((phase) =>
+    Array.from({ length: steps + 1 }, (_, i) => {
+      const t = i / steps;
+      path.getTangentAt(t, tangent);
+      // Any way across it will do, so long as it turns with it and does not jump.
+      side.crossVectors(tangent, Math.abs(tangent.z) < 0.9 ? Z : X).normalize();
+      up.crossVectors(tangent, side);
+      const angle = phase + t * length * twist * Math.PI * 2;
+      return path
+        .getPointAt(t)
+        .addScaledVector(side, Math.cos(angle) * thickness)
+        .addScaledVector(up, Math.sin(angle) * thickness);
+    }),
+  );
+}
+const [X, Z] = [new Vector3(1, 0, 0), new Vector3(0, 0, 1)];
+
+/** The Marbled book's paper (@/book/marble), in the tokens' sky, white, and black. */
+export function marblePicture(colour: Colour) {
+  const { canvas, context } = canvasOf(MARBLE.width, MARBLE.height);
+  paintMarbling(context, marbling(MARBLE.seed), (name) => css(colour(name)));
+  const texture = picture(canvas);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.anisotropy = 8;
+  return texture;
 }
 
 /**

@@ -655,6 +655,32 @@
     background-repeat: no-repeat;
   }
 
+  /* Marbled: deep blue cloth at the spine and corners, and its paper on the boards. */
+  .flat-spine[data-model="marbled"],
+  [data-model="marbled"] .flat-closed-spine {
+    background-color: var(--color-card-sky-deep);
+    background-image:
+      repeating-linear-gradient(0deg, color-mix(in oklab, var(--color-glint) 9%, transparent) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, color-mix(in oklab, var(--color-cast) 12%, transparent) 0 1px, transparent 1px 4px);
+  }
+
+  [data-model="marbled"] .flat-closed-cover {
+    background-color: var(--color-card-sky);
+    background-image: var(--marble);
+    background-size: 100% 100%;
+  }
+
+  [data-model="marbled"] .flat-closed-cover::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    --cloth: var(--color-card-sky-deep);
+    background:
+      linear-gradient(var(--cloth), var(--cloth)) left / 11.9% 100% no-repeat,
+      linear-gradient(to bottom left, var(--cloth) 50%, transparent 50%) top right / 19% 14% no-repeat,
+      linear-gradient(to top left, var(--cloth) 50%, transparent 50%) bottom right / 19% 14% no-repeat;
+  }
+
   /* ——— A book off the shelf ——— */
 
   /*

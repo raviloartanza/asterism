@@ -16,8 +16,8 @@ export type ModelDescription = {
   /** The label on the spine: how long it is, and how much of the spine's width it takes. */
   spine: { length: number; share: number; raised: number };
   lettering: TypefaceId;
-  /** What the labels are: a sewn patch, or an upright slip of paper. */
-  shape: "patch" | "slip";
+  /** What the labels are: a sewn patch, an upright slip of paper, or an oval bookplate. */
+  shape: "patch" | "slip" | "oval";
   /** How thick the book stands beside a book of the usual thickness. */
   thickness: number;
   /** The paint of the label, and of the letters on it. */
@@ -43,5 +43,15 @@ export const DESCRIPTIONS: Record<Model, ModelDescription> = {
     shape: "slip",
     thickness: 0.96,
     paint: { label: "cream", ink: "ink", stitch: "chili-deep" },
+  },
+  marbled: {
+    name: "Marbled",
+    // Past the strip of cloth along the hinge.
+    label: { width: 0.66, height: 0.46, raised: 0.16, aside: 0.04 },
+    spine: { length: 0.56, share: 0.64, raised: 0.12 },
+    lettering: "playfair-display",
+    shape: "oval",
+    thickness: 1.05,
+    paint: { label: "cream", ink: "ink", stitch: "night" },
   },
 };

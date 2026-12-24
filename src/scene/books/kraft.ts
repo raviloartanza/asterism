@@ -7,7 +7,7 @@
 import { CatmullRomCurve3, CircleGeometry, SphereGeometry, TubeGeometry, Vector3, type Material } from "three/webgpu";
 import { DESCRIPTIONS } from "@/book/models";
 import { around, CLOSED_GUTTER, codex, stuffs, type Dress, type Fold, type Shut, type Stuffs } from "./codex";
-import { foldShadePicture, kraftPicture, seeded, sheetPicture } from "./kit";
+import { foldShadePicture, kraftPicture, plied, seeded, sheetPicture } from "./kit";
 import { BACK, BLOCK, HEIGHT, REACH, TOP, type BookKit, type BookModel } from "./model";
 
 /** Its back is card folded, hardly round at all. */
@@ -16,6 +16,8 @@ const BULGE = 0.007;
 const HOLE = 0.096;
 const HOLES = [-0.66, -0.41, 0.41, 0.66];
 const THREAD = 0.0046;
+/** The length of one turn of its two plies. */
+const TWIST = 0.034;
 
 function dressing(kit: BookKit, made: Stuffs): Dress {
   const { colour, tint, card, keep, fibres } = made;
@@ -46,17 +48,28 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
   const endpaper = card({ map: endMap, normals: fibres, relief: 0.6, tint: tint("cream") });
   endpaper.userData.flat = colour("day-cream");
   // Waxed, so that it keeps a little light along its top.
-  const thread = card({ colour: colour("black").clone().multiplyScalar(1.6), roughness: 0.45, tint: tint("cream") });
+  // Waxed brown-black: light enough to show that it is round.
+  const thread = card({ colour: colour("black").clone().lerp(colour("day-kraft"), 0.16), roughness: 0.42, tint: tint("cream") });
   // Where the thread lies on the card, it keeps a little light from it.
   const lain = card({ colour: colour("day-kraft").clone().multiplyScalar(0.62), tint: tint("kraft") });
 
-  /** A run of thread through `points`, with as many cuts as the eye at this distance wants. */
-  const run = (points: Vector3[], fine: boolean, cuts: number, thick = THREAD) =>
-    new TubeGeometry(new CatmullRomCurve3(points, false, "centripetal"), fine ? cuts * 3 : cuts, thick, fine ? 8 : 3);
+  /**
+   * A run of thread through `points`, with as many cuts as the eye at this distance wants.
+   * In hand it is two plies twisted; on the shelf one stroke is all that shows.
+   */
+  const run = (points: Vector3[], fine: boolean, cuts: number, thick = THREAD) => {
+    const path = new CatmullRomCurve3(points, false, "centripetal");
+    if (!fine) return [new TubeGeometry(path, cuts, thick, 3)];
+    return plied(path, thick * 0.46, 1 / TWIST).map((way) => {
+      const ply = new CatmullRomCurve3(way, false, "centripetal");
+      return new TubeGeometry(ply, way.length - 1, thick * 0.66, 5);
+    });
+  };
 
   const bound = ({ front, spine, face, fine, add, keep: own }: Shut) => {
-    const lace = (into: typeof front, material: Material, points: Vector3[], cuts: number) =>
-      add(into, own(run(points, fine, cuts)), material);
+    const lace = (into: typeof front, material: Material, points: Vector3[], cuts: number) => {
+      for (const each of run(points, fine, cuts)) add(into, own(each), material);
+    };
     const hand = seeded(211);
     const stray = () => (hand() - 0.5) * 0.004;
     // Down the cover from hole to hole, drawn tight but never quite straight.
@@ -94,16 +107,19 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
   // Open, the thread runs down the fold, and crosses it at each hole.
   const stabbed = ({ gutter, add }: Fold) => {
     const hand = seeded(223);
+    const laid = (points: Vector3[], cuts: number) => {
+      for (const each of run(points, true, cuts, 0.0029)) add(each, thread, 0, 0, 0, true);
+    };
     const z = 0.0006;
     const along = Array.from({ length: 13 }, (_, i) => new Vector3((hand() - 0.5) * 0.004, -0.66 + (i * 1.32) / 12, z));
-    add(run(along, true, 24, 0.0027), thread, 0, 0, 0, true);
+    laid(along, 24);
     const reach = gutter + 0.006;
     for (const y of HOLES) {
-      add(run([new Vector3(-reach, y + 0.004, z - 0.001), new Vector3(0, y - 0.002, z + 0.002), new Vector3(reach, y + 0.001, z - 0.001)], true, 6, 0.0027), thread, 0, 0, 0, true);
+      laid([new Vector3(-reach, y + 0.004, z - 0.001), new Vector3(0, y - 0.002, z + 0.002), new Vector3(reach, y + 0.001, z - 0.001)], 6);
       add(new CircleGeometry(0.0055, 12), made.hollow, 0, y, z - 0.0012);
     }
     for (const end of [-1, 1]) {
-      add(run([new Vector3(0, end * 0.66, z), new Vector3(0.002, end * (HEIGHT / 2 + BLOCK + 0.006), -0.004)], true, 4, 0.0027), thread);
+      laid([new Vector3(0, end * 0.66, z), new Vector3(0.002, end * (HEIGHT / 2 + BLOCK + 0.006), -0.004)], 4);
     }
   };
 

@@ -85,6 +85,7 @@
   --color-day-plum: oklch(0.47 0.09 325);
   --color-day-hill-far: oklch(0.74 0.062 195);
   --color-day-sky: oklch(0.905 0.042 222);
+  --color-day-sky-deep: oklch(0.5 0.095 243);
   --color-day-night: oklch(0.3 0.072 288);
   --color-day-moon: oklch(0.95 0.045 92);
   --color-day-ink: oklch(0.42 0.025 55);
@@ -108,6 +109,7 @@
   --color-night-plum: oklch(0.32 0.065 318);
   --color-night-hill-far: oklch(0.34 0.055 285);
   --color-night-sky: oklch(0.4 0.08 285);
+  --color-night-sky-deep: oklch(0.36 0.085 272);
   --color-night-night: oklch(0.24 0.062 283);
   --color-night-moon: oklch(0.93 0.062 92);
   --color-night-ink: oklch(0.64 0.035 310);
@@ -131,6 +133,7 @@
   --color-card-plum: var(--color-day-plum);
   --color-card-hill-far: var(--color-day-hill-far);
   --color-card-sky: var(--color-day-sky);
+  --color-card-sky-deep: var(--color-day-sky-deep);
   --color-card-night: var(--color-day-night);
   --color-card-moon: var(--color-day-moon);
   --color-card-ink: var(--color-day-ink);
@@ -247,6 +250,7 @@
     --color-card-floor-lit: var(--color-night-floor-lit);
     --color-card-floor-deep: var(--color-night-floor-deep);
     --color-card-cream: var(--color-night-cream);
+    --color-card-sky-deep: var(--color-night-sky-deep);
     --color-card-cream-deep: var(--color-night-cream-deep);
     --color-card-kraft: var(--color-night-kraft);
     --color-card-kraft-deep: var(--color-night-kraft-deep);
