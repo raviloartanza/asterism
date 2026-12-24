@@ -19,8 +19,9 @@ The workspace standard (`STACK.md`, Project conventions). The Tech Lead changes 
 | Typecheck | `npm run typecheck` |
 | Build | `npm run build` |
 | Regenerate the icons | `npm run icons` |
+| Regenerate the sheet pictures | `npm run sheet` |
 
-`npm run test:e2e` and `npm run test:perf` run the built application, so run `npm run build` first. `test:e2e` needs Playwright's browsers (`npx playwright install chromium firefox webkit`); Firefox and WebKit run only the tests under `tests/drawing/`. After replacing a logo file in `public/logo/`, run `npm run icons` and commit what it writes.
+`npm run test:e2e` and `npm run test:perf` run the built application, so run `npm run build` first. `test:e2e` needs Playwright's browsers (`npx playwright install chromium firefox webkit`); Firefox and WebKit run only the tests under `tests/drawing/`. After replacing a logo file in `public/logo/`, run `npm run icons` and commit what it writes. After changing `src/app/folded-paper.tsx` or a colour it uses, run `npm run build && npm run sheet` and commit what it writes; a test fails until then.
 
 ## Code conventions
 

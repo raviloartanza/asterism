@@ -47,7 +47,7 @@ The facts behind these choices are in [docs/research/browser-capabilities.md](re
 
 **Stickers are rendered ahead.** Each one is a source file of cut shapes with heights, folds, and card colours. A script lays the shapes out as sheets of card in Three.js, with the paper material and the key light of the room, and writes a picture with a transparent background: 1,024 px on the longer side for the page and 192 px for the catalogue, as WebP. The application ships only the pictures, so a sticker costs a page no more than a photo does, and every export has it as it is. Source and pictures are both in the repository; a changed source is rendered again by the same script. The same script writes a contact sheet of each group, which is what the Engineer looks at while refining it (`DESIGN.md`, Craft of Every Asset). Flat SVG was set aside: it cannot show the depth, the light, and the fibre that make the stickers belong to the room.
 
-**First paint.** The server sends the folded sheet as inline SVG with the name and "Scroll to unfold." as text. The scene's code is loaded when the browser is idle after that, is built in slices shorter than 50 ms, and takes over from the same picture. A visitor who scrolls first sees the sheet answer at once in CSS until the scene is ready.
+**First paint.** The server sends the folded sheet as inline SVG with the name and "Scroll to unfold." as text. The room's code is loaded when the browser is idle after that, or at the visitor's first sign. The room is built and drawn in a worker on a canvas handed to it (`src/scene/room/client.ts`), so it does not hold up the page; where a browser cannot hand a canvas over, it runs on the page's thread. It takes over from the same picture: its first frame shows pictures of the sheet's layers (`public/room/`), made from that SVG by `npm run sheet`. A visitor who scrolls first sees the sheet answer at once in CSS until the room is ready.
 
 **Quality steps.** The scene measures its frame time and steps down: pixel ratio, then depth of field, shadow map size, and the number of small paper pieces. It draws only when something moves.
 
@@ -98,6 +98,7 @@ There is no server route. The contracts between the parts:
 | `storage.savePage(page)`, `saveBook`, `loadBook`, `listBooks`, `removeBook`, `putPhoto`, `getPhoto` | A record or an id | The record, or done | `full`, `refused`, `damaged` |
 | `applyCommand(book, command)` | A book and one command | The changed book and the command that undoes it | None: a command that does not fit changes nothing |
 | `drawPage(context, page, size)` | A 2D context, a page with its photos loaded, a size in pixels | The page, drawn | `photo-missing`, drawn as an empty mount |
+| `createRoom(host, {sheet, progress, night, onLost})`; `room.progress(p)`, `theme(night, within)`, `pointer(x, y)`, `still(still)`, `pause(paused)`, `dispose()` | The element to draw in, where the sheet of the first paint stands, how far the opening has gone, and the theme mode | A room that draws itself, on `webgl2` or `webgpu`; `onLost` when graphics are lost | `no-graphics` (`NoGraphics`), which selects the flat room (NFR-09) |
 | `createScene(host, onLost)`; `scene.show(view)`, `prepare(pictures)`, `turn(sheet, done)` returning `play()`, `drag(x, y)`, `release(velocity)`, `finish()`; `theme()`; `dispose()` | The element to draw in and what the interface wants | `done` when the sheet lands, turned or fallen back; `onLost` when graphics are lost | `no-graphics` (`NoGraphics`), which selects the flat presentation (NFR-09) |
 | `exportPicture`, `exportPdf`, `exportVideo` | Pages, a shape, a progress callback, a signal to cancel | A file | `cannot-encode`, `cancelled`, `failed` |
 | `openBackup(file)` | A file | The books it holds | `not-a-backup`, `damaged`, `newer-version` |
@@ -130,10 +131,10 @@ FR-31 adds a web app manifest, the install icons, and a service worker of our ow
 | --- | --- |
 | `src/` | The folders of Components, and `proxy.ts`, which sets the Content Security Policy with a new nonce for each response |
 | `content/` | The example book |
-| `public/` | Icons, the manifest, the link preview picture, the copies of the logo, the service worker, textures, sounds |
+| `public/` | Icons, the manifest, the link preview picture, the copies of the logo, the service worker, textures, sounds, and `room/` with the pictures of the first paint's layers |
 | `tests/` | End-to-end and page drawing tests; unit tests sit beside the code they test |
 | `assets/` | The sources of the stickers and the tape patterns, and the Antonio font file with its licence (`assets/fonts/antonio-latin-700.woff2`, from https://fonts.gstatic.com/s/antonio/v22/gNMbW3NwSYq_9WD34ngK5F8vR8T0PVyW9itPaWE.woff2, SIL Open Font License 1.1) |
-| `scripts/` | The script that derives the icons from the logo files, the one that renders the stickers and their contact sheets, and `start.mjs`, which runs the built application for the end-to-end and performance tests |
+| `scripts/` | The script that derives the icons from the logo files, the one that takes the pictures of the first paint's layers (`render-sheet.mts`), the one that renders the stickers and their contact sheets, and `start.mjs`, which runs the built application for the end-to-end and performance tests |
 | `docs/` | These documents and the research behind them |
 
 Textures are made in code first. Sounds are CC0 recordings, and so are the photos of the example book and any texture code cannot make. Each such file is listed here with its address and its licence when the Engineer adds it.

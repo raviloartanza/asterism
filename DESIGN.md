@@ -145,7 +145,8 @@ Interface parts are made of the same card as the room, but flat, still, and exac
 | Swatch row | Ink, paper, marker | Selected: a ring and a tick |
 | Slider | Size, width, spacing | Shows its value while dragged |
 | Page overview | Thumbnails | Current page marked; dragged page lifts; an empty page shows its paper |
-| Dialog | Title, remove, backup, share | Closes with Escape; focus stays inside |
+| Title field | A strip of card under the book in hand, with the one primary button "Open" | What is typed appears on the label at once, in the label's lettering. Up to 60 characters; a long title takes up to three lines and then a smaller size. It may stay empty: the label is then blank and lists say "Untitled". The same field changes the title later |
+| Dialog | Remove, backup, share | Closes with Escape; focus stays inside |
 | Notice | Saved, warning, error | An error stays until dismissed |
 | Backup reminder | One `chili` paper tag on the shelf | Appears by unfolding, sways once, and stays until the backup is saved or the tag is put away for a week |
 
@@ -235,7 +236,7 @@ Small, dry, and close, like paper on a desk; never a chime. Each has two or thre
 
 | Effect | What the visitor sees | Where it is used | Settings | Tablet and phone |
 | --- | --- | --- | --- | --- |
-| Pop-up unfold + scroll scrub | A folded sheet opens like a book; the floor flattens, walls stand up, the window folds open, plants rise, and last the shelf stands up out of a crease | Opening | Five steps over four screen heights; pieces hinge on their creases, neighbours 60 ms apart; the camera moves in as the shelf rises | The same steps over three screen heights, with fewer small pieces |
+| Pop-up unfold + scroll scrub | A folded sheet opens like a book; the floor flattens, walls stand up, the window folds open, plants rise, and last the shelf stands up out of a crease | Opening | Five steps over four screen heights; pieces hinge on their creases, neighbours 60 ms apart. The camera stands close to the window while it opens, so that the hills outside fill the view, draws back as the rug, the plants, and the lamp arrive, and moves in on the shelf as it rises; no step shows mostly bare wall and floor | The same steps over three screen heights, with fewer small pieces |
 | Tilt-shift depth of field | The set looks like a miniature: sharp in the middle, soft in front and behind | Opening and shelf, while the camera travels | Focus follows the shelf; the blur fades to none once the camera rests | A background blurred beforehand |
 | Paper material (procedural noise + normal mapping + roughness map) | Card with fine fibres, a slightly rough surface, and a pale cut edge | Everything in the room | Fibre relief faint enough to vanish at 2 m of camera distance; roughness 0.85 to 0.95; edge one tone lighter | One tiling texture instead of live noise |
 | Bound material (normal mapping + roughness map) | Cloth weave, leather grain, felt, stitching | The eight book models | One texture set per material; stitching is real geometry on the open book, texture on the shelf | Smaller textures |
@@ -244,7 +245,7 @@ Small, dry, and close, like paper on a desk; never a chime. Each has two or thre
 | Day to night | The light sinks, the sky sheet outside slides to the night one, the lamps come on one after the other | Changing the theme mode on the shelf | 1,200 ms; in an open book the interface changes in 200 ms and the room follows unseen | The same |
 | Idle sway + pointer parallax | Hanging paper sways a little; the view shifts slightly with the pointer | Shelf | Sway under 2°; view shift under 1.5° | Sway only |
 | Shelf hover | A book leans out by a finger's width and its title tag lifts | Shelf | 180 ms; one book at a time | On tap the book leans out and its title shows; a second tap takes it |
-| Book pull | The book slides out, turns its cover to the visitor, and comes close while the room softens behind it | Choosing a book | 1,400 ms; a turn of 90° around its spine; ends filling 60% of the window's height | The same, ending at 80% of the width |
+| Book pull | The book slides out, turns its cover to the visitor, and comes close while the room softens behind it. A blank model leaves its place on the shelf filled: the one in hand is a new book | Choosing a book | 1,400 ms; a turn of 90° around its spine; ends filling 60% of the window's height | The same, ending at 80% of the width |
 | Cover open | The cover swings on its hinge, the first pages lift and fall, the camera rises until it looks straight down | Opening a book | 1,100 ms; light evens out as the camera arrives | The same |
 | Seamless hand-over | Nothing: the 3D page and the flat page being filled are the same to the eye | Whenever a page comes to rest or starts to turn | The page's material goes from lit to its exact colours over 200 ms, then the flat page takes its place at the same position | The same |
 | Page turn | The sheet bends from the corner that is held, shows its back, and falls; the pages under it are shaded by it | Open book | A curved fold that follows the pointer; the sheet has a front and a back with the real content of both pages | One page at a time, the same bend |
