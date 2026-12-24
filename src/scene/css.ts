@@ -14,6 +14,10 @@ export function hexOf(name: string): number {
     canvas.width = canvas.height = 1;
     probe = canvas.getContext("2d", { willReadFrequently: true })!;
   }
+  // One canvas serves every read: it is wiped, and its brush set back, so that neither a
+  // see-through colour nor one that cannot be read takes anything from the last.
+  probe.clearRect(0, 0, 1, 1);
+  probe.fillStyle = "#000000";
   probe.fillStyle = token(`--color-${name}`);
   probe.fillRect(0, 0, 1, 1);
   const [red, green, blue] = probe.getImageData(0, 0, 1, 1).data;
