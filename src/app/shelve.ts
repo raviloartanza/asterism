@@ -17,9 +17,16 @@ export async function shelve(room: RoomScene, books: readonly Book[], away: stri
     const [spinePicture, coverPicture] = await Promise.all([createImageBitmap(spine), createImageBitmap(cover)]);
     return { key, model, title, row, place, spine: spinePicture, cover: coverPicture };
   };
-  const list = await Promise.all([
-    ...MODELS.map((model, place) => bookOf(model, model, "", 0, place)),
-    ...books.map((book, place) => bookOf(book.id, book.model, book.title, 1, place)),
-  ]);
+  // One book at a time, the page's thread let go between them: painted all at once, a full
+  // shelf would hold up whatever the visitor does meanwhile.
+  const list: Awaited<ReturnType<typeof bookOf>>[] = [];
+  for (const wanted of [
+    ...MODELS.map((model, place) => () => bookOf(model, model, "", 0, place)),
+    ...books.map((book, place) => () => bookOf(book.id, book.model, book.title, 1, place)),
+  ]) {
+    await new Promise((resume) => setTimeout(resume));
+    if (mine !== asked) return;
+    list.push(await wanted());
+  }
   if (mine === asked) await room.shelve(list, away);
 }
