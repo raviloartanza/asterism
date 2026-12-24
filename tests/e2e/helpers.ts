@@ -36,5 +36,11 @@ export async function skipToShelf(page: Page) {
 /** On a phone the shelf's tags are behind one that unfolds. */
 export async function unfoldTags(page: Page) {
   const more = page.getByRole("button", { name: "More" });
-  if ((await more.count()) && (await more.getAttribute("aria-expanded")) === "false") await more.click();
+  if (!(await more.count()) || (await more.getAttribute("aria-expanded")) !== "false") return;
+  await more.click();
+  // A tag clicked while the leaflet is still opening makes Playwright scroll to find it,
+  // and a scroll at the shelf folds the room back.
+  await page
+    .locator(".shelf-panel")
+    .evaluate((panel) => Promise.all(panel.getAnimations({ subtree: true }).map((each) => each.finished)));
 }
