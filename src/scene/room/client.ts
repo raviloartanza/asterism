@@ -52,12 +52,15 @@ function inWorker(canvas: HTMLCanvasElement, init: Omit<RoomInit, "tokens">, eve
     const tell = (message: ToWorker, transfer: Transferable[] = []) => worker.postMessage(message, transfer);
     const call = (type: Call) => (...values: unknown[]) => tell({ type, values });
 
-    worker.onerror = fail;
+    let drawing = false;
+    // A worker that fails once it draws has taken the room with it.
+    worker.onerror = () => (drawing ? events.onLost() : fail());
     worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
       if (data.type === "failed") fail();
       else if (data.type === "lost") events.onLost();
       else if (data.type === "readout") events.onReadout(data.text);
       else {
+        drawing = true;
         resolve({
           backend: data.backend,
           progress: call("progress"),
