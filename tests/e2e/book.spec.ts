@@ -1,20 +1,14 @@
 // The way of a visitor through this part: take a blank book, write, arrange, turn, go back.
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { skipToShelf, withoutGraphics } from "./helpers";
 
 test.describe.configure({ timeout: 120_000 });
 
-/** A device that can draw neither way (PRD NFR-09). */
-function withoutGraphics() {
-  Object.defineProperty(navigator, "gpu", { value: undefined, configurable: true });
-  const get = HTMLCanvasElement.prototype.getContext;
-  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
-    return /^webgl|^webgpu$/.test(type) ? null : (get as (...args: unknown[]) => unknown).call(this, type, ...rest);
-  } as typeof get;
-}
-
-async function takeBook(page: Page, { graphics = false } = {}) {
+/** The button stands at the shelf: the Opening is skipped, or with reduced motion is not there. */
+async function takeBook(page: Page, { graphics = false, reduced = false } = {}) {
   if (!graphics) await page.addInitScript(withoutGraphics);
   await page.goto("/");
+  if (!reduced) await skipToShelf(page);
   await page.getByRole("button", { name: "Take a blank book" }).click();
   const book = page.getByRole("region", { name: "Open book" });
   await expect(book).toHaveAttribute("data-graphics", graphics ? /webgl2|webgpu/ : "none", { timeout: 60_000 });
@@ -74,7 +68,7 @@ const watchTurns = (page: Page) =>
     }).observe(book, { attributeFilter: ["data-turning"] });
   });
 
-test("a blank book opens from the first page, and Back closes it", async ({ page }, info) => {
+test("a blank book opens from the shelf, and Back closes it", async ({ page }, info) => {
   await takeBook(page);
   await expect(counter(page)).toHaveAttribute("aria-label", view(info, 0));
   await expect(button(page, "Previous page")).toBeDisabled();
@@ -204,7 +198,7 @@ test.describe("the 3D book", () => {
 
   test("under reduced motion no sheet moves: the pages cross-fade", async ({ page }, info) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    const book = await takeBook(page, { graphics: true });
+    const book = await takeBook(page, { graphics: true, reduced: true });
     await watchTurns(page);
     await button(page, "Next page").click();
     await expect(counter(page)).toHaveAttribute("aria-label", view(info, 1));

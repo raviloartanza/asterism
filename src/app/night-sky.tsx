@@ -26,7 +26,7 @@ const HOLES: [number, number, number][] = [
 export function NightSky() {
   return (
     <svg
-      className="night-only pointer-events-none absolute inset-0 size-full"
+      className="night-only pointer-events-none absolute inset-0 -z-20 size-full"
       viewBox="0 0 1440 900"
       preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"

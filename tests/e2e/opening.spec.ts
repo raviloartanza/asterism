@@ -1,0 +1,164 @@
+// The room and its Opening (PRD FR-02, FR-03, FR-29, NFR-09), at the three sizes.
+import { expect, test, type Page } from "@playwright/test";
+import { scrollOpening, skipToShelf, unfoldTags, withoutGraphics } from "./helpers";
+
+test.describe.configure({ timeout: 180_000 });
+
+const opening = (page: Page) => page.locator(".opening");
+const button = (page: Page, name: string) => page.getByRole("button", { name });
+const take = (page: Page) => button(page, "Take a blank book");
+const skip = (page: Page) => button(page, "Skip to the shelf");
+
+/** Waits until the room is ready, drawn or flat. */
+const ready = (page: Page) =>
+  expect(opening(page)).not.toHaveAttribute("data-graphics", "loading", { timeout: 120_000 });
+
+test("the scroll unfolds the room to the shelf, and folds it back", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await ready(page);
+  await expect(opening(page)).toHaveAttribute("data-graphics", /webgl2|webgpu/);
+  await expect(take(page)).toHaveCount(0);
+
+  await scrollOpening(page, 0.5);
+  await expect(page.locator(".opening-scene canvas")).toBeVisible();
+  await expect(page.locator(".opening-paper")).toBeHidden();
+  await expect(opening(page)).toHaveAttribute("data-view", "opening");
+  // The controls of the first page stay where they are.
+  await expect(page.getByRole("group", { name: "Theme mode" })).toBeInViewport();
+  await expect(page.getByRole("link", { name: "Report a problem" })).toBeInViewport();
+
+  await scrollOpening(page, 1);
+  await expect(opening(page)).toHaveAttribute("data-view", "shelf", { timeout: 60_000 });
+  await expect(take(page)).toBeInViewport({ ratio: 1 });
+  await expect(skip(page)).toHaveCount(0);
+
+  await scrollOpening(page, 0);
+  await expect(opening(page)).toHaveAttribute("data-view", "opening", { timeout: 60_000 });
+  await expect(page.locator(".opening-paper")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Scroll to unfold.")).toBeVisible();
+  await expect(take(page)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("Skip arrives at the shelf at once, and the replay plays the Opening again", async ({ page }) => {
+  await page.goto("/");
+  await ready(page);
+  await skipToShelf(page);
+  await expect(take(page)).toBeFocused();
+
+  await unfoldTags(page);
+  await button(page, "Replay the opening").click();
+  await expect(opening(page)).toHaveAttribute("data-view", "opening");
+  // Played through by itself, it ends at the shelf again.
+  await expect(opening(page)).toHaveAttribute("data-view", "shelf", { timeout: 150_000 });
+});
+
+test("the shelf's tags are all there, hang inside the screen, and can be tapped", async ({ page }) => {
+  await page.addInitScript(withoutGraphics);
+  await page.goto("/");
+  await ready(page);
+  await skipToShelf(page);
+  await unfoldTags(page);
+  // Without graphics there is no opening to watch again.
+  await expect(button(page, "Replay the opening")).toHaveCount(0);
+  const controls = [
+    take(page),
+    page.getByRole("link", { name: "Report a problem" }),
+    ...(await page.getByRole("group", { name: "Theme mode" }).locator("label").all()),
+  ];
+  for (const control of controls) {
+    await expect(control).toBeInViewport({ ratio: 1 });
+    const box = (await control.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43.5);
+  }
+});
+
+test("theme mode changes at the shelf", async ({ page }) => {
+  await page.goto("/");
+  await ready(page);
+  await skipToShelf(page);
+  await unfoldTags(page);
+  await page.getByRole("group", { name: "Theme mode" }).getByText("Dark").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+  await expect(opening(page)).toHaveAttribute("data-view", "shelf");
+});
+
+test("a book is taken at the shelf, and Back returns to the shelf", async ({ page }) => {
+  await page.addInitScript(withoutGraphics);
+  await page.goto("/");
+  await ready(page);
+  await skipToShelf(page);
+  await take(page).click();
+  const book = page.getByRole("region", { name: "Open book" });
+  await expect(book).toBeVisible();
+  await page.goBack();
+  await expect(book).toHaveCount(0);
+  await expect(opening(page)).toHaveAttribute("data-view", "shelf");
+  await expect(take(page)).toBeFocused();
+});
+
+test("the whole way can be gone by keyboard", async ({ page }, info) => {
+  test.skip(info.project.name !== "laptop", "a keyboard's way");
+  await page.addInitScript(withoutGraphics);
+  await page.goto("/");
+  await ready(page);
+  const tabTo = async (name: string) => {
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("Tab");
+      const focused = await page.evaluate(() => {
+        const element = document.activeElement as HTMLElement & { labels?: NodeListOf<HTMLLabelElement> };
+        return (element.labels?.[0] ?? element).textContent?.trim() ?? "";
+      });
+      if (focused === name) return;
+    }
+    throw new Error(`Tab never reached "${name}"`);
+  };
+  await tabTo("Skip to the shelf");
+  await page.keyboard.press("Enter");
+  await expect(take(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Open book" })).toBeVisible();
+  await page.goBack();
+  await expect(take(page)).toBeFocused();
+  await tabTo("Light");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await tabTo("Report a problem");
+});
+
+test.describe("with reduced motion", () => {
+  test("the finished room is there at once, with nothing to scroll or skip", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await expect(opening(page)).toHaveAttribute("data-view", "shelf");
+    await expect(take(page)).toBeInViewport({ ratio: 1 });
+    await expect(skip(page)).toHaveCount(0);
+    await expect(page.getByText("Scroll to unfold.")).toBeHidden();
+    await ready(page);
+    await expect(page.locator(".opening-scene canvas")).toBeVisible();
+    await unfoldTags(page);
+    await expect(button(page, "Replay the opening")).toHaveCount(0);
+    const more = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+    expect(more).toBe(0);
+  });
+});
+
+test.describe("without graphics", () => {
+  test("a flat shelf stands where the room would, and everything is in reach", async ({ page }) => {
+    await page.addInitScript(withoutGraphics);
+    await page.goto("/");
+    await ready(page);
+    await expect(opening(page)).toHaveAttribute("data-graphics", "flat");
+    await scrollOpening(page, 1);
+    await expect(opening(page)).toHaveAttribute("data-view", "shelf", { timeout: 30_000 });
+    await expect(page.locator(".flat-room > svg")).toBeVisible();
+    await expect(page.locator(".flat-room path.flat-card").first()).toBeAttached();
+    await expect(take(page)).toBeInViewport({ ratio: 1 });
+    await unfoldTags(page);
+    await expect(page.getByRole("link", { name: "Report a problem" })).toBeInViewport();
+    await expect(page.getByRole("group", { name: "Theme mode" })).toBeInViewport();
+  });
+});

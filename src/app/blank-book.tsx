@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * The way into a book until the shelf is there: one button that opens a blank Linen book
- * held in memory. The browser's Back closes it. The book's code is fetched on the press.
+ * The way into a book until the books stand on the shelf: one button that opens a blank Linen
+ * book held in memory. The browser's Back closes it, back to the shelf. The book's code is
+ * fetched on the press.
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 import { createPortal } from "react-dom";
@@ -10,7 +11,7 @@ import { Button } from "@/ui/button";
 
 const noChanges = () => () => {};
 
-export function BlankBook() {
+export function BlankBook({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
   // The button does nothing without JavaScript, so it is there only with it.
   const ready = useSyncExternalStore(noChanges, () => true, () => false);
   const [View, setView] = useState<ComponentType | null>(null);
@@ -26,8 +27,16 @@ export function BlankBook() {
     return () => window.removeEventListener("popstate", back);
   }, []);
 
+  const told = useRef(onOpenChange);
   useEffect(() => {
-    if (state === "closed" && wasOpen.current) button.current?.querySelector("button")?.focus();
+    told.current = onOpenChange;
+  });
+  useEffect(() => {
+    if (state === "closed" && wasOpen.current) {
+      button.current?.querySelector("button")?.focus({ preventScroll: true });
+      told.current?.(false);
+    }
+    if (state === "open") told.current?.(true);
     wasOpen.current = state === "open";
   }, [state]);
 
@@ -36,7 +45,7 @@ export function BlankBook() {
     try {
       const { BookView } = await import("./book-view");
       setView(() => BookView);
-      window.history.pushState({ foldlore: "book" }, "");
+      window.history.pushState({ ...window.history.state, foldlore: "book" }, "");
       setState("open");
     } catch {
       setState("failed");
@@ -44,8 +53,7 @@ export function BlankBook() {
   };
 
   return (
-    // The height is held for the button, so nothing moves when it arrives.
-    <div ref={button} className="mt-4 flex min-h-12 flex-col items-center gap-2">
+    <div ref={button} className="flex flex-col items-center gap-2">
       {ready && (
         <Button variant="primary" className="h-12 px-5" busy={state === "opening"} onClick={() => void take()}>
           Take a blank book

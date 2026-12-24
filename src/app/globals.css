@@ -10,6 +10,11 @@
     -webkit-tap-highlight-color: color-mix(in oklab, var(--color-corn) 45%, transparent);
   }
 
+  /* The tooth of paper, laid over what has none of its own. */
+  :root {
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.6' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.52 0 0 0 .24 .52 0 0 0 .24 .52 0 0 0 .24 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)'/%3E%3C/svg%3E");
+  }
+
   ::selection {
     background: var(--color-corn);
     color: var(--color-black);
@@ -21,7 +26,7 @@
   .room {
     background-color: var(--color-backdrop);
     background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.6' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.52 0 0 0 .24 .52 0 0 0 .24 .52 0 0 0 .24 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)'/%3E%3C/svg%3E"),
+      var(--grain),
       radial-gradient(115% 90% at 12% 0%, var(--color-backdrop-lit), transparent 62%),
       radial-gradient(110% 80% at 100% 100%, var(--color-backdrop-shade), transparent 70%);
     background-blend-mode: soft-light, normal, normal;
@@ -238,6 +243,327 @@
 
   :root[data-theme="dark"] .night-only {
     display: inline;
+  }
+
+  /* ——— The first page and the Opening ——— */
+
+  .opening {
+    position: relative;
+    background: var(--color-backdrop);
+  }
+
+  .opening-stage {
+    position: relative;
+    min-height: 100svh;
+    overflow: hidden;
+  }
+
+  /* The scroll the Opening is played with: three screens of it, four on a laptop (DESIGN.md,
+     Effects). Without JavaScript, or with reduced motion, there is one screen and no more. */
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    .opening {
+      height: 400svh;
+    }
+
+    .opening-stage {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      overflow: hidden auto;
+    }
+
+    @media (min-width: 64rem) {
+      .opening {
+        height: 500svh;
+      }
+    }
+  }
+
+  /* The room, behind everything that can be used. Clear until the Opening begins, when it
+     shows the very sheet it takes over from. */
+  .opening-scene {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  [data-room="on"] .opening-scene {
+    visibility: visible;
+  }
+
+  .opening-paper {
+    display: flex;
+    flex: none;
+  }
+
+  [data-room="on"] .opening-paper {
+    visibility: hidden;
+  }
+
+  /* A visitor who scrolls before the room is ready sees the sheet answer at once. */
+  [data-graphics="loading"] [data-moving] .opening-paper > svg {
+    transform: perspective(1100px) rotateX(calc(var(--unfold) * 40deg)) scale(calc(1 + var(--unfold) * 0.4));
+    will-change: transform;
+  }
+
+  /* The name and its line leave as the sheet opens. */
+  .opening-title {
+    opacity: calc(1 - var(--unfold) * 9);
+  }
+
+  [data-view="shelf"] .opening-line {
+    visibility: hidden;
+  }
+
+  /* Without graphics the sheet gives way to the flat room as the visitor scrolls. */
+  [data-graphics="flat"] .opening-paper {
+    opacity: calc(1 - var(--unfold) * 1.6);
+  }
+
+  [data-view="shelf"] .opening-paper {
+    visibility: hidden;
+  }
+
+  .flat-room {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    background: var(--color-backdrop);
+    opacity: calc((var(--unfold) - 0.15) * 1.4);
+  }
+
+  .flat-room > svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .flat-grain {
+    position: absolute;
+    inset: 0;
+    background-image: var(--grain);
+    mix-blend-mode: soft-light;
+  }
+
+  .flat-card {
+    fill: var(--paint);
+    /* The pale edge of cut card. */
+    stroke: color-mix(in oklab, var(--paint) 68%, var(--color-glint));
+    stroke-width: 0.7;
+  }
+
+  .flat-cast {
+    fill: var(--color-cast);
+    opacity: 0.2;
+    transform: translate(2px, 3.5px);
+  }
+
+  :root[data-theme="dark"] .flat-glow {
+    fill: color-mix(in oklab, var(--color-lamplight) 62%, var(--paint));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .opening-scene {
+      transition:
+        opacity var(--duration-reduced) linear,
+        visibility var(--duration-reduced);
+    }
+
+    .opening-stage:not([data-room]) .opening-scene {
+      opacity: 0;
+    }
+  }
+
+  /* ——— The shelf's controls ——— */
+
+  .shelf-take {
+    position: absolute;
+    top: var(--y, 40%);
+    left: var(--x, 50%);
+    translate: -50% -50%;
+    width: max-content;
+    max-width: 90vw;
+  }
+
+  /* Tags of card, hanging from the shelf's edge on their threads. */
+  .shelf-tags {
+    position: absolute;
+    top: var(--y, calc(100% - 9rem));
+    left: var(--x, 50%);
+    translate: -50% 0;
+    display: flex;
+    justify-content: center;
+    width: max(var(--width, 34rem), min(34rem, 100vw - 1.5rem));
+  }
+
+  .shelf-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    width: 100%;
+  }
+
+  .shelf-tag {
+    position: relative;
+    padding-top: 1.25rem;
+    transform-origin: top center;
+  }
+
+  .shelf-tag:nth-child(1) {
+    rotate: -1.8deg;
+  }
+
+  .shelf-tag:nth-child(2) {
+    rotate: 1.2deg;
+    padding-top: 1.75rem;
+  }
+
+  .shelf-tag:nth-child(3) {
+    rotate: -0.7deg;
+    padding-top: 1rem;
+  }
+
+  /* The thread, down to the hole it is tied through. */
+  .shelf-tag::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: calc(100% - var(--hole, 1.55rem));
+    left: calc(50% - 0.75px);
+    z-index: 1;
+    width: 1.5px;
+    background: var(--color-text);
+    opacity: 0.55;
+  }
+
+  .shelf-tag::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--hole, 1.55rem) - 3px);
+    left: calc(50% - 3.5px);
+    z-index: 1;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-backdrop-shade);
+    box-shadow: inset 0 1px 1px var(--color-cast);
+  }
+
+  .shelf-tag:nth-child(2) {
+    --hole: 2.05rem;
+  }
+
+  .shelf-tag:nth-child(3) {
+    --hole: 1.3rem;
+  }
+
+  .shelf-tag > * {
+    padding-top: 0.625rem;
+  }
+
+  .tag-face {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.25rem;
+    min-width: 2.75rem;
+    padding: 0.625rem 1rem 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    box-shadow: var(--shadow-1);
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      translate var(--duration-feedback) var(--ease-feedback),
+      box-shadow var(--duration-feedback) var(--ease-feedback);
+    @apply text-label;
+  }
+
+  .tag-face:hover {
+    translate: 0 -1px;
+    box-shadow: var(--shadow-2);
+  }
+
+  .tag-face:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .tag-face:active {
+    translate: 0 0;
+    box-shadow: none;
+  }
+
+  /* In the footer of the first page it hangs from nothing. */
+  footer .tag-face {
+    min-height: 2.75rem;
+    padding-top: 0;
+  }
+
+  /* On a phone: one tag, which unfolds the others upward like a leaflet. */
+  .shelf-panel {
+    position: absolute;
+    bottom: calc(100% - 0.75rem);
+    left: 50%;
+    translate: -50% 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: max-content;
+    max-width: calc(100vw - 1.5rem);
+    transform-origin: bottom center;
+    animation: unfold var(--duration-panel-open) var(--ease-panel-open);
+  }
+
+  .shelf-panel[hidden] {
+    display: none;
+  }
+
+  .shelf-entry > * {
+    width: 100%;
+  }
+
+  /* No thread to clear here. */
+  .shelf-entry > .tag-face {
+    padding-top: 0;
+  }
+
+  @keyframes unfold {
+    from {
+      transform: perspective(40rem) rotateX(-84deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shelf-panel {
+      animation: fade-in var(--duration-reduced) linear;
+    }
+
+    .tag-face {
+      transition: none;
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .opening-scene,
+    .flat-grain {
+      forced-color-adjust: none;
+    }
   }
 
   /* With forced colours the sky is the system's own canvas; a tint behind text would only

@@ -9,18 +9,16 @@ import {
   DirectionalLight,
   LinearMipmapLinearFilter,
   Mesh,
-  NoToneMapping,
-  PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
   Scene as Stage,
   SRGBColorSpace,
-  WebGPURenderer,
 } from "three/webgpu";
 import type { Layout } from "@/book/open-book";
 import { bookModel, HEIGHT } from "./book-model";
 import { foldFor, follow, newFold, pathAt, progressAt, type Sheet, type Target } from "./curl";
+import { createRenderer, stagingReadout } from "./graphics";
 import { exactness, paperPage } from "./materials";
 import { sheetMesh } from "./sheet";
 import { fibreNormals } from "./textures";
@@ -77,10 +75,6 @@ export type Scene = {
   dispose(): void;
 };
 
-export class NoGraphics extends Error {
-  readonly reason = "no-graphics";
-}
-
 const FOV = 22;
 /** How quickly the held corner reaches the pointer: the paper lags a little. */
 const LAG = 40;
@@ -88,34 +82,8 @@ const LAG = 40;
 const FLICK = 0.0006;
 const SHADOW_SIZES = [2048, 2048, 2048, 512];
 
-async function graphicsAvailable() {
-  const gpu = (navigator as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
-  if (gpu && (await gpu.requestAdapter().catch(() => null))) return true;
-  return !!document.createElement("canvas").getContext("webgl2");
-}
-
 export async function createScene(host: HTMLElement, onLost: () => void): Promise<Scene> {
-  if (!(await graphicsAvailable())) throw new NoGraphics();
-  const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-hidden", "true");
-  canvas.style.cssText = "position:absolute;top:0;left:0;display:block";
-  const renderer = new WebGPURenderer({ canvas, antialias: true });
-  try {
-    await renderer.init();
-  } catch {
-    renderer.dispose();
-    throw new NoGraphics();
-  }
-  const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
-  // Each material tone maps itself, so that a page can keep its exact colours.
-  renderer.toneMapping = NoToneMapping;
-  renderer.outputColorSpace = SRGBColorSpace;
-  renderer.dithering = true;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFShadowMap;
-  renderer.onDeviceLost = () => onLost();
-  const lost = () => onLost();
-  canvas.addEventListener("webglcontextlost", lost);
+  const { renderer, canvas, backend, rest, unlisten } = await createRenderer(onLost);
   host.prepend(canvas);
 
   const stage = new Stage();
@@ -182,13 +150,8 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     stage.add(face);
   }
 
-  // The frame rate and the quality step, where the PO judges them (workspace STACK.md).
-  const readout = window.location.hostname.startsWith("staging-") ? document.createElement("div") : null;
-  if (readout) {
-    readout.style.cssText =
-      "position:absolute;right:6px;top:6px;z-index:10;padding:2px 6px;border-radius:4px;font:600 12px/16px monospace;background:var(--color-surface-raised);color:var(--color-text);pointer-events:none";
-    host.append(readout);
-  }
+  const readout = stagingReadout(host);
+  if (readout) Object.assign(readout.style, { top: "6px", bottom: "auto" });
 
   let layout: Layout | null = null;
   let kept: HTMLCanvasElement[] = [];
@@ -216,10 +179,7 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     return Math.min(dpr, step === 0 ? 2 : step === 1 ? 1.5 : 1);
   };
 
-  const frameLoop = renderer as unknown as { _animation?: { stop(): void } };
   const draw = () => renderer.render(stage, camera);
-  /** Three starts a loop of its own with its first frame; at rest nothing may run. */
-  const rest = () => frameLoop._animation?.stop();
 
   /** Places the camera so that the pages fall on the very pixels the flat pages cover. */
   const place = (next: Layout) => {
@@ -502,7 +462,7 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
       cancelAnimationFrame(request);
       turning = null;
       rest();
-      canvas.removeEventListener("webglcontextlost", lost);
+      unlisten();
       book.dispose();
       sheet.dispose();
       plane.dispose();
