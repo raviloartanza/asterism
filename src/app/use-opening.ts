@@ -102,13 +102,17 @@ export function useOpening(
 
         /** Brings the followed place to where the scroll is, without its lag. */
         const settle = () => {
-          trigger.update();
+          // Nothing is told on the way: a lag that is being ended may pass through old places.
+          live = false;
+          // Read afresh: just after a scroll of our own, ScrollTrigger still holds the old
+          // place, and would start its lag from there on the next tick.
+          ScrollTrigger.update();
           trigger.getTween()?.progress(1);
           tween.progress(scrolled());
+          live = true;
           apply(scrolled());
         };
         settle();
-        live = true;
 
         let replay: ReturnType<typeof gsap.to> | null = null;
         const hands = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
