@@ -174,9 +174,18 @@ test("the whole way can be gone by keyboard", async ({ page }) => {
   await atShelf(page);
   await expect(own(page, "By hand")).toBeFocused();
 
-  // The list in reading order: the models above, the visitor's books below.
+  // The list in reading order: the models above, in the order of their table (DESIGN.md, Book
+  // Models), the visitor's books below.
   await page.keyboard.press("Shift+Tab");
-  await expect(blankSpine(page)).toBeFocused();
+  await expect(page.getByRole("button", { name: "Blank Board book" })).toBeFocused();
+  for (const model of ["Marbled", "Kraft", "Linen"]) {
+    await page.keyboard.press("Shift+Tab");
+    await expect(page.getByRole("button", { name: `Blank ${model} book` })).toBeFocused();
+  }
+  for (const model of ["Kraft", "Marbled", "Board"]) {
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: `Blank ${model} book` })).toBeFocused();
+  }
   await page.keyboard.press("Tab");
   await expect(own(page, "By hand")).toBeFocused();
   await page.keyboard.press("Enter");
