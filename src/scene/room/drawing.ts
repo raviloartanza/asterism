@@ -218,7 +218,8 @@ function layoutOf({ kind, shelf, window }: Framing): Layout {
     wide: false,
     window,
     lamp: { x: phone ? 62 : 74, bottom: -316 },
-    plant: { x: -(half - (phone ? 28 : 8)), z: phone ? 232 : 176, scale: phone ? 0.36 : 0.54 },
+    // Low and well forward: what it covers of a shelf, a book put back would jump behind.
+    plant: { x: -(half - (phone ? 28 : 2)), z: phone ? 240 : 216, scale: phone ? 0.34 : 0.5 },
     cactus: { x: half - 16, z: phone ? 236 : 184, scale: phone ? 0.42 : 0.66 },
     rug: { left: -half + 16, right: half - 8, back: 122, front: 226 },
     side: half + 44,

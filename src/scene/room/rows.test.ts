@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { drawRoom } from "./drawing";
-import { framingFor, shelfPose } from "./framing";
+import { framingFor, project, shelfPose } from "./framing";
+import { parsePath } from "./path";
 import { BOOK, MODEL_PLACES, rowOf, spineRect } from "./rows";
 
 const SCREENS = [
@@ -39,6 +40,40 @@ describe.each(SCREENS)("the two rows on the $name", ({ width, height, spine }) =
         expect(stand.y + BOOK.height).toBeLessThan(-ceiling / 100 - 0.06);
       }
     }
+  });
+
+  it("keeps the plant from before the books: one put back would jump behind it", () => {
+    // Anywhere a book can stand in a row, slid or not: from side to side of its niche.
+    const niches = [upper, rowOf(framing, room, 1, MODEL_PLACES)].map(({ stands, left, right }) => {
+      const spines = stands.map((stand) => spineRect(stand, pose, view));
+      const { y, z } = stands[0]!;
+      return {
+        left: project(pose, view, [left, y, z]).x,
+        right: project(pose, view, [right, y, z]).x,
+        top: Math.min(...spines.map((spine) => spine.y)),
+        bottom: Math.max(...spines.map((spine) => spine.y + spine.height)),
+      };
+    });
+    const before = room.cards.filter((card) => card.piece === "plant" && card.plane === "front");
+    const covering = before.filter((card) => {
+      const seen = parsePath(card.d)
+        .flat()
+        .flatMap(([, ...numbers]) =>
+          numbers.flatMap((x, i) =>
+            i % 2 ? [] : [project(pose, view, [x / 100, -(numbers[i + 1] as number) / 100, (card.z + card.t) / 100])],
+          ),
+        );
+      const [xs, ys] = [seen.map((point) => point.x), seen.map((point) => point.y)];
+      return niches.some(
+        (niche) =>
+          Math.min(...xs) < niche.right &&
+          Math.max(...xs) > niche.left &&
+          Math.min(...ys) < niche.bottom &&
+          Math.max(...ys) > niche.top,
+      );
+    });
+    expect(before.length).toBeGreaterThan(0);
+    expect(covering.map((card) => `${card.piece} ${card.paint}`)).toEqual([]);
   });
 
   it("has a spine wide enough to be read and hit", () => {
