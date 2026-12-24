@@ -97,3 +97,16 @@ describe("black boards by night", () => {
     for (const model of MODELS) if (model !== "board") expect(lifted(model)).toBe(0);
   });
 });
+
+describe.each(MODELS)("%s's labels by night", (model) => {
+  it("keep more than half of their light, so that the ink still reads (DESIGN.md, Accessibility)", () => {
+    const taken: Color[] = [];
+    // A night that leaves a fifth of every paint, about what it leaves of cream paper.
+    const dim = (paint: string) => new Color(0.8, 0.8, 0.8).multiplyScalar(paint.startsWith("night-") ? 0.2 : 1);
+    closed(model, false, dim).group.traverse((object) => {
+      if (object instanceof Mesh && object.userData.label) taken.push(object.material.userData.bound.tint);
+    });
+    expect(taken).toHaveLength(2);
+    for (const tint of taken) expect(Math.min(...tint.toArray())).toBeGreaterThan(0.5);
+  });
+});
