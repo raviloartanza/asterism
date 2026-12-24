@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { drawRoom } from "./drawing";
 import { framingFor, frontalPose, newPose, poseAt, project, shelfPose, SHEET } from "./framing";
+import { parsePath } from "./path";
 
 const laptop = { width: 1440, height: 900 };
 const tablet = { width: 820, height: 1180 };
@@ -45,6 +47,21 @@ describe("framing the room", () => {
       expect(corner(u, v).x).toBeCloseTo(rect.x + u * scale, 3);
       expect(corner(u, v).y).toBeCloseTo(rect.y + v * scale, 3);
     }
+  });
+
+  it.each([tablet, phone])("sees the window open under the header on a tall screen at %o", (view) => {
+    const framing = framingFor(view);
+    const window = drawRoom(framing).cards.filter((card) => card.piece === "window");
+    const heights = window.flatMap((card) =>
+      parsePath(card.d).flatMap((part) => part.flatMap(([, ...numbers]) => numbers.filter((_, i) => i % 2))),
+    );
+    const top = -Math.min(...heights) / 100;
+    const frontal = frontalPose({ x: view.width * 0.2, y: 90, width: view.width * 0.6, height: view.width * 0.76 }, view);
+    // While the shutters open.
+    const pose = poseAt(0.5, framing, view, frontal, newPose());
+    // The header's controls keep the top 78 px (the row they stand in).
+    expect(project(pose, view, [-0.3, top, 0.05]).y).toBeGreaterThan(78);
+    expect(project(pose, view, [0, 0, 2.2]).y).toBeLessThan(view.height);
   });
 
   it("goes from the first paint to the shelf without a jump", () => {

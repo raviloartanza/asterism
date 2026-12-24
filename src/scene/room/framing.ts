@@ -49,11 +49,16 @@ export function shelfPose(framing: Framing, view: View): Pose {
   return lookingAt(centre, fit(framing, view), 7 * DEGREE);
 }
 
-/** Higher and farther off than at the shelf: the whole room is seen opening. */
+/**
+ * Higher and farther off than at the shelf: the whole room is seen opening. On a tall screen
+ * the window stands high above the floor, so the camera looks higher and flatter there, or
+ * the shutters would open out of sight.
+ */
 function overviewPose(framing: Framing, view: View): Pose {
-  const { box } = framing;
-  const centre: Point = [0, box.bottom + (box.top - box.bottom) * 0.36, 0.4];
-  return lookingAt(centre, fit(framing, view) * 1.06, 21 * DEGREE);
+  const { box, kind } = framing;
+  const [up, far, pitch] = kind === "tall" ? [0.56, 1.14, 14] : [0.36, 1.06, 21];
+  const centre: Point = [0, box.bottom + (box.top - box.bottom) * up, 0.4];
+  return lookingAt(centre, fit(framing, view) * far, pitch * DEGREE);
 }
 
 /** Square on to the sheet, so that it covers `rect` of the view exactly. */
