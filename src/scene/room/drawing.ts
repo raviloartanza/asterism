@@ -156,6 +156,11 @@ const slab = (x0: number, y0: number, x1: number, y1: number, seed: number, roun
   );
 
 /** An oval no compass drew. */
+/** A four-point star, none of its points quite the length of another. */
+function sparkle(x: number, y: number, size: number, seed: number): string {
+  return poly([[x, y - size * 1.5], [x + size * 0.5, y - size * 0.4], [x + size * 1.4, y], [x + size * 0.4, y + size * 0.5], [x, y + size * 1.3], [x - size * 0.5, y + size * 0.4], [x - size * 1.3, y], [x - size * 0.4, y - size * 0.5]], { seed, wander: 0.15 });
+}
+
 function oval(cx: number, cy: number, rx: number, ry: number, seed: number, points = 9): string {
   const random = seeded(seed);
   const at = Array.from({ length: points }, (_, i) => {
@@ -471,12 +476,13 @@ function windowCards(layout: Layout, cards: Card[], hinges: Record<string, Hinge
         return `M${at(8)} ${y} L${at(half - 8)} ${y - 1.2 - i * 0.2} L${at(half - 9)} ${y - 4.4} L${at(9)} ${y - 3.6} Z`;
       })
       .join(" ");
+    // Never two shapes side by side at one height, which would look back like a pair of eyes.
     const hole =
       sign < 0
-        ? // A crescent.
-          `M${at(25)} ${w.spring - 17} C${at(12)} ${w.spring - 15} ${at(10)} ${w.spring + 6} ${at(27)} ${w.spring + 8} C${at(19)} ${w.spring + 1} ${at(17)} ${w.spring - 9} ${at(25)} ${w.spring - 17} Z`
-        : // A leaf.
-          `M${at(14)} ${w.spring + 9} C${at(10)} ${w.spring - 8} ${at(20)} ${w.spring - 17} ${at(31)} ${w.spring - 19} C${at(32)} ${w.spring - 5} ${at(27)} ${w.spring + 6} ${at(14)} ${w.spring + 9} Z`;
+        ? // A crescent, high up.
+          `M${at(27)} ${w.spring - 22} C${at(14)} ${w.spring - 20} ${at(12)} ${w.spring + 1} ${at(29)} ${w.spring + 3} C${at(21)} ${w.spring - 4} ${at(19)} ${w.spring - 14} ${at(27)} ${w.spring - 22} Z`
+        : // Three stars trailing down, no two of a size.
+          `${sparkle(at(29), w.spring - 11, 4.2, 94)} ${sparkle(at(21), w.spring + 1, 2.6, 95)} ${sparkle(at(30), w.spring + 10, 1.9, 96)}`;
     shut("pandan", 5, leaf, { t: 3, holes: `${louvres} ${hole}` });
     shut("pandan-deep", 8, slab(Math.min(at(3), at(half - 3)), w.spring + 14, Math.max(at(3), at(half - 3)), w.spring + 19, 90, 1, 0.4), { t: 1.2 });
     for (const y of [w.sill - 18, w.spring - 2]) {
@@ -980,7 +986,7 @@ function shelf(layout: Layout, cards: Card[], hinges: Record<string, Hinge>): Ro
         ? // A sliver of moon.
           `M${x} ${y - size} C${x - size * 1.5} ${y - size * 0.6} ${x - size * 1.4} ${y + size} ${x + size * 0.4} ${y + size} C${x - size * 0.5} ${y + size * 0.4} ${x - size * 0.6} ${y - size * 0.5} ${x} ${y - size} Z`
         : kind === 1
-          ? poly([[x, y - size * 1.5], [x + size * 0.5, y - size * 0.4], [x + size * 1.4, y], [x + size * 0.4, y + size * 0.5], [x, y + size * 1.3], [x - size * 0.5, y + size * 0.4], [x - size * 1.3, y], [x - size * 0.4, y - size * 0.5]], { seed: 224 + i, wander: 0.15 })
+          ? sparkle(x, y, size, 224 + i)
           : oval(x, y, size, size * 0.9, 224 + i, 7);
     cut("corn", BACK + 1.2, d, { t: 0.6, glow: 0.9, order: 0.45, small: kind === 1 });
   });
