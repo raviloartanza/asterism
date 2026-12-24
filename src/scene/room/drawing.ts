@@ -1093,7 +1093,8 @@ function shelf(layout: Layout, cards: Card[], hinges: Record<string, Hinge>): Ro
     hinges[hinge] = { parent: "shelf", at: [0, y + 4, BACK], axis: "x", folded: 0, rest: 0, ...slot };
     const board = cutter(cards, "shelf", hinge);
     board("cream", BACK, slab(-half + 7, y, half - 7, y + 9, seed, 0.6, 0.4), { t: FRONT - BACK });
-    board("chili", FRONT, scallops(-half + 14.5, half - 14.5, y + 9, { drop: 4.6, count, seed: seed + 3, strip: 9.6 }), { t: 2, glow: 0.4, order: 0.28 });
+    // The hem stops at the board's top: any higher and it would cut off the foot of a book.
+    board("chili", FRONT, scallops(-half + 14.5, half - 14.5, y + 9, { drop: 4.6, count, seed: seed + 3, strip: 8.5 }), { t: 2, glow: 0.4, order: 0.28 });
     board("corn", FRONT + 2, slab(-half + 19, y + 2.6, half - 19, y + 4.2, seed + 4, 0, 0.5), { t: 0.5, glow: 0.62, order: 0.28 });
   }
 

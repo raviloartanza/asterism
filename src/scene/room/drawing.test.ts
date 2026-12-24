@@ -46,6 +46,18 @@ describe.each(rooms)("the room on a %s", (_, room) => {
     expect(room.rows[0].floor).toBeLessThan(room.rows[1].floor);
   });
 
+  it("hangs no shelf hem above the board it hangs from, where it would cut the books' feet", () => {
+    // The first row stands on the middle board, the second on the lowest.
+    for (const [row, hinge] of ["boardHigh", "boardLow"].entries()) {
+      const hem = room.cards.find((card) => card.hinge === hinge && card.paint === "chili")!;
+      const top = parsePath(hem.d)[0]
+        .slice(0, 3)
+        .map((command) => command.at(-1) as number);
+      // Down is positive: nothing of its top edge is higher than the floor of the niche.
+      expect(Math.min(...top), hinge).toBeGreaterThanOrEqual(room.rows[row].floor);
+    }
+  });
+
   it("cuts no two halves of the shelf alike", () => {
     const [left, right] = ["left", "right"].map(
       (side) => room.cards.find((card) => card.name === `upright ${side}`)!.d,
