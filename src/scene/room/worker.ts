@@ -5,16 +5,19 @@ import { createEngine, type Engine } from "./engine";
 import type { FromWorker, ToWorker } from "./messages";
 
 const scope = self as unknown as {
-  postMessage(message: FromWorker): void;
+  postMessage(message: FromWorker, transfer?: Transferable[]): void;
   onmessage: ((event: MessageEvent<ToWorker>) => void) | null;
 };
-const tell = (message: FromWorker) => scope.postMessage(message);
+const tell = (message: FromWorker, transfer?: Transferable[]) => scope.postMessage(message, transfer);
 let engine: Engine | null = null;
 
 scope.onmessage = ({ data }) => {
   if (data.type === "ask") {
     const call = engine?.[data.call] as ((...values: unknown[]) => unknown) | undefined;
-    void Promise.resolve(call?.(...data.values)).then((value) => tell({ type: "answer", id: data.id, value }));
+    // A picture is handed over, not copied.
+    void Promise.resolve(call?.(...data.values)).then((value) =>
+      tell({ type: "answer", id: data.id, value }, value instanceof ImageBitmap ? [value] : []),
+    );
     return;
   }
   if (data.type !== "init") {

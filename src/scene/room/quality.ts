@@ -22,6 +22,9 @@ export const QUALITY: readonly Quality[] = [
   { ratio: 1, depthOfField: false, shadow: 512, small: false, idle: false },
 ];
 
+/** The device pixels drawn for each CSS pixel at a step, on a device with `device` of them. */
+export const ratioAt = (step: number, device: number) => Math.min(device, QUALITY[step].ratio);
+
 /** What only sways is drawn every other frame, so it is judged by that pace and a little. */
 const SWAY = 1000 / 24;
 

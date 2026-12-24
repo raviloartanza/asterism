@@ -27,6 +27,7 @@ export type RoomScene = Pick<Engine, "backend" | "progress" | "theme" | "pointer
   shelve(books: ShelfBook[], away: string | null): Promise<void>;
   grab(key: string): Promise<ReturnType<Engine["grab"]>>;
   lift(key: string | null): Promise<void>;
+  picture(): Promise<ImageBitmap | null>;
 };
 
 /** A room behind either of the two: in a worker, or on the page's own thread. */
@@ -102,6 +103,7 @@ function inWorker(canvas: HTMLCanvasElement, init: Omit<RoomInit, "tokens">, eve
           },
           grab: (key) => ask("grab", [key]),
           lift: (key) => ask("lift", [key]),
+          picture: () => ask("picture", []),
           dispose: () => worker.terminate(),
         });
       }
@@ -182,6 +184,7 @@ export async function createRoom(host: HTMLElement, options: RoomOptions): Promi
     shelve: (books, away) => engine.shelve(books, away),
     grab: (key) => engine.grab(key),
     lift: (key) => engine.lift(key),
+    picture: () => engine.picture(),
     dispose() {
       resized.disconnect();
       document.removeEventListener("visibilitychange", visibility);

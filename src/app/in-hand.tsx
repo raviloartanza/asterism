@@ -7,7 +7,7 @@
  * window, out of the page's flow.
  */
 import ArrowLeft from "lucide-react/icons/arrow-left";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { newBook } from "@/book/new";
 import { openBookLayout } from "@/book/open-book";
@@ -21,6 +21,7 @@ import { Button } from "@/ui/button";
 import type { BookHandle, BookView } from "./book-view";
 import { FlatCover, type FlatCoverHandle } from "./flat-cover";
 import type { Move, Step } from "./path";
+import { paintSoft } from "./soft";
 import { isDark, type Kit } from "./use-room";
 import { useMedia } from "./use-media";
 
@@ -44,6 +45,8 @@ type Props = {
   shelve: (away: string | null) => Promise<void>;
   /** The book of the visitor's that is off the shelf. */
   onAway: (key: string | null) => void;
+  /** The sheet the soft picture of the room is laid on. */
+  veil: RefObject<HTMLCanvasElement | null>;
   /** Whether the room behind stands soft. */
   onSoft: (soft: boolean) => void;
   /** A book was put back, to stand under `key`. */
@@ -114,7 +117,9 @@ export function InHand(props: Props) {
   // A book that leans out may be taken next: its scene is made ready meanwhile.
   const leaning = step.at === "shelf" ? step.leaning : null;
   useEffect(() => {
-    if (leaning) void drawer();
+    if (!leaning) return;
+    const here = latest.current.where(leaning);
+    void drawer().then((made) => made?.ready(here.model, here.stand));
   }, [leaning, drawer]);
 
   /** A typed title becomes the book's, as any change does, by a command. */
@@ -123,6 +128,15 @@ export function InHand(props: Props) {
     store.open(book);
     store.apply({ type: "set-title", title: typed });
     return store.book()!;
+  };
+
+  /** A new soft picture of the room as it stands. A flat room has its sheet blur it instead. */
+  const soften = async () => {
+    const { room, veil, frame } = latest.current;
+    const picture = await room?.picture();
+    if (!picture) return;
+    if (veil.current) paintSoft(veil.current, picture, frame());
+    picture.close();
   };
 
   const take = async (key: string, live: () => boolean) => {
@@ -136,11 +150,11 @@ export function InHand(props: Props) {
     const drawn = await drawer();
     if (!live()) return;
     if (drawn && room) {
-      const [{ leaned, camera }, labels] = await Promise.all([room.grab(key), paintLabels(here.model, here.title, here.across)]);
+      const [{ leaned, camera, step: quality }, labels] = await Promise.all([room.grab(key), paintLabels(here.model, here.title, here.across)]);
       if (!live()) return;
       drawn.still(reduced);
       drawn.dress(labels);
-      await drawn.hold({ model: here.model, stand: here.stand, leaned, camera, frame: frame(), night: isDark() });
+      await drawn.hold({ model: here.model, stand: here.stand, leaned, camera, frame: frame(), night: isDark(), step: quality });
       if (!live()) return;
       holding.current = drawn;
       setCover(null);
@@ -152,6 +166,8 @@ export function InHand(props: Props) {
       if (here.row === 1) await room.lift(key);
       if (!live()) return;
       latest.current.onAway(here.row === 1 ? key : null);
+      await soften();
+      if (!live()) return;
       onSoft(true);
       resting.current = window.setTimeout(() => room.pause(true), reduced ? 0 : 500);
       drawn.pull(() => live() && send({ type: "arrived" }));
@@ -210,13 +226,14 @@ export function InHand(props: Props) {
     latest.current.onAway(left.id);
     if (drawn && room && view) {
       await shelve(left.id);
-      const [{ camera }, labels] = await Promise.all([room.grab(left.id), paintLabels(left.model, left.title, where(left.id).across)]);
+      const [{ camera, step: quality }, labels] = await Promise.all([room.grab(left.id), paintLabels(left.model, left.title, where(left.id).across)]);
+      await soften();
       if (!live()) return;
       drawn.still(reduced);
       drawn.dress(labels);
       setReading(null);
       onSoft(true);
-      drawn.closing(view, { model: left.model, stand: where(left.id).stand, leaned: 0, camera, frame: frame(), night: isDark() }, () => live() && send({ type: "arrived" }));
+      drawn.closing(view, { model: left.model, stand: where(left.id).stand, leaned: 0, camera, frame: frame(), night: isDark(), step: quality }, () => live() && send({ type: "arrived" }));
     } else {
       setReading(null);
       onSoft(true);
@@ -325,6 +342,7 @@ export function InHand(props: Props) {
         const key = kept.current?.id ?? (book as string);
         const { camera } = await room.grab(key);
         drawn.reframe(latest.current.frame(), camera, latest.current.where(key).stand);
+        await soften();
       }, 150);
     };
     window.addEventListener("keydown", escape);

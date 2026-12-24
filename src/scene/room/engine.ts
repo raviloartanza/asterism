@@ -30,7 +30,7 @@ import { FOV, framingFor, frontalPose, newPose, poseAt, type Pose, type Rect, ty
 import { cardMaterial, grainTexture, haloMaterial, haloTexture, shadeMaterial, shadeTexture } from "./materials";
 import { lag, parallax } from "./motion";
 import { travel } from "./opening";
-import { budgetFor, createFrameTimes, QUALITY, stepFor } from "./quality";
+import { budgetFor, createFrameTimes, QUALITY, ratioAt, stepFor } from "./quality";
 import { sheetAddress, sheetLeaves, SHEET_LAYERS } from "./sheet";
 import { farView, liveFocus } from "./soft";
 
@@ -91,9 +91,11 @@ export type Engine = {
    * A book is about to be taken: the camera holds where it is until `release`, and tells
    * where that is and how far the book has leaned out.
    */
-  grab(key: string): { leaned: number; camera: Pose };
+  grab(key: string): { leaned: number; camera: Pose; step: number };
   /** Takes a book of the visitor's off the shelf, or puts it back; done when it is drawn. */
   lift(key: string | null): Promise<void>;
+  /** The room as it now stands, as a picture, paused or not; none while the page is hidden. */
+  picture(): Promise<ImageBitmap | null>;
   release(): void;
   dispose(): void;
 };
@@ -269,7 +271,7 @@ export async function createEngine(
 
   const apply = () => {
     const next = QUALITY[quality];
-    const wanted = Math.min(size.ratio, next.ratio);
+    const wanted = ratioAt(quality, size.ratio);
     if (wanted !== ratio) {
       ratio = wanted;
       renderer.setPixelRatio(ratio);
@@ -516,13 +518,21 @@ export async function createEngine(
       aim(p);
       // Where the camera looks does not move with the pointer; only where it stands does.
       const at = camera.position;
-      return { leaned: books.leanedOf(key), camera: { from: [at.x, at.y, at.z], to: [to.x, to.y, to.z] } };
+      return { leaned: books.leanedOf(key), camera: { from: [at.x, at.y, at.z], to: [to.x, to.y, to.z] }, step: quality };
     },
 
     async lift(key) {
       books.lift(key);
       dirty = true;
       await redraw();
+    },
+
+    async picture() {
+      if (hidden) return null;
+      draw(performance.now(), 0);
+      rest();
+      // Asked for in the task that drew it, or the graphics card has taken the frame back.
+      return createImageBitmap(canvas);
     },
 
     release() {

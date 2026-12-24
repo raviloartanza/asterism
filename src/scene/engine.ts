@@ -31,6 +31,7 @@ import { foldFor, follow, newFold, pathAt, progressAt, type Sheet, type Target }
 import { createRenderer, stagingReadout } from "./graphics";
 import { bookLight, exactness, paperPage } from "./materials";
 import type { Pose, Rect } from "./room/framing";
+import { budgetFor, ratioAt, QUALITY, stepFor } from "./room/quality";
 import { BOOK, SCALE, type Stand } from "./room/rows";
 import { sheetMesh } from "./sheet";
 import { tableSheet } from "./table";
@@ -82,6 +83,8 @@ export type Taken = {
   camera: Pose;
   frame: Rect;
   night: boolean;
+  /** The room's quality step: a device that could not do better for the room starts there. */
+  step: number;
 };
 
 /** The pictures of a book's labels, as the page painted them. */
@@ -89,6 +92,8 @@ export type Labels = { spine: HTMLCanvasElement | null; cover: HTMLCanvasElement
 
 export type Scene = {
   readonly backend: "webgpu" | "webgl2";
+  /** Paints and compiles a closed book ahead, while it only leans, so that taking it does not wait. */
+  ready(model: Model, stand: Stand): void;
   /** Draws the closed book exactly where it stands, on a clear ground, over the room. */
   hold(taken: Taken): Promise<void>;
   /** Puts the pictures on its labels, or paints them again. */
@@ -142,7 +147,6 @@ const smooth = (from: number, to: number, value: number) => {
 const LAG = 40;
 /** A flick this fast, in page widths a millisecond, turns the page whatever its place. */
 const FLICK = 0.0006;
-const SHADOW_SIZES = [2048, 2048, 2048, 512];
 
 export async function createScene(host: HTMLElement, onLost: () => void): Promise<Scene> {
   const { renderer, canvas, backend, rest, unlisten } = await createRenderer(onLost);
@@ -276,19 +280,36 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
   };
   report(null);
 
+  /** The device's pixels for each of the page's, as the canvas is laid out. */
+  const deviceRatio = () => layout?.viewport.dpr ?? window.devicePixelRatio;
   /** The drawing buffer: the device's own pixels at rest, fewer while moving if need be. */
   const resolution = (ratio: number) => {
-    if (!layout || size.resolution === ratio) return;
+    if (!size.width || size.resolution === ratio) return;
     size.resolution = ratio;
-    const share = ratio / layout.viewport.dpr;
+    const share = ratio / deviceRatio();
     renderer.setSize(Math.round(size.width * share), Math.round(size.height * share), false);
   };
-  const moving = () => {
-    const dpr = layout?.viewport.dpr ?? window.devicePixelRatio;
-    return Math.min(dpr, step === 0 ? 2 : step === 1 ? 1.5 : 1);
+  const moving = () => ratioAt(step, deviceRatio());
+
+  const draw = () => {
+    // By the shelf's own light no lamp of the scene reaches the book, and only the table,
+    // where it shows, would take a shadow: otherwise none is worked out.
+    shadow.autoUpdate = light.evenness.value > 0 || table.mesh.visible;
+    renderer.render(stage, camera);
   };
 
-  const draw = () => renderer.render(stage, camera);
+  /** Steps quality down, never up: what a device could not hold once it will not later. */
+  const settle = (to: number) => {
+    if (to <= step) return;
+    step = to;
+    if (QUALITY[step].shadow < shadow.mapSize.x) {
+      shadow.mapSize.setScalar(QUALITY[step].shadow);
+      shadow.map?.dispose();
+      shadow.map = null;
+      shadow.needsUpdate = true;
+    }
+    report(null);
+  };
 
   /** The canvas over the whole window, at the device's own pixels. */
   const cover = (width: number, height: number, dpr: number) => {
@@ -386,24 +407,15 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     sheet.bend(shape, foldFor(shape, turning.cornerY, turning.at, fold));
   };
 
-  /** Steps quality down when the last turn did not hold its frame rate. */
+  /** Steps quality down when the last movement did not hold its frame rate. */
   const judge = () => {
     if (timed < 6) return;
     const count = Math.min(timed, times.length);
     let total = 0;
     for (let i = 0; i < count; i++) total += times[i];
     const each = total / count;
+    settle(stepFor(step, each, budgetFor(window.innerWidth, true)));
     report(Math.round(1000 / each));
-    const budget = window.innerWidth >= 1024 ? 1000 / 60 : 1000 / 30;
-    if (each > budget * 1.3 && step < SHADOW_SIZES.length - 1) {
-      step++;
-      if (SHADOW_SIZES[step] < shadow.mapSize.x) {
-        shadow.mapSize.setScalar(SHADOW_SIZES[step]);
-        shadow.map?.dispose();
-        shadow.map = null;
-      }
-      report(Math.round(1000 / each));
-    }
   };
 
   const land = () => {
@@ -582,6 +594,27 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
 
   const readOfView = () => openView?.read ?? 0;
 
+  /**
+   * Compiles what the cover will show while the visitor names the book, so that it does not
+   * stall as it starts to swing. What is to be compiled is gathered within the call.
+   */
+  const warmOpen = () => {
+    const open = body!;
+    const hidden = [table.mesh, ...resting, ...[sheet, ...lifted.map((leaf) => leaf.sheet)].flatMap((leaf) => leaf.faces)];
+    const was = hidden.map((mesh) => mesh.visible);
+    open.open(1, readOfView());
+    hidden.forEach((mesh) => (mesh.visible = true));
+    void renderer.compileAsync(stage, camera);
+    hidden.forEach((mesh, i) => (mesh.visible = was[i]));
+    open.open(0, readOfView());
+  };
+
+  /**
+   * How finely the book is drawn when it rests. At its place on the shelf, as finely as the
+   * room draws it and no finer, or its edges would change as it passes from one to the other.
+   */
+  const restingRatio = () => (!layout && taken && pulled.t === 0 ? ratioAt(taken.step, deviceRatio()) : deviceRatio());
+
   /** The camera over the open book, kept for the way there. */
   const measureFlat = () => {
     place(openView!.layout);
@@ -665,7 +698,7 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
       tween = null;
       if (duration > motionTokens().handover) fadeOut();
       state.t = goal;
-      resolution(layout ? layout.viewport.dpr : window.devicePixelRatio);
+      resolution(restingRatio());
       frame();
       rest();
       // After the call that asked for the movement has returned, as a tween would.
@@ -673,20 +706,25 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
       return;
     }
     const whole = Math.abs(goal - state.t);
+    let last = 0;
+    timed = 0;
     tween = gsap.to(state, {
       t: goal,
       duration: (duration / 1000) * whole,
       ease,
       onUpdate: () => {
+        const now = performance.now();
+        if (last) times[timed++ % times.length] = now - last;
+        last = now;
         resolution(moving());
         frame();
       },
       onComplete: () => {
         tween = null;
-        if (layout) resolution(layout.viewport.dpr);
-        else resolution(window.devicePixelRatio);
+        resolution(restingRatio());
         frame();
         rest();
+        judge();
         done();
       },
     });
@@ -722,6 +760,12 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
   return {
     backend,
 
+    ready(model, stand) {
+      if (taken) return;
+      bookOf(model, stand.thickness / SCALE);
+      void renderer.compileAsync(stage, camera);
+    },
+
     async hold(next) {
       tween?.kill();
       tween = null;
@@ -733,16 +777,15 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
       unfolded.t = 0;
       openView = null;
       kind = { model: next.model, depth: next.stand.thickness / SCALE };
+      settle(next.step);
       paper(kind.model);
       bookOf(kind.model, kind.depth).labels(labelled[0] ?? null, labelled[1] ?? null);
       light.night.value = next.night ? 1 : 0;
       for (const mesh of resting) mesh.visible = false;
       for (const face of sheet.faces) face.visible = false;
       frameHand();
-      layout = null;
-      const dpr = window.devicePixelRatio;
-      size.resolution = dpr;
-      renderer.setSize(size.width, size.height, false);
+      size.resolution = 0;
+      resolution(restingRatio());
       seeFrom(placeAt(0));
       body!.open(0, 0);
       body!.grounded(0);
@@ -757,7 +800,10 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
 
     pull(done) {
       const { pullEase, pullFor } = motionTokens();
-      tweenTo(pulled, 1, pullFor, pullEase, drawHand, done);
+      tweenTo(pulled, 1, pullFor, pullEase, drawHand, () => {
+        done();
+        warmOpen();
+      });
     },
 
     putBack(stand, done) {
@@ -868,8 +914,8 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
       size.width = 0;
       layout = null;
       frameHand();
-      size.resolution = window.devicePixelRatio;
-      renderer.setSize(size.width, size.height, false);
+      size.resolution = 0;
+      resolution(restingRatio());
       drawHand();
       rest();
     },

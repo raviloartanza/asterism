@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetFor, createFrameTimes, QUALITY, stepFor } from "./quality";
+import { budgetFor, createFrameTimes, QUALITY, ratioAt, stepFor } from "./quality";
 
 describe("quality steps (docs/ARCHITECTURE.md)", () => {
   it("gives up pixels first, then depth of field, then shadow size, then small pieces", () => {
@@ -38,5 +38,13 @@ describe("quality steps (docs/ARCHITECTURE.md)", () => {
     // Swaying is drawn every other frame: that pace must not count as slow.
     expect(stepFor(0, 34, budgetFor(1440, false))).toBe(0);
     expect(stepFor(0, 60, budgetFor(1440, false))).toBe(1);
+  });
+
+  it("draws no finer than the step allows, nor finer than the device", () => {
+    // A phone with three pixels to each of the page's draws two of them at best.
+    expect(ratioAt(0, 3)).toBe(2);
+    expect(ratioAt(1, 3)).toBe(1.5);
+    expect(ratioAt(4, 3)).toBe(1);
+    expect(ratioAt(0, 1)).toBe(1);
   });
 });

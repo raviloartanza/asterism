@@ -217,6 +217,10 @@ test.describe("the drawn room", () => {
     await blankSpine(page).click();
     // The pull is left to run to its end by itself; the rest is clicked to theirs.
     await titleField(page).fill("Summer by the sea");
+    // Behind the book, the room is a small soft picture of itself, not a filter on every frame.
+    const veil = page.locator(".opening-veil");
+    await expect(veil).toHaveCSS("opacity", "1", { timeout: 60_000 });
+    expect(await veil.evaluate((sheet: HTMLCanvasElement) => sheet.width)).toBeLessThan(100);
     await openButton(page).click();
     await hurry(page, "open");
     await expect(openBook(page)).toHaveAttribute("data-graphics", /webgl2|webgpu/);

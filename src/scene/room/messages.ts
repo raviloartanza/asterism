@@ -2,7 +2,7 @@
 import type { Engine, RoomInit } from "./engine";
 
 /** The calls of the engine that are answered. */
-export type Ask = "shelve" | "grab" | "lift";
+export type Ask = "shelve" | "grab" | "lift" | "picture";
 /** Those that are passed on as they are, and not answered. */
 export type Call = Exclude<keyof Engine, "backend" | "dispose" | Ask>;
 

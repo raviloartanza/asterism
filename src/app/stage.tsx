@@ -71,6 +71,7 @@ export function Stage({ paper }: { paper: ReactNode }) {
   const books = useSyncExternalStore(library.subscribe, library.books, library.books);
   const [away, setAway] = useState<string | null>(null);
   const [soft, setSoft] = useState(false);
+  const veil = useRef<HTMLCanvasElement>(null);
   const [wanted, setWanted] = useState<string | null>(null);
   /** How far each row has been slid, in pixels. */
   const slid = useRef<[number, number]>([0, 0]);
@@ -327,7 +328,7 @@ export function Stage({ paper }: { paper: ReactNode }) {
           </section>
         )}
       </div>
-      <div className="opening-veil" aria-hidden="true" />
+      <canvas ref={veil} className="opening-veil" aria-hidden="true" />
       {Hand && kit && (
         <Hand
           step={path}
@@ -340,6 +341,7 @@ export function Stage({ paper }: { paper: ReactNode }) {
           frame={frame}
           shelve={restock}
           onAway={setAway}
+          veil={veil}
           onSoft={setSoft}
           onHome={setWanted}
         />
