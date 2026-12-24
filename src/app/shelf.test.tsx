@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { Shelf } from "./shelf";
 
 afterEach(cleanup);
 
 const shelf = (phone: boolean) =>
   render(
-    <Shelf places={null} phone={phone} focusTake={false} onBook={vi.fn()}>
+    <Shelf places={null} phone={phone}>
       {[<button key="replay">Replay the opening</button>, false]}
     </Shelf>,
   );

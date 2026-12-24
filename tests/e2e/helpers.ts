@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 /** A device that can draw neither way (PRD NFR-09). */
 export function withoutGraphics() {
@@ -43,4 +43,47 @@ export async function unfoldTags(page: Page) {
   await page
     .locator(".shelf-panel")
     .evaluate((panel) => Promise.all(panel.getAnimations({ subtree: true }).map((each) => each.finished)));
+}
+
+/** The blank book's spine on the shelf. */
+export const blankSpine = (page: Page) => page.getByRole("button", { name: "Blank Linen book" });
+export const titleField = (page: Page) => page.getByRole("textbox", { name: "Title" });
+export const openButton = (page: Page) => page.getByRole("button", { name: "Open", exact: true });
+export const backToShelf = (page: Page) => page.getByRole("button", { name: "Back to the shelf" });
+export const openBook = (page: Page) => page.getByRole("region", { name: "Open book" });
+
+/** A sheet of the open book that nothing is written on yet. */
+export const emptyPage = (page: Page, number = 1) => page.getByRole("group", { name: `Page ${number}. Press Enter to write.` });
+
+/**
+ * Brings the movements of a book to their end, as a click during one does (DESIGN.md, Motion),
+ * until the path stands at `at`. Drawn in software, as here and in CI, the movements themselves
+ * take minutes on a large screen.
+ */
+export async function hurry(page: Page, at: "held" | "open" | "shelf") {
+  await expect(async () => {
+    // The layer that takes a click while a book moves, clicked only while it is there: a
+    // click on the shelf itself would take the focus from the book just put down.
+    await page.evaluate(() => document.querySelector<HTMLElement>(".in-hand-touch")?.click());
+    await expect(page.locator(".opening")).toHaveAttribute("data-book", at, { timeout: 1000 });
+  }).toPass({ timeout: 150_000 });
+}
+
+/** Takes the blank book off the shelf, names it, and opens it; `drawn` where graphics are on. */
+export async function takeAndOpen(page: Page, title = "", { drawn = false } = {}) {
+  await blankSpine(page).click();
+  if (drawn) await hurry(page, "held");
+  await titleField(page).fill(title);
+  await openButton(page).click();
+  if (drawn) await hurry(page, "open");
+}
+
+/** Taps a little below a page's head, writes, and ends. */
+export async function write(page: Page, text: string, number = 1, down = 0.2) {
+  const box = (await emptyPage(page, number).boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * down);
+  await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
+  await page.keyboard.type(text);
+  await page.keyboard.press("Escape");
+  return page.getByRole("group", { name: text });
 }

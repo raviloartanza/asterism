@@ -24,6 +24,8 @@ export function useRoom(
   const [kit, setKit] = useState<Kit | null>(null);
   const [state, setState] = useState<RoomState>("loading");
   const room = useRef<RoomScene | null>(null);
+  /** The drawn room, and the view it was built for: its drawing keeps that shape, however the window turns. */
+  const [built, setBuilt] = useState<{ scene: RoomScene; view: { width: number; height: number } } | null>(null);
 
   useEffect(() => {
     let gone = false;
@@ -33,7 +35,9 @@ export function useRoom(
     const flat = () => {
       room.current?.dispose();
       room.current = null;
-      if (!gone) setState("flat");
+      if (gone) return;
+      setBuilt(null);
+      setState("flat");
     };
     const start = () => {
       if (started) return;
@@ -44,6 +48,7 @@ export function useRoom(
           if (gone) return;
           setKit(scene);
           try {
+            const view = { width: host.current!.clientWidth, height: host.current!.clientHeight };
             const made = await scene.createRoom(host.current!, {
               night: isDark(),
               progress: () => progress.current,
@@ -56,6 +61,7 @@ export function useRoom(
             });
             if (gone) return made.dispose();
             room.current = made;
+            setBuilt({ scene: made, view });
             setState(made.backend);
           } catch {
             flat();
@@ -88,5 +94,5 @@ export function useRoom(
     };
   }, [host, sheet, progress]);
 
-  return { kit, state, room };
+  return { kit, state, room, built };
 }

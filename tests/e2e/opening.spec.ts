@@ -1,12 +1,12 @@
 // The room and its Opening (PRD FR-02, FR-03, FR-29, NFR-09), at the three sizes.
 import { expect, test, type Page } from "@playwright/test";
-import { scrollOpening, skipToShelf, unfoldTags, withoutGraphics } from "./helpers";
+import { blankSpine, scrollOpening, skipToShelf, titleField, unfoldTags, withoutGraphics } from "./helpers";
 
 test.describe.configure({ timeout: 180_000 });
 
 const opening = (page: Page) => page.locator(".opening");
 const button = (page: Page, name: string) => page.getByRole("button", { name });
-const take = (page: Page) => button(page, "Take a blank book");
+const take = blankSpine;
 const skip = (page: Page) => button(page, "Skip to the shelf");
 
 /** Waits until the room is ready, drawn or flat. */
@@ -105,20 +105,6 @@ test("theme mode changes at the shelf", async ({ page }) => {
   await expect(opening(page)).toHaveAttribute("data-view", "shelf");
 });
 
-test("a book is taken at the shelf, and Back returns to the shelf", async ({ page }) => {
-  await page.addInitScript(withoutGraphics);
-  await page.goto("/");
-  await ready(page);
-  await skipToShelf(page);
-  await take(page).click();
-  const book = page.getByRole("region", { name: "Open book" });
-  await expect(book).toBeVisible();
-  await page.goBack();
-  await expect(book).toHaveCount(0);
-  await expect(opening(page)).toHaveAttribute("data-view", "shelf");
-  await expect(take(page)).toBeFocused();
-});
-
 test("the whole way can be gone by keyboard", async ({ page }, info) => {
   await page.addInitScript(withoutGraphics);
   await page.goto("/");
@@ -138,9 +124,9 @@ test("the whole way can be gone by keyboard", async ({ page }, info) => {
   await page.keyboard.press("Enter");
   await expect(take(page)).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("region", { name: "Open book" })).toBeVisible();
-  await page.goBack();
-  await expect(take(page)).toBeFocused();
+  await expect(titleField(page)).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press("Escape");
+  await expect(take(page)).toBeFocused({ timeout: 30_000 });
   // On a phone the tags are behind one.
   if (info.project.name === "phone") {
     await tabTo("More");

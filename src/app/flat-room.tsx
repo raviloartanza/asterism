@@ -22,18 +22,21 @@ function boxOf({ framing }: Room) {
 }
 
 /** Where the flat room puts a point of the drawing on the screen. */
-export function flatPlaces(kit: Kit, size: ViewSize): Places {
+export function flatProjection(kit: Kit, size: ViewSize) {
   const room = kit.drawRoom(kit.framingFor(size));
   const box = boxOf(room);
   const scale = Math.min(size.width / box.width, size.height / box.height);
   const x = (value: number) => (value - box.x) * scale + (size.width - box.width * scale) / 2;
   const y = (value: number) => (value - box.y) * scale + (size.height - box.height * scale) / 2;
-  const [takeX, takeY, takeZ] = room.anchors.take;
-  const half = room.framing.shelf / 2;
-  return {
-    take: { x: x(takeX), y: y(takeY + takeZ * DEPTH) },
-    tags: { x: x(0), y: y(room.anchors.tags[0][1] + room.anchors.tags[0][2] * DEPTH), width: half * 2 * scale },
-  };
+  /** Where a height of the shelf shows: all of it stands at its front. */
+  const shelfY = (value: number) => y(value + SHELF_FRONT * DEPTH);
+  return { room, scale, x, y, shelfY };
+}
+
+export function flatPlaces(kit: Kit, size: ViewSize): Places {
+  const { room, scale, x, y } = flatProjection(kit, size);
+  const [, tagY, tagZ] = room.anchors.tags[0];
+  return { tags: { x: x(0), y: y(tagY + tagZ * DEPTH), width: room.framing.shelf * scale } };
 }
 
 /**

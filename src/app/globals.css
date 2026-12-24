@@ -391,15 +391,396 @@
     }
   }
 
-  /* ——— The shelf's controls ——— */
+  /* ——— The books on the shelf ——— */
 
-  .shelf-take {
+  .shelf-books {
     position: absolute;
-    top: var(--y, 40%);
-    left: var(--x, 50%);
-    translate: -50% -50%;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .shelf-niche {
+    position: absolute;
+    overflow: hidden;
+    pointer-events: auto;
+  }
+
+  .shelf-niche[data-slides] {
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .shelf-niche ul {
+    position: relative;
+    height: 100%;
+  }
+
+  /* One spine: clear over the drawn book, and drawn itself in the flat room. It is turned
+     about its foot, as the book leans. */
+  .spine {
+    position: absolute;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: none;
+    transform-origin: 50% 100%;
+    cursor: pointer;
+    transition: translate var(--duration-shelf-hover) var(--ease-feedback);
+  }
+
+  .spine:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 1px;
+  }
+
+  .spine[data-leaning]:has(.flat-spine) {
+    translate: 0 -6px;
+  }
+
+  .spine[data-away]:has(.flat-spine) {
+    visibility: hidden;
+  }
+
+  /* The name that lifts over the book leaning out. */
+  .book-tag {
+    position: absolute;
+    translate: -50% calc(-100% - 8px);
+    max-width: min(16rem, 80vw);
+    overflow: hidden;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    box-shadow: var(--shadow-1);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    animation: tag-lift var(--duration-shelf-hover) var(--ease-feedback);
+    @apply text-label;
+  }
+
+  @keyframes tag-lift {
+    from {
+      opacity: 0;
+      translate: -50% -100%;
+    }
+  }
+
+  .shelf-failed {
+    position: absolute;
+    top: 0.75rem;
+    left: 50%;
+    translate: -50% 0;
     width: max-content;
-    max-width: 90vw;
+    max-width: calc(100% - 1.5rem);
+    padding: 0.5rem 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    box-shadow: var(--shadow-2);
+    @apply text-label;
+  }
+
+  .shelf-empty {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    rotate: -1.2deg;
+    width: max-content;
+    max-width: 92%;
+    padding: 0.375rem 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    box-shadow: var(--shadow-1);
+    @apply text-label;
+  }
+
+  /* ——— Cloth and thread in flat card ——— */
+
+  .flat-linen {
+    background-color: var(--color-card-chili);
+    background-image:
+      repeating-linear-gradient(0deg, color-mix(in oklab, var(--color-glint) 9%, transparent) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, color-mix(in oklab, var(--color-cast) 12%, transparent) 0 1px, transparent 1px 4px),
+      var(--grain);
+    background-blend-mode: normal, normal, soft-light;
+  }
+
+  .flat-spine,
+  .flat-closed-spine {
+    overflow: hidden;
+    border-radius: 3px;
+    box-shadow:
+      inset 3px 0 5px color-mix(in oklab, var(--color-glint) 22%, transparent),
+      inset -4px 0 6px color-mix(in oklab, var(--color-cast) 35%, transparent);
+  }
+
+  .flat-spine {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+
+  .flat-spine,
+  .flat-closed-spine {
+    background-color: var(--color-card-chili);
+    background-image:
+      repeating-linear-gradient(0deg, color-mix(in oklab, var(--color-glint) 9%, transparent) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, color-mix(in oklab, var(--color-cast) 12%, transparent) 0 1px, transparent 1px 4px);
+  }
+
+  .flat-spine img,
+  .flat-closed-spine img {
+    position: absolute;
+    top: 16.8%;
+    left: 13%;
+    width: 74%;
+    height: 46.5%;
+  }
+
+  /* The long stitches across the spine, and the headbands at its ends. */
+  .flat-spine::after,
+  .flat-closed-spine::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    --thread: linear-gradient(var(--color-card-cream), var(--color-card-cream));
+    background-image: var(--thread), var(--thread), var(--thread), var(--thread), var(--thread);
+    background-position:
+      50% 6.3%,
+      50% 11.9%,
+      50% 66.9%,
+      50% 78.2%,
+      50% 89.5%;
+    background-size: 76% max(2px, 0.9%);
+    background-repeat: no-repeat;
+  }
+
+  .flat-spine::before,
+  .flat-closed-spine::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    --band: repeating-linear-gradient(90deg, var(--color-card-cream) 0 2px, var(--color-card-chili-deep) 2px 4px);
+    background:
+      var(--band) top / 100% max(3px, 1.8%) no-repeat,
+      var(--band) bottom / 100% max(3px, 1.8%) no-repeat;
+  }
+
+  /* ——— A book off the shelf ——— */
+
+  /*
+   * The room stands soft behind the book in hand. A sheet over it does it, not a filter on the
+   * room itself: that one would take its edge pixels from nothing, and leave a pale rim.
+   */
+  .opening-veil {
+    position: fixed;
+    z-index: 30;
+    inset: 0;
+    pointer-events: none;
+    transition: backdrop-filter var(--duration-book-pull) var(--ease-book-pull);
+  }
+
+  .opening[data-soft] .opening-veil {
+    backdrop-filter: blur(7px);
+  }
+
+  .in-hand {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+  }
+
+  .in-hand[data-step="shelf"] {
+    visibility: hidden;
+  }
+
+  .in-hand-canvas {
+    position: absolute;
+    inset: 0;
+    visibility: hidden;
+  }
+
+  .in-hand[data-shown] .in-hand-canvas {
+    visibility: visible;
+  }
+
+  .in-hand-touch {
+    position: absolute;
+    inset: 0;
+    pointer-events: auto;
+  }
+
+  .book-top {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    height: 3.5rem;
+    padding-inline: 0.75rem;
+    pointer-events: none;
+  }
+
+  .book-top > button {
+    pointer-events: auto;
+  }
+
+  .book-name {
+    position: absolute;
+    left: 50%;
+    translate: -50% 0;
+    max-width: calc(100% - 16rem);
+    overflow: hidden;
+    color: var(--color-text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: auto;
+    @apply text-label;
+  }
+
+  @media (max-width: 47.999rem) {
+    .book-name {
+      clip-path: inset(50%);
+      width: 1px;
+    }
+  }
+
+  /* The strip of card under the book in hand, where it is named. */
+  .title-strip {
+    position: absolute;
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    left: 50%;
+    translate: -50% 0;
+    display: flex;
+    gap: 0.5rem;
+    width: min(28rem, 100vw - 1.5rem);
+    padding: 0.625rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-2);
+    pointer-events: auto;
+    animation: strip-in var(--duration-panel-open) var(--ease-panel-open);
+  }
+
+  @keyframes strip-in {
+    from {
+      opacity: 0;
+      translate: -50% 1.5rem;
+    }
+  }
+
+  .title-field {
+    flex: 1;
+    min-width: 0;
+    height: 3rem;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 1rem;
+  }
+
+  .title-field::placeholder {
+    color: var(--color-text-muted);
+  }
+
+  .title-field:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 1px;
+  }
+
+  /* The closed book in flat card, turned in space about its spine. */
+  .flat-hand {
+    position: absolute;
+    inset: 0;
+    perspective: 1800px;
+    pointer-events: none;
+  }
+
+  .flat-closed,
+  .flat-closed-front {
+    position: absolute;
+    transform-style: preserve-3d;
+    transform-origin: 0 50%;
+  }
+
+  .flat-closed {
+    transform: rotateY(14deg);
+  }
+
+  .flat-closed-front {
+    inset: 0;
+  }
+
+  .flat-closed-cover,
+  .flat-closed-inside {
+    position: absolute;
+    inset: 0;
+    border-radius: 2px 7px 7px 2px;
+    backface-visibility: hidden;
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--color-glint) 16%, transparent),
+      0 18px 34px color-mix(in oklab, var(--color-cast) 30%, transparent);
+  }
+
+  .flat-closed-cover {
+    background-color: var(--color-card-chili);
+  }
+
+  /* The groove where the board hinges. */
+  .flat-closed-cover::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 6%;
+    width: 1.4%;
+    background: color-mix(in oklab, var(--color-cast) 30%, transparent);
+  }
+
+  .flat-closed-cover img {
+    position: absolute;
+    top: 24%;
+    left: 22%;
+    width: 56%;
+    height: 24%;
+  }
+
+  .flat-closed-inside {
+    background: var(--color-paper-kraft);
+    transform: rotateY(180deg);
+  }
+
+  .flat-closed-spine {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 100%;
+    width: var(--thick);
+    transform-origin: 100% 50%;
+    transform: rotateY(-90deg);
+  }
+
+  /* The leaves under the cover, their edges to the right. */
+  .flat-closed-block {
+    position: absolute;
+    inset: 1.5% 2.5% 1.5% 0;
+    background: var(--color-white);
+    box-shadow:
+      3px 0 0 -1px var(--color-fold-side),
+      5px 0 0 -2px var(--color-white),
+      7px 0 0 -2px var(--color-card-chili);
+    translate: 0 0 calc(var(--thick) * -0.5);
   }
 
   /* Tags of card, hanging from the shelf's edge on their threads. */
@@ -557,11 +938,18 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .shelf-panel {
+    .shelf-panel,
+    .title-strip {
       animation: fade-in var(--duration-reduced) linear;
     }
 
-    .tag-face {
+    .book-tag {
+      animation: none;
+    }
+
+    .tag-face,
+    .spine,
+    .opening-veil {
       transition: none;
     }
   }

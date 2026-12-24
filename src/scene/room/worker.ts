@@ -12,6 +12,11 @@ const tell = (message: FromWorker) => scope.postMessage(message);
 let engine: Engine | null = null;
 
 scope.onmessage = ({ data }) => {
+  if (data.type === "ask") {
+    const call = engine?.[data.call] as ((...values: unknown[]) => unknown) | undefined;
+    void Promise.resolve(call?.(...data.values)).then((value) => tell({ type: "answer", id: data.id, value }));
+    return;
+  }
   if (data.type !== "init") {
     if (engine) (engine[data.type] as (...values: unknown[]) => void)(...data.values);
     return;

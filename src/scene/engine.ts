@@ -1,28 +1,41 @@
 /**
- * The renderer, the light, the camera, and the loop. The camera looks straight down and is
- * placed by the book's layout, so that the flat page lies exactly over the 3D one. A frame
- * is drawn only when something moves.
+ * The renderer, the light, the camera, and the loop of one book. In hand it is seen by the
+ * room's camera, so that it takes over the book on the shelf unseen; open, the camera looks
+ * straight down and is placed by the book's layout, so that the flat page lies exactly over
+ * the 3D one. A frame is drawn only when something moves.
  */
+import { gsap } from "gsap";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import {
   CanvasTexture,
   DirectionalLight,
   LinearMipmapLinearFilter,
+  Matrix4,
   Mesh,
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
+  Quaternion,
   Scene as Stage,
   SRGBColorSpace,
+  Texture,
+  Vector3,
 } from "three/webgpu";
+import { FIRST_PAPER } from "@/book/new";
 import type { Layout } from "@/book/open-book";
-import { bookModel, HEIGHT } from "./book-model";
+import type { Model } from "@/book/types";
+import { BOOK_MODELS } from "./books";
+import { HEIGHT, TOP, type BookBody, type BookModel } from "./books/model";
+import { inHand, matrixOf, newPlacement, onShelf } from "./books/place";
 import { foldFor, follow, newFold, pathAt, progressAt, type Sheet, type Target } from "./curl";
 import { createRenderer, stagingReadout } from "./graphics";
-import { exactness, paperPage } from "./materials";
+import { bookLight, exactness, paperPage } from "./materials";
+import type { Pose, Rect } from "./room/framing";
+import { BOOK, SCALE, type Stand } from "./room/rows";
 import { sheetMesh } from "./sheet";
+import { tableSheet } from "./table";
 import { fibreNormals } from "./textures";
-import { colourOf, motionTokens } from "./tokens";
+import { colourOf, cssColour, motionTokens } from "./tokens";
 
 /** The pictures of the pages that lie open. */
 export type Sides = { left: HTMLCanvasElement | null; right: HTMLCanvasElement | null };
@@ -59,8 +72,43 @@ export type TurnHandle = {
   finish(): void;
 };
 
+/** A book as the room has it at the moment it is taken. */
+export type Taken = {
+  model: Model;
+  /** Where it stands, and how far it has leaned out, 0 to 1. */
+  stand: Stand;
+  leaned: number;
+  /** The room's camera, and where in the window the room is drawn, in CSS pixels. */
+  camera: Pose;
+  frame: Rect;
+  night: boolean;
+};
+
+/** The pictures of a book's labels, as the page painted them. */
+export type Labels = { spine: HTMLCanvasElement | null; cover: HTMLCanvasElement | null };
+
 export type Scene = {
   readonly backend: "webgpu" | "webgl2";
+  /** Draws the closed book exactly where it stands, on a clear ground, over the room. */
+  hold(taken: Taken): Promise<void>;
+  /** Puts the pictures on its labels, or paints them again. */
+  dress(labels: Labels): void;
+  /** Pulls the held book off the shelf and brings it to the visitor. */
+  pull(done: () => void): void;
+  /** Takes it back, to stand at `stand`. */
+  putBack(stand: Stand, done: () => void): void;
+  /** Under reduced motion nothing travels: what was fades into what is. */
+  still(still: boolean): void;
+  /** Where the held book shows in the window, in CSS pixels. */
+  outline(): Rect | null;
+  /** Opens the cover, and lays the book flat at the view's layout and pages. */
+  opening(view: View, done: () => void): void;
+  /** Closes the book, open at `view`, and brings it up to the hand, to go home after. */
+  closing(view: View, home: Taken, done: () => void): void;
+  /** Whatever is under way comes to its end at once. */
+  finish(): void;
+  /** The window changed while the book is closed: `frame` is where the room now is. */
+  reframe(frame: Rect, camera: Pose, stand: Stand): void;
   /** Draws the book at rest. */
   show(view: View): void;
   /** Hands pictures to the graphics card ahead of a turn. */
@@ -76,6 +124,20 @@ export type Scene = {
 };
 
 const FOV = 22;
+/** The room's camera, which a book in hand is seen by. */
+const HAND_FOV = 30;
+/** Towards the key light: the room's on the shelf, and the open book's. */
+const SHELF_KEY = new Vector3(-0.42, 0.6, 0.67).normalize();
+const OPEN_KEY = new Vector3(-1.5, 1.9, 2.3).normalize();
+const UP = new Vector3(0, 1, 0);
+/** A book slid this far forward is clear of the shelf. */
+const OUT = BOOK.depth + 0.09;
+
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
+const smooth = (from: number, to: number, value: number) => {
+  const t = clamp01((value - from) / (to - from));
+  return t * t * (3 - 2 * t);
+};
 /** How quickly the held corner reaches the pointer: the paper lags a little. */
 const LAG = 40;
 /** A flick this fast, in page widths a millisecond, turns the page whatever its place. */
@@ -110,8 +172,19 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
   prefilter.dispose();
 
   const fibre = fibreNormals();
-  const book = bookModel(fibre);
-  stage.add(book.group);
+  const table = tableSheet(fibre);
+  stage.add(table.mesh);
+  renderer.setClearColor(0x000000, 0);
+
+  // ——— The book itself, made for the model and the thickness asked of it ———
+
+  const light = bookLight(colourOf);
+  const models = new Map<Model, ReturnType<BookModel>>();
+  let body: BookBody | null = null;
+  let made = "";
+  /** What book is, or was last, in hand: a book shown without being taken is a Linen. */
+  let kind: { model: Model; depth: number } = { model: "linen", depth: 0.2 / SCALE };
+  let labelled: (Texture | null)[] = [];
 
   // Pictures of pages, each made into a texture once.
   const textures = new Map<HTMLCanvasElement, CanvasTexture>();
@@ -137,9 +210,24 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     const mesh = new Mesh(plane, material);
     mesh.receiveShadow = true;
     mesh.visible = false;
-    stage.add(mesh);
     return mesh;
   });
+
+  const bookOf = (model: Model, depth: number) => {
+    const wanted = `${model} ${depth.toFixed(3)}`;
+    if (body && made === wanted) return body;
+    body?.group.removeFromParent();
+    body?.dispose();
+    made = wanted;
+    let ready = models.get(model);
+    if (!ready) models.set(model, (ready = BOOK_MODELS[model]({ colour: colourOf, fibres: fibre, light, lit: true })));
+    const next = ready.make(depth);
+    next.leaves.left.add(resting[0]);
+    next.leaves.right.add(resting[1]);
+    stage.add(next.group);
+    body = next;
+    return next;
+  };
 
   const front = paperPage({ picture: pictureOf(blank), normals: fibre, exact, face: "front" });
   const back = paperPage({ picture: pictureOf(blank), normals: fibre, exact, face: "back" });
@@ -149,6 +237,27 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     face.visible = false;
     stage.add(face);
   }
+
+  /** The blank picture as the paper of a book of `model`: what its lifting leaves show. */
+  const paper = (model: Model) => {
+    const context = blank.getContext("2d")!;
+    context.fillStyle = cssColour(FIRST_PAPER[model].tone);
+    context.fillRect(0, 0, blank.width, blank.height);
+    pictureOf(blank).needsUpdate = true;
+  };
+
+  // Two leaves of plain paper that the air lifts as the cover swings over.
+  const blankPaper = () => paperPage({ picture: pictureOf(blank), normals: fibre, exact, face: "front" });
+  const lifted = [0, 1].map(() => {
+    const [over, below] = [blankPaper(), blankPaper()];
+    const leafSheet = sheetMesh(over.material, below.material);
+    for (const face of leafSheet.faces) {
+      face.position.y = -HEIGHT / 2;
+      face.visible = false;
+      stage.add(face);
+    }
+    return { sheet: leafSheet, sides: [over, below] };
+  });
 
   const readout = stagingReadout(host);
   if (readout) Object.assign(readout.style, { top: "6px", bottom: "auto" });
@@ -175,16 +284,14 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     renderer.setSize(Math.round(size.width * share), Math.round(size.height * share), false);
   };
   const moving = () => {
-    const dpr = layout?.viewport.dpr ?? 1;
+    const dpr = layout?.viewport.dpr ?? window.devicePixelRatio;
     return Math.min(dpr, step === 0 ? 2 : step === 1 ? 1.5 : 1);
   };
 
   const draw = () => renderer.render(stage, camera);
 
-  /** Places the camera so that the pages fall on the very pixels the flat pages cover. */
-  const place = (next: Layout) => {
-    layout = next;
-    const { width, height, dpr } = next.viewport;
+  /** The canvas over the whole window, at the device's own pixels. */
+  const cover = (width: number, height: number, dpr: number) => {
     const across = Math.round(width * dpr);
     const up = Math.round(height * dpr);
     if (across !== size.width || up !== size.height) {
@@ -194,6 +301,14 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
       canvas.style.width = `${across / dpr}px`;
       canvas.style.height = `${up / dpr}px`;
     }
+    return { across, up };
+  };
+
+  /** Places the camera so that the pages fall on the very pixels the flat pages cover. */
+  const place = (next: Layout) => {
+    layout = next;
+    const { dpr } = next.viewport;
+    const { across, up } = cover(next.viewport.width, next.viewport.height, dpr);
     resolution(dpr);
 
     const unit = next.page.width;
@@ -201,13 +316,27 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     const spine = next.spine * dpr;
     const middle = (next.right.y + next.right.height / 2) * dpr;
     camera.aspect = across / up;
+    camera.fov = FOV;
+    camera.clearViewOffset();
+    camera.up.copy(UP);
     camera.position.set((across / 2 - spine) / unit, (middle - up / 2) / unit, distance);
+    camera.quaternion.identity();
     camera.near = distance / 2;
     camera.far = distance + 2;
     camera.updateProjectionMatrix();
 
     shape.gutter = (next.gutter * dpr) / unit;
     resting.forEach((mesh, side) => mesh.position.set((side === 0 ? -1 : 1) * (shape.gutter + 0.5), 0, 0));
+  };
+
+  /** The book flat open at `read`, lit by the scene, on its table. */
+  const lieOpen = (read: number) => {
+    const open = bookOf(kind.model, kind.depth);
+    open.shape(shape.gutter, read);
+    open.open(1, read);
+    open.grounded(1);
+    table.laid(1);
+    light.evenness.value = 1;
   };
 
   const lay = (pages: Sides) => {
@@ -286,7 +415,7 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     for (const face of sheet.faces) face.visible = false;
     lay(ended.turned ? ended.spec.after : ended.spec.before);
     // The page block is as thick on each side as it will stay.
-    book.shape(shape.gutter, ended.turned ? ended.spec.read.after : ended.spec.read.before);
+    body?.shape(shape.gutter, ended.turned ? ended.spec.read.after : ended.spec.read.before);
     exact.value = 1;
     resolution(layout.viewport.dpr);
     draw();
@@ -356,19 +485,402 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     wake();
   };
 
+  // ——— The closed book: on the shelf, in hand, and between there and lying open ———
+
+  const shelfPlace = newPlacement();
+  const handPlace = newPlacement();
+  const nowPlace = newPlacement();
+  const bookMatrix = new Matrix4();
+  const inverse = new Matrix4();
+  const turnedBack = new Quaternion();
+  const from = new Vector3();
+  const to = new Vector3();
+  let taken: Taken | null = null;
+  /** How far out of the shelf and into the hand, 0 to 1. */
+  const pulled = { t: 0 };
+  /** How far from in hand to lying open, 0 to 1. */
+  const unfolded = { t: 0 };
+  /** What the camera is in hand, and what it is over the open book. */
+  const hand = { position: new Vector3(), target: new Vector3(), up: new Vector3() };
+  const flatPose = { position: new Vector3(), target: new Vector3() };
+  let openView: View | null = null;
+  let tween: gsap.core.Tween | null = null;
+  let stilled = false;
+  /** The picture that is fading out over the canvas. */
+  let fading: HTMLCanvasElement | null = null;
+
+  /** Keeps the frame on screen as a picture over the canvas, and lets it fade away. */
+  const fadeOut = () => {
+    const was = document.createElement("canvas");
+    was.width = canvas.width;
+    was.height = canvas.height;
+    // Read in the same task as it was drawn, or the graphics card has taken it back.
+    draw();
+    was.getContext("2d")!.drawImage(canvas, 0, 0);
+    fading?.remove();
+    fading = was;
+    was.style.cssText = `${canvas.style.cssText};position:absolute;left:0;top:0;pointer-events:none`;
+    canvas.after(was);
+    was.animate([{ opacity: 1 }, { opacity: 0 }], { duration: motionTokens().reduced, fill: "forwards" }).onfinish = () => was.remove();
+  };
+
+  /** The canvas and the camera see what the room's camera sees, over the whole window. */
+  const frameHand = () => {
+    const { frame } = taken!;
+    const dpr = window.devicePixelRatio;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    cover(width, height, dpr);
+    camera.fov = HAND_FOV;
+    camera.aspect = frame.width / frame.height;
+    camera.setViewOffset(frame.width, frame.height, -frame.x, -frame.y, width, height);
+  };
+
+  /** Where the book is at `t` of the pull: out of its row, round about its spine, and near. */
+  const placeAt = (t: number) => {
+    const { stand, leaned, camera: room, frame } = taken!;
+    const out = smooth(0, 0.34, t);
+    const turn = smooth(0.26, 0.82, t);
+    const near = smooth(0.3, 1, t);
+    onShelf(stand, leaned * (1 - out), shelfPlace);
+    shelfPlace.at.z += OUT * out;
+    const closed = body!;
+    inHand(room, frame, closed.wide * SCALE, BOOK.height, handPlace);
+    nowPlace.at.copy(shelfPlace.at).lerp(handPlace.at, near);
+    nowPlace.turned.copy(shelfPlace.turned).slerp(handPlace.turned, turn);
+    return nowPlace;
+  };
+
+  /**
+   * The camera and the lights as the room's are, seen from the book: the book itself stays
+   * where book space has it, and the world goes round it.
+   */
+  const seeFrom = (place: typeof nowPlace) => {
+    const room = taken!.camera;
+    matrixOf(place, body!, bookMatrix);
+    inverse.copy(bookMatrix).invert();
+    turnedBack.copy(place.turned).invert();
+    camera.position.fromArray(room.from).applyMatrix4(inverse);
+    to.fromArray(room.to).applyMatrix4(inverse);
+    camera.up.copy(UP).applyQuaternion(turnedBack);
+    camera.lookAt(to);
+    camera.near = 0.3 / SCALE;
+    camera.far = 60 / SCALE;
+    camera.updateProjectionMatrix();
+    light.key.value.copy(SHELF_KEY).applyQuaternion(turnedBack);
+    light.up.value.copy(UP).applyQuaternion(turnedBack);
+  };
+
+  const drawHand = () => {
+    seeFrom(placeAt(pulled.t));
+    body!.open(0, readOfView());
+    body!.grounded(0);
+    light.evenness.value = 0;
+    table.laid(0);
+    draw();
+  };
+
+  const readOfView = () => openView?.read ?? 0;
+
+  /** The camera over the open book, kept for the way there. */
+  const measureFlat = () => {
+    place(openView!.layout);
+    flatPose.position.copy(camera.position);
+    flatPose.target.set(camera.position.x, camera.position.y, 0);
+  };
+
+  /** Where the camera is in hand, for the way to the open book to start from, or to end at. */
+  const keepHand = () => {
+    seeFrom(placeAt(1));
+    hand.position.copy(camera.position);
+    hand.up.copy(camera.up);
+    // The camera's mark is the room's far wall. The same line of sight is marked as far off as
+    // the book is, so that the camera that swings from it keeps the book before it.
+    const closed = body!;
+    hand.target.fromArray(taken!.camera.to).applyMatrix4(inverse).sub(camera.position).normalize();
+    to.set(closed.spineAt + closed.wide / 2, 0, closed.middle).sub(camera.position);
+    hand.target.multiplyScalar(to.dot(hand.target)).add(camera.position);
+  };
+
+  /** A frame of the way from the hand to lying open, or back. */
+  const drawUnfolded = () => {
+    const t = unfolded.t;
+    const closed = body!;
+    const rise = smooth(0.04, 0.96, t);
+    closed.open(clamp01(t / 0.86), openView!.read);
+    closed.grounded(smooth(0.25, 0.85, t));
+    table.laid(smooth(0.08, 0.7, t));
+    light.evenness.value = smooth(0.45, 1, t);
+    seeFrom(placeAt(1));
+    light.key.value.lerp(OPEN_KEY, rise).normalize();
+    // The camera swings from where it saw the book in hand to straight above it, passing
+    // a little to the foot of it, as one does who lays a book down before oneself.
+    from.copy(hand.position).lerp(flatPose.position, rise);
+    from.y -= Math.sin(Math.PI * rise) * 1.15;
+    to.copy(hand.target).lerp(flatPose.target, rise);
+    camera.position.copy(from);
+    camera.up.copy(hand.up).lerp(UP, rise).normalize();
+    camera.lookAt(to);
+    camera.fov = HAND_FOV + (FOV - HAND_FOV) * rise;
+    // The hand's limits still: its mark is the far wall, so none taken from it would hold the book.
+    camera.near = 0.3 / SCALE;
+    camera.far = 60 / SCALE;
+    // The window's middle moves from the room's to its own as the camera rises.
+    const { frame } = taken!;
+    const [width, height] = [window.innerWidth, window.innerHeight];
+    camera.aspect = (frame.width + (width - frame.width) * rise) / (frame.height + (height - frame.height) * rise);
+    camera.setViewOffset(
+      frame.width + (width - frame.width) * rise,
+      frame.height + (height - frame.height) * rise,
+      -frame.x * (1 - rise),
+      -frame.y * (1 - rise),
+      width,
+      height,
+    );
+    camera.updateProjectionMatrix();
+
+    // The first leaves lift with the cover and fall back.
+    lifted.forEach(({ sheet: leafSheet }, i) => {
+      const up = Math.sin(Math.PI * clamp01((t - 0.36 - i * 0.07) / 0.56)) * (0.3 - i * 0.12);
+      const shown = up > 0.004;
+      for (const face of leafSheet.faces) face.visible = shown;
+      if (!shown) return;
+      pathAt(shape, 0, up, path);
+      leafSheet.bend(shape, foldFor(shape, 0, path, fold));
+      for (const face of leafSheet.faces) face.position.z = closed.leaves.right.position.z + 0.0012 * (2 - i);
+    });
+    draw();
+  };
+
+  const tweenTo = (
+    state: { t: number },
+    goal: number,
+    duration: number,
+    ease: (t: number) => number,
+    frame: () => void,
+    done: () => void,
+  ) => {
+    tween?.kill();
+    if (stilled) {
+      tween = null;
+      if (duration > motionTokens().handover) fadeOut();
+      state.t = goal;
+      resolution(layout ? layout.viewport.dpr : window.devicePixelRatio);
+      frame();
+      rest();
+      // After the call that asked for the movement has returned, as a tween would.
+      queueMicrotask(done);
+      return;
+    }
+    const whole = Math.abs(goal - state.t);
+    tween = gsap.to(state, {
+      t: goal,
+      duration: (duration / 1000) * whole,
+      ease,
+      onUpdate: () => {
+        resolution(moving());
+        frame();
+      },
+      onComplete: () => {
+        tween = null;
+        if (layout) resolution(layout.viewport.dpr);
+        else resolution(window.devicePixelRatio);
+        frame();
+        rest();
+        done();
+      },
+    });
+  };
+
   const sheetPoint = (x: number, y: number, out: Target) => {
     const { viewport, page, spine, right } = layout!;
     out.x = ((x - spine) * viewport.dpr) / page.width;
     out.y = HEIGHT / 2 - ((y - (right.y + right.height / 2)) * viewport.dpr) / page.width;
   };
 
+  const dress: Scene["dress"] = ({ spine, cover: front }) => {
+    const textureOf = (picture: HTMLCanvasElement | null, was: Texture | null | undefined) => {
+      if (!picture) return null;
+      // The same picture painted again is the same texture, sent again.
+      if (was && was.image === picture) {
+        was.needsUpdate = true;
+        return was;
+      }
+      was?.dispose();
+      const texture = new CanvasTexture(picture);
+      texture.colorSpace = SRGBColorSpace;
+      texture.flipY = false;
+      texture.anisotropy = renderer.getMaxAnisotropy();
+      return texture;
+    };
+    const next = [textureOf(spine, labelled[0]), textureOf(front, labelled[1])] as const;
+    labelled = [...next];
+    body?.labels(next[0], next[1]);
+    if (taken && !tween && unfolded.t === 0) drawHand();
+  };
+
   return {
     backend,
 
+    async hold(next) {
+      tween?.kill();
+      tween = null;
+      taken = next;
+      layout = null;
+      size.resolution = 0;
+      size.width = 0;
+      pulled.t = 0;
+      unfolded.t = 0;
+      openView = null;
+      kind = { model: next.model, depth: next.stand.thickness / SCALE };
+      paper(kind.model);
+      bookOf(kind.model, kind.depth).labels(labelled[0] ?? null, labelled[1] ?? null);
+      light.night.value = next.night ? 1 : 0;
+      for (const mesh of resting) mesh.visible = false;
+      for (const face of sheet.faces) face.visible = false;
+      frameHand();
+      layout = null;
+      const dpr = window.devicePixelRatio;
+      size.resolution = dpr;
+      renderer.setSize(size.width, size.height, false);
+      seeFrom(placeAt(0));
+      body!.open(0, 0);
+      body!.grounded(0);
+      light.evenness.value = 0;
+      table.laid(0);
+      await renderer.compileAsync(stage, camera);
+      drawHand();
+      rest();
+    },
+
+    dress,
+
+    pull(done) {
+      const { pullEase, pullFor } = motionTokens();
+      tweenTo(pulled, 1, pullFor, pullEase, drawHand, done);
+    },
+
+    putBack(stand, done) {
+      taken = { ...taken!, stand, leaned: 0 };
+      const { pullEase, pullFor } = motionTokens();
+      tweenTo(pulled, 0, pullFor, pullEase, drawHand, done);
+    },
+
+    opening(view, done) {
+      openView = view;
+      // Where the camera is now, in hand; then where it has to be, over the open book.
+      keepHand();
+      measureFlat();
+      const closed = body!;
+      closed.shape(shape.gutter, view.read);
+      lay(view.pages);
+      exact.value = 0;
+      const { coverEase, coverFor, handover } = motionTokens();
+      size.width = 0;
+      cover(window.innerWidth, window.innerHeight, window.devicePixelRatio);
+      size.resolution = 0;
+      const eased = (t: number) => clamp01(coverEase(t));
+      tweenTo(unfolded, 1, coverFor, eased, drawUnfolded, () => {
+        // Arrived: the pages take their own colours, for the flat pages to take their place.
+        for (const { sheet: leafSheet } of lifted) for (const face of leafSheet.faces) face.visible = false;
+        place(view.layout);
+        lieOpen(view.read);
+        const light_ = { t: 0 };
+        tweenTo(
+          light_,
+          1,
+          handover,
+          (t) => t,
+          () => {
+            exact.value = light_.t;
+            draw();
+          },
+          done,
+        );
+      });
+    },
+
+    still(value) {
+      stilled = value;
+    },
+
+    outline() {
+      if (!body || !taken) return null;
+      let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (let corner = 0; corner < 8; corner++) {
+        to.set(
+          body.spineAt + (corner & 1 ? body.wide : 0),
+          corner & 2 ? TOP : -TOP,
+          body.middle + ((corner & 4 ? 1 : -1) * kind.depth) / 2,
+        ).project(camera);
+        const x = ((to.x + 1) / 2) * window.innerWidth;
+        const y = ((1 - to.y) / 2) * window.innerHeight;
+        [left, top, right, bottom] = [Math.min(left, x), Math.min(top, y), Math.max(right, x), Math.max(bottom, y)];
+      }
+      return { x: left, y: top, width: right - left, height: bottom - top };
+    },
+
+    closing(view, home, done) {
+      if (turning) land();
+      openView = view;
+      taken = home;
+      keepHand();
+      layout = null;
+      size.resolution = 0;
+      size.width = 0;
+      measureFlat();
+      lieOpen(view.read);
+      lay(view.pages);
+      const { coverEase, coverFor, handover } = motionTokens();
+      const light_ = { t: 1 };
+      unfolded.t = 1;
+      tweenTo(
+        light_,
+        0,
+        handover,
+        (t) => t,
+        () => {
+          exact.value = light_.t;
+          draw();
+        },
+        () => {
+          layout = null;
+          size.resolution = 0;
+          const eased = (t: number) => clamp01(coverEase(t));
+          tweenTo(unfolded, 0, coverFor, eased, drawUnfolded, () => {
+            for (const mesh of resting) mesh.visible = false;
+            frameHand();
+            drawHand();
+            done();
+          });
+        },
+      );
+    },
+
+    finish() {
+      // A movement that leads on to another is finished with it.
+      for (let i = 0; i < 2 && tween; i++) tween.progress(1);
+    },
+
+    reframe(frame, roomCamera, stand) {
+      if (!taken || tween) return;
+      taken = { ...taken, frame, camera: roomCamera, stand };
+      size.width = 0;
+      layout = null;
+      frameHand();
+      size.resolution = window.devicePixelRatio;
+      renderer.setSize(size.width, size.height, false);
+      drawHand();
+      rest();
+    },
+
     show(view) {
       if (turning) land();
+      openView = view;
+      size.resolution = 0;
       place(view.layout);
-      book.shape(shape.gutter, view.read);
+      light.night.value = taken?.night ? 1 : 0;
+      lieOpen(view.read);
       lay(view.pages);
       for (const face of sheet.faces) face.visible = false;
       exact.value = 1;
@@ -451,19 +963,28 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     },
 
     theme() {
-      book.theme();
-      if (!turning && layout) {
-        draw();
-        rest();
-      }
+      table.theme();
+      light.night.value = document.documentElement.dataset.theme === "dark" ? 1 : 0;
+      if (turning || tween) return;
+      if (layout) draw();
+      else if (taken) drawHand();
+      rest();
     },
 
     dispose() {
       cancelAnimationFrame(request);
+      tween?.kill();
       turning = null;
       rest();
       unlisten();
-      book.dispose();
+      body?.dispose();
+      models.forEach((model) => model.dispose());
+      table.dispose();
+      labelled.forEach((texture) => texture?.dispose());
+      lifted.forEach(({ sheet: leafSheet, sides }) => {
+        leafSheet.dispose();
+        sides.forEach(({ material }) => material.dispose());
+      });
       sheet.dispose();
       plane.dispose();
       [...flat, front, back].forEach(({ material }) => material.dispose());

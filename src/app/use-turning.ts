@@ -19,7 +19,7 @@ import {
 } from "@/book/open-book";
 import type { Book } from "@/book/types";
 import { createPictures, type Pictures } from "@/page/pictures";
-import type { Scene, SheetSpec, TurnHandle } from "@/scene";
+import type { Scene, SheetSpec, TurnHandle, View } from "@/scene";
 
 type Point = { x: number; y: number };
 
@@ -83,13 +83,22 @@ export function useTurning({
   book,
   layout,
   finishWriting,
+  start,
+  live,
+  onReady,
 }: {
   scene: Scene | null;
   book: Book;
   layout: Layout | null;
   finishWriting: () => void;
+  /** The page the book was left at. */
+  start: number;
+  /** Whether the book lies open. Until it does, what it will show is only told, not shown. */
+  live: boolean;
+  /** How the book will lie: null without a scene, which has nothing to draw it with. */
+  onReady?: (view: View | null) => void;
 }) {
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(start);
   /** The way the sheet in the air is going; the flat pages are out of sight meanwhile. */
   const [turning, setTurning] = useState<1 | -1 | null>(null);
   /** The view a cross-fade is leaving. */
@@ -99,9 +108,9 @@ export function useTurning({
   const [picture] = useState(() => createPictures(12));
 
   const job = useRef<Job | null>(null);
-  const latest = useRef({ scene, book, layout, index, finishWriting });
+  const latest = useRef({ scene, book, layout, index, finishWriting, onReady });
   useLayoutEffect(() => {
-    latest.current = { scene, book, layout, index, finishWriting };
+    latest.current = { scene, book, layout, index, finishWriting, onReady };
   });
 
   const count = book.pages.length;
@@ -218,7 +227,11 @@ export function useTurning({
   // The scene shows what is on view; then, while nothing happens, the pages either side of
   // it are drawn and handed to the graphics card.
   useEffect(() => {
-    if (!scene || !layout || turning) return;
+    if (!layout || turning) return;
+    if (!scene) {
+      if (!live) latest.current.onReady?.(null);
+      return;
+    }
     let gone = false;
     let cancel = () => {};
     const read = readAt(first, book, layout);
@@ -226,6 +239,7 @@ export function useTurning({
       const resting = await pair(picture, book, layout, restingSides(first, layout.shown, book.pages.length));
       // A turn that has started owns the scene.
       if (gone || job.current) return;
+      if (!live) return latest.current.onReady?.({ layout, pages: resting, read });
       scene.show({ layout, pages: resting, read });
       setDrawn(true);
       cancel = whenIdle(() => {
@@ -245,8 +259,18 @@ export function useTurning({
       gone = true;
       cancel();
     };
-  }, [scene, layout, book, first, turning, picture]);
+  }, [scene, layout, book, first, turning, live, picture]);
+
+  /** The book as it lies now, for it to be closed from. */
+  const resting = useCallback(async (): Promise<{ view: View | null; page: number }> => {
+    const { layout, book, index } = latest.current;
+    if (!layout) return { view: null, page: index };
+    const from = viewOf(index, layout.shown, book.pages.length).first;
+    const sides = restingSides(from, layout.shown, book.pages.length);
+    const pages = await pair(picture, book, layout, sides);
+    return { view: { layout, pages, read: readAt(from, book, layout) }, page: from };
+  }, [picture]);
 
   // Without the scene there is no sheet in the air, and the flat pages are in sight.
-  return { first, turning: scene ? turning : null, leaving, drawn: drawn && scene !== null, begin, drag, release, finish };
+  return { first, turning: scene ? turning : null, leaving, drawn: drawn && scene !== null, begin, drag, release, finish, resting };
 }

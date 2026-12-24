@@ -35,7 +35,7 @@ export type Layout = {
 };
 
 /** Room kept above the book, and below it for the controls, in CSS pixels. */
-const KEPT = { top: 20, bottom: 76 };
+const KEPT = { top: 60, bottom: 76 };
 
 export function openBookLayout(viewport: Viewport): Layout {
   const { width, height, dpr } = viewport;

@@ -20,11 +20,13 @@ import {
 } from "three/webgpu";
 import { uniform } from "three/tsl";
 import { bezier, easeOf } from "../ease";
+import { bookLight } from "../materials";
 import { createRenderer } from "../graphics";
 import { fibreNormals } from "../textures";
-import { buildRoom } from "./build";
+import { shelfBooks, type ShelfBook } from "./books";
+import { buildRoom, UNIT } from "./build";
 import { drawRoom } from "./drawing";
-import { FOV, framingFor, frontalPose, newPose, poseAt, type Rect, type View } from "./framing";
+import { FOV, framingFor, frontalPose, newPose, poseAt, type Pose, type Rect, type View } from "./framing";
 import { cardMaterial, grainTexture, haloMaterial, haloTexture, shadeMaterial, shadeTexture } from "./materials";
 import { lag, parallax } from "./motion";
 import { travel } from "./opening";
@@ -43,6 +45,7 @@ export type RoomTokens = {
   parallax: number;
   nightfall: number;
   reduced: number;
+  shelfHover: number;
 };
 
 /** What the page knows of its own size. */
@@ -78,6 +81,20 @@ export type Engine = {
   /** Stops all drawing while the whole page is hidden. */
   hidden(hidden: boolean): void;
   resize(size: RoomSize): void;
+  /** Puts these books on the shelf, `away` among them left out; done when they are drawn. */
+  shelve(books: ShelfBook[], away: string | null): Promise<void>;
+  /** The book that leans out, or none. */
+  lean(key: string | null): void;
+  /** Slides a row's books to the left by `offset`, in the world's units. */
+  slide(row: 0 | 1, offset: number): void;
+  /**
+   * A book is about to be taken: the camera holds where it is until `release`, and tells
+   * where that is and how far the book has leaned out.
+   */
+  grab(key: string): { leaned: number; camera: Pose };
+  /** Takes a book of the visitor's off the shelf, or puts it back; done when it is drawn. */
+  lift(key: string | null): Promise<void>;
+  release(): void;
   dispose(): void;
 };
 
@@ -154,6 +171,22 @@ export async function createEngine(
         return map;
       }),
     );
+
+  // ——— The books on the shelf, lit as they will be in hand ———
+
+  const bookGlow = bookLight(colourOf);
+  const board = (name: "boardHigh" | "boardLow") => {
+    const [x, y, z] = room.hinges[name].at;
+    return { object: model.group.getObjectByName(name)!, at: new Vector3(x / UNIT, -y / UNIT, z / UNIT) };
+  };
+  const books = shelfBooks({
+    room,
+    boards: [board("boardHigh"), board("boardLow")],
+    colour: colourOf,
+    fibres: fibre,
+    light: bookGlow,
+    shade,
+  });
 
   // ——— Light: one key from the window side, a soft fill, and the lamps by night ———
 
@@ -289,6 +322,7 @@ export async function createEngine(
     if (p !== drawnP) key.shadow.needsUpdate = true;
 
     model.pose(p, night.value, idled);
+    bookGlow.night.value = night.value;
     leaves.pose(p);
     light(night.value);
     aim(p);
@@ -308,8 +342,11 @@ export async function createEngine(
     shown = true;
   };
 
-  const moving = () => dirty || p !== drawnP || fall.lasts > 0 || blur > 0 || turned.yaw !== goal.yaw || turned.pitch !== goal.pitch;
-  const idling = () => p >= 1 && !still && QUALITY[quality].idle;
+  const moving = () =>
+    dirty || p !== drawnP || fall.lasts > 0 || blur > 0 || turned.yaw !== goal.yaw || turned.pitch !== goal.pitch || books.moving();
+  /** While a book is being taken nothing moves by itself: the room is held where it is. */
+  let held = false;
+  const idling = () => p >= 1 && !still && !held && QUALITY[quality].idle;
 
   const tick = (now: number) => {
     request = 0;
@@ -345,7 +382,8 @@ export async function createEngine(
       turned.pitch = lag(turned.pitch, goal.pitch, elapsed, tokens.parallax);
     }
     if (idling()) idled += elapsed / 1000;
-    else idled = 0;
+    else if (!held) idled = 0;
+    books.tick(elapsed, still ? 0 : tokens.shelfHover);
     dirty = false;
     draw(now, elapsed);
     if (moving() || idling()) request = requestAnimationFrame(tick);
@@ -390,6 +428,14 @@ export async function createEngine(
     rest();
   };
   first();
+
+  /** Draws the room as it now stands, paused or not, and waits for it to reach the screen. */
+  const redraw = async () => {
+    if (hidden) return;
+    draw(performance.now(), 0);
+    rest();
+    await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+  };
   // The other theme mode's pictures are fetched when nothing else waits.
   void pictures(!init.night).then(wake);
 
@@ -414,7 +460,7 @@ export async function createEngine(
     },
 
     pointer(x, y) {
-      if (still) return;
+      if (still || held) return;
       parallax(x, y, goal);
       wake();
     },
@@ -444,6 +490,46 @@ export async function createEngine(
       else wake();
     },
 
+    async shelve(list, away) {
+      books.set(list, away);
+      await renderer.compileAsync(stage, camera);
+      dirty = true;
+      await redraw();
+      wake();
+    },
+
+    lean(key) {
+      books.lean(key);
+      wake();
+    },
+
+    slide(row, offset) {
+      books.slide(row, offset);
+      dirty = true;
+      wake();
+    },
+
+    grab(key) {
+      held = true;
+      goal.yaw = turned.yaw;
+      goal.pitch = turned.pitch;
+      aim(p);
+      // Where the camera looks does not move with the pointer; only where it stands does.
+      const at = camera.position;
+      return { leaned: books.leanedOf(key), camera: { from: [at.x, at.y, at.z], to: [to.x, to.y, to.z] } };
+    },
+
+    async lift(key) {
+      books.lift(key);
+      dirty = true;
+      await redraw();
+    },
+
+    release() {
+      held = false;
+      wake();
+    },
+
     resize(next) {
       size = next;
       const { width, height } = next.view;
@@ -464,6 +550,7 @@ export async function createEngine(
       live?.dispose();
       far?.dispose();
       leaves.dispose();
+      books.dispose();
       model.dispose();
       for (const material of [card, shade, halo]) material.dispose();
       for (const map of [grain, fibre, shadeMap, haloMap]) map.dispose();

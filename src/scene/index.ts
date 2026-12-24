@@ -6,12 +6,16 @@
 import type { RoomOptions, RoomScene } from "./room/client";
 import type { Scene } from "./engine";
 
+export { durationOf } from "./ease";
 export { NoGraphics } from "./errors";
 export { drawRoom, type Card, type Hinge, type Paint, type Room } from "./room/drawing";
 export { framingFor, project, shelfPose, type Rect, type View as ViewSize } from "./room/framing";
 export { NOMINAL, STEPS } from "./room/opening";
-export type { Scene, SheetSpec, Sides, TurnHandle, View } from "./engine";
+export { BOOK, MODEL_PLACES, rowOf, SCALE, spineRect, thicknessOn, type Row as ShelfRow, type Stand } from "./room/rows";
+export type { ShelfBook } from "./room/books";
+export type { Labels, Scene, SheetSpec, Sides, Taken, TurnHandle, View } from "./engine";
 export type { RoomOptions, RoomScene };
+export type { Pose } from "./room/framing";
 
 /** The open book's scene. */
 export const createScene = async (host: HTMLElement, onLost: () => void): Promise<Scene> =>

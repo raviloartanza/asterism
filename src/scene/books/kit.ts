@@ -1,0 +1,251 @@
+/**
+ * What every model's geometry is made with: shapes cut by hand, pictures painted in code,
+ * and the soft shade a thing leaves. Nothing here needs the page, so that the room can make
+ * a book in its worker as the book's own scene makes it.
+ */
+import { CanvasTexture, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, Shape, SRGBColorSpace } from "three/webgpu";
+
+/** A colour token, in linear light. */
+export type Colour = (name: string) => Color;
+
+export const css = (colour: Color) => `#${colour.getHexString(SRGBColorSpace)}`;
+
+export function seeded(seed: number) {
+  let state = seed;
+  return () => ((state = Math.imul(state ^ (state >>> 13), 1540483477) + seed) >>> 0) / 4294967296;
+}
+
+/**
+ * A rectangle cut by hand: its edges wander a little and its corners are not quite round.
+ * `round` is the corner's radius, `wander` the farthest an edge strays. A side named in
+ * `square` meets its neighbour there, at a corner left sharp.
+ */
+export function cut(x0: number, y0: number, x1: number, y1: number, round: number, wander: number, seed: number, square?: "left" | "right") {
+  const random = seeded(seed);
+  const stray = () => (random() - 0.5) * 2 * wander;
+  const shape = new Shape();
+  const corners: [number, number][] = [
+    [x1, y0],
+    [x1, y1],
+    [x0, y1],
+    [x0, y0],
+  ];
+  const radius = corners.map(([x]) => ((square === "left" && x === x0) || (square === "right" && x === x1) ? 0.0001 : round));
+  // Each side from where the corner before it ends to where the corner after it begins.
+  const sides: [number, number, number, number][] = [
+    [x0 + radius[3], y0, x1 - radius[0], y0],
+    [x1, y0 + radius[0], x1, y1 - radius[1]],
+    [x1 - radius[1], y1, x0 + radius[2], y1],
+    [x0, y1 - radius[2], x0, y0 + radius[3]],
+  ];
+  shape.moveTo(sides[0][0], sides[0][1]);
+  sides.forEach(([fromX, fromY, toX, toY], side) => {
+    const steps = 5;
+    const straight = (square === "left" && fromX === x0 && toX === x0) || (square === "right" && fromX === x1 && toX === x1);
+    for (let step = 1; step <= steps; step++) {
+      const t = step / steps;
+      const flat = fromY === toY;
+      const off = step === steps || straight ? 0 : stray();
+      shape.lineTo(fromX + (toX - fromX) * t + (flat ? 0 : off), fromY + (toY - fromY) * t + (flat ? off : 0));
+    }
+    const next = sides[(side + 1) % 4];
+    shape.quadraticCurveTo(corners[side][0], corners[side][1], next[0], next[1]);
+  });
+  return shape;
+}
+
+function canvasOf(width: number, height: number) {
+  const canvas = new OffscreenCanvas(width, height);
+  return { canvas, context: canvas.getContext("2d")! };
+}
+
+const picture = (canvas: OffscreenCanvas) => {
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+};
+
+/** The fold in the middle of a sewn section: paper dipping into the dark. */
+export function gutterPicture(colour: Colour) {
+  const { canvas, context } = canvasOf(64, 8);
+  context.fillStyle = css(colour("white"));
+  context.fillRect(0, 0, 64, 8);
+  const shade = context.createLinearGradient(0, 0, 64, 0);
+  const dark = css(colour("black"));
+  // At its edges it is as dark as the pages' own shade at the spine, so no strip shows.
+  for (const [stop, alpha] of [
+    [0, "38"],
+    [0.25, "44"],
+    [0.42, "5c"],
+    [0.5, "78"],
+    [0.58, "5c"],
+    [0.75, "44"],
+    [1, "38"],
+  ] as const) {
+    shade.addColorStop(stop, `${dark}${alpha}`);
+  }
+  context.fillStyle = shade;
+  context.fillRect(0, 0, 64, 8);
+  return picture(canvas);
+}
+
+/**
+ * A sheet of card in one colour: broad soft unevenness, and fibres of other colours lying in
+ * it. It tiles without a seam.
+ */
+export function sheetPicture(colour: Colour, base: string, seed: number) {
+  const size = 512;
+  const { canvas, context } = canvasOf(size, size);
+  context.fillStyle = css(colour(base));
+  context.fillRect(0, 0, size, size);
+  const random = seeded(seed);
+  const strokes = (count: number, paint: string, alpha: number, width: number, length: number) => {
+    context.strokeStyle = css(colour(paint));
+    context.globalAlpha = alpha;
+    context.lineWidth = width;
+    context.lineCap = "round";
+    context.beginPath();
+    for (let i = 0; i < count; i++) {
+      const x = random() * size;
+      const y = random() * size;
+      const angle = random() * Math.PI * 2;
+      const long = length * (0.4 + random());
+      const dx = Math.cos(angle) * long;
+      const dy = Math.sin(angle) * long;
+      // Drawn at the far sides too, so that the tile has no seam.
+      for (const ox of [0, -size]) {
+        for (const oy of [0, -size]) {
+          context.moveTo(x + ox, y + oy);
+          context.quadraticCurveTo(x + ox + dx / 2 - dy / 4, y + oy + dy / 2 + dx / 4, x + ox + dx, y + oy + dy);
+        }
+      }
+    }
+    context.stroke();
+  };
+  strokes(900, "black", 0.08, 0.9, 8);
+  strokes(700, "white", 0.22, 1.2, 9);
+  strokes(50, "kraft", 0.34, 1.3, 7);
+  strokes(16, "sky", 0.34, 1.3, 6);
+  strokes(12, "chili", 0.3, 1.3, 6);
+  const texture = picture(canvas);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+/**
+ * How the light lies on a cover bound in cloth, seen from outside with its spine to the left
+ * and its head up: the groove of the hinge, the boards' edges turned away or toward the
+ * window, corners rubbed pale. It multiplies the cloth, so it holds by day and by night:
+ * mid grey leaves it as it is, paler lifts it, darker shades it.
+ */
+export function coverShadePicture(label: { x: number; y: number; width: number; height: number }) {
+  const [width, height] = [256, 368];
+  const { canvas, context } = canvasOf(width, height);
+  context.fillStyle = "rgb(128 128 128)";
+  context.fillRect(0, 0, width, height);
+  const fill = (x0: number, y0: number, x1: number, y1: number, stops: [number, number, number][]) => {
+    const shade = context.createLinearGradient(x0, y0, x1, y1);
+    for (const [at, grey, alpha] of stops) shade.addColorStop(at, `rgb(${grey} ${grey} ${grey} / ${alpha})`);
+    context.fillStyle = shade;
+    context.fillRect(0, 0, width, height);
+  };
+  // The key light comes from the window, up and to the left: the board bows a little to it.
+  fill(0, 0, width, height, [
+    [0, 255, 0.14],
+    [0.45, 255, 0],
+    [0.55, 0, 0],
+    [1, 0, 0.2],
+  ]);
+  // Each edge rolls over: toward the light it catches it, away from it it darkens.
+  fill(0, 0, 0, height, [
+    [0, 255, 0.34],
+    [0.018, 255, 0],
+    [0.95, 0, 0],
+    [1, 0, 0.34],
+  ]);
+  fill(0, 0, width, 0, [
+    [0, 0, 0],
+    [0.945, 0, 0],
+    [1, 0, 0.3],
+  ]);
+  // The groove the front board swings on: a channel pressed into the cloth, its far lip lit.
+  fill(0, 0, width, 0, [
+    [0, 255, 0.1],
+    [0.045, 255, 0],
+    [0.06, 0, 0.3],
+    [0.078, 0, 0.42],
+    [0.09, 0, 0],
+    [0.098, 255, 0.24],
+    [0.125, 255, 0],
+  ]);
+  // The sewn patch presses into the cloth, and its lower edge leaves a shade on it.
+  context.save();
+  context.shadowColor = "rgb(0 0 0 / 0.55)";
+  context.shadowBlur = 7;
+  context.shadowOffsetX = 2;
+  context.shadowOffsetY = 3;
+  context.fillStyle = "rgb(104 104 104)";
+  context.fillRect(label.x * width + 1, label.y * height + 1, label.width * width - 2, label.height * height - 2);
+  context.restore();
+  // Corners, handled most, are rubbed pale.
+  for (const [x, y] of [
+    [width, 0],
+    [width, height],
+  ]) {
+    const rubbed = context.createRadialGradient(x, y, 0, x, y, 20);
+    rubbed.addColorStop(0, "rgb(255 255 255 / 0.42)");
+    rubbed.addColorStop(1, "rgb(255 255 255 / 0)");
+    context.fillStyle = rubbed;
+    context.fillRect(0, 0, width, height);
+  }
+  return new CanvasTexture(canvas);
+}
+
+/**
+ * The soft dark where a thing lies on what is under it: the shade of a rectangle, baked
+ * once. `spread` is how far it reaches beyond the thing, as a share of the picture.
+ */
+export function contactPicture(colour: Colour, spread: number) {
+  const size = 256;
+  const { canvas, context } = canvasOf(size, size);
+  const edge = size * spread;
+  // Only the shadow of a rectangle drawn out of sight lands on the picture.
+  context.shadowColor = css(colour("black"));
+  context.shadowBlur = edge * 0.9;
+  context.shadowOffsetX = size * 2;
+  context.fillStyle = css(colour("black"));
+  context.fillRect(edge - size * 2, edge, size - 2 * edge, size - 2 * edge);
+  return picture(canvas);
+}
+
+/**
+ * The fore edge of a block: leaf on leaf, none as white as the next, with here and there a
+ * dark between two that lie a little apart. Read upward through the block.
+ */
+export function leafPicture(paper: Color) {
+  const [width, height] = [2, 512];
+  const data = new Uint8Array(width * height * 4);
+  const tone = paper.clone().convertLinearToSRGB();
+  const random = seeded(83);
+  // About sixty leaves, each a few texels thick.
+  for (let y = 0, left = 0, light = 1; y < height; y++, left--) {
+    if (left <= 0) {
+      left = 4 + Math.floor(random() * 9);
+      light = 0.9 + random() * 0.12;
+    }
+    const gap = left === 1 && random() < 0.8 ? 0.7 : 1;
+    for (let x = 0; x < width; x++) {
+      data.set([tone.r, tone.g, tone.b].map((channel) => Math.min(255, channel * 255 * light * gap)), (y * width + x) * 4);
+      data[(y * width + x) * 4 + 3] = 255;
+    }
+  }
+  const texture = new DataTexture(data, width, height);
+  texture.colorSpace = SRGBColorSpace;
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}

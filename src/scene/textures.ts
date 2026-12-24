@@ -50,16 +50,19 @@ function texture(data: Uint8Array<ArrayBuffer>, size: number, colour: boolean) {
 /** A height field turned into the normals that light it. */
 function normalsOf(height: Float32Array, size: number, strength: number) {
   const data = new Uint8Array(size * size * 4);
-  const at = (x: number, y: number) => height[((y + size) % size) * size + ((x + size) % size)];
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const dx = (at(x + 1, y) - at(x - 1, y)) * strength;
-      const dy = (at(x, y + 1) - at(x, y - 1)) * strength;
-      const length = Math.hypot(dx, dy, 1);
-      data.set(
-        [(-dx / length) * 127.5 + 127.5, (-dy / length) * 127.5 + 127.5, (1 / length) * 127.5 + 127.5, 255],
-        (y * size + x) * 4,
-      );
+  // Written out, with nothing made for a texel: there are a million of them in the cloth.
+  for (let y = 0, k = 0; y < size; y++) {
+    const row = y * size;
+    const up = ((y + size - 1) % size) * size;
+    const down = ((y + 1) % size) * size;
+    for (let x = 0; x < size; x++, k += 4) {
+      const dx = (height[row + ((x + 1) % size)] - height[row + ((x + size - 1) % size)]) * strength;
+      const dy = (height[down + x] - height[up + x]) * strength;
+      const scale = 127.5 / Math.sqrt(dx * dx + dy * dy + 1);
+      data[k] = 127.5 - dx * scale;
+      data[k + 1] = 127.5 - dy * scale;
+      data[k + 2] = 127.5 + scale;
+      data[k + 3] = 255;
     }
   }
   return texture(data, size, false);
@@ -94,12 +97,12 @@ export function fibreNormals(size = 512) {
  * paler or darker than the next, with slubs where the yarn swells and the odd undyed hair.
  * Gives the cloth's own light and shade in one colour, and its normals.
  */
-export function linen(colour: [number, number, number], size = 512, threads = 112) {
+export function linen(colour: [number, number, number], size = 768, threads = 168) {
   const random = seeded(29);
   // A few threads are plainly fatter than their neighbours, as hand-spun yarn is.
   const thickness = () =>
     Array.from({ length: threads }, () => (random() < 0.07 ? 1.35 + random() * 0.35 : 0.6 + random() * 0.6));
-  const tints = () => Array.from({ length: threads }, () => (random() - 0.5) ** 3 * 1.1);
+  const tints = () => Array.from({ length: threads }, () => (random() - 0.5) ** 3 * 0.8);
   const warp = thickness();
   const weft = thickness();
   const tintWarp = tints();
@@ -130,7 +133,14 @@ export function linen(colour: [number, number, number], size = 512, threads = 11
 
   const fade = noise(size, 7, random);
   const tooth = noise(size, 256, random);
+  // A thread's own shade comes and goes along it: one that kept it from edge to edge would
+  // draw a stripe, and the stripes of one tile after another a check.
+  const runs = noise(size, 11, random);
   const data = new Uint8Array(size * size * 4);
+  // A thread is round across, and dips where it goes under its neighbour.
+  const STEPS = 256;
+  const across_ = Float32Array.from({ length: STEPS }, (_, k) => Math.sin((Math.PI * (k + 0.5)) / STEPS) ** 0.6);
+  const along_ = Float32Array.from({ length: STEPS }, (_, k) => 0.65 + 0.35 * Math.sin((Math.PI * (k + 0.5)) / STEPS));
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const at = y * size + x;
@@ -140,20 +150,20 @@ export function linen(colour: [number, number, number], size = 512, threads = 11
       const across = over ? (x / cell) % 1 : (y / cell) % 1;
       const along = over ? (y / cell) % 1 : (x / cell) % 1;
       const fat = over ? warp[i] : weft[j];
-      // A thread is round across, and dips where it goes under its neighbour.
-      const round = Math.sin(Math.PI * across) ** 0.6 * (0.65 + 0.35 * Math.sin(Math.PI * along));
+      const round = across_[(across * STEPS) | 0] * along_[(along * STEPS) | 0];
       height[at] += round * fat + tooth(x, y) * 0.35;
       const light =
         0.84 +
         round * 0.2 +
-        (over ? tintWarp[i] : tintWeft[j]) +
+        (over ? tintWarp[i] : tintWeft[j]) * Math.max(0, runs(x, y) * 2.6 - 0.8) +
         (tooth(x, y) - 0.5) * 0.16 +
-        (fade(x, y) - 0.5) * 0.12 +
+        (fade(x, y) - 0.5) * 0.07 +
         lift[at];
-      data.set(
-        [Math.min(255, colour[0] * light), Math.min(255, colour[1] * light), Math.min(255, colour[2] * light), 255],
-        at * 4,
-      );
+      const k = at * 4;
+      data[k] = Math.min(255, colour[0] * light);
+      data[k + 1] = Math.min(255, colour[1] * light);
+      data[k + 2] = Math.min(255, colour[2] * light);
+      data[k + 3] = 255;
     }
   }
   return { map: texture(data, size, true), normals: normalsOf(height, size, 1.5) };

@@ -1,17 +1,18 @@
-// The way of a visitor through this part: take a blank book, write, arrange, turn, go back.
+// The open book: write, arrange, turn. How it comes off the shelf is shelf.spec.ts.
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { skipToShelf, withoutGraphics } from "./helpers";
+import { emptyPage as sheet, openBook, skipToShelf, takeAndOpen, withoutGraphics, write } from "./helpers";
 
 test.describe.configure({ timeout: 120_000 });
 
-/** The button stands at the shelf: the Opening is skipped, or with reduced motion is not there. */
+/** The books stand on the shelf: the Opening is skipped, or with reduced motion is not there. */
 async function takeBook(page: Page, { graphics = false, reduced = false } = {}) {
   if (!graphics) await page.addInitScript(withoutGraphics);
   await page.goto("/");
+  if (graphics) await expect(page.locator(".opening")).not.toHaveAttribute("data-graphics", "loading", { timeout: 120_000 });
   if (!reduced) await skipToShelf(page);
-  await page.getByRole("button", { name: "Take a blank book" }).click();
-  const book = page.getByRole("region", { name: "Open book" });
-  await expect(book).toHaveAttribute("data-graphics", graphics ? /webgl2|webgpu/ : "none", { timeout: 60_000 });
+  await takeAndOpen(page, "", { drawn: graphics });
+  const book = openBook(page);
+  await expect(book).toHaveAttribute("data-graphics", graphics ? /webgl2|webgpu/ : "none", { timeout: 120_000 });
   // The flat frame goes once the 3D book is drawn.
   if (graphics) await expect(page.locator("[data-frame]")).toHaveCount(0, { timeout: 60_000 });
   return book;
@@ -23,20 +24,9 @@ const view = (info: TestInfo, turn: number) =>
   two(info) ? `Page ${2 * turn + 1}–${2 * turn + 2} of 12` : `Page ${turn + 1} of 12`;
 const counter = (page: Page) => page.getByRole("status");
 const button = (page: Page, name: string) => page.getByRole("button", { name });
-const sheet = (page: Page, number = 1) => page.getByRole("group", { name: `Page ${number}. Press Enter to write.` });
 
 async function bounds(page: Page, number = 1) {
   return (await sheet(page, number).boundingBox())!;
-}
-
-/** Taps a little below a page's head, writes, and ends. */
-async function write(page: Page, text: string, number = 1, down = 0.2) {
-  const box = await bounds(page, number);
-  await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * down);
-  await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
-  await page.keyboard.type(text);
-  await page.keyboard.press("Escape");
-  return page.getByRole("group", { name: text });
 }
 
 /** A mouse held down on the outer corner of the right-hand page and taken across. */
@@ -68,13 +58,10 @@ const watchTurns = (page: Page) =>
     }).observe(book, { attributeFilter: ["data-turning"] });
   });
 
-test("a blank book opens from the shelf, and Back closes it", async ({ page }, info) => {
+test("a blank book opens at its first page", async ({ page }, info) => {
   await takeBook(page);
   await expect(counter(page)).toHaveAttribute("aria-label", view(info, 0));
   await expect(button(page, "Previous page")).toBeDisabled();
-  await page.goBack();
-  await expect(page.getByRole("region", { name: "Open book" })).toHaveCount(0);
-  await expect(button(page, "Take a blank book")).toBeFocused();
 });
 
 test("text is written where the page is tapped, then moved, resized, and tilted", async ({ page }) => {

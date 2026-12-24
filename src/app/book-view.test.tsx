@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { newBook } from "@/book/new";
+import type { Book } from "@/book/types";
+import { createBookStore } from "@/store/book-store";
 import { BookView } from "./book-view";
 
 vi.mock("@/page/typefaces", () => ({
   fontOf: () => "400 28px serif",
   loadTypeface: () => Promise.resolve(),
 }));
-// A device that cannot draw the book (PRD NFR-09).
-vi.mock("@/scene", () => ({ createScene: () => Promise.reject(new Error("no graphics")) }));
 
 beforeAll(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1440);
@@ -18,13 +19,23 @@ beforeAll(() => {
 afterAll(() => void vi.restoreAllMocks());
 afterEach(cleanup);
 
+/** The book open on a device that cannot draw it (PRD NFR-09). */
+function open({ live = true, ...book }: Partial<Book> & { live?: boolean } = {}) {
+  const store = createBookStore();
+  const made = newBook({ model: "linen", title: "", now: 1, makeId: () => crypto.randomUUID() });
+  store.open({ ...made, ...book });
+  const [onReady, onClose] = [vi.fn(), vi.fn()];
+  const view = render(<BookView store={store} scene={null} live={live} onReady={onReady} onClose={onClose} />);
+  return { ...view, store, onReady, onClose };
+}
+
 const shown = () => screen.getByRole("status").getAttribute("aria-label");
 const press = (name: string) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
 const key = (name: string) => act(async () => fireEvent.keyDown(document.body, { key: name }));
 
 describe("the open book without graphics", () => {
   it("opens on the first two pages as flat pages, with the book drawn flat", async () => {
-    const { container } = render(<BookView />);
+    const { container } = open();
     await waitFor(() => expect(container.ownerDocument.querySelector("[data-graphics=none]")).not.toBeNull());
     expect(shown()).toBe("Page 1–2 of 12");
     expect(screen.getAllByRole("group", { name: /Press Enter to write/ })).toHaveLength(2);
@@ -32,7 +43,7 @@ describe("the open book without graphics", () => {
   });
 
   it("turns by the buttons, and stops at the ends", async () => {
-    render(<BookView />);
+    open();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Previous page" }).disabled).toBe(true);
     await press("Next page");
     expect(shown()).toBe("Page 3–4 of 12");
@@ -41,7 +52,7 @@ describe("the open book without graphics", () => {
   });
 
   it("turns by the arrow keys, but not while a text box has them", async () => {
-    render(<BookView />);
+    open();
     await key("ArrowRight");
     expect(shown()).toBe("Page 3–4 of 12");
     await key("ArrowLeft");
@@ -54,7 +65,7 @@ describe("the open book without graphics", () => {
   });
 
   it("keeps what was written on a page that was turned away from", async () => {
-    render(<BookView />);
+    open();
     fireEvent.keyDown(screen.getByRole("group", { name: "Page 1. Press Enter to write." }), { key: "Enter" });
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Sea air" } });
     await press("Next page");
@@ -66,7 +77,7 @@ describe("the open book without graphics", () => {
   });
 
   it("leaves the keyboard in the book when the page it was on is turned away", async () => {
-    render(<BookView />);
+    open();
     const first = screen.getByRole("group", { name: "Page 1. Press Enter to write." });
     act(() => first.focus());
     await act(async () => fireEvent.keyDown(first, { key: "ArrowRight" }));
@@ -75,7 +86,7 @@ describe("the open book without graphics", () => {
   });
 
   it("moves, resizes, and tilts a selected box by buttons, with no dragging (WCAG 2.5.7)", async () => {
-    render(<BookView />);
+    open();
     fireEvent.keyDown(screen.getByRole("group", { name: "Page 1. Press Enter to write." }), { key: "Enter" });
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Sea air" } });
     await act(async () => fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" }));
@@ -99,7 +110,7 @@ describe("the open book without graphics", () => {
   });
 
   it("gives the page buttons back once nothing is selected", async () => {
-    render(<BookView />);
+    open();
     const first = screen.getByRole("group", { name: "Page 1. Press Enter to write." });
     fireEvent.keyDown(first, { key: "Enter" });
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Sea air" } });
@@ -113,8 +124,31 @@ describe("the open book without graphics", () => {
     expect(screen.queryByRole("button", { name: "Move right" })).toBeNull();
   });
 
+  it("shows the book's name, or that it has none, and a way back to the shelf", async () => {
+    const { onClose } = open({ title: "Summer by the sea" });
+    expect(screen.getByRole("heading", { name: "Summer by the sea" })).toBeDefined();
+    await press("Back to the shelf");
+    expect(onClose).toHaveBeenCalledOnce();
+    cleanup();
+    open();
+    expect(screen.getByRole("heading", { name: "Untitled" })).toBeDefined();
+  });
+
+  it("opens at the page where it was left", () => {
+    open({ lastPage: 4 });
+    expect(shown()).toBe("Page 5–6 of 12");
+  });
+
+  it("lies ready but out of reach until the cover is open", async () => {
+    const { container, onReady } = open({ live: false });
+    await waitFor(() => expect(onReady).toHaveBeenCalledWith(null));
+    expect(container.querySelector("[data-live=false]")?.hasAttribute("inert")).toBe(true);
+    await key("ArrowRight");
+    expect(shown()).toBe("Page 1–2 of 12");
+  });
+
   it("says which keys move a text box", async () => {
-    render(<BookView />);
+    open();
     fireEvent.keyDown(screen.getByRole("group", { name: "Page 1. Press Enter to write." }), { key: "Enter" });
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Sea air" } });
     await act(async () => fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" }));

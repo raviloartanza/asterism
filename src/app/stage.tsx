@@ -2,17 +2,25 @@
 
 /**
  * The first page and all it unfolds into: the folded sheet, the Opening the scroll plays
- * (PRD FR-02, FR-03), and the shelf. The room is drawn behind; everything that can be done
- * stands in front of it as real elements.
+ * (PRD FR-02, FR-03), the shelf, and the books on it. The room is drawn behind; everything
+ * that can be done stands in front of it as real elements.
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { DESCRIPTIONS } from "@/book/models";
+import { MODELS, type Model } from "@/book/types";
+import { createLibrary } from "@/store/library";
 import { Button } from "@/ui/button";
 import { ThemeModeControl } from "@/ui/theme-mode-control";
 import { FlatRoom, flatPlaces } from "./flat-room";
+import type { Home, InHand } from "./in-hand";
 import { NightSky } from "./night-sky";
 import { Shelf, type Places } from "./shelf";
+import { ShelfBooks } from "./shelf-books";
+import { shelfSpots, type Row } from "./shelf-layout";
+import { shelve } from "./shelve";
 import { useMedia } from "./use-media";
 import { useOpening } from "./use-opening";
+import { usePath } from "./use-path";
 import { isDark, useRoom, type Kit } from "./use-room";
 
 /** The contact section of the main application, where a problem is reported (FR-01). */
@@ -23,15 +31,14 @@ const MOVING = ".folded-paper, .opening-paper, .opening-title, .flat-room";
 
 type Size = { width: number; height: number };
 
-/** Where the camera at rest puts the shelf's controls. */
-function roomPlaces(kit: Kit, size: Size): Places {
-  const framing = kit.framingFor(size);
+/** Where the camera at rest puts the shelf's tags. */
+function roomPlaces(kit: Kit, size: Size, builtFor: Size): Places {
+  const framing = kit.framingFor(builtFor);
   const room = kit.drawRoom(framing);
   const pose = kit.shelfPose(framing, size);
   const on = (x: number, y: number, z: number) => kit.project(pose, size, [x / 100, -y / 100, z / 100]);
   const [, y, z] = room.anchors.tags[0];
   return {
-    take: on(...room.anchors.take),
     tags: { x: on(0, y, z).x, y: on(0, y, z).y, width: on(framing.shelf / 2, y, z).x - on(-framing.shelf / 2, y, z).x },
   };
 }
@@ -56,8 +63,17 @@ export function Stage({ paper }: { paper: ReactNode }) {
   const phone = useMedia("(max-width: 47.999rem)");
   const fine = useMedia("(hover: hover) and (pointer: fine)");
   const progress = useRef(0);
-  const { kit, state, room } = useRoom(host, sheet, progress);
+  const { kit, state, room, built } = useRoom(host, sheet, progress);
   const bookOpen = useRef(false);
+  const { path, send, leave } = usePath();
+  // The visitor's books are held in memory until storage comes.
+  const [library] = useState(createLibrary);
+  const books = useSyncExternalStore(library.subscribe, library.books, library.books);
+  const [away, setAway] = useState<string | null>(null);
+  const [soft, setSoft] = useState(false);
+  const [wanted, setWanted] = useState<string | null>(null);
+  /** How far each row has been slid, in pixels. */
+  const slid = useRef<[number, number]>([0, 0]);
 
   /** Puts the room where the opening stands, and hands the screen over to it. */
   const show = () => {
@@ -121,22 +137,111 @@ export function Stage({ paper }: { paper: ReactNode }) {
     return () => observer.disconnect();
   }, []);
 
-  const book = (open: boolean) => {
-    bookOpen.current = open;
-    freeze(open);
-    room.current?.pause(open);
+  // With a book off the shelf the opening holds still behind it.
+  const busy = path.at !== "shelf";
+  useEffect(() => {
+    if (busy === bookOpen.current) return;
+    bookOpen.current = busy;
+    freeze(busy);
     // A wheel over the book may have moved the page behind it.
-    if (!open) skip();
-  };
+    if (!busy) skip();
+  }, [busy, freeze, skip]);
+
+  const leaning = path.at === "shelf" ? path.leaning : null;
+  useEffect(() => {
+    if (!busy) room.current?.lean(leaning);
+  }, [leaning, busy, room]);
 
   const atShelf = view === "shelf";
   const flat = state === "flat";
   // Before the room is ready, a visitor at the shelf already has it, flat.
   const standIn = flat || (atShelf && state === "loading");
-  const places = kit && size && atShelf ? (standIn ? flatPlaces : roomPlaces)(kit, size) : null;
+  const drawnFor = built?.view ?? size;
+  const places = kit && size && atShelf ? (standIn ? flatPlaces(kit, size) : roomPlaces(kit, size, drawnFor!)) : null;
+  const shelf = kit && size && atShelf ? shelfSpots(kit, size, books, standIn, drawnFor) : null;
+
+  const across = useCallback(
+    (model: Model) => {
+      const framing = kit!.framingFor(built!.view);
+      return (kit!.thicknessOn(framing) / kit!.SCALE) * DESCRIPTIONS[model].spine.share;
+    },
+    [kit, built],
+  );
+
+  // The drawn room is given the books as they change.
+  useEffect(() => {
+    // A book in hand is put back by its own steps.
+    if (built && !bookOpen.current) void shelve(built.scene, books, null, across).catch(() => {});
+  }, [built, books, across]);
+
+  /** Where a book stands now, or is to stand, in the window's own pixels. */
+  const where = useCallback(
+    (key: string): Home => {
+      const flatNow = !built;
+      const element = stage.current!;
+      const view = { width: element.clientWidth, height: element.clientHeight };
+      const layout = shelfSpots(kit!, view, library.books(), flatNow, built?.view ?? view);
+      const spot = layout.spots.find((spot) => spot.key === key) ?? layout.spots[0];
+      const around = element.getBoundingClientRect();
+      const offset = slid.current[spot.row];
+      return {
+        ...spot,
+        stand: { ...spot.stand, x: spot.stand.x - offset / layout.niches[spot.row].perUnit },
+        rect: { ...spot.rect, x: spot.rect.x + around.left - offset, y: spot.rect.y + around.top },
+      };
+    },
+    [kit, built, library],
+  );
+
+  const frame = useCallback(() => {
+    const box = host.current!.getBoundingClientRect();
+    return { x: box.left, y: box.top, width: box.width, height: box.height };
+  }, []);
+
+  const slide = (row: Row, offset: number) => {
+    slid.current[row] = offset;
+    if (shelf) room.current?.slide(row, offset / shelf.niches[row].perUnit);
+  };
+
+  /** The room takes the books again, `away` left out; a row with a book coming home is slid back. */
+  const restock = useCallback(
+    async (away: string | null) => {
+      if (!built) return;
+      if (away) {
+        const row = stage.current!.querySelector('.shelf-niche[data-row="1"]');
+        if (row) row.scrollLeft = 0;
+        slid.current[1] = 0;
+        built.scene.slide(1, 0);
+      }
+      await shelve(built.scene, library.books(), away, across);
+    },
+    [built, library, across],
+  );
+
+
+  // What handles a book, and its scene, are fetched from the first time one is looked at.
+  const [met, setMet] = useState(false);
+  if (!met && (busy || leaning)) setMet(true);
+  const [Hand, setHand] = useState<typeof InHand | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!met || Hand) return;
+    import("./in-hand").then(
+      (made) => {
+        setFailed(false);
+        setHand(() => made.InHand);
+      },
+      () => {
+        if (!bookOpen.current) return;
+        setFailed(true);
+        setMet(false);
+        leave();
+      },
+    );
+  }, [met, Hand, leave]);
 
   return (
-    <div ref={track} className="opening" data-view={view} data-graphics={state}>
+    <div ref={track} className="opening" data-view={view} data-graphics={state} data-book={path.at} data-soft={soft || undefined} inert={busy}>
       <div ref={stage} className="opening-stage room isolate flex flex-col">
         <NightSky />
         {standIn && kit && size && <FlatRoom kit={kit} size={size} />}
@@ -152,6 +257,8 @@ export function Stage({ paper }: { paper: ReactNode }) {
                   autoFocus={way === "replay"}
                   onClick={() => {
                     setWay("skip");
+                    // The focus follows the visitor to the shelf.
+                    setWanted(MODELS[0]);
                     skip();
                   }}
                 >
@@ -178,7 +285,26 @@ export function Stage({ paper }: { paper: ReactNode }) {
         {atShelf && (
           // A region of its own, so that a screen reader finds the shelf.
           <section aria-label="Shelf">
-            <Shelf places={places} phone={phone} focusTake={way !== null} onBook={book}>
+            {shelf && (
+              <ShelfBooks
+                spots={shelf.spots}
+                niches={shelf.niches}
+                flat={standIn}
+                leaning={leaning}
+                away={away}
+                wanted={wanted}
+                onFocused={() => setWanted(null)}
+                onLean={(key) => send({ type: "lean", key })}
+                onPress={(key, touch) => send({ type: "press", key, touch })}
+                onSlide={slide}
+              />
+            )}
+            {failed && !busy && (
+              <p role="alert" className="shelf-failed">
+                The book did not open. Check your connection and try again.
+              </p>
+            )}
+            <Shelf places={places} phone={phone}>
               {[
                 <ThemeModeControl key="theme" />,
                 !reduced && !flat && (
@@ -188,6 +314,7 @@ export function Stage({ paper }: { paper: ReactNode }) {
                     className="tag-face"
                     onClick={() => {
                       setWay("replay");
+                      setWanted(MODELS[0]);
                       replay();
                     }}
                   >
@@ -200,6 +327,23 @@ export function Stage({ paper }: { paper: ReactNode }) {
           </section>
         )}
       </div>
+      <div className="opening-veil" aria-hidden="true" />
+      {Hand && kit && (
+        <Hand
+          step={path}
+          send={send}
+          leave={leave}
+          kit={kit}
+          room={built?.scene ?? null}
+          library={library}
+          where={where}
+          frame={frame}
+          shelve={restock}
+          onAway={setAway}
+          onSoft={setSoft}
+          onHome={setWanted}
+        />
+      )}
     </div>
   );
 }

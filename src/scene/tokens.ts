@@ -21,6 +21,13 @@ export const cssColour = (name: string) => `#${colourOf(name).getHexString(SRGBC
 export const motionTokens = () => ({
   turn: durationOf(text("--duration-page-turn")),
   turnEase: easeOf(text("--ease-page-turn")),
+  /** A book off the shelf and into the hand, and its cover over. */
+  pullFor: durationOf(text("--duration-book-pull")),
+  pullEase: easeOf(text("--ease-book-pull")),
+  coverFor: durationOf(text("--duration-cover")),
+  coverEase: easeOf(text("--ease-cover")),
   /** The light comes in, and goes out, over this long (DESIGN.md, Effects: Seamless hand-over). */
   handover: durationOf(text("--duration-handover")),
+  /** A cross-fade, under reduced motion. */
+  reduced: durationOf(text("--duration-reduced")),
 });

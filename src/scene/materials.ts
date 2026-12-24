@@ -1,14 +1,17 @@
-/** The paper and bound materials of DESIGN.md (Effects). */
+/** The paper and bound materials of DESIGN.md (Effects), and the light of a closed book. */
 import {
   Color,
+  DoubleSide,
   FrontSide,
+  MeshBasicNodeMaterial,
   MeshStandardNodeMaterial,
   Vector2,
+  Vector3,
   type Node,
   type Side,
   type Texture,
 } from "three/webgpu";
-import { attribute, float, mix, neutralToneMapping, normalMap, output, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
+import { attribute, float, mix, neutralToneMapping, normalMap, normalWorld, output, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
 
 /**
  * Card, cloth, and thread under the key light. Tone mapped here, for each material, and not
@@ -20,12 +23,15 @@ export function card({
   normals,
   relief = 0.45,
   roughness = 0.92,
+  opacity,
 }: {
   colour?: Color;
   map?: Texture;
   normals?: Texture;
   relief?: number;
   roughness?: number;
+  /** For a sheet that fades: how much of it shows. */
+  opacity?: Node<"float">;
 }) {
   const material = new MeshStandardNodeMaterial({ roughness, metalness: 0 });
   if (colour) material.color = colour;
@@ -35,7 +41,8 @@ export function card({
     material.normalScale = new Vector2(relief, relief);
   }
   const mapped = neutralToneMapping(output.rgb, float(1)) as unknown as Node<"vec3">;
-  material.outputNode = vec4(mapped, 1);
+  material.outputNode = vec4(mapped, opacity ?? 1);
+  if (opacity) material.transparent = true;
   return material;
 }
 
@@ -87,4 +94,81 @@ export function paperPage({
   }
   material.outputNode = vec4(mix(output.rgb.mul(vec3(...LYING_FLAT)).mul(shade), sample.rgb, exact), 1);
   return { material, sample };
+}
+
+// ——— A closed book ———
+
+/**
+ * What lights a closed book. The room on the shelf and the book's own scene each draw it,
+ * and the eye must see one book: so it is lit by these numbers alone, the same in both, and
+ * by no lamp of the scene it happens to be in (DESIGN.md, Effects: Book pull).
+ */
+export type BookLight = ReturnType<typeof bookLight>;
+
+export function bookLight(colour: (name: string) => Color) {
+  return {
+    /** 0 by day, 1 by night. */
+    night: uniform(0),
+    /** Towards the key light, and upward, in the space the book is drawn in. */
+    key: uniform(new Vector3(-0.42, 0.6, 0.67).normalize()),
+    up: uniform(new Vector3(0, 1, 0)),
+    /** 0: lit as on the shelf; 1: by the scene's lights, as the open book is. */
+    evenness: uniform(0),
+    sun: uniform(colour("white").lerp(colour("corn"), 0.1)),
+    moon: uniform(colour("glint").lerp(colour("day-hill-far"), 0.7)),
+  };
+}
+
+/**
+ * The paper, cloth, and thread of a book that is closed, or opening. `tint` is what the night
+ * takes from its paint. With `lit` it goes over to the scene's own light as `evenness` rises.
+ */
+export function bound(
+  light: BookLight,
+  {
+    colour,
+    map,
+    normals,
+    relief = 0.45,
+    roughness = 0.9,
+    tint = new Color(1, 1, 1),
+    cut = false,
+    shade,
+  }: {
+    colour?: Color;
+    map?: Texture;
+    normals?: Texture;
+    relief?: number;
+    roughness?: number;
+    tint?: Color;
+    /** The picture's clear parts are cut away. */
+    cut?: boolean;
+    /**
+     * A painted light that multiplies the cloth, mid grey leaving it as it is, laid over the
+     * rectangle of the geometry's own coordinates that `from` and `size` give.
+     */
+    shade?: { map: Texture; from: [number, number]; size: [number, number] };
+  },
+  lit: boolean,
+) {
+  const material = lit ? new MeshStandardNodeMaterial({ roughness, metalness: 0 }) : new MeshBasicNodeMaterial();
+  material.side = DoubleSide;
+  if (cut) material.alphaTest = 0.5;
+  const paint = vec3(colour?.r ?? 1, colour?.g ?? 1, colour?.b ?? 1);
+  const sample = map ? texture(map) : null;
+  const plain = sample ? sample.rgb.mul(paint) : paint;
+  const base = shade ? plain.mul(texture(shade.map, uv().sub(vec2(...shade.from)).div(vec2(...shade.size))).r.mul(2)) : plain;
+  material.colorNode = vec4(base, sample ? sample.a : 1);
+  if (normals) material.normalNode = normalMap(texture(normals), vec2(relief));
+
+  // One key from the window side and a soft fill that is brighter from above.
+  const facing = normalWorld.dot(light.key).max(0);
+  const sky = normalWorld.dot(light.up).mul(0.5).add(0.5);
+  const byDay = light.sun.mul(facing.mul(0.78)).add(mix(float(0.36), float(0.6), sky));
+  const byNight = light.moon.mul(facing.mul(0.6)).add(mix(float(0.34), float(0.5), sky));
+  const night = base.mul(mix(vec3(1), vec3(tint.r, tint.g, tint.b), light.night));
+  const self = neutralToneMapping(night.mul(mix(byDay, byNight, light.night)), float(1)) as unknown as Node<"vec3">;
+  const lamps = lit ? mix(self, neutralToneMapping(output.rgb, float(1)) as unknown as Node<"vec3">, light.evenness) : self;
+  material.outputNode = vec4(lamps, 1);
+  return { material, sample: sample! };
 }

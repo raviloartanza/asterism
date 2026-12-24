@@ -58,7 +58,8 @@ export function useOpening(
     // The browser would restore a scroll of its own; the view in the history says where we are.
     window.history.scrollRestoration = "manual";
     const restore = () => {
-      if (window.history.state?.foldlore !== "shelf") return;
+      // A book in hand was taken from the shelf.
+      if (!["shelf", "book"].includes(window.history.state?.foldlore)) return;
       window.scrollTo({ top: end(), behavior: "instant" });
       jump.current();
     };
