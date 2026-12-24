@@ -142,7 +142,7 @@ export function Stage({ paper }: { paper: ReactNode }) {
         <div ref={host} className="opening-scene" aria-hidden="true" />
 
         {/* The control arrives with JavaScript: its height is held for it, so nothing moves. */}
-        <header className="relative flex min-h-19.5 flex-wrap items-start justify-end gap-2 p-3 md:min-h-21.5 md:p-4 short-landscape:absolute short-landscape:top-0 short-landscape:right-0 short-landscape:z-10">
+        <header className="relative flex min-h-19.5 shrink-0 flex-wrap items-start justify-end gap-2 p-3 md:min-h-21.5 md:p-4 short-landscape:absolute short-landscape:top-0 short-landscape:right-0 short-landscape:z-10">
           {!atShelf && (
             <>
               {!reduced && size && (
@@ -169,7 +169,7 @@ export function Stage({ paper }: { paper: ReactNode }) {
             <p className="opening-line mt-3">Scroll to unfold.</p>
           </div>
         </main>
-        <footer className="relative flex min-h-18 justify-center px-3 pt-4 pb-[max(--spacing(3),env(safe-area-inset-bottom))]">
+        <footer className="relative flex min-h-18 shrink-0 justify-center px-3 pt-4 pb-[max(--spacing(3),env(safe-area-inset-bottom))]">
           {!atShelf && <Report />}
         </footer>
 

@@ -84,7 +84,8 @@ test("the shelf's tags are all there, hang inside the screen, and can be tapped"
     ...(await page.getByRole("group", { name: "Theme mode" }).locator("label").all()),
   ];
   for (const control of controls) {
-    await expect(control).toBeInViewport({ ratio: 1 });
+    // The tags hang a little turned, which the browser measures a hair short of whole.
+    await expect(control).toBeInViewport({ ratio: 0.99 });
     const box = (await control.boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43.5);
   }
@@ -116,7 +117,6 @@ test("a book is taken at the shelf, and Back returns to the shelf", async ({ pag
 });
 
 test("the whole way can be gone by keyboard", async ({ page }, info) => {
-  test.skip(info.project.name !== "laptop", "a keyboard's way");
   await page.addInitScript(withoutGraphics);
   await page.goto("/");
   await ready(page);
@@ -138,6 +138,11 @@ test("the whole way can be gone by keyboard", async ({ page }, info) => {
   await expect(page.getByRole("region", { name: "Open book" })).toBeVisible();
   await page.goBack();
   await expect(take(page)).toBeFocused();
+  // On a phone the tags are behind one.
+  if (info.project.name === "phone") {
+    await tabTo("More");
+    await page.keyboard.press("Enter");
+  }
   await tabTo("Light");
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");

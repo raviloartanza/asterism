@@ -252,16 +252,16 @@
 
   /* ——— The first page and the Opening ——— */
 
-  .opening {
-    position: relative;
-    background: var(--color-backdrop);
-  }
-
   /* How far the Opening has gone, 0 to 1. Not inherited: see stage.tsx. */
   @property --unfold {
     syntax: "<number>";
     inherits: false;
     initial-value: 0;
+  }
+
+  .opening {
+    position: relative;
+    background: var(--color-backdrop);
   }
 
   .opening-stage {
@@ -405,7 +405,8 @@
   /* Tags of card, hanging from the shelf's edge on their threads. */
   .shelf-tags {
     position: absolute;
-    top: var(--y, calc(100% - 9rem));
+    /* Where the shelf's edge is near the foot of the screen, they hang a little higher. */
+    top: min(var(--y, calc(100% - 9rem)), calc(100% - 5.5rem));
     left: var(--x, 50%);
     translate: -50% 0;
     display: flex;
