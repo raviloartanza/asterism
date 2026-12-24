@@ -246,7 +246,8 @@
     --color-paper-kraft-side: oklch(0.39 0.045 70);
     --color-paper-kraft-lit: oklch(0.69 0.06 70);
 
-    --color-card-slate: var(--color-night-slate);
+    /* Flat card takes no light, so it wears the moonlit black as the lit book shows it. */
+    --color-card-slate: color-mix(in oklab, var(--color-night-slate) 50%, var(--color-black));
     --color-card-wall: var(--color-night-wall);
     --color-card-wall-deep: var(--color-night-wall-deep);
     --color-card-wall-lit: var(--color-night-wall-lit);

@@ -665,8 +665,10 @@
   }
 
   [data-model="marbled"] .flat-closed-cover {
-    background-color: var(--color-card-sky);
+    /* The paper is painted in the day's colours: the cream of the theme takes the night from it. */
+    background-color: var(--color-card-cream);
     background-image: var(--marble);
+    background-blend-mode: multiply;
     background-size: 100% 100%;
   }
 
