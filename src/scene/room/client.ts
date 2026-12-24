@@ -4,9 +4,9 @@
  * interface says. Where a canvas cannot be handed over, the room runs on the page's thread.
  */
 import { durationOf } from "../ease";
-import { createCanvas, stagingReadout } from "../graphics";
-import { colourOf } from "../tokens";
-import { BOOK_COLOURS } from "../books";
+import { BOOK_COLOURS } from "../books/colours";
+import { createCanvas, stagingReadout } from "../canvas";
+import { hexOf, token as text } from "../css";
 import type { ShelfBook } from "./books";
 import { PAINTS } from "./drawing";
 import type { Engine, RoomEvents, RoomInit, RoomSize, RoomTokens } from "./engine";
@@ -33,8 +33,6 @@ export type RoomScene = Pick<Engine, "backend" | "progress" | "theme" | "pointer
 /** A room behind either of the two: in a worker, or on the page's own thread. */
 type Drawn = Omit<Engine, Ask> & Pick<RoomScene, Ask>;
 
-const text = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-
 function readTokens(): RoomTokens {
   const names = new Set([
     ...PAINTS.flatMap((paint) => [`day-${paint}`, `night-${paint}`]),
@@ -42,7 +40,7 @@ function readTokens(): RoomTokens {
     ...["white", "corn", "glint", "ink", "lamplight"],
   ]);
   return {
-    colours: Object.fromEntries([...names].map((name) => [name, colourOf(name).getHex()])),
+    colours: Object.fromEntries([...names].map((name) => [name, hexOf(name)])),
     popEase: text("--ease-pop"),
     openEase: text("--ease-panel-close"),
     parallax: durationOf(text("--duration-parallax")),

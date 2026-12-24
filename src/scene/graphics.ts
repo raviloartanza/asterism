@@ -1,5 +1,6 @@
 /** A renderer on a canvas of its own, or NoGraphics where the device cannot draw. */
 import { PCFShadowMap, NoToneMapping, SRGBColorSpace, WebGPURenderer } from "three/webgpu";
+import { createCanvas } from "./canvas";
 import { NoGraphics } from "./errors";
 
 async function graphicsAvailable() {
@@ -8,14 +9,6 @@ async function graphicsAvailable() {
   // In a worker there is no document.
   const probe = typeof document === "undefined" ? new OffscreenCanvas(1, 1) : document.createElement("canvas");
   return !!probe.getContext("webgl2");
-}
-
-/** A canvas to draw on in the page: over its host's corner, and not read aloud. */
-export function createCanvas() {
-  const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-hidden", "true");
-  canvas.style.cssText = "position:absolute;top:0;left:0;display:block";
-  return canvas;
 }
 
 /** How long a renderer is quiet before it lets go of what it draws into, in milliseconds. */
@@ -88,14 +81,4 @@ export async function createRenderer<C extends HTMLCanvasElement | OffscreenCanv
     canvas.removeEventListener("webglcontextlost", lost);
   };
   return { renderer, canvas, backend: backend as "webgpu" | "webgl2", rest, unlisten };
-}
-
-/** The frame rate and the quality step, where the PO judges them (workspace STACK.md). */
-export function stagingReadout(host: HTMLElement) {
-  if (!window.location.hostname.startsWith("staging-")) return null;
-  const readout = document.createElement("div");
-  readout.style.cssText =
-    "position:absolute;right:6px;bottom:6px;z-index:10;padding:2px 6px;border-radius:4px;font:600 12px/16px monospace;background:var(--color-surface-raised);color:var(--color-text);pointer-events:none";
-  host.append(readout);
-  return readout;
 }
