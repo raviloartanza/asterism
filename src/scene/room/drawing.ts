@@ -194,6 +194,8 @@ type Layout = {
   lamp: { x: number; bottom: number };
   plant: { x: number; z: number; scale: number };
   cactus: { x: number; z: number; scale: number };
+  /** The ladder's two rails, out from the shelf's half width, and how far a rung's tab shows. */
+  ladder: { head: [number, number]; foot: [number, number]; tab: number };
   rug: { left: number; right: number; back: number; front: number };
   side: number;
 };
@@ -208,6 +210,7 @@ function layoutOf({ kind, shelf, window }: Framing): Layout {
       lamp: { x: 222, bottom: -238 },
       plant: { x: half + 90, z: 66, scale: 0.9 },
       cactus: { x: -(half + 58), z: 74, scale: 1 },
+      ladder: { head: [-8, 14], foot: [24, 54], tab: 8 },
       rug: { left: -122, right: 132, back: 104, front: 180 },
       side: 258,
     };
@@ -220,7 +223,9 @@ function layoutOf({ kind, shelf, window }: Framing): Layout {
     lamp: { x: phone ? 62 : 74, bottom: -316 },
     // Low and well forward: what it covers of a shelf, a book put back would jump behind.
     plant: { x: -(half - (phone ? 28 : 2)), z: phone ? 240 : 216, scale: phone ? 0.34 : 0.5 },
-    cactus: { x: half - 16, z: phone ? 236 : 184, scale: phone ? 0.42 : 0.66 },
+    // Both clear of the niches' right end, where the last book of a row comes to rest.
+    cactus: { x: half - (phone ? 16 : 4), z: phone ? 236 : 184, scale: phone ? 0.42 : 0.66 },
+    ladder: phone ? { head: [-6, 6], foot: [-5, 8], tab: 4 } : { head: [-3, 13], foot: [1, 19], tab: 8 },
     rug: { left: -half + 16, right: half - 8, back: 122, front: 226 },
     side: half + 44,
   };
@@ -970,11 +975,8 @@ function ladder(layout: Layout, cards: Card[], hinges: Record<string, Hinge>) {
   const top = 232;
   hinges.ladder = { at: [half + 34, 0, z], axis: "x", folded: PI / 2, rest: -4.4 * DEGREE, drop: SUNK, move: "ladder", appears: "ladder" };
   const cut = cutter(cards, "ladder", "ladder");
-  const phone = !layout.wide;
-  const rail = [
-    { head: half - (phone ? 13 : 8), foot: half - (phone ? 9 : -24) },
-    { head: half + (phone ? 3 : 14), foot: half + (phone ? 9 : 54) },
-  ];
+  const { head, foot, tab } = layout.ladder;
+  const rail = [0, 1].map((side) => ({ head: half + head[side], foot: half + foot[side] }));
   const along = (side: number, share: number) => rail[side].foot + (rail[side].head - rail[side].foot) * share;
   rail.forEach(({ head, foot }, side) => {
     const lean = side ? 1 : -1;
@@ -988,13 +990,14 @@ function ladder(layout: Layout, cards: Card[], hinges: Record<string, Hinge>) {
     const [x0, x1] = [along(0, share), along(1, share)];
     const y = -top * share;
     const skew = i === 3 ? 2.6 : (i % 2) * 0.7;
-    cut("corn-deep", z, slab(x0 - 8, y - 3.2 + skew / 2, x1 + 8, y + 3.2 - skew / 2, 190 + i, 1.4, 0.4), { t: 3 });
+    cut("corn-deep", z, slab(x0 - tab, y - 3.2 + skew / 2, x1 + tab, y + 3.2 - skew / 2, 190 + i, 1.4, 0.4), { t: 3 });
     for (const [x, end] of [
       [x0, -1],
       [x1, 1],
     ]) {
       cut("kraft-deep", z + 6, slab(x - 1, y - 4 + skew * end * 0.4, x + 1, y + 4 + skew * end * 0.4, 200 + i, 0.6, 0.1), { t: 0.5 });
-      cut("corn", z + 6.4, slab(x + end * 4.4 - 1.6, y - 4.6 + skew * end * 0.3, x + end * 4.4 + 1.6, y + 4.6 + skew * end * 0.3, 210 + i, 1.2, 0.2), { t: 1 });
+      // The peg through the tab, outside the rail.
+      cut("corn", z + 6.4, slab(x + end * Math.min(4.4, tab - 1.6) - 1.6, y - 4.6 + skew * end * 0.3, x + end * Math.min(4.4, tab - 1.6) + 1.6, y + 4.6 + skew * end * 0.3, 210 + i, 1.2, 0.2), { t: 1 });
     }
   });
 }
