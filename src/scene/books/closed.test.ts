@@ -104,6 +104,13 @@ describe("Linen, the first of the sewn books", () => {
   });
 });
 
+describe("Board on the shelf", () => {
+  it("keeps the weave of its cloth tape, so that the hand takes the book the shelf showed", () => {
+    // In the room only the tape has a relief: the boards' own is for the hand.
+    expect(shelved(closed("board", false)).parts.filter(({ normals }) => normals)).toHaveLength(1);
+  });
+});
+
 describe.each(MODELS)("%s's labels by night", (model) => {
   it("keep more than half of their light, so that the ink still reads (DESIGN.md, Accessibility)", () => {
     const taken: Color[] = [];

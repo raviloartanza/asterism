@@ -52,6 +52,8 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
   // (DESIGN.md, Book Models).
   const lift = colour("night-slate");
   const slab = card({ map: grain, normals: kit.lit ? fibres : undefined, relief: 1.1, roughness: 0.82, tint: tint("cream"), lift });
+  // Spine out, the boards' faces are not seen: the shelf spends its picture on the tape.
+  slab.userData.flat = black(0.03);
   const back = card({ colour: black(0.05), normals: fibres, relief: 0.8, roughness: 0.9, tint: tint("cream"), lift });
   back.userData.flat = black(0.05);
 
@@ -70,7 +72,6 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
   keep(weave.map).repeat.set(2.2, 2.2);
   keep(weave.normals).repeat.set(2.2, 2.2);
   const tape = card({ map: weave.map, normals: weave.normals, relief: 1.3, roughness: 0.9, tint: tint("cream-deep") });
-  tape.userData.flat = pale;
   // Unbleached linen thread: a little darker than the tape it goes over.
   const thread = card({ colour: colour("day-cream-deep").clone().multiplyScalar(0.62), roughness: 0.6, tint: tint("cream-deep") });
 
