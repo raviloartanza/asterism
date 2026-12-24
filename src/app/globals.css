@@ -702,7 +702,9 @@
     position: absolute;
     inset: 0;
     /* The bands stand at these heights (scene/books/board.ts). */
-    --tape: repeating-linear-gradient(90deg, var(--color-card-cream-deep) 0 3px, color-mix(in oklab, var(--color-card-cream-deep) 80%, var(--color-cast)) 3px 4px);
+    /* The night takes less of the tape than of other card, as on the lit book. */
+    --cloth: color-mix(in oklab, var(--color-card-cream-deep) 65%, var(--color-day-cream-deep));
+    --tape: repeating-linear-gradient(90deg, var(--cloth) 0 3px, color-mix(in oklab, var(--cloth) 80%, var(--color-cast)) 3px 4px);
     background-image: var(--tape), var(--tape);
     background-position:
       0 15.7%,
