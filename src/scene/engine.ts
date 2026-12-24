@@ -92,7 +92,7 @@ export type Labels = { spine: HTMLCanvasElement | null; cover: HTMLCanvasElement
 
 export type Scene = {
   readonly backend: "webgpu" | "webgl2";
-  /** Paints and compiles a closed book ahead, while it only leans, so that taking it does not wait. */
+  /** Paints a closed book and builds its programs while it only leans, so that taking it does not wait. */
   ready(model: Model, stand: Stand): void;
   /** Draws the closed book exactly where it stands, on a clear ground, over the room. */
   hold(taken: Taken): Promise<void>;
@@ -595,8 +595,19 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
   const readOfView = () => openView?.read ?? 0;
 
   /**
-   * Compiles what the cover will show while the visitor names the book, so that it does not
-   * stall as it starts to swing. What is to be compiled is gathered within the call.
+   * Draws everything the stage holds, in sight or not, so that its programs are built now.
+   * They are not compiled on the side (`compileAsync`): a frame drawn while a program is
+   * still compiling leaves out what needs it, and the book would be handed over in pieces.
+   */
+  const build = () => {
+    stage.traverse((object) => (object.frustumCulled = false));
+    draw();
+  };
+
+  /**
+   * Builds what the cover will show while the visitor names the book, so that it does not
+   * stall as it starts to swing. The book as it is held is drawn over it in the same task,
+   * so the open one is never seen.
    */
   const warmOpen = () => {
     const open = body!;
@@ -604,9 +615,9 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     const was = hidden.map((mesh) => mesh.visible);
     open.open(1, readOfView());
     hidden.forEach((mesh) => (mesh.visible = true));
-    void renderer.compileAsync(stage, camera);
+    build();
     hidden.forEach((mesh, i) => (mesh.visible = was[i]));
-    open.open(0, readOfView());
+    drawHand();
   };
 
   /**
@@ -762,8 +773,9 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
 
     ready(model, stand) {
       if (taken) return;
+      // The canvas is not shown until a book is held.
       bookOf(model, stand.thickness / SCALE);
-      void renderer.compileAsync(stage, camera);
+      build();
     },
 
     async hold(next) {
