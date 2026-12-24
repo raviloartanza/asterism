@@ -7,6 +7,8 @@ test.describe.configure({ timeout: 180_000 });
 const opening = (page: Page) => page.locator(".opening");
 const button = (page: Page, name: string) => page.getByRole("button", { name });
 const take = blankSpine;
+/** All of it in sight. A spine leans with its book, and a turned box measures a hair short of 1. */
+const WHOLE = { ratio: 0.999 };
 const skip = (page: Page) => button(page, "Skip to the shelf");
 
 /** Waits until the room is ready, drawn or flat. */
@@ -31,7 +33,7 @@ test("the scroll unfolds the room to the shelf, and folds it back", async ({ pag
 
   await scrollOpening(page, 1);
   await expect(opening(page)).toHaveAttribute("data-view", "shelf", { timeout: 60_000 });
-  await expect(take(page)).toBeInViewport({ ratio: 1 });
+  await expect(take(page)).toBeInViewport(WHOLE);
   await expect(skip(page)).toHaveCount(0);
 
   await scrollOpening(page, 0);
@@ -143,7 +145,7 @@ test.describe("with reduced motion", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
     await expect(opening(page)).toHaveAttribute("data-view", "shelf");
-    await expect(take(page)).toBeInViewport({ ratio: 1 });
+    await expect(take(page)).toBeInViewport(WHOLE);
     await expect(skip(page)).toHaveCount(0);
     await expect(page.getByText("Scroll to unfold.")).toBeHidden();
     await ready(page);
@@ -165,7 +167,7 @@ test.describe("without graphics", () => {
     await expect(opening(page)).toHaveAttribute("data-view", "shelf", { timeout: 30_000 });
     await expect(page.locator(".flat-room > svg")).toBeVisible();
     await expect(page.locator(".flat-room path.flat-card").first()).toBeAttached();
-    await expect(take(page)).toBeInViewport({ ratio: 1 });
+    await expect(take(page)).toBeInViewport(WHOLE);
     await unfoldTags(page);
     await expect(page.getByRole("link", { name: "Report a problem" })).toBeInViewport();
     await expect(page.getByRole("group", { name: "Theme mode" })).toBeInViewport();

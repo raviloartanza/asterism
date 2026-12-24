@@ -97,7 +97,8 @@ export function ShelfBooks({
             className="shelf-niche"
             data-row={niche.row}
             data-slides={niche.slides > 0 || undefined}
-            style={{ left: niche.left, top: niche.top - AIR, width, height: niche.bottom - niche.top + AIR }}
+            // Below as above: a spine that leans turns about its foot, one corner under the floor.
+            style={{ left: niche.left, top: niche.top - AIR, width, height: niche.bottom - niche.top + 2 * AIR }}
             onScroll={(event) => {
               const offset = event.currentTarget.scrollLeft;
               setSlid((was) => (niche.row === 0 ? [offset, was[1]] : [was[0], offset]));
