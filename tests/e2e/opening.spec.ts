@@ -42,6 +42,21 @@ test("the scroll unfolds the room to the shelf, and folds it back", async ({ pag
   expect(errors).toEqual([]);
 });
 
+test("the sheet answers a visitor who scrolls before the room is ready", async ({ page, context }) => {
+  // The room waits for the sheet's pictures, so held back they keep it from ever being ready.
+  await context.route("**/room/*.webp", () => {});
+  await page.goto("/");
+  const drawn = (selector: string, property: "transform" | "opacity") =>
+    page.locator(selector).evaluate((element, property) => getComputedStyle(element)[property], property);
+  expect(await drawn(".folded-paper", "transform")).toBe("none");
+  expect(await drawn(".opening-title", "opacity")).toBe("1");
+
+  await scrollOpening(page, 0.05);
+  await expect.poll(() => drawn(".folded-paper", "transform")).toMatch(/^matrix3d/);
+  await expect.poll(async () => Number(await drawn(".opening-title", "opacity"))).toBeLessThan(1);
+  await expect(opening(page)).toHaveAttribute("data-graphics", "loading");
+});
+
 test("Skip arrives at the shelf at once, and the replay plays the Opening again", async ({ page }) => {
   await page.goto("/");
   await ready(page);

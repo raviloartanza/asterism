@@ -5,7 +5,7 @@
  * (PRD FR-02, FR-03), and the shelf. The room is drawn behind; everything that can be done
  * stands in front of it as real elements.
  */
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/ui/button";
 import { ThemeModeControl } from "@/ui/theme-mode-control";
 import { FlatRoom, flatPlaces } from "./flat-room";
@@ -17,6 +17,9 @@ import { isDark, useRoom, type Kit } from "./use-room";
 
 /** The contact section of the main application, where a problem is reported (FR-01). */
 const CONTACT = "https://piloo.site/#contacts";
+
+/** What follows the Opening in CSS, beside the room (globals.css, `--unfold`). */
+const MOVING = ".folded-paper, .opening-paper, .opening-title, .flat-room";
 
 type Size = { width: number; height: number };
 
@@ -59,7 +62,11 @@ export function Stage({ paper }: { paper: ReactNode }) {
   const show = () => {
     const p = progress.current;
     const element = stage.current!;
-    element.style.setProperty("--unfold", p.toFixed(4));
+    // Each piece that moves with the Opening is told by itself: told to the stage, every
+    // element under it would be styled, and the drawing's filters painted, at every step.
+    for (const piece of element.querySelectorAll<HTMLElement | SVGElement>(MOVING)) {
+      piece.style.setProperty("--unfold", p.toFixed(4));
+    }
     element.toggleAttribute("data-moving", p > 0.001);
     if (room.current && p > 0.001) {
       room.current.progress(p);
@@ -129,7 +136,7 @@ export function Stage({ paper }: { paper: ReactNode }) {
 
   return (
     <div ref={track} className="opening" data-view={view} data-graphics={state}>
-      <div ref={stage} className="opening-stage room isolate flex flex-col" style={{ "--unfold": 0 } as CSSProperties}>
+      <div ref={stage} className="opening-stage room isolate flex flex-col">
         <NightSky />
         {standIn && kit && size && <FlatRoom kit={kit} size={size} />}
         <div ref={host} className="opening-scene" aria-hidden="true" />
