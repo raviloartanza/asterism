@@ -136,10 +136,15 @@
       grid-template-rows: minmax(66.67dvh, auto) 1fr;
     }
 
+    /* Centred in its two thirds, and never under the button at the upper edge: where the
+       window is too low for both, as with doubled text, the book is drawn smaller. */
     .closed-stage > .closed-book {
+      --clear: calc(max(0.75rem, env(safe-area-inset-top)) + 3rem);
+      --across: min(var(--width-share) * 100vw, (66.67dvh - var(--clear)) * var(--cover-ratio));
       grid-row: 1;
-      align-self: center;
-      width: calc(var(--width-share) * 100vw);
+      align-self: start;
+      width: var(--across);
+      margin-top: max(var(--clear), (66.67dvh - var(--across) / var(--cover-ratio)) / 2);
     }
 
     .closed-stage > .title-field {
