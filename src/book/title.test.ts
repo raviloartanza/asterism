@@ -79,6 +79,21 @@ describe("a title along a spine", () => {
     for (const line of lines) expect(measure(line) * scale).toBeLessThanOrEqual(100);
   });
 
+  it("goes down to the smallest size itself before it cuts, and stops there", () => {
+    // Held by two lines only at the smallest share or under it: no step of the way there holds it.
+    const { lines, scale } = spineLines("A walk along the sea", measure, 80, 0.66);
+    expect(scale).toBe(0.66);
+    expect(lines.length).toBeLessThanOrEqual(2);
+  });
+
+  it("is set smaller before a word of it is broken in two", () => {
+    // Broken at full size it would take two lines, and pass for held.
+    const { lines, scale } = spineLines("Grandmother sings", measure, 90);
+    expect(lines).toEqual(["Grandmother", "sings"]);
+    expect(scale).toBeLessThan(1);
+    expect(measure("Grandmother") * scale).toBeLessThanOrEqual(90);
+  });
+
   it("takes no line when empty", () => {
     expect(spineLines("", measure, 100).lines).toEqual([]);
   });

@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { DESCRIPTIONS } from "@/book/models";
 import { MODELS } from "@/book/types";
+import { SCALE } from "@/scene/room/rows";
 import { paintLabels } from "./label";
 
 vi.mock("./typefaces", () => ({
@@ -9,7 +10,7 @@ vi.mock("./typefaces", () => ({
   loadTypeface: async () => true,
 }));
 
-type Line = { text: string; width: number; y: number; canvas: HTMLCanvasElement };
+type Line = { text: string; width: number; y: number; size: number; canvas: HTMLCanvasElement };
 
 const lines: Line[] = [];
 /** What each canvas was filled with. */
@@ -25,7 +26,7 @@ beforeAll(() => {
   // A canvas that measures by the letter, and keeps what is written on it.
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (this: HTMLCanvasElement, ...[, options]: unknown[]) {
     asked.set(this, options);
-    const note = (text: string, width: number, y: number) => lines.push({ text, width, y, canvas: this });
+    const note = (text: string, width: number, y: number) => lines.push({ text, width, y, size, canvas: this });
     const stitch = () => sewn.add(this);
     let size = 10;
     const state: Record<string | symbol, unknown> = { fillStyle: "#000", globalAlpha: 1, globalCompositeOperation: "source-over" };
@@ -89,6 +90,29 @@ describe.each(MODELS)("the labels of %s", (model) => {
     const onSpine = lines.filter((line) => line.canvas === spine);
     expect(onSpine.length).toBeLessThanOrEqual(2);
     for (const line of onSpine) expect(line.width).toBeLessThan(spine.height * 0.9);
+  });
+
+  // A book's unit is drawn 900 pixels wide in its label, and about 137 on a laptop's shelf.
+  it.each([
+    ["a laptop", 0.2],
+    ["a phone, whose books stand thicker", 0.28],
+  ])("set a spine's title in letters to be read on %s: twenty characters whole, none under 11 px there", async (_, usual) => {
+    const { thickness, spine } = DESCRIPTIONS[model];
+    const title = "A walk along the sea";
+    expect(title).toHaveLength(20);
+    lines.length = 0;
+    const painted = await paintLabels(model, title, ((usual * thickness) / SCALE) * spine.share);
+    const onSpine = lines.filter((line) => line.canvas === painted.spine);
+    expect(onSpine.map((line) => line.text).join(" ")).toBe(title);
+    for (const line of onSpine) expect(line.size * (137 / 900)).toBeGreaterThanOrEqual(11);
+  });
+
+  it("set the longest title on a spine no smaller, cutting it short instead", async () => {
+    lines.length = 0;
+    const { spine } = await paintLabels(model, TITLE, (0.2 * DESCRIPTIONS[model].thickness * DESCRIPTIONS[model].spine.share) / SCALE);
+    const onSpine = lines.filter((line) => line.canvas === spine);
+    for (const line of onSpine) expect(line.size * (137 / 900)).toBeGreaterThanOrEqual(11);
+    expect(onSpine.at(-1)!.text.endsWith("\u2026")).toBe(true);
   });
 
   it("keep their letters inside the curve of an oval", async () => {

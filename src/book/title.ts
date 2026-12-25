@@ -35,21 +35,23 @@ export function titleLines(title: string, measure: (text: string) => number, wid
   }
 }
 
-/** A spine takes two lines, and lettering no smaller than this share of its own. */
+/** A spine takes two lines, and lettering no smaller than this share of its own, unless told. */
 const SPINE_LINES = 2;
 const SMALLEST_ON_SPINE = 0.66;
 const CUT = "\u2026";
 
 /**
  * The lines of a title along a spine `width` long: at the label's own size where two lines
- * hold it, else smaller, and only then cut short.
+ * hold it, else smaller, down to the share `smallest`, and only then cut short.
  */
-export function spineLines(title: string, measure: (text: string) => number, width: number) {
+export function spineLines(title: string, measure: (text: string) => number, width: number, smallest = SMALLEST_ON_SPINE) {
   if (!title) return { lines: [] as string[], scale: 1 };
   let scale = 1;
   let lines = wrap(title, measure, width);
-  while (lines.length > SPINE_LINES && scale * SMALLER >= SMALLEST_ON_SPINE) {
-    scale *= SMALLER;
+  // A word is broken only where even the smallest size cannot hold it.
+  const whole = () => title.split(" ").every((word) => measure(word) <= width / scale);
+  while ((lines.length > SPINE_LINES || !whole()) && scale > smallest) {
+    scale = Math.max(smallest, scale * SMALLER);
     lines = wrap(title, measure, width / scale);
   }
   if (lines.length <= SPINE_LINES) return { lines, scale };

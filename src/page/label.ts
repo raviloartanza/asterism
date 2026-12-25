@@ -15,8 +15,12 @@ import { fontOf, loadTypeface } from "./typefaces";
 const FINE = 900;
 /** Pixels of a label for each of the marbled sheet's, which lies once across a board. */
 const MARBLED = (FINE * ((BINDING.gutter + PAGE_WIDTH + BINDING.block + BINDING.cover) / PAGE_WIDTH)) / MARBLE.width;
-/** The letters on a spine stand this tall, at the most. */
-const SPINE_SIZE = 0.125 * FINE;
+/**
+ * How tall the letters on a spine stand, at the most and at the least: a book is found by its
+ * spine (PRD FR-05), so on a laptop's shelf they are never under 11 pixels.
+ */
+const SPINE_SIZE = 0.135 * FINE;
+const SPINE_SMALLEST = 0.082 * FINE;
 
 export type Labels = { spine: HTMLCanvasElement; cover: HTMLCanvasElement };
 
@@ -451,20 +455,26 @@ function marbledSlip(width: number, height: number, paper: string, rule: string,
  * How each shape is made, how much of its height the letters on its cover may stand, and how
  * much of a spine's length they may run.
  */
+/**
+ * How each shape is made; how much of its height the letters on its cover may stand and of its
+ * width they may run; on its spine, how much of the label's length they may run, how tall
+ * they stand beside its width, and the lines apart.
+ */
 const SHAPES = {
-  patch: { make: patch, spine: patch, size: 0.2, across: 0.78, along: 0.84, leading: 1.12 },
-  slip: { make: slip, spine: slip, size: 0.105, across: 0.72, along: 0.84, leading: 1.12 },
-  oval: { make: oval, spine: marbledSlip, size: 0.15, across: 0.64, along: 0.64, leading: 1.12 },
+  patch: { make: patch, spine: patch, size: 0.2, across: 0.78, along: 0.9, stands: 0.4, leading: 1.08 },
+  slip: { make: slip, spine: slip, size: 0.105, across: 0.72, along: 0.88, stands: 0.4, leading: 1.08 },
+  // Its spine's letters are on the slip, which is shorter than the strip of paper under it.
+  oval: { make: oval, spine: marbledSlip, size: 0.15, across: 0.64, along: 0.78, stands: 0.4, leading: 1.08 },
   // A marker's hand runs tall above and below its line.
-  tape: { make: tape, spine: tape, size: 0.18, across: 0.86, along: 0.84, leading: 1.45 },
-  plate: { make: plate, spine: plate, size: 0.17, across: 0.74, along: 0.8, leading: 1.08 },
-  felt: { make: felt, spine: felt, size: 0.2, across: 0.76, along: 0.78, leading: 0.98 },
+  tape: { make: tape, spine: tape, size: 0.18, across: 0.86, along: 0.92, stands: 0.33, leading: 1.45 },
+  plate: { make: plate, spine: plate, size: 0.17, across: 0.74, along: 0.88, stands: 0.4, leading: 1.04 },
+  felt: { make: felt, spine: felt, size: 0.2, across: 0.76, along: 0.88, stands: 0.42, leading: 0.94 },
 } as const;
 
 /** `across` is the spine label's width in units of book space. */
 export async function paintLabels(model: Model, title: string, across: number): Promise<Labels> {
   const { lettering, label, spine, paint, shape, pressed } = DESCRIPTIONS[model];
-  const { make, spine: makeSpine, size: share, across: room, along, leading } = SHAPES[shape];
+  const { make, spine: makeSpine, size: share, across: room, along, stands, leading } = SHAPES[shape];
   const font = (size: number) => fontOf({ typeface: lettering, size, weight: 400, italic: false });
   await loadTypeface({ typeface: lettering, size: 40, weight: 400, italic: false, text: title });
   // Worked out in slices, so that painting it holds nothing up.
@@ -499,9 +509,9 @@ export async function paintLabels(model: Model, title: string, across: number): 
   if (back.context) {
     const context = back.context;
     const { width, height } = back.canvas;
-    const size = Math.min(SPINE_SIZE, width * (shape === "oval" ? 0.25 : shape === "tape" ? 0.3 : 0.36));
+    const size = Math.max(SPINE_SMALLEST, Math.min(SPINE_SIZE, width * (spine.slip?.across ?? 1) * stands));
     context.font = font(size);
-    const { lines, scale } = spineLines(title, (text) => context.measureText(text).width, height * along);
+    const { lines, scale } = spineLines(title, (text) => context.measureText(text).width, height * along, SPINE_SMALLEST / size);
     context.font = font(size * scale);
     // Read from the head down, as a spine on an English shelf is.
     context.translate(width / 2, height / 2);
