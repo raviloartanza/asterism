@@ -100,6 +100,30 @@ describe("boards covered in marbled paper", () => {
   });
 });
 
+describe.each(["leather", "flannel"] as const)("boards covered in %s", (name) => {
+  it("carry its grain on round their edges, and smear none of it across them", () => {
+    const corners = [new Vector3(), new Vector3(), new Vector3()];
+    const least = { boards: 0, share: Infinity };
+    closed(name, true).group.traverse((object) => {
+      if (!(object instanceof Mesh) || object.geometry.type !== "ExtrudeGeometry") return;
+      const { position, uv } = object.geometry.attributes;
+      for (let i = 0; i < position.count; i += 3) {
+        const [a, b, c] = corners.map((corner, j) => corner.fromBufferAttribute(position, i + j));
+        const area = b.sub(a).cross(c.sub(a)).length();
+        if (area < 1e-7) continue;
+        // How much of the picture the same triangle takes: none, and it shows as streaks.
+        const picture = Math.abs(
+          (uv.getX(i + 1) - uv.getX(i)) * (uv.getY(i + 2) - uv.getY(i)) - (uv.getX(i + 2) - uv.getX(i)) * (uv.getY(i + 1) - uv.getY(i)),
+        );
+        least.share = Math.min(least.share, picture / area);
+      }
+      least.boards++;
+    });
+    expect(least.boards).toBe(2);
+    expect(least.share).toBeGreaterThan(0.3);
+  });
+});
+
 describe("Linen, the first of the sewn books", () => {
   it("stays as finely cut in the hand as it was made", () => {
     expect(triangles("linen", true)).toBeGreaterThan(10_000);
@@ -211,7 +235,8 @@ describe("a book by night", () => {
         const lift = geometry.getAttribute("liftAt");
         return Array.from({ length: lift.count }, (_, i) => [lift.getX(i), lift.getZ(i)]);
       });
-      if (model !== "board") expect(Math.max(...lifts.map(([red]) => red))).toBe(0);
+      // The two dark models, which would sink into the niche.
+      if (model !== "board" && model !== "leather") expect(Math.max(...lifts.map(([red]) => red))).toBe(0);
       else expect(Math.max(...lifts.map(([red]) => red))).toBeGreaterThan(0);
       // A black lifted a little, never toward blue.
       if (model === "board") for (const [red, blue] of lifts) expect(red).toBeGreaterThanOrEqual(blue);
@@ -220,8 +245,9 @@ describe("a book by night", () => {
 
   it.each(MODELS)("keeps the title of %s at 4.5:1, its label dimmed less than the book", (model) => {
     expect(BY_NIGHT.label).toBeGreaterThan(1.2);
-    const { paint } = DESCRIPTIONS[model];
-    const gain = BY_NIGHT.label;
+    const { paint, pressed } = DESCRIPTIONS[model];
+    // A plate pressed into the hide is the hide, and takes the light the hide takes.
+    const gain = pressed ? 1 : BY_NIGHT.label;
     expect(contrast(seen(token(`day-${paint.label}`), gain), seen(token(`day-${paint.ink}`), gain))).toBeGreaterThan(4.5);
     const gains: number[] = [];
     closed(model, false, token).group.traverse((object) => {
@@ -241,5 +267,71 @@ describe("a book by night", () => {
       expect(slip.getZ(i)).toBeCloseTo(whole ? 1 : (1 + across) / 2, 5);
       expect(slip.getW(i)).toBeCloseTo(whole ? 1 : (1 + along) / 2, 5);
     }
+  });
+});
+
+/** A strap or a loop is undone before the cover swings, and done up again on the way back. */
+describe.each(["leather", "flannel"] as const)("what holds %s shut", (model) => {
+  /** Where every point of what holds it stands, and whether any of it shows. */
+  const held = (body: ReturnType<typeof closed>) => {
+    const at: number[] = [];
+    let shows = false;
+    body.group.updateMatrixWorld(true);
+    body.group.traverse((object) => {
+      if (!(object instanceof Mesh) || !object.userData.holds) return;
+      at.push(...object.geometry.getAttribute("position").array, ...object.matrixWorld.elements);
+      shows ||= object.visible;
+    });
+    return { at, shows };
+  };
+  const cover = (body: ReturnType<typeof closed>) => {
+    body.group.updateMatrixWorld(true);
+    let found: number[] = [];
+    body.group.traverse((object) => {
+      if (object.userData.label === "cover") found = [...object.matrixWorld.elements];
+    });
+    return found;
+  };
+
+  it("is undone before the cover swings", () => {
+    const body = closed(model, true);
+    const [shut, lid] = [held(body), cover(body)];
+    expect(shut.shows).toBe(true);
+    body.open(0.14, 0);
+    expect(held(body).at).not.toEqual(shut.at);
+    cover(body).forEach((value, i) => expect(value).toBeCloseTo(lid[i], 6));
+  });
+
+  it("is out of sight once the book lies open, and back as it was once it is shut", () => {
+    const body = closed(model, true);
+    const shut = held(body);
+    body.open(1, 0);
+    expect(held(body).shows).toBe(false);
+    body.open(0, 0);
+    expect(held(body).at).toEqual(shut.at);
+  });
+
+  it("lands in the same place when the movement is skipped", () => {
+    const [stepped, skipped] = [closed(model, true), closed(model, true)];
+    for (let k = 0; k <= 1; k += 0.05) stepped.open(k, 0);
+    stepped.open(1, 0);
+    skipped.open(1, 0);
+    expect(held(stepped).at).toEqual(held(skipped).at);
+  });
+});
+
+describe.each(["linen", "kraft", "marbled", "board"] as const)("%s, which nothing holds shut", (model) => {
+  it("swings its cover from the first", () => {
+    const body = closed(model, true);
+    body.group.updateMatrixWorld(true);
+    let lid: Mesh | undefined;
+    body.group.traverse((object) => {
+      expect(object.userData.holds).toBeFalsy();
+      if (object.userData.label === "cover") lid = object as Mesh;
+    });
+    const before = [...lid!.matrixWorld.elements];
+    body.open(0.14, 0);
+    body.group.updateMatrixWorld(true);
+    expect([...lid!.matrixWorld.elements]).not.toEqual(before);
   });
 });

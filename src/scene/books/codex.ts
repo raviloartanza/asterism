@@ -27,12 +27,12 @@ import {
   type Material,
 } from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { ModelDescription } from "@/book/models";
+import { FASTENING, type ModelDescription } from "@/book/models";
 import { BINDING } from "@/book/open-book";
 import { PAGE_WIDTH } from "@/book/types";
 import { BY_NIGHT, bound } from "../materials";
 import { contactPicture, cut, gather, gutterPicture, leafPicture, seeded } from "./kit";
-import { BACK, BLOCK, BOARD, COVER, HEIGHT, REACH, TOP, type BookBody, type BookKit } from "./model";
+import { BACK, BLOCK, BOARD, COVER, HEIGHT, REACH, TOP, type BookBody, type BookKit, type Fastening } from "./model";
 
 const LAYERS = 4;
 /** Where each thing lies under the open pages. */
@@ -286,9 +286,10 @@ export type Dress = {
   bulge: number;
   /**
    * How its boards are cut: how round their corners, how soft their edges, how their sides
-   * stray; and whether what covers them is one picture, wrapped round their edges.
+   * stray; and whether what covers them is one picture, wrapped round their edges: smeared
+   * across them, or, for a grain that would show the smear, carried on round them.
    */
-  cut: { round: number; bevel: number; wander: number; wrap?: boolean };
+  cut: { round: number; bevel: number; wander: number; wrap?: boolean | "round" };
   /** The boards' paint, and the shut cover's face with its light painted on. */
   boards: Material;
   face: Material;
@@ -306,6 +307,11 @@ export type Dress = {
   /** What the shut book carries. */
   dress?(shut: Shut): void;
   /**
+   * What holds it shut, if anything does: put on the book, and undone before the cover swings,
+   * then fastened again as it closes.
+   */
+  fasten?(shut: Shut): Fastening;
+  /**
    * What is bound over each board besides its cover: outside before the endpaper is laid, and
    * inside after it, on what is turned over the board's edges.
    */
@@ -320,6 +326,32 @@ const wrapped = {
   generateTopUV: (_: unknown, vertices: number[], ...corners: number[]) => corners.map((i) => placeOf(vertices, i)),
   generateSideWallUV: (_: unknown, vertices: number[], ...corners: number[]) => corners.map((i) => placeOf(vertices, i)),
 };
+
+/**
+ * The same, going on outward as it turns round an edge, past the fore edge, the head, and the
+ * foot, by the way round the board's side: a quarter round of `bevel`, `depth` straight across,
+ * and a quarter round back, as `ExtrudeGeometry` cuts it from the outer face at -`bevel`.
+ */
+const wrappedRound = (bevel: number, depth: number) => ({
+  generateTopUV: wrapped.generateTopUV,
+  generateSideWallUV: (_: unknown, vertices: number[], ...corners: number[]) => {
+    const [a, b] = corners;
+    // Which way the edge runs tells which way out of the picture the side goes.
+    const along = Math.abs(vertices[3 * a] - vertices[3 * b]) > Math.abs(vertices[3 * a + 1] - vertices[3 * b + 1]);
+    return corners.map((i) => {
+      const at = placeOf(vertices, i);
+      const z = vertices[3 * i + 2];
+      // The turn of the quarter round the vertex stands on, none where the side is straight.
+      const turn = Math.asin(Math.min(1, Math.max(0, -z, z - depth) / bevel));
+      const way = z < 0 ? bevel * (Math.PI / 2 - turn) : bevel * (Math.PI / 2 + turn) + Math.min(z, depth);
+      // Less what the bevel has already pushed the vertex out.
+      const more = way - bevel * Math.cos(turn);
+      if (along) at.y += Math.sign(at.y) * more;
+      else at.x += Math.sign(at.x) * more;
+      return at;
+    });
+  },
+});
 
 /** Splits a geometry of two groups, as `ExtrudeGeometry` cuts one, into its faces and its sides. */
 function split(geometry: BufferGeometry) {
@@ -395,7 +427,9 @@ export function codex(kit: BookKit, made: Stuffs, dress: Dress, description: Mod
   // What the model carries, shut: on its spine and on its boards.
   const shutSpine = new Group();
   group.add(shutSpine);
-  dress.dress?.({ back, front, spine: shutSpine, face, block, fine, add: mesh, keep });
+  const shut = { back, front, spine: shutSpine, face, block, fine, add: mesh, keep };
+  dress.dress?.(shut);
+  const undo = dress.fasten?.(shut);
   // Each part of many small pieces is drawn at once.
   for (const part of [grooves, shutSpine]) gather(part).geometries.forEach(keep);
 
@@ -403,7 +437,8 @@ export function codex(kit: BookKit, made: Stuffs, dress: Dress, description: Mod
   const labelled = (name: "spine" | "cover", into: Object3D, geometry: BufferGeometry, x: number, y: number, z: number) => {
     const slip = name === "spine" ? description.spine.slip : undefined;
     const [across, along] = slip ? [(1 - slip.across) / 2, (1 - slip.along) / 2] : [0, 0];
-    const { material, sample } = made.label(BY_NIGHT.label, slip && [across, along, 1 - across, 1 - along]);
+    // A label pressed into the hide takes the night as the hide does.
+    const { material, sample } = made.label(description.pressed ? 1 : BY_NIGHT.label, slip && [across, along, 1 - across, 1 - along]);
     keep(sample.value);
     const own = mesh(into, geometry, keep(material), x, y, z);
     own.userData.label = name;
@@ -539,7 +574,7 @@ export function codex(kit: BookKit, made: Stuffs, dress: Dress, description: Mod
         bevelSize: bevel,
         bevelSegments: fine ? 4 : 2,
         curveSegments: fine ? 6 : 3,
-        ...(wrap && { UVGenerator: wrapped }),
+        ...(wrap && { UVGenerator: wrap === "round" ? wrappedRound(bevel, BOARD - 2 * bevel) : wrapped }),
       });
       // Its outer face is at BACK, however soft its edges.
       const [faces, rims] = dress.rim ? split(board) : [board];
@@ -639,7 +674,9 @@ export function codex(kit: BookKit, made: Stuffs, dress: Dress, description: Mod
   let named = false;
 
   const pose = () => {
-    const k = opened;
+    // A fastened book is undone before its cover moves, inside the same movement.
+    const k = undo ? clamp01((opened - FASTENING.free) / (1 - FASTENING.free)) : opened;
+    undo?.(clamp01(opened / FASTENING.undone));
     const thinned = smooth(0.25, 0.95, k);
     const underCoverLeaves = Math.min(block - 0.03, Math.max(0.03, block * under_));
     const deep = mix(block - underCoverLeaves, SHALLOW, thinned);

@@ -283,6 +283,148 @@ function tape(width: number, height: number, paper: string, tinge: string, seed:
   return { canvas, context };
 }
 
+/** A rectangle with its corners rounded. */
+function rounded(w: number, h: number, inset: number, radius: number) {
+  const points: Point[] = [];
+  const corners: [number, number, number][] = [
+    [w - inset - radius, inset + radius, -Math.PI / 2],
+    [w - inset - radius, h - inset - radius, 0],
+    [inset + radius, h - inset - radius, Math.PI / 2],
+    [inset + radius, inset + radius, Math.PI],
+  ];
+  for (const [x, y, from] of corners) {
+    for (let step = 0; step <= 6; step++) {
+      const angle = from + (step / 6) * (Math.PI / 2);
+      points.push([x + radius * Math.cos(angle), y + radius * Math.sin(angle)]);
+    }
+  }
+  return points;
+}
+
+/**
+ * A plate pressed into the hide: the leather itself, sunk and burnished, its edges in shade
+ * above and lit below, with a line run round inside them by a warm tool.
+ */
+function plate(width: number, height: number, hide: string, line: string, seed: number) {
+  const { canvas, context } = canvasOf(width, height);
+  if (!context) return { canvas, context };
+  const random = seeded(seed);
+  const { width: w, height: h } = canvas;
+  const radius = Math.min(w, h) * 0.12;
+
+  const edge = rounded(w, h, 1, radius);
+  context.fillStyle = hide;
+  context.fillRect(0, 0, w, h);
+  // Sunk and burnished: the grain ironed nearly smooth, and the dye a shade lighter than in
+  // its walls' shadow, so that a blank plate does not read as a hole in the book.
+  context.fillStyle = "rgb(150 80 140 / 0.16)";
+  context.fillRect(0, 0, w, h);
+  const specks = Math.round((w * h) / 240);
+  for (let i = 0; i < specks; i++) {
+    context.fillStyle = random() < 0.5 ? "rgb(255 235 255 / 0.05)" : "rgb(20 0 25 / 0.16)";
+    context.fillRect(random() * w, random() * h, 2 + random() * 3, 1.5 + random() * 2);
+  }
+  cutOut(context, edge);
+
+  // Sunk: its upper wall stands in its own shade, its lower one takes the light.
+  const thick = Math.max(5, Math.min(w, h) * 0.035);
+  const wall = rounded(w, h, thick / 2 + 1, radius);
+  context.lineCap = "round";
+  context.lineWidth = thick;
+  context.strokeStyle = "rgb(10 0 15 / 0.5)";
+  trace(context, wall);
+  context.stroke();
+  const along = (from: number, to: number, colour: string) => {
+    context.strokeStyle = colour;
+    context.beginPath();
+    for (let i = from; i <= to; i++) {
+      const [x, y] = wall[i % wall.length];
+      if (i === from) context.moveTo(x, y);
+      else context.lineTo(x, y);
+    }
+    context.stroke();
+  };
+  // The corners are seven points each, from the upper right round to the upper left.
+  along(24, 32, "rgb(8 0 12 / 0.55)");
+  along(10, 18, "rgb(255 225 245 / 0.34)");
+
+  const inset = Math.max(11, Math.min(w, h) * 0.085);
+  context.lineWidth = Math.max(2, inset * 0.16);
+  context.strokeStyle = line;
+  context.globalAlpha = 0.55;
+  trace(context, rounded(w, h, inset, radius * 0.6));
+  context.stroke();
+  context.globalAlpha = 1;
+  return { canvas, context };
+}
+
+/**
+ * A patch of felt: matted wool cut with shears, its edge soft, held at each corner by a cross
+ * of thread.
+ */
+function felt(width: number, height: number, wool: string, thread: string, seed: number) {
+  const { canvas, context } = canvasOf(width, height);
+  if (!context) return { canvas, context };
+  const random = seeded(seed);
+  const { width: w, height: h } = canvas;
+
+  const radius = Math.min(w, h) * 0.14;
+  // Cut with shears from matted wool: nowhere is its edge a ruled line.
+  const edge = rounded(w, h, 6, radius).flatMap(([x, y], i, all): Point[] => {
+    const [nx, ny] = all[(i + 1) % all.length];
+    const pieces = Math.max(1, Math.round(Math.hypot(nx - x, ny - y) / 9));
+    return Array.from({ length: pieces }, (_, k) => [
+      x + ((nx - x) * k) / pieces + (random() - 0.5) * 6,
+      y + ((ny - y) * k) / pieces + (random() - 0.5) * 6,
+    ]);
+  });
+  context.fillStyle = wool;
+  context.fillRect(0, 0, w, h);
+  // Matted: short hairs lying every way, pale and dark.
+  context.lineWidth = 1.4;
+  context.lineCap = "round";
+  const hairs = Math.round((w * h) / 110);
+  for (let i = 0; i < hairs; i++) {
+    const [x, y, angle] = [random() * w, random() * h, random() * Math.PI * 2];
+    const long = 2 + random() * 6;
+    context.strokeStyle = random() < 0.5 ? "rgb(255 255 255 / 0.45)" : "rgb(120 90 60 / 0.2)";
+    context.beginPath();
+    context.moveTo(x, y);
+    context.quadraticCurveTo(x + Math.cos(angle) * long, y, x + Math.cos(angle) * long, y + Math.sin(angle) * long);
+    context.stroke();
+  }
+  // Thick: its lower edge stands in its own shade.
+  context.strokeStyle = "rgb(70 45 20 / 0.16)";
+  context.lineWidth = 12;
+  trace(context, edge);
+  context.stroke();
+  cutOut(context, edge);
+
+  const arm = Math.max(7, Math.min(w, h) * 0.055);
+  const inset = radius * 0.62 + arm;
+  context.lineWidth = Math.max(4, arm * 0.42);
+  for (const [x, y] of [
+    [inset, inset],
+    [w - inset, inset],
+    [w - inset, h - inset],
+    [inset, h - inset],
+  ]) {
+    for (const [dx, dy, colour] of [
+      [1, 2, "rgb(60 40 25 / 0.3)"],
+      [0, 0, thread],
+    ] as const) {
+      context.strokeStyle = colour;
+      context.beginPath();
+      context.moveTo(x - arm + dx, y - arm + dy);
+      context.lineTo(x + arm + dx, y + arm + dy);
+      context.moveTo(x + arm + dx, y - arm + dy);
+      context.lineTo(x - arm + dx, y + arm + dy);
+      context.stroke();
+    }
+  }
+  return { canvas, context };
+}
+
 /**
  * The Marbled book's own paper pasted along its spine, cut by hand, with a slip for the title
  * on it: on the shelf, where the boards are not seen, it is what says which book this is.
@@ -315,11 +457,13 @@ const SHAPES = {
   oval: { make: oval, spine: marbledSlip, size: 0.15, across: 0.64, along: 0.64, leading: 1.12 },
   // A marker's hand runs tall above and below its line.
   tape: { make: tape, spine: tape, size: 0.18, across: 0.86, along: 0.84, leading: 1.45 },
+  plate: { make: plate, spine: plate, size: 0.17, across: 0.74, along: 0.8, leading: 1.08 },
+  felt: { make: felt, spine: felt, size: 0.2, across: 0.76, along: 0.78, leading: 0.98 },
 } as const;
 
 /** `across` is the spine label's width in units of book space. */
 export async function paintLabels(model: Model, title: string, across: number): Promise<Labels> {
-  const { lettering, label, spine, paint, shape } = DESCRIPTIONS[model];
+  const { lettering, label, spine, paint, shape, pressed } = DESCRIPTIONS[model];
   const { make, spine: makeSpine, size: share, across: room, along, leading } = SHAPES[shape];
   const font = (size: number) => fontOf({ typeface: lettering, size, weight: 400, italic: false });
   await loadTypeface({ typeface: lettering, size: 40, weight: 400, italic: false, text: title });
@@ -331,6 +475,10 @@ export async function paintLabels(model: Model, title: string, across: number): 
   const back = makeSpine(across * FINE, spine.length * FINE, cloth, stitch, 23);
   const made = { spine: back.canvas, cover: cover.canvas };
   if (!title) return made;
+  // Pressed letters take the shade of the wall above them, as the plate does.
+  for (const context of pressed ? [cover.context, back.context] : []) {
+    if (context) Object.assign(context, { shadowColor: "rgb(10 0 15 / 0.85)", shadowOffsetX: -2, shadowOffsetY: -3, shadowBlur: 1.5 });
+  }
 
   if (cover.context) {
     const context = cover.context;

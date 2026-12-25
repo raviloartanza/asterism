@@ -10,11 +10,11 @@ const TOP = (PAGE_HEIGHT / 2 + BINDING.block + BINDING.cover) / PAGE_WIDTH;
 
 describe("the models", () => {
   it("stand in the order of the table of DESIGN.md, Book Models", () => {
-    expect(MODELS).toEqual(["linen", "kraft", "marbled", "board"]);
+    expect(MODELS).toEqual(["linen", "leather", "flannel", "kraft", "marbled", "board"]);
   });
 
   it("each start on their own paper", () => {
-    expect(MODELS.map((model) => FIRST_PAPER[model].kind)).toEqual(["plain", "kraft", "plain", "plain"]);
+    expect(MODELS.map((model) => FIRST_PAPER[model].kind)).toEqual(["plain", "lined", "dotted", "kraft", "plain", "plain"]);
   });
 
   it.each(MODELS)("keeps %s's labels on its cover and its spine", (model) => {

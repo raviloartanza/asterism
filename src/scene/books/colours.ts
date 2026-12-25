@@ -9,6 +9,13 @@ export const BOOK_COLOURS = [
   "corn",
   "glint",
   "day-hill-far",
+  "day-aubergine",
+  "day-pandan",
+  "day-pandan-deep",
+  "day-pandan-lit",
+  "day-kraft-deep",
+  "day-chili-deep",
   "night-slate",
+  "night-hide",
   "lamplight",
 ];

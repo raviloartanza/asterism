@@ -22,6 +22,12 @@ export const REACH = BINDING.gutter / PAGE_WIDTH + 1 + BLOCK + COVER;
 /** A board's own thickness: two of them and the block make a closed book. */
 export const BOARD = 0.04;
 
+/**
+ * What holds a closed book shut, posed by how far it is undone: 0 fastened, 1 off and out of
+ * the cover's way. A model that nothing holds has none.
+ */
+export type Fastening = (undone: number) => void;
+
 export type BookKit = {
   colour: Colour;
   fibres: Texture;

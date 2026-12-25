@@ -20,13 +20,26 @@ export type ModelDescription = {
    */
   spine: { length: number; share: number; raised: number; slip?: { across: number; along: number } };
   lettering: TypefaceId;
-  /** What the labels are: a sewn patch, a slip of paper, an oval bookplate, or masking tape. */
-  shape: "patch" | "slip" | "oval" | "tape";
+  /**
+   * What the labels are: a sewn patch, a slip of paper, an oval bookplate, masking tape, a
+   * plate pressed into the hide, or a patch of felt.
+   */
+  shape: "patch" | "slip" | "oval" | "tape" | "plate" | "felt";
+  /** The label is pressed into what covers the book, and so is lit by night as the book is. */
+  pressed?: boolean;
+  /** What holds it shut, if anything does: it is undone before the cover opens. */
+  fastened?: "strap" | "loop";
   /** How thick the book stands beside a book of the usual thickness. */
   thickness: number;
   /** The paint of the label, and of the letters on it. */
   paint: { label: string; ink: string; stitch: string };
 };
+
+/**
+ * The shares of the opening of a book that is held shut: by `undone` it has been undone, and
+ * its cover, from `free` on, swings. Closing is the same the other way.
+ */
+export const FASTENING = { undone: 0.24, free: 0.18 };
 
 export const DESCRIPTIONS: Record<Model, ModelDescription> = {
   linen: {
@@ -37,6 +50,29 @@ export const DESCRIPTIONS: Record<Model, ModelDescription> = {
     shape: "patch",
     thickness: 1,
     paint: { label: "cream", ink: "ink", stitch: "kraft-deep" },
+  },
+  leather: {
+    name: "Leather",
+    // Above the strap, which crosses the cover below its middle.
+    label: { width: 0.6, height: 0.36, raised: 0.22 },
+    spine: { length: 0.62, share: 0.72, raised: 0.08 },
+    lettering: "im-fell-english",
+    shape: "plate",
+    pressed: true,
+    fastened: "strap",
+    thickness: 1.08,
+    paint: { label: "aubergine", ink: "cream", stitch: "kraft" },
+  },
+  flannel: {
+    name: "Flannel",
+    // Above the loop and its button.
+    label: { width: 0.58, height: 0.38, raised: 0.2 },
+    spine: { length: 0.64, share: 0.74, raised: 0.06 },
+    lettering: "caveat",
+    shape: "felt",
+    fastened: "loop",
+    thickness: 1.1,
+    paint: { label: "cream", ink: "ink", stitch: "chili" },
   },
   kraft: {
     name: "Kraft",

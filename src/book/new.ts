@@ -2,6 +2,8 @@ import { NEW_BOOK_PAGES, SCHEMA_VERSION, type Book, type Model, type Paper, type
 
 export const FIRST_PAPER: Record<Model, Paper> = {
   linen: { kind: "plain", tone: "white" },
+  leather: { kind: "lined", tone: "white" },
+  flannel: { kind: "dotted", tone: "white" },
   kraft: { kind: "kraft", tone: "kraft" },
   marbled: { kind: "plain", tone: "white" },
   board: { kind: "plain", tone: "white" },
