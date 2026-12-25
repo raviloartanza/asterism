@@ -12,6 +12,7 @@ import { DESCRIPTIONS } from "@/book/models";
 import { openBookLayout, viewOf, type Viewport } from "@/book/open-book";
 import { titleShown } from "@/book/title";
 import { FlatPage } from "@/page/flat-page";
+import type { Pictures } from "@/page/pictures";
 import { useEditing } from "@/page/use-editing";
 import type { Scene, View } from "@/scene";
 import type { BookStore } from "@/store/book-store";
@@ -33,6 +34,7 @@ export function BookView({
   live,
   onReady,
   onClose,
+  picture,
   ref,
 }: {
   store: BookStore;
@@ -42,6 +44,8 @@ export function BookView({
   live: boolean;
   onReady: (view: View | null) => void;
   onClose: () => void;
+  /** The painter that has this book's pages already. */
+  picture?: Pictures;
   ref?: Ref<BookHandle>;
 }) {
   const book = useSyncExternalStore(store.subscribe, store.book, store.book)!;
@@ -52,7 +56,7 @@ export function BookView({
   const layout = useMemo(() => viewport && openBookLayout(viewport, DESCRIPTIONS[book.model]), [viewport, book.model]);
   const graphics = scene ? scene.backend : "none";
 
-  const turns = useTurning({ scene, book, layout, finishWriting: () => editing.finish(), start, live, onReady });
+  const turns = useTurning({ scene, book, layout, finishWriting: () => editing.finish(), start, live, onReady, picture });
   // Until the cover is open there is nothing to turn.
   const { begin: turn } = turns;
   const begin = useCallback<typeof turn>((...move) => live && turn(...move), [live, turn]);

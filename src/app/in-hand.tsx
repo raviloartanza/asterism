@@ -15,6 +15,7 @@ import { openBookLayout } from "@/book/open-book";
 import { cleanTitle, TITLE_MAX } from "@/book/title";
 import type { Book, Model } from "@/book/types";
 import { paintLabels } from "@/page/label";
+import type { Pictures } from "@/page/pictures";
 import type { Rect, RoomScene, Scene, Stand, View } from "@/scene";
 import { createBookStore, type BookStore } from "@/store/book-store";
 import type { Library } from "@/store/library";
@@ -59,6 +60,8 @@ type Reading = {
   View: typeof BookView;
   scene: Scene | null;
   ready: (view: View | null) => void;
+  /** The painter that has the pages already. */
+  picture?: Pictures;
 };
 
 /** Until what was last asked of the page has been drawn. */
@@ -78,6 +81,8 @@ export function InHand(props: Props) {
   const holding = useRef<Scene | null>(null);
   /** The book in hand as the library has it; null for a blank one not yet opened. */
   const kept = useRef<Book | null>(null);
+  /** The book in hand as it will be opened, its pages painted before the tap on Open. */
+  const ahead = useRef<{ book: Book; picture: Pictures } | null>(null);
   /** Whether the cover has begun to swing: until then there is nothing to close. */
   const swung = useRef(false);
   const run = useRef(0);
@@ -143,11 +148,19 @@ export function InHand(props: Props) {
     picture.close();
   };
 
+  /** While the book is held, its pages are painted and sent to the graphics card. */
+  const paintPages = async (drawn: Scene, book: Book, key: string) => {
+    const { paintAhead } = await import("./use-turning");
+    const { step } = latest.current;
+    if (step.at === "held" && step.book === key) ahead.current = { book, picture: paintAhead(drawn, book) };
+  };
+
   const take = async (key: string, live: () => boolean) => {
     const { where, library, frame, onSoft, reduced } = latest.current;
     const here = where(key);
     const saved = library.books().find((book) => book.id === key) ?? null;
     kept.current = saved;
+    ahead.current = null;
     swung.current = false;
     setTitle(saved?.title ?? "");
     setReading(null);
@@ -174,7 +187,12 @@ export function InHand(props: Props) {
       if (!live()) return;
       onSoft(true);
       resting.current = window.setTimeout(() => room.pause(true), reduced ? 0 : 500);
-      drawn.pull(() => live() && send({ type: "arrived" }));
+      drawn.pull(() => {
+        if (!live()) return;
+        send({ type: "arrived" });
+        const book = saved ?? newBook({ model: here.model, title: "", now: Date.now(), makeId: () => crypto.randomUUID() });
+        void paintPages(drawn, book, key);
+      });
     } else {
       setCover(here);
       await frames();
@@ -190,7 +208,8 @@ export function InHand(props: Props) {
     const { where, library, title } = latest.current;
     const here = where(kept.current?.id ?? key);
     const typed = cleanTitle(title);
-    let book = kept.current ?? newBook({ model: here.model, title: typed, now: Date.now(), makeId: () => crypto.randomUUID() });
+    // A blank one is the book whose pages were painted while it was held.
+    let book = kept.current ?? ahead.current?.book ?? newBook({ model: here.model, title: typed, now: Date.now(), makeId: () => crypto.randomUUID() });
     if (book.title !== typed) book = retitle(book, typed);
     const store = createBookStore();
     store.open(book);
@@ -199,7 +218,8 @@ export function InHand(props: Props) {
     const drawn = holding.current;
     // The last letter typed is on the label before the cover swings.
     drawn?.dress(await paintLabels(here.model, typed, here.across));
-    const view = await new Promise<View | null>((ready) => setReading({ store, View: BookView, scene: drawn, ready }));
+    const picture = ahead.current?.book.id === book.id ? ahead.current.picture : undefined;
+    const view = await new Promise<View | null>((ready) => setReading({ store, View: BookView, scene: drawn, ready, picture }));
     if (!live()) return;
     // From here the cover swings: the book is one of the visitor's.
     const opened = { ...store.book()!, openedAt: Date.now() };
@@ -250,6 +270,7 @@ export function InHand(props: Props) {
     const { library, where, shelve, onSoft, onAway, reduced, title } = latest.current;
     window.clearTimeout(resting.current);
     setReading(null);
+    ahead.current = null;
     let book = kept.current;
     // A new title stays with the visitor's own book; a blank one not opened leaves nothing.
     if (book && book.title !== cleanTitle(title)) {
@@ -449,6 +470,7 @@ export function InHand(props: Props) {
           scene={reading.scene}
           live={step.at === "open"}
           onReady={reading.ready}
+          picture={reading.picture}
           onClose={leave}
         />
       )}

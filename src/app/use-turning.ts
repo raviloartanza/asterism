@@ -7,8 +7,10 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { DESCRIPTIONS } from "@/book/models";
 import {
   cornerOf,
+  openBookLayout,
   restingSides,
   sheetSides,
   viewOf,
@@ -78,6 +80,25 @@ async function sheetOf(
   };
 }
 
+/**
+ * Paints the pages an opening cover will show, those under it and those it lifts among them,
+ * and sends them to the graphics card. Done while the book is held, so that the tap on Open
+ * does not wait for them; the painter it answers with is the one to open the book with.
+ */
+export function paintAhead(scene: Scene, book: Book): Pictures {
+  const picture = createPictures(12);
+  const window_ = { width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio || 1 };
+  const layout = openBookLayout(window_, DESCRIPTIONS[book.model]);
+  void lying(picture, book, layout, viewOf(book.lastPage, layout.shown, book.pages.length).first)
+    .then((view) => scene.prepare(shownBy(view)))
+    // A picture that cannot be made now is asked for again on the tap.
+    .catch(() => {});
+  return picture;
+}
+
+const shownBy = ({ pages, leaves }: View) =>
+  [pages.left, pages.right, ...Object.values(leaves ?? {})].filter((made) => made !== null);
+
 const whenIdle = (run: () => void) => {
   if (window.requestIdleCallback) {
     const request = window.requestIdleCallback(run, { timeout: 600 });
@@ -95,6 +116,7 @@ export function useTurning({
   start,
   live,
   onReady,
+  picture: given,
 }: {
   scene: Scene | null;
   book: Book;
@@ -106,6 +128,8 @@ export function useTurning({
   live: boolean;
   /** How the book will lie: null without a scene, which has nothing to draw it with. */
   onReady?: (view: View | null) => void;
+  /** The painter that has the pages already (`paintAhead`); else one of its own. */
+  picture?: Pictures;
 }) {
   const [index, setIndex] = useState(start);
   /** The way the sheet in the air is going; the flat pages are out of sight meanwhile. */
@@ -114,7 +138,7 @@ export function useTurning({
   const [leaving, setLeaving] = useState<number | null>(null);
   /** True once the 3D book has been drawn, and the flat one can go. */
   const [drawn, setDrawn] = useState(false);
-  const [picture] = useState(() => createPictures(12));
+  const [picture] = useState(() => given ?? createPictures(12));
 
   const job = useRef<Job | null>(null);
   const latest = useRef({ scene, book, layout, index, finishWriting, onReady });
@@ -262,9 +286,9 @@ export function useTurning({
             const sheet = await sheetOf(picture, book, layout, first, sides);
             pictures.push(sheet.front, sheet.back, sheet.under.left, sheet.under.right);
           }
-          if (!gone && !job.current) scene.prepare(pictures.filter((made) => made !== null));
           // And the leaves that will lift when the book is closed, so that closing does not wait.
-          if (!gone && !job.current) await leafPictures(picture, book.pages, layout, first, resting);
+          if (!gone && !job.current) pictures.push(...Object.values((await leafPictures(picture, book.pages, layout, first, resting)) ?? {}));
+          if (!gone && !job.current) scene.prepare(pictures.filter((made) => made !== null));
         })();
       });
     })();
