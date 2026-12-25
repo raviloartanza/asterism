@@ -319,6 +319,20 @@ test("a browser that keeps nothing is said, and the visitor can go on", async ({
   await expect(notice(page, REFUSED)).toHaveCount(0);
 });
 
+test("the database is given up to a newer release in another tab", engines, async ({ page }) => {
+  await arrive(page);
+  await make(page, "Tides");
+  const asked = await page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        const newer = indexedDB.open("foldlore", 2);
+        newer.onsuccess = () => resolve((newer.result.close(), "given"));
+        newer.onblocked = () => resolve("held on to");
+      }),
+  );
+  expect(asked).toBe("given");
+});
+
 test("a book that cannot be read is said, left off the shelf, and left as it is", async ({ page }) => {
   await arrive(page);
   await make(page, "Sound");
