@@ -170,7 +170,7 @@ How it gets there: study what the real thing looks like, draw it, render it, loo
 
 ### Book Models
 
-Each model has its own material, binding, first paper, label, and flower. The label holds the title and is the only thing on the cover; its lettering is the model's own.
+Each model has its own material, binding, first paper, label, and flower. The label holds the title and is the only thing on the cover; its lettering is the model's own. The cover shows a title whole; a spine ends a long one in an ellipsis rather than set it under 11 px on a laptop. A Ring book's pages lie on the wire, with no fold's shade at the spine.
 
 | Model | Cover and binding | First paper | Label and lettering | Flower |
 | --- | --- | --- | --- | --- |
@@ -187,7 +187,7 @@ By night the books stand in the light of the lamp. Their colours sink and stay t
 
 ### Papers
 
-Four plain ones: plain, lined, squared, dotted. Eight patterns: gingham, wide stripes, terrazzo, clouds, leaves, map, torn newsprint, kraft. Each comes in up to six card tones, quiet enough that `black` text on it keeps a contrast of 4.5:1. The map and the newsprint are invented: they show no real place and no readable text. Dotted has one dot every 55 units, at the pace of the lines of lined paper and inside the same margins.
+Four plain ones: plain, lined, squared, dotted. Eight patterns: gingham, wide stripes, terrazzo, clouds, leaves, map, torn newsprint, kraft. Each comes in up to six card tones, quiet enough that `black` text on it keeps a contrast of 4.5:1. The map and the newsprint are invented: they show no real place and no readable text. Dotted has one dot every 55 units, at the pace of the lines of lined paper and inside the same margins. Squared is ruled both ways at the same 55 units. Gingham is woven in one card tone on white, darker where the bands cross; a Patchwork book begins with `sky`.
 
 ### Stickers
 
