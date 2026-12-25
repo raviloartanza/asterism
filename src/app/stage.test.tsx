@@ -52,12 +52,8 @@ async function open() {
   await waitFor(() => expect(openBook()?.getAttribute("data-live")).toBe("true"));
 }
 
-/** The open book has faded away, as the browser tells once it has. */
-async function faded() {
-  await waitFor(() => expect(openBook()?.getAttribute("data-live")).toBe("false"));
-  fireEvent.transitionEnd(openBook()!);
-  await waitFor(() => expect(openBook()).toBeNull());
-}
+/** The open book has faded away: at once here, where no fade runs. */
+const faded = () => waitFor(() => expect(openBook()).toBeNull());
 
 describe("whoever arrives", () => {
   it("sees the closed book, its title to be written below it, and ways to the mode and to us", async () => {

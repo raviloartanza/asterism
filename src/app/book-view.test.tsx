@@ -43,7 +43,9 @@ function open({ live = true, ...book }: Partial<Book> & { live?: boolean } = {})
   const ref = createRef<BookHandle>();
   const onGone = vi.fn();
   const view = render(<BookView session={session} live={live} onReady={onReady} onClose={onClose} onGone={onGone} ref={ref} />);
-  return { ...view, store, session, onReady, onClose, onGone, ref };
+  const hide = () =>
+    view.rerender(<BookView session={session} live={false} onReady={onReady} onClose={onClose} onGone={onGone} ref={ref} />);
+  return { ...view, store, session, onReady, onClose, onGone, ref, hide };
 }
 
 const shown = () => screen.getByRole("status").getAttribute("aria-label");
@@ -175,13 +177,32 @@ describe("the open book without graphics", () => {
     expect(onReady).not.toHaveBeenCalled();
   });
 
-  it("lies ready but out of reach until it is shown, and says when it has faded away", async () => {
+  it("lies ready but out of reach until it is shown", async () => {
     const { container, onGone } = open({ live: false });
     const book = container.querySelector("[data-live=false]")!;
     expect(book.hasAttribute("inert")).toBe(true);
     await key("ArrowRight");
     expect(shown()).toBe("Page 1–2 of 12");
-    fireEvent.transitionEnd(book);
+    expect(onGone).not.toHaveBeenCalled();
+  });
+
+  it("says it has gone once its fade is over", async () => {
+    const { container, onGone, hide } = open();
+    let end = () => {};
+    const finished = new Promise<void>((resolve) => (end = resolve));
+    container.querySelector<HTMLElement>("[data-live]")!.getAnimations = () => [{ finished } as unknown as Animation];
+    hide();
+    await act(async () => {});
+    expect(onGone).not.toHaveBeenCalled();
+    await act(async () => end());
+    expect(onGone).toHaveBeenCalledOnce();
+  });
+
+  // Closed before it was ever painted: nothing fades, and no event comes to say it did.
+  it("says it has gone at once where no fade runs", async () => {
+    const { onGone, hide } = open();
+    hide();
+    await act(async () => {});
     expect(onGone).toHaveBeenCalledOnce();
   });
 

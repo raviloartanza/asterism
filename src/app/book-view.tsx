@@ -124,6 +124,20 @@ export function BookView({
     if (live) root.current!.focus({ preventScroll: true });
   }, [live]);
 
+  // Once it has been the view and is no more, it is gone when no fade is left to run. Not told
+  // by the fade's own end: one closed before it was ever painted has none, and sends no event.
+  const wasLive = useRef(false);
+  useEffect(() => {
+    if (live) wasLive.current = true;
+    if (live || !wasLive.current) return;
+    let going = true;
+    const fades = root.current!.getAnimations?.() ?? [];
+    void Promise.allSettled(fades.map((fade) => fade.finished)).then(() => going && onGone?.());
+    return () => {
+      going = false;
+    };
+  }, [live, onGone]);
+
   // Pages that are turned away take the focus with them: it stays in the book, so that the
   // keyboard goes on from there.
   useEffect(() => {
@@ -148,9 +162,6 @@ export function BookView({
       data-live={live}
       inert={!live}
       className="open-book fixed inset-0 touch-pinch-zoom overflow-hidden bg-surface-dim outline-none select-none"
-      onTransitionEnd={(event) => {
-        if (event.target === event.currentTarget && !live) onGone?.();
-      }}
       {...input}
     >
       <div ref={host} aria-hidden="true" className="absolute inset-0" />

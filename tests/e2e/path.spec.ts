@@ -27,6 +27,21 @@ test("is opened and closed from the keyboard", async ({ page }) => {
   await expect(openButton(page)).toBeFocused();
 });
 
+// Its fade never starts then, so none ends: nothing may wait to be told that one did.
+test("is closed all the same when asked before it has been painted", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => {
+    new MutationObserver((_, watch) => {
+      if (!document.querySelector("[data-live=true]")) return;
+      watch.disconnect();
+      history.back();
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-live"] });
+  });
+  await openButton(page).click();
+  await expect(openBook(page)).toHaveCount(0);
+  await expect(openButton(page)).toBeFocused();
+});
+
 test("is closed by the browser's Back button, which then leads away", async ({ page }) => {
   await page.goto("about:blank");
   await page.goto("/");
