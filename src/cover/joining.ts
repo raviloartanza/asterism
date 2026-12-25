@@ -93,7 +93,7 @@ export function createCover(
   let byPointer = false;
   /** Where the thread ends, in the square, and the move that snaps it to a star. */
   const end = { x: 0, y: 0, to: -1 };
-  const snap = { frame: 0, since: 0, x: 0, y: 0 };
+  const snap = { frame: 0, since: 0, x: 0, y: 0, lasts: 1 };
 
   /** The cover's place in the window, read once and kept until it may have moved. */
   let place: DOMRect | null = null;
@@ -168,7 +168,7 @@ export function createCover(
   function closeIn(now: number) {
     const star = COVER_STARS[end.to];
     if (!star || figure.end === null) return;
-    const t = Math.min(1, (now - snap.since) / (duration("line") || 1));
+    const t = Math.min(1, (now - snap.since) / snap.lasts);
     const eased = 1 - (1 - t) * (1 - t) * (1 - t);
     stretch(snap.x + (star.x - snap.x) * eased, snap.y + (star.y - snap.y) * eased);
     snap.frame = t < 1 ? requestAnimationFrame(closeIn) : 0;
@@ -189,6 +189,7 @@ export function createCover(
       snap.x = end.x;
       snap.y = end.y;
       snap.since = performance.now();
+      snap.lasts = duration("line") || 1;
       snap.frame = requestAnimationFrame(closeIn);
       return;
     }
@@ -266,8 +267,13 @@ export function createCover(
     if (figure.end === null) slacken();
   }
 
+  /** Whether the thread is on the star, or on its way to it. */
+  const lies = (star: number) =>
+    thread.hasAttribute("data-taut") &&
+    (end.to === star || (end.x === COVER_STARS[star].x && end.y === COVER_STARS[star].y));
+
   /** A step, by hand or as part of a figure on request. */
-  function go(to: number, { own = true, landing = false } = {}) {
+  function go(to: number, { own = true, landing = lies(to) } = {}) {
     const next = step(figure, to);
     if (next === figure) return;
     figure = next;

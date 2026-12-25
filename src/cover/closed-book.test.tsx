@@ -221,6 +221,19 @@ describe("joining by the pointer", () => {
     expect(mark(host, 8).hasAttribute("data-lit")).toBe(true);
   });
 
+  it("lets the thread that already lies on a star settle there, not be drawn again", () => {
+    const { host } = show();
+    const lines = () => [...host.querySelectorAll("[data-laid] > *")].map((line) => line.getAttribute("class"));
+    tap(host, 0);
+    // The pointer meets the next star before it is pressed.
+    move(host, at(4));
+    tap(host, 4);
+    expect(lines()).toEqual(["laid landing"]);
+    // A finger that comes down on a star has no thread waiting there.
+    tap(host, 7);
+    expect(lines()).toEqual(["laid landing", "laid drawing"]);
+  });
+
   it("keeps the figure when the window changes its size", () => {
     const { host, said } = show();
     tap(host, 0);
