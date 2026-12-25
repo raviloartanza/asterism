@@ -99,7 +99,11 @@
 
   /* A control nothing would answer is not shown. */
   @media (scripting: none) {
-    .joining-action,
+    /* Its space is kept, and the line stays where it is. */
+    .joining-action {
+      visibility: hidden;
+    }
+
     .cover-stars {
       display: none;
     }

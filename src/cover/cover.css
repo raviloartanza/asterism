@@ -558,6 +558,11 @@
     background: var(--color-gold);
   }
 
+  /* While the figure gilds, the light on it says that the book is coming. */
+  html[data-figure="gilding"] .cover-open .busy-line {
+    display: none;
+  }
+
   /* ——— The title, stamped in foil a little under the surface ——— */
 
   .closed-book-title {

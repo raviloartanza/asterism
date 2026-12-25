@@ -34,12 +34,19 @@ async function writeAndLetGo(page: Page, text: string, number = 1, down = 0.2) {
 /** Comes to the page, and writes what is given in the book: then closes it. */
 async function make(page: Page, title: string, text = "") {
   await page.goto("/");
-  await titleField(page).fill(title);
-  await titleField(page).press("Enter");
+  await name(page, title);
   await open(page);
   if (text) await write(page, text);
   await expect(saved(page)).toHaveText("Saved");
   await close(page);
+}
+
+/** Gives the book its title, which it takes once it has its figure: opened and closed once. */
+async function name(page: Page, title: string) {
+  await open(page);
+  await close(page);
+  await titleField(page).fill(title);
+  await titleField(page).press("Enter");
 }
 
 /** What the database holds, read behind the app's back. */
@@ -62,8 +69,7 @@ const stored = (page: Page, store: "books" | "pages" | "settings") =>
 
 test("a reload keeps what was written, the title, and the page it lies open at", engines, async ({ page }) => {
   await page.goto("/");
-  await titleField(page).fill("Tides");
-  await titleField(page).press("Enter");
+  await name(page, "Tides");
   await open(page);
   await writeAndLetGo(page, "Low water at nine");
   await page.getByRole("button", { name: "Next page" }).click();
@@ -222,8 +228,7 @@ test("a browser that keeps nothing is said, and the visitor can go on", async ({
   });
   await page.goto("/");
   await expect(notice(page, REFUSED)).toBeVisible();
-  await titleField(page).fill("For now");
-  await titleField(page).press("Enter");
+  await name(page, "For now");
   await open(page);
   await write(page, "Gone with the tab");
   await expect(saved(page)).toHaveText("Not saved");

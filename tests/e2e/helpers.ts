@@ -23,11 +23,30 @@ export async function showControls(page: Page) {
   if (await more.isVisible()) await more.click();
 }
 
+/** The closed book as it is drawn, unopened or in gold. */
+export const cover = (page: Page) => page.locator(".closed-book");
+export const star = (page: Page, number: number) => page.getByRole("button", { name: new RegExp(`^Star ${number},`) });
+
 /**
- * Opens the closed book, and waits until the open one is the view. Drawn in software, as here
- * and in CI, the first picture of the 3D book can take a while.
+ * Gives an unopened cover its figure, drawn on request so that every device does it alike; a
+ * cover that has its gold is left as it is.
+ */
+export async function joinStars(page: Page) {
+  const draw = page.getByRole("button", { name: "Draw one for me" });
+  await expect(async () => {
+    // Asked again where the application was not yet there to hear it.
+    if (await draw.isVisible()) await draw.click();
+    await expect(openButton(page)).toBeVisible({ timeout: 1000 });
+  }).toPass();
+}
+
+/**
+ * Opens the closed book, its figure joined first where it has none, and waits until the open one
+ * is the view. Drawn in software, as here and in CI, the first picture of the 3D book can take a
+ * while.
  */
 export async function open(page: Page) {
+  await joinStars(page);
   await openButton(page).click();
   await expect(openBook(page)).toHaveAttribute("data-live", "true", { timeout: 120_000 });
 }

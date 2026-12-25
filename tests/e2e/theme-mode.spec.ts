@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openButton, showControls } from "./helpers";
+import { cover, showControls } from "./helpers";
 
 test.use({ colorScheme: "light" });
 
@@ -19,7 +19,7 @@ test("remembers light and sets it before the application's scripts run", async (
   await page.route("**/_next/static/**/*.js", (route) => route.abort());
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await expect(openButton(page)).toBeVisible();
+  await expect(cover(page)).toBeVisible();
 });
 
 test("follows the device in system mode", async ({ page }) => {

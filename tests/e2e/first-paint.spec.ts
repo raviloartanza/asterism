@@ -1,6 +1,6 @@
 // What whoever arrives sees (PRD FR-01): the closed book, at once.
 import { expect, test, type Locator } from "@playwright/test";
-import { openButton, showControls, titleField } from "./helpers";
+import { cover, joinStars, openButton, showControls, titleField } from "./helpers";
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
@@ -8,8 +8,12 @@ test("the first paint shows the closed book, and says what this is", async ({ pa
   await page.goto("/");
   await expect(page).toHaveTitle("Asterism | Digital Scrapbook");
   await expect(page.getByRole("heading", { level: 1, name: "Asterism" })).toBeAttached();
-  await expect(openButton(page)).toBeInViewport({ ratio: 1 });
-  await expect(titleField(page)).toBeInViewport({ ratio: 1 });
+  await expect(cover(page)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText("Join the stars to open it.")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Draw one for me" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: /^Star / })).toHaveCount(16);
+  // A title is written once the cover has its gold.
+  await expect(titleField(page)).toHaveCount(0);
   const sideways = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
@@ -17,14 +21,14 @@ test("the first paint shows the closed book, and says what this is", async ({ pa
 
   // 68% of the window's height; on a phone 82% of its width, in the upper two thirds.
   const window_ = page.viewportSize()!;
-  const book = await box(openButton(page));
+  const book = await box(cover(page));
   if (info.project.name === "phone") {
     expect(book.width).toBeCloseTo(window_.width * 0.82, -1);
     expect(book.y + book.height).toBeLessThanOrEqual((window_.height * 2) / 3 + 1);
   } else expect(book.height).toBeCloseTo(window_.height * 0.68, -1);
-  // In the middle, with its title below it.
+  // In the middle, with what to do below it.
   expect(book.x + book.width / 2).toBeCloseTo(window_.width / 2, -1);
-  expect((await box(titleField(page))).y).toBeGreaterThanOrEqual(book.y + book.height);
+  expect((await box(page.getByText("Join the stars to open it."))).y).toBeGreaterThanOrEqual(book.y + book.height);
 });
 
 test("the contact link leads to the main application and can be tapped", async ({ page }) => {
@@ -40,14 +44,23 @@ test("stays whole with text at twice the size on the narrowest phone", async ({ 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/");
   await page.addStyleTag({ content: "html { font-size: 200% }" });
-  const book = await box(openButton(page));
-  const title = await box(titleField(page));
   const more = await box(page.getByRole("button", { name: "More" }));
-
-  expect(book.x).toBeGreaterThanOrEqual(0);
-  expect(book.x + book.width).toBeLessThanOrEqual(320);
-  expect(book.y).toBeGreaterThanOrEqual(more.y + more.height);
-  expect(title.y).toBeGreaterThanOrEqual(book.y + book.height);
+  const stays = async (below: Locator) => {
+    // A press may have scrolled to what it pressed.
+    await page.evaluate(() => scrollTo(0, 0));
+    const book = await box(cover(page));
+    expect(book.x).toBeGreaterThanOrEqual(0);
+    expect(book.x + book.width).toBeLessThanOrEqual(320);
+    expect(book.y).toBeGreaterThanOrEqual(more.y + more.height);
+    const under = await box(below);
+    expect(under.y).toBeGreaterThanOrEqual(book.y + book.height);
+    expect(under.x).toBeGreaterThanOrEqual(0);
+    expect(under.x + under.width).toBeLessThanOrEqual(320);
+  };
+  await stays(page.getByText("Join the stars to open it."));
+  await stays(page.getByRole("button", { name: "Draw one for me" }));
+  await joinStars(page);
+  await stays(openButton(page));
 });
 
 test("every control of theme mode is at least 44 by 44 px", async ({ page }) => {
@@ -70,6 +83,7 @@ test("nothing of the 3D engine is in the first load", async ({ page }) => {
   const first = (await Promise.all(scripts)).join("");
   expect(first).not.toContain("isWebGPUBackend");
   // And it is what the open book fetches, so that the word is a fair witness.
+  await joinStars(page);
   await openButton(page).click();
   await expect
     .poll(async () => (await Promise.all(scripts)).join("").includes("isWebGPUBackend"), { timeout: 30_000 })
@@ -105,7 +119,10 @@ test.describe("without JavaScript", () => {
   test("shows the closed book and the way to us", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1, name: "Asterism" })).toBeAttached();
-    await expect(openButton(page)).toBeVisible();
+    await expect(cover(page)).toBeVisible();
+    // Nothing that nothing would answer: no star to press, and no offer to draw.
+    await expect(page.getByRole("button", { name: /^Star / })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Draw one for me" })).toHaveCount(0);
     await showControls(page);
     await expect(page.getByRole("link", { name: "Report a problem" })).toBeVisible();
     // A control nothing would answer is not shown.

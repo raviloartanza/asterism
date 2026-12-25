@@ -1,0 +1,180 @@
+// The joining of the stars on the cover (PRD FR-38, FR-47): by mouse, touch, and keyboard, on
+// request, taken back, and found again in gold. Nothing is drawn in 3D.
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { close, cover, joinStars, open, openBook, openButton, star, titleField, withoutGraphics } from "./helpers";
+
+test.describe.configure({ timeout: 120_000 });
+test.beforeEach(({ page }) => page.addInitScript(withoutGraphics));
+
+const touches = (name: string) => name !== "laptop";
+const count = (page: Page) => page.locator(".joining [role=status]");
+const take = (page: Page) => page.getByRole("button", { name: "Take back" });
+const draw = (page: Page) => page.getByRole("button", { name: /^Draw (one for me|another)$/ });
+const gold = (page: Page) => page.locator("[data-gold] .gold-star");
+const laid = (page: Page) => page.locator("[data-laid] > :not(.leaving)");
+const figure = (page: Page) => page.evaluate(() => localStorage.getItem("asterism.figure"));
+
+async function middle(locator: Locator) {
+  const { x, y, width, height } = (await locator.boundingBox())!;
+  return { x: x + width / 2, y: y + height / 2 };
+}
+
+/** Comes to the page, once it can hear: the book has been read by then. */
+async function arrive(page: Page) {
+  await page.goto("/", { waitUntil: "networkidle" });
+  await expect(page.getByRole("button", { name: /^Star / })).toHaveCount(16);
+}
+
+test("joins stars by dragging across them, and opens by the figure", async ({ page }, info) => {
+  test.skip(touches(info.project.name));
+  await arrive(page);
+  const [first, second, third] = [await middle(star(page, 1)), await middle(star(page, 5)), await middle(star(page, 8))];
+  await page.mouse.move(first.x, first.y);
+  await page.mouse.down();
+  await page.mouse.move(second.x, second.y, { steps: 8 });
+  // The taut thread follows the pointer from the last star.
+  await page.mouse.move(second.x - 60, second.y + 70, { steps: 4 });
+  await expect(page.locator("[data-thread]")).toHaveAttribute("data-taut", "true");
+  await page.mouse.move(third.x, third.y, { steps: 8 });
+  await page.mouse.up();
+  await expect(count(page)).toHaveText("3 stars joined.");
+  await expect(laid(page)).toHaveCount(2);
+
+  await openButton(page).click();
+  await expect(openBook(page)).toHaveAttribute("data-live", "true");
+  // Opened by the mouse: no ring stands round the book.
+  expect(await page.evaluate(() => document.querySelectorAll(":focus-visible").length)).toBe(0);
+  await close(page);
+  await expect(gold(page)).toHaveCount(3);
+  await expect(page.getByRole("button", { name: /^Star / })).toHaveCount(0);
+  expect(await figure(page)).toBe("[[147,113,327,195,217,505],[0,1,1,2]]");
+});
+
+test("joins stars with a finger, without scrolling, the star under it shown above it", async ({ page }, info) => {
+  test.skip(!touches(info.project.name));
+  await arrive(page);
+  await page.touchscreen.tap((await middle(star(page, 1))).x, (await middle(star(page, 1))).y);
+  await expect(count(page)).toHaveText("1 star joined.");
+
+  const session = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", at?: { x: number; y: number }) =>
+    session.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
+  const from = await middle(star(page, 1));
+  const over = await middle(star(page, 5));
+  const to = await middle(star(page, 8));
+  await touch("touchStart", from);
+  for (const end of [over, to]) {
+    const start = end === over ? from : over;
+    for (let step = 1; step <= 8; step++) {
+      await touch("touchMove", { x: start.x + ((end.x - start.x) * step) / 8, y: start.y + ((end.y - start.y) * step) / 8 });
+    }
+  }
+  await expect(page.locator(".cover-loupe")).toHaveAttribute("data-held", "");
+  await touch("touchEnd");
+  await expect(page.locator(".cover-loupe")).not.toHaveAttribute("data-held");
+  await expect(count(page)).toHaveText("3 stars joined.");
+  expect(await page.evaluate(() => [scrollX, scrollY, visualViewport!.scale])).toEqual([0, 0, 1]);
+
+  await openButton(page).tap();
+  await expect(openBook(page)).toHaveAttribute("data-live", "true");
+  expect(await page.evaluate(() => document.querySelectorAll(":focus-visible").length)).toBe(0);
+});
+
+test("is joined from the keyboard: one stop for Tab, arrows, Enter, and Backspace", async ({ page }) => {
+  await arrive(page);
+  await star(page, 1).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowRight");
+  await expect(star(page, 5)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(count(page)).toHaveText("3 stars joined.");
+  await page.keyboard.press("Backspace");
+  await expect(count(page)).toHaveText("2 stars joined.");
+  await page.keyboard.press("Enter");
+  await expect(count(page)).toHaveText("3 stars joined.");
+  // Tab leaves the stars at once, and the next stop ends the figure.
+  await page.keyboard.press("Tab");
+  await expect(openButton(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(openBook(page)).toHaveAttribute("data-live", "true");
+  await expect(openBook(page)).toBeFocused();
+});
+
+test("draws a figure on request, and another, and takes a step back", async ({ page }) => {
+  await arrive(page);
+  await draw(page).click();
+  await expect(openButton(page)).toBeVisible();
+  await expect(draw(page)).toHaveText("Draw another");
+  await expect.poll(() => laid(page).count()).toBeGreaterThanOrEqual(4);
+  const lines = () => laid(page).evaluateAll((all) => all.map((line) => line.getAttribute("data-line")).join());
+  const first = await lines();
+  await draw(page).click();
+  await expect.poll(lines).not.toBe(first);
+
+  // Joined by hand from here on: it can be taken back.
+  await star(page, 1).click();
+  await take(page).click();
+  await expect(draw(page)).toHaveCount(0);
+  await expect(take(page)).toBeVisible();
+});
+
+test("keeps the figure when the window changes its size in the middle of it", async ({ page }) => {
+  await arrive(page);
+  await star(page, 1).click();
+  await star(page, 5).click();
+  const { width, height } = page.viewportSize()!;
+  await page.setViewportSize({ width: height, height: width });
+  await star(page, 8).click();
+  await expect(count(page)).toHaveText("3 stars joined.");
+  await expect(laid(page)).toHaveCount(2);
+});
+
+test("is found in gold after a reload, painted before the application's scripts run", async ({ page }) => {
+  await arrive(page);
+  await open(page);
+  await close(page);
+  const stars = await gold(page).count();
+  expect(stars).toBeGreaterThanOrEqual(5);
+
+  await page.reload();
+  await expect(openButton(page)).toBeVisible();
+  await expect(titleField(page)).toBeVisible();
+  await expect(gold(page)).toHaveCount(stars);
+
+  // With the built scripts held back only the script of the first paint has run.
+  await page.route("**/_next/static/**/*.js", (route) => route.abort());
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-figure", "gold");
+  await expect(gold(page)).toHaveCount(stars);
+  await expect(page.getByRole("button", { name: /^Star / })).toHaveCount(0);
+  await expect(page.getByText("Join the stars to open it.")).toBeHidden();
+});
+
+for (const hostile of ['<img src=x onerror="window.injected=1">', '[[1,2,3,4,5,6],[0,"<script>"]]', "[".repeat(50_000)]) {
+  test(`shows the unlit stars for a kept figure that is ${hostile.slice(0, 24)}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript((value) => localStorage.setItem("asterism.figure", value), hostile);
+    await arrive(page);
+    await expect(page.locator("html")).not.toHaveAttribute("data-figure");
+    await expect(gold(page)).toHaveCount(0);
+    expect(await page.evaluate(() => "injected" in window)).toBe(false);
+    expect(errors).toEqual([]);
+    await joinStars(page);
+  });
+}
+
+test("needs nothing of the 3D engine to answer the first star", async ({ page }) => {
+  const scripts: Promise<string>[] = [];
+  page.on("response", (response) => {
+    if (response.request().resourceType() === "script") scripts.push(response.text());
+  });
+  await arrive(page);
+  await star(page, 1).click();
+  await expect(count(page)).toHaveText("1 star joined.");
+  await expect(cover(page).locator("[data-star='0'][data-lit]")).toBeAttached();
+  await page.waitForLoadState("networkidle");
+  expect((await Promise.all(scripts)).join("")).not.toContain("isWebGPUBackend");
+});
