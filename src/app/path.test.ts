@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atShelf, step, type Move, type Step } from "./path";
+import { atShelf, neighbourOf, step, type Move, type Step } from "./path";
 
 const go = (...moves: Move[]) => moves.reduce(step, atShelf);
 const press = (key: string, touch = false): Move => ({ type: "press", key, touch });
@@ -44,6 +44,20 @@ describe("the path of a book", () => {
     expect(go(press("linen"), arrived, open, back)).toEqual({ at: "closing", book: "linen" });
   });
 
+  it("keeps the book in hand where its cover may not swing", () => {
+    const opening = go(press("a"), arrived, open);
+    expect(step(opening, { type: "kept" })).toEqual({ at: "held", book: "a" });
+    expect(step(atShelf, { type: "kept" })).toBe(atShelf);
+  });
+
+  it.each([
+    ["in the hand", go(press("a"), arrived)],
+    ["opening", go(press("a"), arrived, open)],
+    ["on its way back", go(press("a"), arrived, back)],
+  ])("is at the shelf at once when a book is gone %s", (_, was) => {
+    expect(step(was, { type: "removed" })).toBe(atShelf);
+  });
+
   it("ignores what does not fit where the book is, and says so with the very same step", () => {
     const held = go(press("linen"), arrived);
     for (const move of [press("a"), arrived, { type: "lean", key: "a" } as const]) {
@@ -53,5 +67,20 @@ describe("the path of a book", () => {
     expect(step(atShelf, back)).toBe(atShelf);
     const returning = step(held, back);
     expect(step(returning, back)).toBe(returning);
+  });
+});
+
+describe("the focus after a book is gone from its row", () => {
+  it.each([
+    ["b", "c"],
+    ["a", "b"],
+    ["c", "b"],
+  ])("goes from %s to %s, the book that takes its place or the one before", (gone, next) => {
+    expect(neighbourOf(["a", "b", "c"], gone)).toBe(next);
+  });
+
+  it("has nowhere to go in a row that is empty then", () => {
+    expect(neighbourOf(["a"], "a")).toBeNull();
+    expect(neighbourOf(["a"], "x")).toBeNull();
   });
 });

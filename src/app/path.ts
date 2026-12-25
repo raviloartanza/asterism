@@ -17,7 +17,11 @@ export type Move =
   /** "Open", or a second click on the book in hand. */
   | { type: "open" }
   /** Back, the close control, or the way back to the shelf. */
-  | { type: "back" };
+  | { type: "back" }
+  /** The cover may not swing: another tab has the book. */
+  | { type: "kept" }
+  /** The book is gone from under the hand: removed, or one that cannot be read. */
+  | { type: "removed" };
 
 export const atShelf: Step = { at: "shelf", leaning: null };
 
@@ -32,6 +36,10 @@ export function step(was: Step, move: Move): Step {
   }
   const { at, book } = was;
   switch (move.type) {
+    case "kept":
+      return at === "opening" ? { at: "held", book } : was;
+    case "removed":
+      return atShelf;
     case "arrived":
       if (at === "pulling") return { at: "held", book };
       if (at === "opening") return { at: "open", book };
@@ -46,3 +54,9 @@ export function step(was: Step, move: Move): Step {
       return was;
   }
 }
+
+/** Where the focus goes when `gone` leaves a row: to the book that takes its place, else the one before. */
+export const neighbourOf = (row: readonly string[], gone: string): string | null => {
+  const at = row.indexOf(gone);
+  return at < 0 ? null : (row[at + 1] ?? row[at - 1] ?? null);
+};
