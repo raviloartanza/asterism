@@ -175,6 +175,24 @@ describe("joining the stars", () => {
     expect(titleField()).toBeDefined();
   });
 
+  it("keeps a figure that was finished when Back is taken during the wave", async () => {
+    document.documentElement.style.setProperty("--duration-gilding", ".3s");
+    render(<Stage />);
+    await read();
+    join(1, 5, 8);
+    fireEvent.click(openButton());
+    act(() => window.history.back());
+    await waitFor(() => expect(document.documentElement.dataset.figure).toBe("gold"));
+    await waitFor(async () => {
+      const loaded = await storage.loadBook();
+      expect(loaded.ok && loaded.value?.constellation).toEqual(figure);
+    });
+    // The wave's end finds the way back taken: the book stays closed.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+    expect(openBook()).toBeNull();
+    document.documentElement.style.removeProperty("--duration-gilding");
+  });
+
   it("leaves the figure as thread when the book is in another tab", async () => {
     await locks.take("asterism.book");
     render(<Stage />);

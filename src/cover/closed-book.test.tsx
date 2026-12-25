@@ -163,6 +163,16 @@ describe("joining by the pointer", () => {
     expect(Number(thread.getAttribute("x1"))).toBeCloseTo(COVER_STARS[0].x, 0);
   });
 
+  it("rests the thread while the pointer is on the last star", () => {
+    const { host } = show();
+    tap(host, 0);
+    const thread = host.querySelector("[data-thread]")!;
+    move(host, { clientX: at(0).clientX + 8, clientY: at(0).clientY });
+    expect(thread.hasAttribute("data-taut")).toBe(false);
+    move(host, { clientX: at(0).clientX + 120, clientY: at(0).clientY });
+    expect(thread.getAttribute("data-taut")).toBe("true");
+  });
+
   it("does not press the star a second time for the click that follows a tap", () => {
     const { host, onStar } = show();
     down(host, at(0));

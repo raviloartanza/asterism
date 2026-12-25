@@ -172,7 +172,9 @@ export function createCover(
 
   /** The thread to the pointer, or snapped to the star it has met. */
   function draw(x: number, y: number, met: number) {
-    if (met >= 0 && met !== figure.end) {
+    // On the star it starts from there is no thread to see.
+    if (met === figure.end && met >= 0) return slacken();
+    if (met >= 0) {
       if (end.to === met) {
         if (!snap.frame) stretch(COVER_STARS[met].x, COVER_STARS[met].y);
         return;
