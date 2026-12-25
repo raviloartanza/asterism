@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { IN, paintHoles, shutLoop, WIRES, wires } from "./ring";
+import { BACK } from "./model";
+import { BETWEEN, IN, paintHoles, shutLoop, THICK, WIRES, wires } from "./ring";
 
 describe("the strip of a leaf on a wire", () => {
   it("has its holes and nothing else painted on it, so that the leaf's own paper shows between them", () => {
@@ -32,5 +33,18 @@ describe("the wire of a shut book", () => {
     expect(Math.min(...above)).toBeLessThan(0);
     expect(Math.max(...above)).toBeGreaterThan(IN - 0.008);
     geometry.dispose();
+  });
+});
+
+// On the laptop's shelf a page width is about 220 px: the wire has to read at that size.
+describe("the wire of a shut book on the shelf", () => {
+  it("stands proud of both covers, so that its loops show in the outline", () => {
+    const face = 0.14;
+    expect(shutLoop(face).deep - (face - BACK) / 2).toBeGreaterThanOrEqual(0.015);
+  });
+
+  it("keeps the two wires of a pair apart, so that they read as two loops and not one thick line", () => {
+    const gap = BETWEEN - 2 * THICK.coarse;
+    expect(gap).toBeGreaterThanOrEqual(0.006);
   });
 });

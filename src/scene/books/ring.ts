@@ -23,7 +23,9 @@ import { BACK, BLOCK, BOARD, COVER, HEIGHT, TOP, type BookKit, type BookModel } 
 /** Where the wires stand: pairs up and down the book, as far apart as a binder punches them. */
 const PAIRS = 17;
 const PITCH = (HEIGHT - 0.14) / (PAIRS - 1);
-const BETWEEN = 0.019;
+export const BETWEEN = 0.024;
+/** The wire's own radius: drawn finely in hand, and a little heavier where the shelf shows it small. */
+export const THICK = { fine: 0.0052, coarse: 0.0078 };
 export const WIRES = Array.from({ length: PAIRS }, (_, i) => -HEIGHT / 2 + 0.07 + i * PITCH).flatMap((y) => [
   y - BETWEEN / 2,
   y + BETWEEN / 2,
@@ -98,7 +100,7 @@ export const shutLoop = (face: number) => ({
   x: (IN - OUT) / 2,
   z: (BACK + face) / 2,
   across: (IN + OUT) / 2 + 0.006,
-  deep: (face - BACK) / 2 + 0.008,
+  deep: (face - BACK) / 2 + 0.017,
 });
 
 /** The holes punched down a leaf's strip, one for each wire, in page units. */
@@ -229,12 +231,12 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
   const metal = card({ colour: colour("white").clone().lerp(colour("black"), 0.56), roughness: 0.42 });
   // The leaves at the open spine, warmer and paler than other books show theirs, for the wire
   // to be read against them. One picture with the other leaves, so no more draws.
-  const open = card({ map: leafMap, colour: colour("day-corn").clone().lerp(new Color(1, 1, 1), 0.88).multiplyScalar(1.1), roughness: 0.95 });
+  const open = card({ map: leafMap, colour: colour("day-corn").clone().lerp(new Color(1, 1, 1), 0.88).multiplyScalar(1.2), roughness: 0.95 });
   // What the wire keeps of the light from the leaves' edges under it.
-  const shaded = card({ colour: colour("white").clone().lerp(colour("black"), 0.3), roughness: 0.95 });
+  const shaded = card({ colour: colour("white").clone().lerp(colour("black"), 0.48), roughness: 0.95 });
 
   const fine = kit.lit;
-  const wire = wires(fine ? 0.0052 : 0.0078, fine ? 28 : 7, fine ? 7 : 3);
+  const wire = wires(fine ? THICK.fine : THICK.coarse, fine ? 28 : 7, fine ? 7 : 3);
   keep(wire.geometry);
 
   const bound = ({ back, front, spine: over, block, add, keep: own }: Shut) => {

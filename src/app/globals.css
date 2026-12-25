@@ -757,11 +757,11 @@
     --wire: color-mix(in oklab, var(--color-card-cream) 76%, var(--color-cast));
     background: repeating-linear-gradient(
       to bottom,
-      transparent 0 1.96%,
-      var(--wire) 1.96% 2.65%,
-      transparent 2.65% 3.23%,
-      var(--wire) 3.23% 3.92%,
-      transparent 3.92% 5.882%
+      transparent 0 1.6%,
+      var(--wire) 1.6% 2.35%,
+      transparent 2.35% 3.55%,
+      var(--wire) 3.55% 4.3%,
+      transparent 4.3% 5.882%
     );
   }
 
