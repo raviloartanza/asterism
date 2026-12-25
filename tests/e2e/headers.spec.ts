@@ -73,7 +73,7 @@ for (const mode of ["light", "dark"]) {
     await page.addInitScript((chosen) => localStorage.setItem("asterism.themeMode", chosen), mode);
     await page.goto("/", { waitUntil: "networkidle" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
-    await expect(page.getByRole("group", { name: "Theme mode" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Theme mode", includeHidden: true })).toBeAttached();
     expect(found).toEqual([]);
   });
 }

@@ -1,50 +1,54 @@
 import { expect, test } from "@playwright/test";
+import { openButton, showControls } from "./helpers";
 
-test.use({ colorScheme: "dark" });
+test.use({ colorScheme: "light" });
 
-test("is light at a first visit, even on a device that prefers dark (FR-29)", async ({ page }) => {
+test("is dark at a first visit, even on a device that prefers light (FR-29)", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await expect(page.getByRole("radio", { name: "Light" })).toBeChecked();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("radio", { name: "Dark", includeHidden: true })).toBeChecked();
 });
 
-test("remembers dark and sets it before the application's scripts run", async ({ page }) => {
+test("remembers light and sets it before the application's scripts run", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("group", { name: "Theme mode" }).getByText("Dark").click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await showControls(page);
+  await page.getByRole("group", { name: "Theme mode" }).getByText("Light").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
   // Without the built scripts only the inline one in <head> can have set the theme.
   await page.route("**/_next/static/**/*.js", (route) => route.abort());
   await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.locator(".folded-paper image.night-only")).toBeVisible();
-  await expect(page.locator(".folded-paper image.day-only")).toBeHidden();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(openButton(page)).toBeVisible();
 });
 
 test("follows the device in system mode", async ({ page }) => {
   await page.goto("/");
+  await showControls(page);
   await page.getByRole("group", { name: "Theme mode" }).getByText("System").click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await page.emulateMedia({ colorScheme: "light" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
 test("can be changed with the keyboard", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("radio", { name: "Light" }).focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await showControls(page);
+  await page.getByRole("radio", { name: "Dark" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("radio", { name: "Light" })).toBeChecked();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
 test("still shows which mode is chosen when the device forces its colours", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await page.goto("/");
+  await showControls(page);
   const fill = (name: string) =>
     page
       .locator("label", { hasText: name })
       .evaluate((label) => getComputedStyle(label).backgroundColor);
 
-  await expect(page.getByRole("radio", { name: "Light" })).toBeChecked();
-  expect(await fill("Light")).not.toBe(await fill("Dark"));
+  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+  expect(await fill("Dark")).not.toBe(await fill("Light"));
 });

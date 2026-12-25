@@ -1,18 +1,15 @@
-// The open book: write, arrange, turn. How it comes off the shelf is shelf.spec.ts.
+// The open book: write, arrange, turn. How it is opened and closed is path.spec.ts.
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { emptyPage as sheet, openBook, skipToShelf, takeAndOpen, withoutGraphics, write } from "./helpers";
+import { emptyPage as sheet, open, openBook, withoutGraphics, write } from "./helpers";
 
 test.describe.configure({ timeout: 120_000 });
 
-/** The books stand on the shelf: the Opening is skipped, or with reduced motion is not there. */
-async function takeBook(page: Page, { graphics = false, reduced = false } = {}) {
+async function takeBook(page: Page, { graphics = false } = {}) {
   if (!graphics) await page.addInitScript(withoutGraphics);
   await page.goto("/");
-  if (graphics) await expect(page.locator(".opening")).not.toHaveAttribute("data-graphics", "loading", { timeout: 120_000 });
-  if (!reduced) await skipToShelf(page);
-  await takeAndOpen(page, "", { drawn: graphics });
+  await open(page);
   const book = openBook(page);
-  await expect(book).toHaveAttribute("data-graphics", graphics ? /webgl2|webgpu/ : "none", { timeout: 120_000 });
+  await expect(book).toHaveAttribute("data-graphics", graphics ? /webgl2|webgpu/ : "none");
   // The flat frame goes once the 3D book is drawn.
   if (graphics) await expect(page.locator("[data-frame]")).toHaveCount(0, { timeout: 60_000 });
   return book;
@@ -129,7 +126,7 @@ test.describe("turning without graphics", () => {
     await dragCorner(page, info, two(info) ? 1.4 : 0.75);
     await expect(counter(page)).toHaveAttribute("aria-label", view(info, 1));
     // A drag is not a tap: nothing was started on the page.
-    await expect(page.getByRole("textbox")).toHaveCount(0);
+    await expect(page.getByRole("textbox", { name: "Text" })).toHaveCount(0);
   });
 
   test("by a swipe", async ({ page, context }, info) => {
@@ -185,7 +182,7 @@ test.describe("the 3D book", () => {
 
   test("under reduced motion no sheet moves: the pages cross-fade", async ({ page }, info) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    const book = await takeBook(page, { graphics: true, reduced: true });
+    const book = await takeBook(page, { graphics: true });
     await watchTurns(page);
     await button(page, "Next page").click();
     await expect(counter(page)).toHaveAttribute("aria-label", view(info, 1));
