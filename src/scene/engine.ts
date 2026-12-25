@@ -159,6 +159,7 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
   if (readout) Object.assign(readout.style, { top: "6px", bottom: "auto" });
 
   let layout: Layout | null = null;
+  let built = false;
   let kept: HTMLCanvasElement[] = [];
   let step = 0;
   const size = { width: 0, height: 0, resolution: 0 };
@@ -379,8 +380,15 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
       place(view.layout);
       binding.shape(shape.gutter, view.read);
       lay(view.pages);
-      for (const face of sheet.faces) face.visible = false;
       exact.value = 1;
+      // The first time, the sheet is drawn too, though nothing lifts it: its programs are
+      // built while the book is still coming, and not in the first turn.
+      if (!built) {
+        built = true;
+        for (const face of sheet.faces) face.visible = true;
+        draw();
+      }
+      for (const face of sheet.faces) face.visible = false;
       draw();
       rest();
       prune();
