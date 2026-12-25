@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type * as SceneModule from "@/scene";
 import type { RoomScene } from "@/scene";
+import { arrivedFor } from "./arrival";
 
 export type Kit = typeof SceneModule;
 export type RoomState = "loading" | RoomScene["backend"] | "flat";
@@ -81,7 +82,9 @@ export function useRoom(
     };
 
     for (const sign of SIGNS) window.addEventListener(sign, start, { passive: true });
-    if (document.readyState === "complete") later();
+    // A visitor who arrives at the shelf has no sheet to look at while the browser finds time.
+    if (arrivedFor()) start();
+    else if (document.readyState === "complete") later();
     else window.addEventListener("load", later);
 
     return () => {

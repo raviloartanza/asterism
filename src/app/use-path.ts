@@ -22,6 +22,14 @@ export function usePath() {
     setPath(next);
   }, []);
 
+  // A reload with a book off the shelf lands at the shelf: the history goes back there with
+  // it, so that Back does not have a step to take that shows nothing.
+  useEffect(() => {
+    if (window.history.state?.foldlore !== "book") return;
+    window.history.replaceState({ ...window.history.state, foldlore: "shelf" }, "");
+    window.history.back();
+  }, []);
+
   useEffect(() => {
     const back = (event: PopStateEvent) => {
       if (event.state?.foldlore !== "book") send({ type: "back" });
@@ -36,5 +44,11 @@ export function usePath() {
     else send({ type: "back" });
   }, [send]);
 
-  return { path, send, leave };
+  /** The book in hand is no more: the shelf at once, the history as Back would leave it. */
+  const gone = useCallback(() => {
+    send({ type: "removed" });
+    if (window.history.state?.foldlore === "book") window.history.back();
+  }, [send]);
+
+  return { path, send, leave, gone };
 }

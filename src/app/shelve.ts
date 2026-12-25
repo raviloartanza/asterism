@@ -2,10 +2,10 @@
  * Puts the books in the drawn room: the models in their places above, the visitor's books
  * below, each with its labels painted (the typefaces are the page's).
  */
-import { MODELS, type Book, type Model } from "@/book/types";
+import { MODELS, type Model } from "@/book/types";
 import type { RoomScene } from "@/scene";
 import { paintLabels } from "./labels";
-import type { Spot } from "./shelf-layout";
+import type { ShelfEntry, Spot } from "./shelf-layout";
 
 /** The latest asked for: an earlier list whose pictures arrive late is dropped. */
 let asked = 0;
@@ -13,7 +13,8 @@ let asked = 0;
 /** Lets the page's thread go, for whatever the visitor does meanwhile. */
 const breath = () => new Promise((resume) => setTimeout(resume));
 
-export async function shelve(room: RoomScene, books: readonly Book[], away: string | null, across: (model: Model) => number) {
+/** True once the books are in the room; false where a later list took this one's place. */
+export async function shelve(room: RoomScene, books: readonly ShelfEntry[], away: string | null, across: (model: Model) => number) {
   const mine = ++asked;
   const bookOf = async (key: string, model: Model, title: string, row: Spot["row"], place: number) => {
     const { spine, cover } = await paintLabels(model, title, across(model));
@@ -32,8 +33,10 @@ export async function shelve(room: RoomScene, books: readonly Book[], away: stri
     ...books.map((book, place) => () => bookOf(book.id, book.model, book.title, 1, place)),
   ]) {
     await breath();
-    if (mine !== asked) return;
+    if (mine !== asked) return false;
     list.push(await wanted());
   }
-  if (mine === asked) await room.shelve(list, away);
+  if (mine !== asked) return false;
+  await room.shelve(list, away);
+  return true;
 }

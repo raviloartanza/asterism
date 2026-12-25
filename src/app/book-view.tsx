@@ -16,9 +16,11 @@ import type { Pictures } from "@/page/pictures";
 import { useEditing } from "@/page/use-editing";
 import type { Scene, View } from "@/scene";
 import type { BookStore } from "@/store/book-store";
+import type { Session } from "@/store/library";
 import { ArrangeControls } from "@/ui/arrange-controls";
 import { Button } from "@/ui/button";
 import { FlatBookFrame } from "@/ui/flat-book-frame";
+import { SaveStatus } from "@/ui/save-status";
 import { TurnControls } from "@/ui/turn-controls";
 import { useTurnInput } from "./use-turn-input";
 import { useTurning } from "./use-turning";
@@ -35,9 +37,12 @@ export function BookView({
   onReady,
   onClose,
   picture,
+  session,
   ref,
 }: {
   store: BookStore;
+  /** What saves the book as it changes. */
+  session?: Session;
   /** What draws the book; null on a device that cannot, which keeps the flat pages. */
   scene: Scene | null;
   /** Whether the book lies open; until then it is made ready, out of sight. */
@@ -61,6 +66,14 @@ export function BookView({
   const { begin: turn } = turns;
   const begin = useCallback<typeof turn>((...move) => live && turn(...move), [live, turn]);
   const input = useTurnInput({ ...turns, begin, layout, turning: turns.turning !== null });
+
+  // What is being typed is saved as the book would have it; the book itself changes once.
+  const { pending, selection } = editing;
+  useEffect(() => session?.sketch(pending()), [session, pending, selection, book]);
+  // And the page it lies open at, which is where it opens next.
+  useEffect(() => {
+    if (layout) session?.see(turns.first);
+  }, [session, layout, turns.first]);
 
   const current = useRef({ editing, turns });
   useLayoutEffect(() => {
@@ -137,6 +150,7 @@ export function BookView({
           <ArrowLeft size={20} strokeWidth={2.25} aria-hidden="true" />
         </Button>
         <h1 className="book-name">{titleShown(book.title)}</h1>
+        {session && <Saved saver={session.saver} />}
       </div>
       {layout && !turns.drawn && <FlatBookFrame layout={layout} model={book.model} />}
       {layout && (
@@ -185,4 +199,9 @@ export function BookView({
       )}
     </div>
   );
+}
+
+function Saved({ saver }: { saver: Session["saver"] }) {
+  const state = useSyncExternalStore(saver.subscribe, saver.state, saver.state);
+  return <SaveStatus state={state} />;
 }

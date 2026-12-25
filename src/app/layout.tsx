@@ -3,6 +3,7 @@ import { Bagel_Fat_One, Hanken_Grotesk } from "next/font/google";
 import localFont from "next/font/local";
 import { headers } from "next/headers";
 import { themeModeScript } from "@/ui/theme-mode";
+import { arrivalScript } from "./arrival";
 import "./globals.css";
 import themeColor from "./theme-color.json";
 
@@ -60,7 +61,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
-    // The inline script sets the theme before React arrives.
+    // The inline script sets the theme, and where the visitor arrives, before React arrives.
     <html
       lang="en"
       data-theme="light"
@@ -75,11 +76,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           data-dark={themeColor.dark}
           suppressHydrationWarning
         />
-        {/* A constant of ours, never a visitor's text. Browsers hide the nonce from React. */}
+        {/* Constants of ours, never a visitor's text. Browsers hide the nonce from React. */}
         <script
           nonce={nonce}
           suppressHydrationWarning
-          dangerouslySetInnerHTML={{ __html: themeModeScript() }}
+          dangerouslySetInnerHTML={{ __html: `${themeModeScript()};${arrivalScript()}` }}
         />
       </head>
       <body className="bg-backdrop font-text text-body text-text antialiased">{children}</body>

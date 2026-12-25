@@ -11,6 +11,9 @@ import type { Kit } from "./use-room";
 
 export type Row = 0 | 1;
 
+/** What the shelf needs to know of a book of the visitor's: its record says it (no page is read). */
+export type ShelfEntry = Pick<Book, "id" | "model" | "title">;
+
 export type Spot = {
   /** A model's name for a blank book, its own id for one of the visitor's. */
   key: string;
@@ -45,7 +48,7 @@ export const labelAcross = (kit: Kit, view: ViewSize, model: Model) =>
   acrossOf(kit, kit.thicknessOn(kit.framingFor(view)) * DESCRIPTIONS[model].thickness, model);
 
 /** `builtFor` is the view the drawn room was built for; the flat one is drawn for `size`. */
-export function shelfSpots(kit: Kit, size: ViewSize, books: readonly Book[], flat: boolean, builtFor: ViewSize | null) {
+export function shelfSpots(kit: Kit, size: ViewSize, books: readonly ShelfEntry[], flat: boolean, builtFor: ViewSize | null) {
   const framing = kit.framingFor(flat ? size : (builtFor ?? size));
   const room = kit.drawRoom(framing);
   const rows = [

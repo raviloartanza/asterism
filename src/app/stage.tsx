@@ -7,12 +7,16 @@
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { MODELS, type Model } from "@/book/types";
+import { createIndexedStorage } from "@/storage/indexed-db";
 import { createLibrary } from "@/store/library";
+import { createLocks } from "@/store/locks";
 import { Button } from "@/ui/button";
 import { ThemeModeControl } from "@/ui/theme-mode-control";
+import { arrivedFor, endArrival, rememberBooks, type Arrival } from "./arrival";
 import { FlatRoom, flatPlaces } from "./flat-room";
 import type { Home, InHand } from "./in-hand";
 import { NightSky } from "./night-sky";
+import { Notices } from "./notices";
 import { Shelf, type Places } from "./shelf";
 import { ShelfBooks } from "./shelf-books";
 import { labelAcross, shelfSpots, type Row } from "./shelf-layout";
@@ -50,6 +54,9 @@ function Report() {
   );
 }
 
+/** How long one who comes back may see the bare wall before the flat shelf stands in. */
+const PATIENCE = 1500;
+
 export function Stage({ paper }: { paper: ReactNode }) {
   const track = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -64,10 +71,17 @@ export function Stage({ paper }: { paper: ReactNode }) {
   const progress = useRef(0);
   const { kit, state, room, built } = useRoom(host, sheet, progress);
   const bookOpen = useRef(false);
-  const { path, send, leave } = usePath();
-  // The visitor's books are held in memory until storage comes.
-  const [library] = useState(createLibrary);
+  const { path, send, leave, gone } = usePath();
+  // With a book off the shelf the opening holds still behind it.
+  const busy = path.at !== "shelf";
+  const [library] = useState(() => createLibrary({ storage: createIndexedStorage(), locks: createLocks() }));
   const books = useSyncExternalStore(library.subscribe, library.books, library.books);
+  const answered = useSyncExternalStore(library.subscribe, library.answered, library.answered);
+  const aside = useSyncExternalStore(library.subscribe, library.setAside, library.setAside);
+  /** Whether this page arrives at the shelf, as was decided before the first paint. */
+  const [returning] = useState(() => typeof document !== "undefined" && arrivedFor() !== null);
+  /** The drawn room that has been given the books, and whether they were the database's. */
+  const [shelved, setShelved] = useState<{ scene: unknown; books: unknown; answered: boolean } | null>(null);
   const [away, setAway] = useState<string | null>(null);
   const [soft, setSoft] = useState(false);
   const veil = useRef<HTMLCanvasElement>(null);
@@ -91,13 +105,47 @@ export function Stage({ paper }: { paper: ReactNode }) {
     } else delete element.dataset.room;
   };
 
-  const { view, skip, replay, freeze } = useOpening(track, {
+  const { view, skip, replay, fold, freeze } = useOpening(track, {
     reduced,
     onProgress: (p) => {
       progress.current = p;
       show();
     },
   });
+
+  // The books are read once the page is here, and again whenever it comes back into view,
+  // another tab having had its say; what is not written yet goes out as the page is hidden.
+  useEffect(() => {
+    void library.read();
+    const turned = () => void (document.visibilityState === "hidden" ? library.flush() : library.read());
+    const leaving = () => library.flush();
+    document.addEventListener("visibilitychange", turned);
+    window.addEventListener("pagehide", leaving);
+    return () => {
+      document.removeEventListener("visibilitychange", turned);
+      window.removeEventListener("pagehide", leaving);
+    };
+  }, [library]);
+
+  // The database is the truth: it is remembered for the next visit, and followed on this one.
+  const arrival = useRef<Arrival | null>(null);
+  const decided = useRef(false);
+  useEffect(() => {
+    arrival.current = arrivedFor();
+  }, []);
+  useEffect(() => {
+    if (!answered) return;
+    const any = books.some((book) => !book.isExample) || aside > 0;
+    rememberBooks(any);
+    if (decided.current) return;
+    decided.current = true;
+    // Not yet on the way through the opening: one who has a book is at the shelf.
+    if (any && progress.current === 0 && window.scrollY === 0) skip();
+    else if (!any && arrival.current === "books") {
+      endArrival();
+      fold();
+    }
+  }, [answered, books, aside, skip, fold]);
 
   // What was drawn or set before the room was ready is put into it, and kept so.
   useEffect(() => {
@@ -137,8 +185,6 @@ export function Stage({ paper }: { paper: ReactNode }) {
     return () => observer.disconnect();
   }, []);
 
-  // With a book off the shelf the opening holds still behind it.
-  const busy = path.at !== "shelf";
   useEffect(() => {
     if (busy === bookOpen.current) return;
     bookOpen.current = busy;
@@ -154,8 +200,22 @@ export function Stage({ paper }: { paper: ReactNode }) {
 
   const atShelf = view === "shelf";
   const flat = state === "flat";
+  useEffect(() => {
+    if (atShelf) endArrival();
+  }, [atShelf]);
+  // One who comes back is shown the drawn room with the books in it, not before them.
+  const stocking = returning && built !== null && !(shelved?.scene === built.scene && shelved.answered);
+  const waiting = atShelf && (state === "loading" || stocking);
+  // A room that is soon there is waited for, so that nothing on the shelf moves as it comes.
+  const [patient, setPatient] = useState(true);
+  useEffect(() => {
+    if (!returning) return;
+    const waited = window.setTimeout(() => setPatient(false), PATIENCE);
+    return () => window.clearTimeout(waited);
+  }, [returning]);
+  const holding = returning && patient && waiting;
   // Before the room is ready, a visitor at the shelf already has it, flat.
-  const standIn = flat || (atShelf && state === "loading");
+  const standIn = flat || (waiting && !holding);
   const drawnFor = built?.view ?? size;
   const places = kit && size && atShelf ? (standIn ? flatPlaces(kit, size) : roomPlaces(kit, size, drawnFor!)) : null;
   const shelf = kit && size && atShelf ? shelfSpots(kit, size, books, standIn, drawnFor) : null;
@@ -165,8 +225,12 @@ export function Stage({ paper }: { paper: ReactNode }) {
   // The drawn room is given the books as they change.
   useEffect(() => {
     // A book in hand is put back by its own steps.
-    if (built && !bookOpen.current) void shelve(built.scene, books, null, across).catch(() => {});
-  }, [built, books, across]);
+    if (!built || busy) return;
+    if (shelved?.scene === built.scene && shelved.books === books && shelved.answered === answered) return;
+    void shelve(built.scene, books, null, across)
+      .then((done) => done && setShelved({ scene: built.scene, books, answered }))
+      .catch(() => {});
+  }, [built, busy, books, answered, across, shelved]);
 
   /** Where a book stands now, or is to stand, in the window's own pixels. */
   const where = useCallback(
@@ -207,7 +271,10 @@ export function Stage({ paper }: { paper: ReactNode }) {
         slid.current[1] = 0;
         built.scene.slide(1, 0);
       }
-      await shelve(built.scene, library.books(), away, across);
+      const books = library.books();
+      if (await shelve(built.scene, books, away, across)) {
+        setShelved({ scene: built.scene, books, answered: library.answered() });
+      }
     },
     [built, library, across],
   );
@@ -235,7 +302,17 @@ export function Stage({ paper }: { paper: ReactNode }) {
   }, [met, Hand, leave]);
 
   return (
-    <div ref={track} className="opening" data-view={view} data-graphics={state} data-book={path.at} data-soft={soft || undefined} inert={busy}>
+    <div
+      ref={track}
+      className="opening"
+      data-view={view}
+      data-graphics={state}
+      data-book={path.at}
+      data-soft={soft || undefined}
+      data-stocking={(atShelf && stocking) || undefined}
+      data-holding={holding || undefined}
+      inert={busy}
+    >
       <div ref={stage} className="opening-stage room isolate flex flex-col">
         <NightSky />
         {standIn && kit && size && <FlatRoom kit={kit} size={size} />}
@@ -278,7 +355,7 @@ export function Stage({ paper }: { paper: ReactNode }) {
 
         {atShelf && (
           // A region of its own, so that a screen reader finds the shelf.
-          <section aria-label="Shelf">
+          <section aria-label="Shelf" className="opening-shelf">
             {shelf && (
               <ShelfBooks
                 spots={shelf.spots}
@@ -322,6 +399,7 @@ export function Stage({ paper }: { paper: ReactNode }) {
         )}
       </div>
       <canvas ref={veil} className="opening-veil" aria-hidden="true" />
+      <Notices library={library} />
       {Hand && kit && (
         <Hand
           step={path}
@@ -337,6 +415,7 @@ export function Stage({ paper }: { paper: ReactNode }) {
           veil={veil}
           onSoft={setSoft}
           onHome={setWanted}
+          gone={gone}
         />
       )}
     </div>

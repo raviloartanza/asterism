@@ -385,6 +385,19 @@
     visibility: hidden;
   }
 
+  /* One who has a book arrives at the shelf (PRD FR-03): told before the first paint
+     (app/arrival.ts), so that neither the folded sheet nor the first page's controls show. */
+  :root[data-arrival] :is(.opening-paper, .opening-title, .opening-stage > header > *, .opening-stage > footer > *) {
+    visibility: hidden;
+  }
+
+  /* Back at the shelf, the drawn room waits for its books, and for a moment nothing stands in
+     for it: what shows then shows where it stays. */
+  .opening[data-stocking] .opening-scene,
+  .opening[data-holding] :is(.opening-scene, .opening-shelf) {
+    visibility: hidden;
+  }
+
   /* Without graphics the sheet gives way to the flat room as the visitor scrolls. */
   [data-graphics="flat"] .opening-paper {
     opacity: calc(1 - var(--unfold) * 1.6);
@@ -1178,6 +1191,148 @@
     }
   }
 
+  /* The book in hand fades out: it was removed, or it cannot be read. */
+  .in-hand-canvas,
+  .flat-hand {
+    transition: opacity var(--duration-panel-open) linear;
+  }
+
+  .in-hand[data-fading] .in-hand-canvas,
+  .in-hand[data-fading] .flat-hand {
+    opacity: 0;
+  }
+
+  /* ——— What the visitor is told, and whether the last change is saved ——— */
+
+  .save-status {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-left: auto;
+    padding: 0.25rem 0.75rem 0.25rem 0.625rem;
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    box-shadow: var(--shadow-1);
+    white-space: nowrap;
+    @apply text-label;
+  }
+
+  .save-status[data-state="saved"] svg {
+    color: var(--color-success);
+  }
+
+  .save-status[data-state="saving"] {
+    color: var(--color-text-muted);
+  }
+
+  .save-status[data-state="failed"] svg {
+    color: var(--color-danger);
+  }
+
+  .notices {
+    position: fixed;
+    z-index: 50;
+    top: calc(4rem + env(safe-area-inset-top));
+    left: 50%;
+    translate: -50% 0;
+    display: grid;
+    gap: 0.5rem;
+    width: min(30rem, 100vw - 1.5rem);
+    pointer-events: none;
+  }
+
+  .notice {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: start;
+    gap: 0.75rem;
+    padding: 0.375rem 0.375rem 0.375rem 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-panel);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    box-shadow: var(--shadow-2);
+    pointer-events: auto;
+    transform-origin: top center;
+    animation: unfold var(--duration-panel-open) var(--ease-panel-open);
+    @apply text-body;
+  }
+
+  .notice p {
+    padding-block: 0.625rem;
+    text-wrap: pretty;
+  }
+
+  .notice-sign {
+    margin-top: 0.6875rem;
+  }
+
+  .notice[data-tone="error"] .notice-sign {
+    color: var(--color-danger);
+  }
+
+  .notice-dismiss {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
+    color: var(--color-text);
+    cursor: pointer;
+    transition: background-color var(--duration-feedback) var(--ease-feedback);
+  }
+
+  .notice-dismiss:hover {
+    background: var(--color-surface-dim);
+  }
+
+  .notice-dismiss:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: -1px;
+  }
+
+  .dialog {
+    width: min(26rem, 100vw - 1.5rem);
+    margin: auto;
+    padding: 1.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: var(--shadow-3);
+    animation: unfold var(--duration-panel-open) var(--ease-panel-open);
+  }
+
+  .dialog::backdrop {
+    background: color-mix(in oklab, var(--color-cast) 45%, transparent);
+    animation: fade-in var(--duration-panel-open) linear;
+  }
+
+  .dialog-asked {
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+    @apply text-body;
+    font-weight: 700;
+  }
+
+  .dialog-then {
+    margin-top: 0.25rem;
+    color: var(--color-text-muted);
+    @apply text-body;
+  }
+
+  .dialog-acts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    margin-top: 1.25rem;
+  }
+
   /* The strip of card under the book in hand, where it is named. */
   .title-strip {
     position: absolute;
@@ -1460,8 +1615,15 @@
 
   @media (prefers-reduced-motion: reduce) {
     .shelf-panel,
-    .title-strip {
+    .title-strip,
+    .notice,
+    .dialog {
       animation: fade-in var(--duration-reduced) linear;
+    }
+
+    .in-hand-canvas,
+    .flat-hand {
+      transition-duration: var(--duration-reduced);
     }
 
     .book-tag {

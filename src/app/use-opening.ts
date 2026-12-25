@@ -6,6 +6,7 @@
  * arrived the scroll is followed as it is. Skip arrives at once; replay scrolls it through.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { arrivedFor } from "./arrival";
 
 export type View = "opening" | "shelf";
 
@@ -21,6 +22,7 @@ export function useOpening(
   const told = useRef(onProgress);
   const jump = useRef<() => void>(() => {});
   const play = useRef<() => void>(() => {});
+  const shut = useRef<() => void>(() => {});
   /** Stops the scroll from moving the opening, while a book covers it. */
   const frozen = useRef(false);
 
@@ -52,14 +54,15 @@ export function useOpening(
       apply(1);
       jump.current = () => apply(1);
       play.current = () => {};
+      shut.current = () => {};
       return;
     }
 
     // The browser would restore a scroll of its own; the view in the history says where we are.
     window.history.scrollRestoration = "manual";
     const restore = () => {
-      // A book in hand was taken from the shelf.
-      if (!["shelf", "book"].includes(window.history.state?.foldlore)) return;
+      // A book in hand was taken from the shelf; and one who has a book arrives there.
+      if (!arrivedFor() && !["shelf", "book"].includes(window.history.state?.foldlore)) return;
       window.scrollTo({ top: end(), behavior: "instant" });
       jump.current();
     };
@@ -74,6 +77,10 @@ export function useOpening(
       apply(1);
     };
     play.current = () => {};
+    shut.current = () => {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      apply(0);
+    };
     restore();
     apply(scrolled());
 
@@ -126,10 +133,13 @@ export function useOpening(
           window.scrollTo({ top: end(), behavior: "instant" });
           settle();
         };
-        play.current = () => {
+        shut.current = () => {
           stop();
           window.scrollTo({ top: 0, behavior: "instant" });
           settle();
+        };
+        play.current = () => {
+          shut.current();
           const place = { y: 0 };
           replay = gsap.to(place, {
             y: end(),
@@ -166,6 +176,8 @@ export function useOpening(
     view,
     skip: useCallback(() => jump.current(), []),
     replay: useCallback(() => play.current(), []),
+    /** Back to the folded sheet at once. */
+    fold: useCallback(() => shut.current(), []),
     freeze: useCallback((still: boolean) => {
       frozen.current = still;
     }, []),
