@@ -52,11 +52,17 @@
   .flat-cover[data-model="leather"] {
     --cover: var(--color-card-aubergine);
     --cover-side: color-mix(in oklab, var(--color-card-aubergine) 72%, var(--color-cast));
+    /* Worn paler at its edge, which also keeps it off the night behind it. */
+    outline: 2px solid color-mix(in oklab, var(--color-card-cream) 30%, var(--color-card-aubergine));
+    outline-offset: -2px;
   }
 
   .flat-cover[data-model="flannel"] {
     --cover: var(--color-card-pandan);
     --cover-side: var(--color-card-pandan-deep);
+    /* The stitch round its edge. */
+    outline: 2px dashed var(--color-card-cream);
+    outline-offset: -5px;
   }
 
   .flat-block {
