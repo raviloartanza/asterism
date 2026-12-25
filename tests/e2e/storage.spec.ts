@@ -365,14 +365,16 @@ test.describe("arriving", () => {
   });
 
   test("the drawn room takes its place under the shelf of one who comes back, and can be replayed", async ({ page, context, browserName }, info) => {
-    // Drawn in software the room takes its time: once is enough.
+    // Drawn in software the room takes its time: once is enough, and on a small window.
     test.skip(browserName !== "chromium" || info.project.name !== "laptop");
     test.setTimeout(240_000);
+    await page.setViewportSize({ width: 900, height: 600 });
     await page.goto("/");
     await skipToShelf(page);
     await make(page, "Tides");
 
     const drawn = await context.newPage();
+    await drawn.setViewportSize({ width: 900, height: 600 });
     await drawn.addInitScript(() => {
       const page = window as { shifted?: number; flatAt?: number };
       page.shifted = 0;
