@@ -41,7 +41,7 @@ describe("the schema of a stored or imported book", () => {
     ["model", "leather-jacket"],
     ["pages", []],
     ["pages", Array(61).fill(null)],
-    ["pages.0.paper.kind", "squared"],
+    ["pages.0.paper.kind", "isometric"],
     ["pages.0.paper.tone", "neon"],
     ["pages.0.items.0.kind", "video"],
     ["pages.0.items.0.x", -1],

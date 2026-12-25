@@ -14,8 +14,9 @@ export const MAX_PAGES = 60;
 export const MODELS = ["linen", "leather", "flannel", "kraft", "marbled", "board"] as const;
 export type Model = (typeof MODELS)[number];
 
-export const PAPER_KINDS = ["plain", "lined", "dotted", "kraft"] as const;
-export const PAPER_TONES = ["white", "kraft"] as const;
+export const PAPER_KINDS = ["plain", "lined", "dotted", "squared", "gingham", "kraft"] as const;
+/** The card a sheet is made of; of gingham, the thread its bands are woven in. */
+export const PAPER_TONES = ["white", "kraft", "sky"] as const;
 export type Paper = {
   kind: (typeof PAPER_KINDS)[number];
   tone: (typeof PAPER_TONES)[number];

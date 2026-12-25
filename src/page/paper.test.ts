@@ -43,6 +43,92 @@ describe.each(MODELS)("%s's label", (model) => {
   });
 });
 
+/** A context that keeps every stroke and fill made on it, with the paint and strength of each. */
+function recorded(paint: (context: CanvasRenderingContext2D) => void) {
+  const rects: { x: number; y: number; width: number; height: number; colour: string; strength: number }[] = [];
+  const strokes: { from: [number, number]; to: [number, number]; colour: string }[] = [];
+  const state: Record<string | symbol, unknown> = { fillStyle: "", strokeStyle: "", globalAlpha: 1 };
+  const nothing: unknown = new Proxy(function () {}, { get: () => nothing, apply: () => nothing });
+  let at: [number, number] = [0, 0];
+  const context = new Proxy(
+    {},
+    {
+      get: (_, key) =>
+        key === "fillRect"
+          ? (x: number, y: number, width: number, height: number) =>
+              rects.push({ x, y, width, height, colour: state.fillStyle as string, strength: state.globalAlpha as number })
+          : key === "moveTo"
+            ? (x: number, y: number) => (at = [x, y])
+            : key === "lineTo"
+              ? (x: number, y: number) => {
+                  strokes.push({ from: at, to: [x, y], colour: state.strokeStyle as string });
+                  at = [x, y];
+                }
+              : nothing,
+      set: (_, key, value) => ((state[key] = value), true),
+    },
+  ) as unknown as CanvasRenderingContext2D;
+  const grain = { createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(4 * w * h) }), putImageData() {} };
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(grain as unknown as RenderingContext);
+  vi.spyOn(window, "getComputedStyle").mockReturnValue({ getPropertyValue: () => "" } as unknown as CSSStyleDeclaration);
+  paint(context);
+  return { rects, strokes };
+}
+
+describe("squared paper", () => {
+  it("is ruled both ways at the pace of lined paper (DESIGN.md, Papers)", () => {
+    const { strokes } = recorded((context) => paintPaper(context, { kind: "squared", tone: "white" }, "seed"));
+    const ruled = strokes.filter((stroke) => stroke.colour === "paper-rule");
+    for (const [along, across] of [
+      [0, 1],
+      [1, 0],
+    ]) {
+      // A rule that runs one way keeps its place the other way, give or take the hand's wander.
+      const places = [
+        ...new Set(
+          ruled
+            .filter((stroke) => Math.abs(stroke.to[along] - stroke.from[along]) > Math.abs(stroke.to[across] - stroke.from[across]))
+            .map((stroke) => Math.round(stroke.from[across] / 5) * 5),
+        ),
+      ].sort((a, b) => a - b);
+      const rules = places.filter((place, i) => i === 0 || place - places[i - 1] > 20);
+      expect(rules.length).toBeGreaterThan(15);
+      for (let i = 1; i < rules.length; i++) expect(Math.abs(rules[i] - rules[i - 1] - LINED.pitch)).toBeLessThanOrEqual(5);
+    }
+  });
+});
+
+describe("gingham", () => {
+  const bands = (tone: "sky" | "chili") =>
+    recorded((context) => paintPaper(context, { kind: "gingham", tone: tone as "sky" }, "seed")).rects.filter(
+      (rect) => rect.colour === tone && rect.strength > 0.1,
+    );
+
+  it("is woven of bands of its tone both ways, so that they are darker where they cross", () => {
+    const woven = bands("sky");
+    const [down, across] = [woven.filter((rect) => rect.height > rect.width), woven.filter((rect) => rect.width > rect.height)];
+    expect(down.length).toBeGreaterThan(5);
+    expect(across.length).toBeGreaterThan(8);
+    for (let i = 1; i < down.length; i++) expect(down[i].x - down[i - 1].x).toBeCloseTo(2 * LINED.pitch, 5);
+    for (let i = 1; i < across.length; i++) expect(across[i].y - across[i - 1].y).toBeCloseTo(2 * LINED.pitch, 5);
+  });
+
+  it("takes its tone as a value", () => {
+    expect(bands("chili").length).toBe(bands("sky").length);
+  });
+
+  it("keeps black writing at 4.5:1 where its bands cross", () => {
+    const strength = Math.max(...bands("sky").map((rect) => rect.strength));
+    // Two bands one over the other, mixed as the canvas mixes them, in sRGB's own values.
+    const encode = (linear: number) => (linear <= 0.0031308 ? 12.92 * linear : 1.055 * linear ** (1 / 2.4) - 0.055);
+    const decode = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    const [paper, tone] = [encode(luminance("white")), encode(luminance("sky"))];
+    const covered = 1 - (1 - strength) ** 2;
+    const darkest = decode(paper + (tone - paper) * covered);
+    expect((darkest + 0.05) / (luminance("black") + 0.05)).toBeGreaterThan(4.5);
+  });
+});
+
 describe("dotted paper", () => {
   /** Where a sheet was dotted, and in what colour. */
   function dots(kind: "plain" | "dotted") {

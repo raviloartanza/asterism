@@ -176,6 +176,47 @@ function dots(context: Context, random: Random) {
   context.globalAlpha = 1;
 }
 
+/** A grid at the pace of lined paper's rules, ruled by hand from edge to edge. */
+function squares(context: Context, random: Random) {
+  const rule = { colour: "paper-rule", width: 1.6, alpha: 0.42 };
+  const pitch = LINED.pitch;
+  for (let y = LINED.first % pitch; y < PAGE_HEIGHT - 8; y += pitch) ruled(context, random, [0, y], [PAGE_WIDTH, y], rule);
+  for (let x = (PAGE_WIDTH % pitch) / 2; x < PAGE_WIDTH; x += pitch) ruled(context, random, [x, 0], [x, PAGE_HEIGHT], rule);
+}
+
+/** How strongly one of gingham's bands takes its thread. */
+const BAND = 0.17;
+
+/**
+ * Gingham, woven: bands of one thread across and down, each as wide as the gap between two,
+ * so that it is darker where they cross; the threads of the weave run through them.
+ */
+function gingham(context: Context, random: Random, tone: string) {
+  const pitch = LINED.pitch;
+  const colour = pageColour(tone);
+  context.fillStyle = colour;
+  const bands = (length: number, across: number, band: (at: number, wide: number) => void) => {
+    for (let at = (across % (2 * pitch)) / 2 - pitch / 2; at < across; at += 2 * pitch) band(at, pitch);
+    // The threads lie along the band, none as strong as the next.
+    for (let at = (across % (2 * pitch)) / 2 - pitch / 2; at < across; at += 2 * pitch) {
+      for (let thread = 3; thread < pitch; thread += 6) {
+        context.globalAlpha = 0.03 + random() * 0.05;
+        if (length === PAGE_HEIGHT) context.fillRect(at + thread, 0, 2, length);
+        else context.fillRect(0, at + thread, length, 2);
+      }
+    }
+  };
+  bands(PAGE_HEIGHT, PAGE_WIDTH, (x, wide) => {
+    context.globalAlpha = BAND;
+    context.fillRect(x, 0, wide, PAGE_HEIGHT);
+  });
+  bands(PAGE_WIDTH, PAGE_HEIGHT, (y, wide) => {
+    context.globalAlpha = BAND;
+    context.fillRect(0, y, PAGE_WIDTH, wide);
+  });
+  context.globalAlpha = 1;
+}
+
 /**
  * Kraft: unbleached pulp, clouded darker and paler, with long dark fibres of bark, pale ones
  * lying over them, and specks. Sparse enough that black ink on it stays as black.
@@ -215,7 +256,8 @@ function cutEdge(context: Context, random: Random) {
 export function paintPaper(context: Context, paper: Paper, seed: string) {
   const random = randomFrom(seed);
   context.save();
-  context.fillStyle = pageColour(paper.tone);
+  // Gingham is white card woven over in its tone.
+  context.fillStyle = pageColour(paper.kind === "gingham" ? "white" : paper.tone);
   context.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
   mottle(context, random);
   const tooth = context.createPattern(grainTile(), "repeat");
@@ -228,7 +270,10 @@ export function paintPaper(context: Context, paper: Paper, seed: string) {
   }
   if (paper.kind === "kraft") kraft(context, random);
   else {
-    chainLines(context, random);
+    // A woven pattern has no lines of the mould across it.
+    if (paper.kind === "gingham") gingham(context, random, paper.tone);
+    else chainLines(context, random);
+    if (paper.kind === "squared") squares(context, random);
     if (paper.kind === "lined") lines(context, random);
     if (paper.kind === "dotted") dots(context, random);
     // Fibres lie over the printing, as ink sinks into paper.
