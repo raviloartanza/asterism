@@ -244,16 +244,17 @@ function kraft(context: Context, random: Random) {
 }
 
 /** The pale cut edge of the card: the side toward the window catches the light. */
-function cutEdge(context: Context, random: Random) {
+function cutEdge(context: Context, random: Random, runsOn?: "left" | "right") {
   const side = (from: [number, number], to: [number, number], colour: string, alpha: number) =>
     ruled(context, random, from, to, { colour, width: 3, alpha });
-  side([1.5, 0], [1.5, PAGE_HEIGHT], "glint", 0.9);
+  if (runsOn !== "left") side([1.5, 0], [1.5, PAGE_HEIGHT], "glint", 0.9);
   side([0, 1.5], [PAGE_WIDTH, 1.5], "glint", 0.9);
-  side([PAGE_WIDTH - 1.5, 0], [PAGE_WIDTH - 1.5, PAGE_HEIGHT], "paper-fibre", 0.2);
+  if (runsOn !== "right") side([PAGE_WIDTH - 1.5, 0], [PAGE_WIDTH - 1.5, PAGE_HEIGHT], "paper-fibre", 0.2);
   side([0, PAGE_HEIGHT - 1.5], [PAGE_WIDTH, PAGE_HEIGHT - 1.5], "paper-fibre", 0.24);
 }
 
-export function paintPaper(context: Context, paper: Paper, seed: string) {
+/** `runsOn` is the side where the sheet goes on, under a wire, and so has no cut edge. */
+export function paintPaper(context: Context, paper: Paper, seed: string, runsOn?: "left" | "right") {
   const random = randomFrom(seed);
   context.save();
   // Gingham is white card woven over in its tone.
@@ -283,7 +284,7 @@ export function paintPaper(context: Context, paper: Paper, seed: string) {
       fibres(context, random, { count: 16, colour, alpha: 0.42, width: 1.3, length: 6 });
     }
   }
-  cutEdge(context, random);
+  cutEdge(context, random, runsOn);
   context.restore();
 }
 

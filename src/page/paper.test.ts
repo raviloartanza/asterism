@@ -75,6 +75,22 @@ function recorded(paint: (context: CanvasRenderingContext2D) => void) {
   return { rects, strokes };
 }
 
+describe("a leaf that runs on under a wire", () => {
+  // The strokes of the cut edge down one side of the sheet: every point of them by that side.
+  const down = (side: "left" | "right", runsOn: "left" | "right") =>
+    recorded((context) => paintPaper(context, { kind: "plain", tone: "white" }, "seed", runsOn)).strokes.filter(({ from, to }) =>
+      [from, to].every(([x]) => (side === "left" ? x < 4 : x > 1076)),
+    ).length;
+
+  it.each([
+    ["left", "right"],
+    ["right", "left"],
+  ] as const)("is not cut on its %s side, and still is on its %s", (on, other) => {
+    expect(down(on, on)).toBe(0);
+    expect(down(other, on)).toBeGreaterThan(0);
+  });
+});
+
 describe("squared paper", () => {
   it("is ruled both ways at the pace of lined paper (DESIGN.md, Papers)", () => {
     const { strokes } = recorded((context) => paintPaper(context, { kind: "squared", tone: "white" }, "seed"));

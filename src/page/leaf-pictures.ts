@@ -10,7 +10,7 @@ import type { Pictures } from "./pictures";
 export async function leafPictures(
   picture: Pictures,
   pages: readonly Page[],
-  { shown, page: size }: Pick<Layout, "shown" | "page">,
+  { shown, page: size, fold }: Pick<Layout, "shown" | "page" | "fold">,
   first: number,
   resting: { left: HTMLCanvasElement | null; right: HTMLCanvasElement | null },
 ): Promise<Leaves<HTMLCanvasElement> | null> {
@@ -29,7 +29,7 @@ export async function leafPictures(
   const of = async (side: Side) => {
     const kept = bare(side) && blank.find(([other]) => alike(other, side));
     if (kept) return kept[1];
-    const made = await picture(pages[side.index], side.face, side.spine, size);
+    const made = await picture(pages[side.index], side.face, side.spine, size, fold);
     if (bare(side)) blank.push([side, made]);
     return made;
   };

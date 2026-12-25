@@ -6,8 +6,8 @@
 import type { DataTexture, Texture } from "three/webgpu";
 import type { Leaves } from "@/book/open-book";
 import { foldFor, newFold, pathAt, type Sheet, type Target } from "./curl";
-import { paperPage, type exactness } from "./materials";
-import { sheetMesh } from "./sheet";
+import { paperPage, punchedStrip, type exactness } from "./materials";
+import { punchedSheet } from "./sheet";
 
 /** The pictures of those pages, as `drawPage` draws them; the top one the very one that rests. */
 export type LeafPictures = Leaves<HTMLCanvasElement>;
@@ -42,10 +42,17 @@ export function liftedLeaves({
   textureOf: (picture: HTMLCanvasElement) => Texture;
 }) {
   const leaves = LEAVES.map(() => {
-    const [over, below] = (["front", "back"] as const).map((face) => paperPage({ picture: textureOf(blank), normals, exact, face }));
-    const sheet = sheetMesh(over.material, below.material);
+    const faces = ["front", "back"] as const;
+    const [over, below] = faces.map((face) => paperPage({ picture: textureOf(blank), normals, exact, face }));
+    const strips = [over, below].map((page, i) => punchedStrip(page, { holes: textureOf(blank), normals, exact, face: faces[i] }));
+    const sheet = punchedSheet([over.material, below.material], [strips[0].material, strips[1].material]);
     for (const face of sheet.faces) face.visible = false;
-    return { ...sheet, samples: [over.sample, below.sample], materials: [over.material, below.material] };
+    return {
+      ...sheet,
+      samples: [over.sample, below.sample],
+      holes: strips.map((strip) => strip.holes),
+      materials: [over.material, below.material, ...strips.map((strip) => strip.material)],
+    };
   });
   let pictures: LeafPictures | null = null;
   const fold = newFold();
@@ -53,6 +60,14 @@ export function liftedLeaves({
 
   return {
     leaves,
+
+    /** The strip beside each leaf of a book on a wire, and its holes; none for any other. */
+    punch(width: number, picture: Texture) {
+      for (const leaf of leaves) {
+        leaf.punch(width);
+        for (const holes of leaf.holes) holes.value = picture;
+      }
+    },
 
     /** The pictures for the movement about to run; null lets go of them. */
     take(next: LeafPictures | null) {

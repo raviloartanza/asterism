@@ -43,6 +43,11 @@ export type BookBody = {
   middle: number;
   /** Closed: its cover's width, spine's face to fore edge. */
   wide: number;
+  /**
+   * Where each leaf is punched for a wire: how wide the strip beside its page is, in page
+   * widths, and the picture of it. It goes wherever its leaf goes.
+   */
+  punch?: { width: number; picture: Texture };
   /** Where the open book's pictured pages lie, for the scene to hang them on. */
   leaves: { left: Object3D; right: Object3D };
   /** `k` 0 closed, 1 lying open and flat. `read` is the share of the pages under the cover. */

@@ -30,6 +30,8 @@ export type Layout = {
   /** The spine's place from the left, and half the channel about it, in CSS pixels. */
   spine: number;
   gutter: number;
+  /** Whether the leaves curve down into a fold at the spine; on a wire they lie flat. */
+  fold: boolean;
   left: Rect | null;
   right: Rect;
 };
@@ -37,11 +39,17 @@ export type Layout = {
 /** Room kept above the book, and below it for the controls, in CSS pixels. */
 const KEPT = { top: 60, bottom: 76 };
 
-export function openBookLayout(viewport: Viewport): Layout {
+/**
+ * What a book's binding asks of its open pages, in page units: the channel it keeps on each
+ * side of the spine, where a wire needs more than a fold, and the strip punched for one.
+ */
+export type Binding = { channel?: number; punch?: number };
+
+export function openBookLayout(viewport: Viewport, { channel = BINDING.gutter, punch }: Binding = {}): Layout {
   const { width, height, dpr } = viewport;
   const shown = pagesShown(viewport);
   const rim = BINDING.block + BINDING.cover;
-  const half = BINDING.gutter + PAGE_WIDTH + rim;
+  const half = channel + PAGE_WIDTH + rim;
   const bookWidth = shown === 2 ? half * 2 : half + BINDING.sliver;
   const margin = shown === 2 ? Math.max(16, width * 0.03) : 0;
   const room = height - KEPT.top - KEPT.bottom;
@@ -51,7 +59,7 @@ export function openBookLayout(viewport: Viewport): Layout {
   const across = Math.max(3, Math.floor((PAGE_WIDTH * fit * dpr) / 3) * 3);
   const page = { width: across, height: (across / 3) * 4 };
   const scale = page.width / dpr / PAGE_WIDTH;
-  const gutter = Math.max(1, Math.round(BINDING.gutter * scale * dpr));
+  const gutter = Math.max(1, Math.round(channel * scale * dpr));
 
   const spine =
     shown === 2
@@ -72,6 +80,7 @@ export function openBookLayout(viewport: Viewport): Layout {
     scale,
     spine: spine / dpr,
     gutter: gutter / dpr,
+    fold: !punch,
     left: shown === 2 ? at(spine - gutter - page.width) : null,
     right: at(spine + gutter),
   };

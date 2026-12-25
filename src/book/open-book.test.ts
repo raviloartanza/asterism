@@ -62,6 +62,24 @@ describe("where the open book lies", () => {
     expect(layout.spine).toBeGreaterThan(0);
   });
 
+  it("opens a channel as wide as the book asks, its pages the same size and whole", () => {
+    const [usual, wide] = [openBookLayout(laptop), openBookLayout(laptop, { channel: 30 })];
+    expect(wide.page).toEqual(usual.page);
+    expect(wide.gutter).toBeGreaterThan(2.5 * usual.gutter);
+    expect(wide.gutter).toBeCloseTo(30 * wide.scale, 0);
+    expect(wide.right.x - wide.spine).toBeCloseTo(wide.gutter, 6);
+    expect(wide.spine - (wide.left!.x + wide.left!.width)).toBeCloseTo(wide.gutter, 6);
+    // On one page, which is as wide as the window lets it be, it costs a few pixels of it.
+    const [one, ringed] = [openBookLayout(phone), openBookLayout(phone, { channel: 30 })];
+    expect(ringed.right.width).toBeGreaterThan(one.right.width * 0.97);
+    expect(ringed.right.x + ringed.right.width).toBeLessThanOrEqual(phone.width);
+  });
+
+  it("says that a leaf on a wire lies flat, with no fold to be shaded", () => {
+    expect(openBookLayout(laptop).fold).toBe(true);
+    expect(openBookLayout(laptop, { channel: 32, punch: 26 }).fold).toBe(false);
+  });
+
   it("leaves room for the controls below the book", () => {
     const layout = openBookLayout(laptop);
     expect(laptop.height - (layout.right.y + layout.right.height)).toBeGreaterThanOrEqual(64);

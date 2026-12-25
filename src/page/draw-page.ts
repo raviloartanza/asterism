@@ -49,10 +49,10 @@ export function drawItems(context: Context, page: Page, size: { width: number; h
 }
 
 /** Draws a page to fill `size` pixels. Its typefaces must be loaded (loadPage). */
-export function drawPage(context: Context, page: Page, size: { width: number; height: number }) {
+export function drawPage(context: Context, page: Page, size: { width: number; height: number }, runsOn?: "left" | "right") {
   context.save();
   context.scale(size.width / PAGE_WIDTH, size.height / PAGE_HEIGHT);
-  paintPaper(context, page.paper, page.id);
+  paintPaper(context, page.paper, page.id, runsOn);
   context.restore();
   drawItems(context, page, size);
 }

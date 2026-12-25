@@ -20,7 +20,10 @@ function made() {
 
 /** What each face of the two leaves shows, those out of sight left out. */
 const shown = (leaves: ReturnType<typeof made>) =>
-  leaves.leaves.map(({ faces, samples }) => faces.flatMap((face, i) => (face.visible ? [(samples[i].value.image as { name: string }).name] : [])));
+  leaves.leaves.map(({ faces, samples }) =>
+    // Its pages: the strips a wire goes through follow them.
+    faces.slice(0, 2).flatMap((face, i) => (face.visible ? [(samples[i].value.image as { name: string }).name] : [])),
+  );
 
 const all: LeafPictures = { over, back, below, underside, under };
 

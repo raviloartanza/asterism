@@ -9,6 +9,7 @@
 import ArrowLeft from "lucide-react/icons/arrow-left";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { DESCRIPTIONS } from "@/book/models";
 import { newBook } from "@/book/new";
 import { openBookLayout } from "@/book/open-book";
 import { cleanTitle, TITLE_MAX } from "@/book/title";
@@ -62,6 +63,9 @@ type Reading = {
 
 /** Until what was last asked of the page has been drawn. */
 const frames = () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+/** Where the right page of the flat book lies, open. */
+const flatPage = (model: Model) =>
+  openBookLayout({ width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio || 1 }, DESCRIPTIONS[model]).right;
 
 export function InHand(props: Props) {
   const { step, send, leave, kit, room } = props;
@@ -205,7 +209,7 @@ export function InHand(props: Props) {
     swung.current = true;
     if (drawn && view) drawn.opening(view, () => live() && send({ type: "arrived" }));
     else {
-      await flat.current!.open(openBookLayout({ width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio || 1 }).right);
+      await flat.current!.open(flatPage(opened.model));
       if (live()) send({ type: "arrived" });
     }
   };
@@ -237,7 +241,7 @@ export function InHand(props: Props) {
     } else {
       setReading(null);
       onSoft(true);
-      await flat.current!.close(openBookLayout({ width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio || 1 }).right);
+      await flat.current!.close(flatPage(left.model));
       if (live()) send({ type: "arrived" });
     }
   };

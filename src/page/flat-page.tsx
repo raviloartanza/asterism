@@ -34,6 +34,8 @@ export type FlatPageProps = {
   pixels: { width: number; height: number };
   /** The side the spine is on. */
   spine: "left" | "right";
+  /** Whether the page curves down into the spine; on a wire it lies flat and runs on. */
+  fold?: boolean;
   editing: Editing;
 };
 
@@ -122,7 +124,7 @@ type Gesture = {
   wasSelected: boolean;
 };
 
-export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPageProps) {
+export function FlatPage({ page, number, rect, pixels, spine, fold = true, editing }: FlatPageProps) {
   useFonts();
   const section = useRef<HTMLElement>(null);
   const paper = useRef<HTMLCanvasElement>(null);
@@ -148,15 +150,15 @@ export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPag
     const context = paper.current?.getContext("2d");
     if (!context) return;
     context.setTransform(pixels.width / PAGE_WIDTH, 0, 0, pixels.height / PAGE_HEIGHT, 0, 0);
-    paintPaper(context, page.paper, page.id);
-  }, [page.paper, page.id, pixels.width, pixels.height]);
+    paintPaper(context, page.paper, page.id, fold ? undefined : spine);
+  }, [page.paper, page.id, pixels.width, pixels.height, spine, fold]);
 
   useLayoutEffect(() => {
     const context = shade.current?.getContext("2d");
     if (!context) return;
     context.clearRect(0, 0, pixels.width, pixels.height);
-    paintGutterShade(context, spine, pixels);
-  }, [spine, pixels]);
+    if (fold) paintGutterShade(context, spine, pixels);
+  }, [spine, fold, pixels]);
 
   // A typeface is asked for by whatever shows it.
   useEffect(() => {

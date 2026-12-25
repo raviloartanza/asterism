@@ -30,11 +30,11 @@ import { foldFor, follow, newFold, pathAt, progressAt, type Sheet, type Target }
 import { stagingReadout } from "./canvas";
 import { createRenderer } from "./graphics";
 import { liftedLeaves, type LeafPictures } from "./lifted";
-import { bookLight, exactness, LAMPWARD, paperPage } from "./materials";
+import { bookLight, exactness, LAMPWARD, paperPage, punchedStrip } from "./materials";
 import type { Pose, Rect } from "./room/framing";
 import { budgetFor, ratioAt, QUALITY, stepFor } from "./room/quality";
 import { BOOK, SCALE, type Stand } from "./room/rows";
-import { sheetMesh } from "./sheet";
+import { punchedSheet } from "./sheet";
 import { tableSheet } from "./table";
 import { fibreNormals } from "./textures";
 import { colourOf, motionTokens } from "./tokens";
@@ -219,6 +219,16 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     mesh.visible = false;
     return mesh;
   });
+  /** Beside each resting page, on a book whose leaves are on a wire, the strip it goes through. */
+  const margins = flat.map((page, side) => {
+    const strip = punchedStrip(page, { holes: pictureOf(blank), normals: fibre, exact, face: "flat", left: side === 0 });
+    const mesh = new Mesh(plane, strip.material);
+    mesh.receiveShadow = true;
+    mesh.visible = false;
+    resting[side].add(mesh);
+    return { mesh, holes: strip.holes };
+  });
+
   const bookOf = (model: Model, depth: number) => {
     const wanted = `${model} ${depth.toFixed(3)}`;
     if (body && made === wanted) return body;
@@ -228,6 +238,7 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     let ready = models.get(model);
     if (!ready) models.set(model, (ready = BOOK_MODELS[model]({ colour: colourOf, fibres: fibre, light, lit: true })));
     const next = ready.make(depth);
+    punched(next.punch);
     next.leaves.left.add(resting[0]);
     next.leaves.right.add(resting[1]);
     stage.add(next.group);
@@ -237,7 +248,10 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
 
   const front = paperPage({ picture: pictureOf(blank), normals: fibre, exact, face: "front" });
   const back = paperPage({ picture: pictureOf(blank), normals: fibre, exact, face: "back" });
-  const sheet = sheetMesh(front.material, back.material);
+  const sheetStrips = [front, back].map((page, i) =>
+    punchedStrip(page, { holes: pictureOf(blank), normals: fibre, exact, face: i ? "back" : "front" }),
+  );
+  const sheet = punchedSheet([front.material, back.material], [sheetStrips[0].material, sheetStrips[1].material]);
   for (const face of sheet.faces) {
     face.position.y = -HEIGHT / 2;
     face.visible = false;
@@ -246,6 +260,22 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
 
   const leaves = liftedLeaves({ normals: fibre, exact, blank, textureOf: pictureOf });
   for (const { faces } of leaves.leaves) for (const face of faces) stage.add(face);
+
+  /** Punches every leaf as the book now in hand is punched, or none. */
+  function punched(punch: BookBody["punch"]) {
+    const width = punch?.width ?? 0;
+    const picture = punch?.picture ?? pictureOf(blank);
+    margins.forEach(({ mesh, holes }, side) => {
+      holes.value = picture;
+      mesh.visible = width > 0;
+      // Between the page and the spine, its middle half of each from the page's middle.
+      mesh.scale.x = width || 1;
+      mesh.position.x = (side === 0 ? 1 : -1) * (0.5 + width / 2);
+    });
+    sheet.punch(width);
+    for (const strip of sheetStrips) strip.holes.value = picture;
+    leaves.punch(width, picture);
+  }
 
   const readout = stagingReadout(host);
   if (readout) Object.assign(readout.style, { top: "6px", bottom: "auto" });
@@ -1033,7 +1063,8 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
       leaves.dispose();
       sheet.dispose();
       plane.dispose();
-      [...flat, front, back].forEach(({ material }) => material.dispose());
+      [...flat, front, back, ...sheetStrips].forEach(({ material }) => material.dispose());
+      margins.forEach(({ mesh }) => mesh.material.dispose());
       textures.forEach((texture) => texture.dispose());
       textures.clear();
       fibre.dispose();

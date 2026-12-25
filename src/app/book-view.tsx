@@ -8,6 +8,7 @@
 import ArrowLeft from "lucide-react/icons/arrow-left";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Ref } from "react";
 import { flushSync } from "react-dom";
+import { DESCRIPTIONS } from "@/book/models";
 import { openBookLayout, viewOf, type Viewport } from "@/book/open-book";
 import { titleShown } from "@/book/title";
 import { FlatPage } from "@/page/flat-page";
@@ -48,7 +49,7 @@ export function BookView({
   const editing = useEditing(store);
   const root = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<Viewport | null>(null);
-  const layout = useMemo(() => viewport && openBookLayout(viewport), [viewport]);
+  const layout = useMemo(() => viewport && openBookLayout(viewport, DESCRIPTIONS[book.model]), [viewport, book.model]);
   const graphics = scene ? scene.backend : "none";
 
   const turns = useTurning({ scene, book, layout, finishWriting: () => editing.finish(), start, live, onReady });
@@ -157,6 +158,7 @@ export function BookView({
                       rect={rect}
                       pixels={layout.page}
                       spine={spine}
+                      fold={layout.fold}
                       editing={editing}
                     />
                   </div>

@@ -16,9 +16,10 @@ const pageOf = (id: number, words = ""): Page => ({
 /** Painted pictures named for what they show, and a note of each one painted. */
 function painter() {
   const painted: string[] = [];
-  const picture = vi.fn(async (page: Page, face: Face, spine: "left" | "right") => {
-    painted.push(`${page.id} ${face} ${spine}`);
-    return { name: `${page.id} ${face} ${spine}` } as unknown as HTMLCanvasElement;
+  const picture = vi.fn(async (page: Page, face: Face, spine: "left" | "right", _size: unknown, fold?: boolean) => {
+    const name = `${page.id} ${face} ${spine}${fold === false ? " flat" : ""}`;
+    painted.push(name);
+    return { name } as unknown as HTMLCanvasElement;
   }) as unknown as Pictures;
   return { picture, painted };
 }
@@ -33,7 +34,7 @@ async function lifted(pages: Page[], first: number, shown: 1 | 2) {
     right: right && (await picture(pages[right.index], right.face, right.spine, size)),
   };
   painted.length = 0;
-  const made = (await leafPictures(picture, pages, { shown, page: size }, first, resting))!;
+  const made = (await leafPictures(picture, pages, { shown, page: size, fold: true }, first, resting))!;
   return { made, painted, resting };
 }
 
@@ -68,7 +69,15 @@ describe("the pictures of the leaves that lift with the cover", () => {
   it("has none to show where no page lies to the right", async () => {
     const pages = Array.from({ length: 11 }, (_, i) => pageOf(i));
     const { picture } = painter();
-    expect(await leafPictures(picture, pages, { shown: 2, page: size }, 10, { left: null, right: null })).toBeNull();
+    expect(await leafPictures(picture, pages, { shown: 2, page: size, fold: true }, 10, { left: null, right: null })).toBeNull();
+  });
+
+  it("asks for flat leaves where they are held by a wire", async () => {
+    const pages = Array.from({ length: 12 }, (_, i) => pageOf(i, `words ${i}`));
+    const { picture, painted } = painter();
+    await leafPictures(picture, pages, { shown: 2, page: size, fold: false }, 2, { left: null, right: null });
+    expect(painted.length).toBeGreaterThan(0);
+    expect(painted.filter((made) => !made.endsWith(" flat"))).toEqual([]);
   });
 
   it("mirrors no picture for the back of the only page of a phone's first view", async () => {

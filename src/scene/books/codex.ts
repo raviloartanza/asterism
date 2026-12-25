@@ -32,7 +32,7 @@ import { BINDING } from "@/book/open-book";
 import { PAGE_WIDTH } from "@/book/types";
 import { BY_NIGHT, bound } from "../materials";
 import { contactPicture, cut, gather, gutterPicture, leafPicture, seeded } from "./kit";
-import { BACK, BLOCK, BOARD, COVER, HEIGHT, REACH, TOP, type BookBody, type BookKit, type Fastening } from "./model";
+import { BACK, BLOCK, BOARD, COVER, HEIGHT, TOP, type BookBody, type BookKit, type Fastening } from "./model";
 
 const LAYERS = 4;
 /** Where each thing lies under the open pages. */
@@ -60,10 +60,10 @@ export function around(s: number, front: number, bulge: number, out: { x: number
 }
 
 /** The three open sides of a block: leaves seen edge on, none flush with the next. z runs 0 to 1. */
-function walls(side: 1 | -1, fine: boolean) {
+function walls(side: 1 | -1, fine: boolean, channel: number) {
   const ROWS = fine ? 16 : 6;
-  const x0 = 0.25 * CLOSED_GUTTER;
-  const x1 = CLOSED_GUTTER + 1 + BLOCK;
+  const x0 = 0.25 * channel;
+  const x1 = channel + 1 + BLOCK;
   const yb = HALF + BLOCK;
   const random = seeded(side > 0 ? 131 : 137);
   const stray = Array.from({ length: ROWS }, () => (random() - 0.5) * 0.005);
@@ -230,6 +230,8 @@ export function stuffs(kit: BookKit) {
     gutterCard,
     edges,
     leaves,
+    /** The picture of leaves seen edge on, for a model that shows them in a tone of its own. */
+    leafMap,
     sheets,
     underCover: () => shadeOf(0.07, 0.34),
     underBlock,
@@ -253,6 +255,8 @@ export type Shut = {
   front: Object3D;
   /** Seen only shut: what lies over the spine, placed by `around`. */
   spine: Object3D;
+  /** The book itself: what is put on it is seen however far it is open. */
+  whole: Object3D;
   /** The cover's outer face, and the leaves between the boards. */
   face: number;
   block: number;
@@ -295,10 +299,21 @@ export type Dress = {
   face: Material;
   /** The boards' cut sides, where they show another stuff than the faces. */
   rim?: Material;
-  /** What covers the spine. */
-  spine: Material;
+  /** What covers the spine, where anything does: a wire leaves it open. */
+  spine?: Material;
   /** The two creases at each hinge of the open book. */
-  grooves: [Material, Material];
+  grooves?: [Material, Material];
+  /** What shows in the channel between the open pages, where no sewn fold does. */
+  channel?: Material;
+  /** The picture of the strip of each leaf that is punched, as wide as the model says. */
+  punch?: Texture;
+  /** How far the spine's label stands off the spine: a tab stands out from the block. */
+  stands?: number;
+  /**
+   * What goes round or through the book at every moment of its opening, posed by it and by
+   * the channel between the pages.
+   */
+  ride?(shut: Shut): (k: number, gutter: number) => void;
   /** Where what covers the boards is turned over their edges: the creases at its corners. */
   turned?: Material;
   endpaper: Material;
@@ -372,6 +387,9 @@ export function codex(kit: BookKit, made: Stuffs, dress: Dress, description: Mod
    * thread and leaves are cut coarser to the same look.
    */
   const fine = kit.lit;
+  /** Half the channel between the pages of this book, closed. */
+  const channel = (description.channel ?? BINDING.gutter) / PAGE_WIDTH;
+  const punch = (description.punch ?? 0) / PAGE_WIDTH;
   /** The leaves of the closed book, between the two boards. */
   const block = Math.max(0.07, depth - 2 * BOARD);
   /** The cover's outer face, closed. */
@@ -408,28 +426,28 @@ export function codex(kit: BookKit, made: Stuffs, dress: Dress, description: Mod
 
   const sides = [-1, 1] as const;
   const blockWalls = sides.map((side) => {
-    const made = mesh(side > 0 ? back : front, keep(walls(side, fine)), leaves, 0, 0, -SHALLOW);
+    const made = mesh(side > 0 ? back : front, keep(walls(side, fine, channel)), leaves, 0, 0, -SHALLOW);
     return made;
   });
 
-  const spine = spineCover(bulge);
-  const cover = mesh(group, keep(spine.geometry), dress.spine, 0, 0, 0, true);
-  cover.frustumCulled = false;
+  const spine = dress.spine ? spineCover(bulge) : null;
+  if (spine) mesh(group, keep(spine.geometry), dress.spine!, 0, 0, 0, true).frustumCulled = false;
 
   // At each hinge of the open book, a groove.
   const grooves = new Group();
   group.add(grooves);
-  for (const side of sides) {
-    mesh(grooves, keep(new PlaneGeometry(0.0026, 2 * TOP - 0.01)), dress.grooves[0], side * 0.055, 0, DEPTH.endpaper + 0.002);
-    mesh(grooves, keep(new PlaneGeometry(0.0016, 2 * TOP - 0.01)), dress.grooves[1], side * 0.0528, 0, DEPTH.endpaper + 0.0022);
+  for (const side of dress.grooves ? sides : []) {
+    mesh(grooves, keep(new PlaneGeometry(0.0026, 2 * TOP - 0.01)), dress.grooves![0], side * 0.055, 0, DEPTH.endpaper + 0.002);
+    mesh(grooves, keep(new PlaneGeometry(0.0016, 2 * TOP - 0.01)), dress.grooves![1], side * 0.0528, 0, DEPTH.endpaper + 0.0022);
   }
 
   // What the model carries, shut: on its spine and on its boards.
   const shutSpine = new Group();
   group.add(shutSpine);
-  const shut = { back, front, spine: shutSpine, face, block, fine, add: mesh, keep };
+  const shut = { back, front, spine: shutSpine, whole: group, face, block, fine, add: mesh, keep };
   dress.dress?.(shut);
   const undo = dress.fasten?.(shut);
+  const ride = dress.ride?.(shut);
   // Each part of many small pieces is drawn at once.
   for (const part of [grooves, shutSpine]) gather(part).geometries.forEach(keep);
 
@@ -456,7 +474,7 @@ export function codex(kit: BookKit, made: Stuffs, dress: Dress, description: Mod
         0.5 + description.spine.share / 2,
         description.spine.raised - description.spine.length / 2,
         description.spine.raised + description.spine.length / 2,
-        0.0035,
+        dress.stands ?? 0.0035,
       ),
     ),
     0,
@@ -468,7 +486,7 @@ export function codex(kit: BookKit, made: Stuffs, dress: Dress, description: Mod
   const rows = coverPatch.getAttribute("uv");
   for (let i = 0; i < rows.count; i++) rows.setY(i, 1 - rows.getY(i));
   coverPatch.rotateY(Math.PI);
-  const coverLabel = labelled("cover", front, coverPatch, -(CLOSED_GUTTER + 0.5 + (description.label.aside ?? 0)), description.label.raised, BACK - 0.0012);
+  const coverLabel = labelled("cover", front, coverPatch, -(channel + 0.5 + (description.label.aside ?? 0)), description.label.raised, BACK - 0.0012);
 
   // Headbands at the head and foot of the spine: silk wound close about a cord, in turns of
   // two colours.
@@ -544,7 +562,7 @@ export function codex(kit: BookKit, made: Stuffs, dress: Dress, description: Mod
   group.add(sewing);
   const under = new Group();
   group.add(under);
-  let gutter = CLOSED_GUTTER;
+  let gutter = channel;
   let gutterBuilt = -1;
 
   const build = () => {
@@ -624,7 +642,8 @@ export function codex(kit: BookKit, made: Stuffs, dress: Dress, description: Mod
       // The page block: a few sheets under each page, each a little wider than the one above.
       const stack = Array.from({ length: LAYERS }, (_, layer) => {
         const out = (BLOCK * (layer + 1)) / LAYERS;
-        const inner = gutter * 0.25;
+        // Punched leaves stop where their strip begins.
+        const inner = punch ? gutter - punch : gutter * 0.25;
         const outer = gutter + 1 + out;
         const [a, b] = side > 0 ? [inner, outer] : [-outer, -inner];
         const z = -DEPTH.layer * (layer + 1) + 0.001;
@@ -646,7 +665,7 @@ export function codex(kit: BookKit, made: Stuffs, dress: Dress, description: Mod
 
     // The book's shade on the table. The light is from the upper left, so it lies lower right.
     add(under, new PlaneGeometry((2 * reach) / 0.86, (2 * TOP) / 0.86), underCover, 0.014, -0.02, -0.055);
-    add(sewing, new PlaneGeometry(2 * gutter + 0.008, HEIGHT - 0.002), gutterCard, 0, 0, DEPTH.gutter);
+    add(sewing, new PlaneGeometry(2 * gutter + 0.008, HEIGHT - 0.002), dress.channel ?? gutterCard, 0, 0, DEPTH.gutter);
 
     // Open, the cord of the head bands lies across the channel.
     const span = gutter + 0.03;
@@ -694,7 +713,8 @@ export function codex(kit: BookKit, made: Stuffs, dress: Dress, description: Mod
     front.rotation.y = turn;
 
     const flat = smooth(0, 0.7, k);
-    spine.shape(mix(face, DEPTH.cover, flat), flat);
+    spine?.shape(mix(face, DEPTH.cover, flat), flat);
+    ride?.(k, gutter);
 
     // A shut book hides what is inside it.
     for (const part of built) part.visible = k > 0.02 || inside.indexOf(part) < 0;
@@ -713,11 +733,13 @@ export function codex(kit: BookKit, made: Stuffs, dress: Dress, description: Mod
   underCover.opacity = 0;
   pose();
 
+  const out = Math.max(0.004 + bulge, dress.stands ?? 0);
   return {
     group,
-    spineAt: -0.004 - bulge,
+    spineAt: -out,
     middle: (BACK + face) / 2,
-    wide: REACH + 0.004 + bulge,
+    wide: channel + 1 + BLOCK + COVER + out,
+    punch: dress.punch ? { width: punch, picture: dress.punch } : undefined,
     leaves: leafAt,
     open(k, read) {
       opened = k;

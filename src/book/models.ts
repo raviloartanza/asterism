@@ -27,6 +27,12 @@ export type ModelDescription = {
   shape: "patch" | "slip" | "oval" | "tape" | "plate" | "felt";
   /** The label is pressed into what covers the book, and so is lit by night as the book is. */
   pressed?: boolean;
+  /**
+   * The channel it keeps on each side of the spine, open, where a fold's width is not enough;
+   * and the strip of each leaf inside it that is punched for a wire. Both in page units.
+   */
+  channel?: number;
+  punch?: number;
   /** What holds it shut, if anything does: it is undone before the cover opens. */
   fastened?: "strap" | "loop";
   /** How thick the book stands beside a book of the usual thickness. */

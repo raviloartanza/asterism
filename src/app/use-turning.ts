@@ -43,7 +43,7 @@ const readAt = (first: number, book: Book, layout: Layout) =>
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 async function paint(picture: Pictures, book: Book, layout: Layout, side: Side) {
-  return picture(book.pages[side.index], side.face, side.spine, layout.page);
+  return picture(book.pages[side.index], side.face, side.spine, layout.page, layout.fold);
 }
 
 async function pair(picture: Pictures, book: Book, layout: Layout, [left, right]: Sides) {

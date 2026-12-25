@@ -72,13 +72,44 @@ export function paperPage({
   /** A resting page, or a side of the sheet. */
   face: "flat" | "front" | "back";
 }) {
-  const material = new MeshStandardNodeMaterial({ roughness: 0.93, metalness: 0 });
-  const side: Side = FrontSide;
-  material.side = side;
   // The back of the sheet is read from behind: its picture runs the other way.
   const where = face === "back" ? vec2(float(1).sub(uv().x), uv().y) : uv();
   const sample = texture(picture, where);
-  material.colorNode = sample;
+  return { material: paper(sample.rgb, where, { normals, exact, face }), sample };
+}
+
+/**
+ * The strip beside a page that is on a wire: the page's own paper carried on into the
+ * channel, its rules with it, and the holes punched through. It shows whatever picture its
+ * page shows. `left` of the spine, a page meets its strip at its right edge.
+ */
+export function punchedStrip(
+  page: ReturnType<typeof paperPage>,
+  { holes, normals, exact, face, left = false }: {
+    holes: Texture;
+    normals: Texture;
+    exact: ReturnType<typeof exactness>;
+    face: "flat" | "front" | "back";
+    left?: boolean;
+  },
+) {
+  const edge = float(left || face === "back" ? 0.996 : 0.004);
+  const punched = texture(holes, uv());
+  const colour = mix(page.sample.sample(vec2(edge, uv().y)).rgb, punched.rgb, punched.a);
+  // The fibres the size they are on the page, over the little of its width that this is.
+  return { material: paper(colour, vec2(uv().x.mul(0.03), uv().y), { normals, exact, face }), holes: punched };
+}
+
+/** A page's paper: `colour` lit by the scene, or as it is where `exact` says so. */
+function paper(
+  colour: Node<"vec3">,
+  where: Node<"vec2">,
+  { normals, exact, face }: { normals: Texture; exact: ReturnType<typeof exactness>; face: "flat" | "front" | "back" },
+) {
+  const material = new MeshStandardNodeMaterial({ roughness: 0.93, metalness: 0 });
+  const side: Side = FrontSide;
+  material.side = side;
+  material.colorNode = vec4(colour, 1);
   material.normalNode = normalMap(texture(normals, where.mul(vec2(2.4, 3.2))), vec2(0.22));
 
   let shade: Node<"float"> = float(1);
@@ -92,8 +123,8 @@ export function paperPage({
         ? float(1).sub(smoothstep(0, 0.55, round).mul(strength).mul(0.2))
         : float(1).sub(sin(round.mul(Math.PI)).mul(strength).mul(0.1));
   }
-  material.outputNode = vec4(mix(output.rgb.mul(vec3(...LYING_FLAT)).mul(shade), sample.rgb, exact), 1);
-  return { material, sample };
+  material.outputNode = vec4(mix(output.rgb.mul(vec3(...LYING_FLAT)).mul(shade), colour, exact), 1);
+  return material;
 }
 
 // ——— A closed book ———
