@@ -55,7 +55,20 @@ function reach(image: ReturnType<typeof png>) {
   return furthest / image.width;
 }
 
+/** The colours the browser's bar takes, by day and by night. */
+const bar = () => JSON.parse(read("src/app/theme-color.json").toString()) as { light: string; dark: string };
+const midnight = () => bar().dark;
+
+const hexAt = (image: ReturnType<typeof png>) => `#${image.at(0, 0).map((part) => part.toString(16).padStart(2, "0")).join("")}`;
+
 describe("the derived icons", () => {
+  it.each(["public/apple-touch-icon.png", "public/icons/icon-512.png", "public/icons/maskable-512.png", "public/og.png"])(
+    "%s lies on midnight",
+    (path) => {
+      expect(hexAt(png(read(path)))).toBe(midnight());
+    },
+  );
+
   it("favicon.ico holds 16, 32, and 48 px", () => {
     const ico = read("public/favicon.ico");
     expect(ico.readUInt16LE(2)).toBe(1);
@@ -72,9 +85,10 @@ describe("the derived icons", () => {
     const svg = read("public/icon.svg").toString();
     expect(svg).toContain('viewBox="0 0 64 64"');
     expect(svg).toContain('<rect width="64" height="64" rx="12.8"');
-    // The logo's own shape, not a copy of it drawn by hand.
-    const [, shape] = read("public/logo/foldlore_black.svg").toString().match(/<path d="([^"]+)"/)!;
-    expect(svg).toContain(shape);
+    // The logo's own shape and colour, not a copy of it drawn by hand: the white one, on midnight.
+    const [path] = read("public/logo/asterism_white.svg").toString().match(/<path [^>]+>/)!;
+    expect(svg).toContain(path);
+    expect(svg).toContain(`fill="${midnight()}"/>`);
   });
 
   it.each([
@@ -100,7 +114,7 @@ describe("the web app manifest", () => {
   const manifest = () => JSON.parse(read("public/manifest.webmanifest").toString());
 
   it("names the application and starts it at the root, in its own window", () => {
-    expect(manifest()).toMatchObject({ name: "Foldlore", start_url: "/", display: "standalone" });
+    expect(manifest()).toMatchObject({ name: "Asterism", start_url: "/", display: "standalone" });
   });
 
   it("lists icons that exist, in the sizes it says, one of them maskable", () => {
@@ -113,10 +127,10 @@ describe("the web app manifest", () => {
     }
   });
 
-  it("uses the colours the page's bar uses, as hex", () => {
-    const colours = JSON.parse(read("src/app/theme-color.json").toString());
-    expect(manifest().theme_color).toBe(colours.light);
-    expect(manifest().background_color).toBe(colours.light);
+  it("uses the colours the page's bar uses, as hex: the night's, which the page starts in", () => {
+    const colours = bar();
+    expect(manifest().theme_color).toBe(colours.dark);
+    expect(manifest().background_color).toBe(colours.dark);
     for (const colour of Object.values(colours)) expect(colour).toMatch(/^#[0-9a-f]{6}$/);
   });
 });

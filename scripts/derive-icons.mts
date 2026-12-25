@@ -1,4 +1,4 @@
-// Every icon Foldlore ships, derived from the logo files (workspace STACK.md, Icons):
+// Every icon Asterism ships, derived from the logo files (workspace STACK.md, Icons):
 // run `npm run icons` again after replacing a file in public/logo/, or a colour it uses.
 // Colours come from src/app/tokens.css; Playwright's Chromium does the drawing.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -31,7 +31,8 @@ function hex(page: Page, colour: string): Promise<string> {
 }
 
 // The logo file's own shapes; only the outer element, which gives its size, is replaced.
-const logo = text("public/logo/foldlore_black.svg").replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, "");
+// Everything here is on midnight, so it is the white one.
+const logo = text("public/logo/asterism_white.svg").replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, "");
 
 /** The logo as a square of `size` with its corner at (`x`, `y`). */
 const placed = (x: number, y: number, size: number) =>
@@ -85,23 +86,22 @@ function preview(background: string, ink: string): string {
     h1 { margin: 0; font: 700 210px/1 Name; letter-spacing: 0.03em; text-transform: uppercase;
          text-box: trim-both cap alphabetic }
   </style>
-  <main><svg width="228" height="228">${placed(0, 0, 228)}</svg><h1>Foldlore</h1></main>`;
+  <main><svg width="228" height="228">${placed(0, 0, 228)}</svg><h1>Asterism</h1></main>`;
 }
 
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ deviceScaleFactor: 1 });
-  const corn = await hex(page, token("corn"));
-  const sky = await hex(page, token("sky"));
-  const night = await hex(page, token("aubergine"));
-  const ink = await hex(page, token("black"));
+  const ivory = await hex(page, token("ivory"));
+  const midnight = await hex(page, token("midnight"));
+  const white = await hex(page, token("white"));
 
   mkdirSync(new URL("public/icons/", root), { recursive: true });
-  write("public/icon.svg", favicon(corn));
+  write("public/icon.svg", favicon(midnight));
 
   const sizes = [];
   for (const size of [16, 32, 48]) {
-    const html = favicon(corn).replace("<svg ", `<svg width="${size}" height="${size}" `);
+    const html = favicon(midnight).replace("<svg ", `<svg width="${size}" height="${size}" `);
     sizes.push({ size, data: await screenshot(page, size, size, html, true) });
   }
   write("public/favicon.ico", ico(sizes));
@@ -114,26 +114,27 @@ try {
     ["public/icons/maskable-512.png", 512, 0.53],
   ];
   for (const [path, width, share] of squares) {
-    write(path, await screenshot(page, width, width, square(width, share, corn)));
+    write(path, await screenshot(page, width, width, square(width, share, midnight)));
   }
 
-  write("public/og.png", await screenshot(page, 1200, 630, preview(corn, ink)));
+  write("public/og.png", await screenshot(page, 1200, 630, preview(midnight, white)));
 
-  // The browser's bar takes the colour of the room: the sky by day, aubergine by night.
-  write("src/app/theme-color.json", json({ light: sky, dark: night }));
+  // The browser's bar takes the colour of the page: ivory by day, midnight by night.
+  write("src/app/theme-color.json", json({ light: ivory, dark: midnight }));
   write(
     "public/manifest.webmanifest",
     json({
       id: "/",
-      name: "Foldlore",
-      short_name: "Foldlore",
-      description: "A digital scrapbook in a room made of folded paper.",
+      name: "Asterism",
+      short_name: "Asterism",
+      description: "A digital scrapbook: one book, kept in your own browser.",
       lang: "en",
       start_url: "/",
       scope: "/",
       display: "standalone",
-      background_color: sky,
-      theme_color: sky,
+      // The page starts in the dark mode.
+      background_color: midnight,
+      theme_color: midnight,
       icons: [
         { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
         { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

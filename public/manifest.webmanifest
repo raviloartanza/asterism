@@ -1,14 +1,14 @@
 {
   "id": "/",
-  "name": "Foldlore",
-  "short_name": "Foldlore",
-  "description": "A digital scrapbook in a room made of folded paper.",
+  "name": "Asterism",
+  "short_name": "Asterism",
+  "description": "A digital scrapbook: one book, kept in your own browser.",
   "lang": "en",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#87c8e8",
-  "theme_color": "#87c8e8",
+  "background_color": "#031c30",
+  "theme_color": "#031c30",
   "icons": [
     {
       "src": "/icons/icon-192.png",
