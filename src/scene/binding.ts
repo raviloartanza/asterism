@@ -143,7 +143,7 @@ export function openBinding(colour: Colour, fibre: Texture): Binding {
   // The leaves are gilt: a hair of gold shows where one lies beyond the next.
   const gilt = stuff({ colour: tint("gold", 0.8), roughness: 0.45 });
   const fold = stuff({ map: own(gutterPicture(colour)), normals: fibres, relief: 0.25 });
-  const thread = stuff({ colour: tint("ivory", 0.9), roughness: 0.45 });
+  const thread = stuff({ colour: tint("ivory", 0.8).lerp(colour("ochre"), 0.3), roughness: 0.55 });
   const hollow = stuff({ colour: tint("black"), roughness: 1 });
   const silks = [stuff({ colour: tint("rubric"), roughness: 0.4 }), stuff({ colour: tint("ivory", 0.9), roughness: 0.4 })];
   const shade = (spread: number, opacity: number) =>

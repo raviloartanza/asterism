@@ -34,7 +34,7 @@
   .closed-stage > .title-field {
     grid-row: 3;
     align-self: start;
-    width: min(22rem, 100vw - 2rem);
+    width: min(28rem, 100vw - 2rem);
     margin-top: 1rem;
   }
 
@@ -60,22 +60,32 @@
   .closed-book-cover {
     position: absolute;
     inset: 0;
+    overflow: hidden;
     border-radius: inherit;
     background-color: var(--color-leather);
     background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='l' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.11' numOctaves='4' seed='11' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='2.2' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='235' elevation='42'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='320' height='320' filter='url(%23l)'/%3E%3C/svg%3E"),
-      radial-gradient(120% 85% at 18% 6%, color-mix(in oklab, var(--color-silver) 17%, transparent), transparent 62%),
-      radial-gradient(130% 100% at 100% 104%, color-mix(in oklab, var(--color-black) 58%, transparent), transparent 66%);
-    background-blend-mode: soft-light, normal, normal;
+      radial-gradient(120% 85% at 18% 6%, color-mix(in oklab, var(--color-silver) 15%, transparent), transparent 62%),
+      radial-gradient(130% 100% at 100% 104%, color-mix(in oklab, var(--color-black) 55%, transparent), transparent 66%);
     box-shadow:
       inset 1px 1px 0 color-mix(in oklab, var(--color-silver) 30%, transparent),
       inset -1px -1px 2px color-mix(in oklab, var(--color-black) 70%, transparent),
       0 2px 3px color-mix(in oklab, var(--color-black) 45%, transparent),
       0 24px 48px -8px color-mix(in oklab, var(--color-black) 50%, transparent);
+    isolation: isolate;
+  }
+
+  /* The pebble of the hide, lit from the upper left. */
+  .closed-book-cover::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='l' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.28' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='1.1' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='235' elevation='30'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='320' height='320' filter='url%28%23l%29'/%3E%3C/svg%3E");
+    mix-blend-mode: soft-light;
+    opacity: 0.85;
   }
 
   /* The groove of the hinge, where the board turns. */
-  .closed-book-cover::before {
+  .closed-book-cover::after {
     content: "";
     position: absolute;
     top: 0;
@@ -608,6 +618,11 @@
   @media (forced-colors: active) {
     .closed-book-cover {
       border: 2px solid;
+    }
+
+    .closed-book-cover::before,
+    .closed-book-cover::after {
+      content: none;
     }
 
     .closed-book-title {

@@ -306,7 +306,7 @@ export function gutterPicture(colour: Colour) {
  * A sheet of paper in one colour, with fibres of other colours lying in it. It tiles without a
  * seam.
  */
-export function sheetPicture(colour: Colour, base: string, seed: number) {
+export function sheetPicture(colour: Colour, base: string, seed: number, strength = 1) {
   const size = 512;
   const { canvas, context } = canvasOf(size, size);
   context.fillStyle = css(colour(base));
@@ -314,7 +314,7 @@ export function sheetPicture(colour: Colour, base: string, seed: number) {
   const random = seeded(seed);
   const strokes = (count: number, paint: string, alpha: number, width: number, length: number) => {
     context.strokeStyle = css(colour(paint));
-    context.globalAlpha = alpha;
+    context.globalAlpha = alpha * strength;
     context.lineWidth = width;
     context.lineCap = "round";
     context.beginPath();

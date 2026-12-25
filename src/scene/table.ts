@@ -9,7 +9,8 @@ const DEPTH = -0.056;
 export function tableSheet(fibre: DataTexture) {
   // Its fibre is as fine as a page's, however wide it is.
   const picture = () => {
-    const map = sheetPicture(colourOf, "surface-dim", 77);
+    // Its fibres only just show: a plain plate, not a speckled one.
+    const map = sheetPicture(colourOf, "surface-dim", 77, 0.4);
     map.repeat.set(16, 16);
     return map;
   };
