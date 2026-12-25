@@ -37,6 +37,13 @@ export type Niche = {
   perUnit: number;
 };
 
+/** How wide the label is on the spine of a book `thickness` deep, in units of book space. */
+const acrossOf = (kit: Kit, thickness: number, model: Model) => (thickness / kit.SCALE) * DESCRIPTIONS[model].spine.share;
+
+/** The same for the shelf as built for `view`, where only the model is told: each has its own depth. */
+export const labelAcross = (kit: Kit, view: ViewSize, model: Model) =>
+  acrossOf(kit, kit.thicknessOn(kit.framingFor(view)) * DESCRIPTIONS[model].thickness, model);
+
 /** `builtFor` is the view the drawn room was built for; the flat one is drawn for `size`. */
 export function shelfSpots(kit: Kit, size: ViewSize, books: readonly Book[], flat: boolean, builtFor: ViewSize | null) {
   const framing = kit.framingFor(flat ? size : (builtFor ?? size));
@@ -68,7 +75,7 @@ export function shelfSpots(kit: Kit, size: ViewSize, books: readonly Book[], fla
 
   const spot = (key: string, model: Model, title: string, row: Row, place: number): Spot => {
     const stand = rows[row].stands[place];
-    const across = (stand.thickness / kit.SCALE) * DESCRIPTIONS[model].spine.share;
+    const across = acrossOf(kit, stand.thickness, model);
     return { key, model, title, row, place, stand, rect: rectOf(stand), across };
   };
   const spots = [

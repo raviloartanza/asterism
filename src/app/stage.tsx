@@ -6,7 +6,6 @@
  * that can be done stands in front of it as real elements.
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { DESCRIPTIONS } from "@/book/models";
 import { MODELS, type Model } from "@/book/types";
 import { createLibrary } from "@/store/library";
 import { Button } from "@/ui/button";
@@ -16,7 +15,7 @@ import type { Home, InHand } from "./in-hand";
 import { NightSky } from "./night-sky";
 import { Shelf, type Places } from "./shelf";
 import { ShelfBooks } from "./shelf-books";
-import { shelfSpots, type Row } from "./shelf-layout";
+import { labelAcross, shelfSpots, type Row } from "./shelf-layout";
 import { shelve } from "./shelve";
 import { useMedia } from "./use-media";
 import { useOpening } from "./use-opening";
@@ -161,13 +160,7 @@ export function Stage({ paper }: { paper: ReactNode }) {
   const places = kit && size && atShelf ? (standIn ? flatPlaces(kit, size) : roomPlaces(kit, size, drawnFor!)) : null;
   const shelf = kit && size && atShelf ? shelfSpots(kit, size, books, standIn, drawnFor) : null;
 
-  const across = useCallback(
-    (model: Model) => {
-      const framing = kit!.framingFor(built!.view);
-      return (kit!.thicknessOn(framing) / kit!.SCALE) * DESCRIPTIONS[model].spine.share;
-    },
-    [kit, built],
-  );
+  const across = useCallback((model: Model) => labelAcross(kit!, built!.view, model), [kit, built]);
 
   // The drawn room is given the books as they change.
   useEffect(() => {
