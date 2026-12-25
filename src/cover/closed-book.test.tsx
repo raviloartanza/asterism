@@ -234,6 +234,19 @@ describe("joining by the pointer", () => {
     expect(lines()).toEqual(["laid landing", "laid drawing"]);
   });
 
+  it("keeps a finger that draws on the unopened cover from flinging the page", () => {
+    show();
+    // Left to itself the browser takes a quick stroke for a fling, and spends the next tap on stopping it.
+    expect(fireEvent.touchMove(star(/^Star 1,/))).toBe(false);
+  });
+
+  it("leaves a finger on the gold cover to scroll the page", () => {
+    const { host } = show({ gold: true });
+    document.documentElement.dataset.figure = "gold";
+    expect(fireEvent.touchMove(host)).toBe(true);
+    delete document.documentElement.dataset.figure;
+  });
+
   it("keeps the figure when the window changes its size", () => {
     const { host, said } = show();
     tap(host, 0);

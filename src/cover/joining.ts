@@ -399,6 +399,15 @@ export function createCover(
     if (event.target === host) release(event);
   }
 
+  /**
+   * The cover scrolls nothing while its stars are joined (cover.css), yet the browser still takes
+   * a quick stroke for a fling and spends the next tap on stopping it: a tap on "Open the book"
+   * made right after drawing would be lost.
+   */
+  function stroke(event: TouchEvent) {
+    if (!coloured()) event.preventDefault();
+  }
+
   function away() {
     host.removeAttribute("data-lit");
     if (press.id >= 0) return;
@@ -407,6 +416,7 @@ export function createCover(
   }
 
   host.addEventListener("pointerdown", down);
+  host.addEventListener("touchmove", stroke, { passive: false });
   // A press taken away, by the system or another window, is over too.
   host.addEventListener("lostpointercapture", lost);
   window.addEventListener("pointermove", move);
@@ -602,6 +612,7 @@ export function createCover(
       still();
       slacken();
       host.removeEventListener("pointerdown", down);
+      host.removeEventListener("touchmove", stroke);
       host.removeEventListener("lostpointercapture", lost);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", release);

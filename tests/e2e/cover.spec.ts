@@ -80,6 +80,27 @@ test("joins stars with a finger, without scrolling, the star under it shown abov
   expect(await page.evaluate(() => document.querySelectorAll(":focus-visible").length)).toBe(0);
 });
 
+// A quick stroke ends moving: taken for a fling, it would spend the next tap on stopping it.
+test("opens by a tap made right after a quick stroke across the stars", async ({ page }, info) => {
+  test.skip(!touches(info.project.name));
+  await arrive(page);
+  const session = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", at?: { x: number; y: number }) =>
+    session.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
+  const [from, over, to] = await Promise.all([1, 5, 8].map((at) => middle(star(page, at))));
+  // Where the button that ends a figure will stand, known before the stroke so that nothing delays the tap.
+  await page.getByRole("button", { name: "Draw one for me" }).waitFor();
+  await touch("touchStart", from);
+  for (const [a, b] of [[from, over], [over, to]]) {
+    for (let step = 1; step <= 8; step++) {
+      await touch("touchMove", { x: a.x + ((b.x - a.x) * step) / 8, y: a.y + ((b.y - a.y) * step) / 8 });
+    }
+  }
+  await touch("touchEnd");
+  await openButton(page).tap();
+  await expect(openBook(page)).toHaveAttribute("data-live", "true");
+});
+
 test("is joined from the keyboard: one stop for Tab, arrows, Enter, and Backspace", async ({ page }) => {
   await arrive(page);
   await star(page, 1).focus();
