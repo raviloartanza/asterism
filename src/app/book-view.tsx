@@ -133,7 +133,7 @@ export function BookView({
         </Button>
         <h1 className="book-name">{titleShown(book.title)}</h1>
       </div>
-      {layout && !turns.drawn && <FlatBookFrame layout={layout} />}
+      {layout && !turns.drawn && <FlatBookFrame layout={layout} model={book.model} />}
       {layout && (
         <div className={turns.turning === null ? undefined : "invisible"}>
           {views.flatMap((first, age) => {

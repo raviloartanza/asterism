@@ -40,10 +40,23 @@
   }
 
   .flat-cover {
-    background-color: var(--color-paper-chili);
+    --cover: var(--color-paper-chili);
+    --cover-side: var(--color-paper-chili-side);
+    background-color: var(--cover);
     box-shadow:
-      0 1px 0 var(--color-paper-chili-side),
+      0 1px 0 var(--cover-side),
       0 14px 30px color-mix(in oklab, var(--color-cast) 30%, transparent);
+  }
+
+  /* Lying open, a cover is bound in what it is bound in shut. */
+  .flat-cover[data-model="leather"] {
+    --cover: var(--color-card-aubergine);
+    --cover-side: color-mix(in oklab, var(--color-card-aubergine) 72%, var(--color-cast));
+  }
+
+  .flat-cover[data-model="flannel"] {
+    --cover: var(--color-card-pandan);
+    --cover-side: var(--color-card-pandan-deep);
   }
 
   .flat-block {
@@ -717,6 +730,221 @@
     background-size: 16% 11.6%;
   }
 
+  [data-model="leather"] .flat-closed-block {
+    --cover-edge: var(--color-card-aubergine);
+  }
+
+  [data-model="flannel"] .flat-closed-block {
+    --cover-edge: var(--color-card-pandan);
+  }
+
+  /* Leather: matt hide, worn paler where a hand holds it, with a line pressed round. */
+  .flat-spine[data-model="leather"],
+  [data-model="leather"] .flat-closed-spine,
+  [data-model="leather"] .flat-closed-cover {
+    background-color: var(--color-card-aubergine);
+    background-image: var(--grain);
+    background-size: 150px 150px;
+    background-blend-mode: soft-light;
+    border-radius: 5px;
+  }
+
+  [data-model="leather"] .flat-closed-cover {
+    background-image:
+      var(--grain),
+      radial-gradient(ellipse 22% 24% at 100% 58%, color-mix(in oklab, var(--color-card-kraft) 55%, transparent), transparent),
+      radial-gradient(ellipse 17% 12% at 100% 0, color-mix(in oklab, var(--color-card-kraft) 70%, transparent), transparent),
+      radial-gradient(ellipse 17% 12% at 100% 100%, color-mix(in oklab, var(--color-card-kraft) 70%, transparent), transparent);
+    background-blend-mode: soft-light, normal, normal, normal;
+    /* The grain is tiled; the wear lies where a hand holds it, once. */
+    background-size:
+      150px 150px,
+      100% 100%,
+      100% 100%,
+      100% 100%;
+    border-radius: 3px 10px 10px 3px;
+  }
+
+  [data-model="leather"] .flat-closed-cover::before {
+    content: "";
+    position: absolute;
+    inset: 3.5% 4.5% 3.5% 10%;
+    border: 1.5px solid color-mix(in oklab, var(--color-cast) 55%, transparent);
+    border-radius: 6px;
+    box-shadow: 0 1.5px 0 color-mix(in oklab, var(--color-glint) 18%, transparent);
+  }
+
+  /* The cords under the back (scene/books/leather.ts). */
+  .flat-spine[data-model="leather"]::after,
+  [data-model="leather"] .flat-closed-spine::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    --cord: linear-gradient(color-mix(in oklab, var(--color-glint) 26%, transparent), transparent 45%, color-mix(in oklab, var(--color-cast) 45%, transparent));
+    background-image: var(--cord), var(--cord);
+    background-position:
+      0 18%,
+      0 81%;
+    background-size: 100% max(4px, 2.4%);
+    background-repeat: no-repeat;
+  }
+
+  [data-model="leather"] .flat-tie {
+    position: absolute;
+    top: 60.3%;
+    right: 0;
+    width: 27.5%;
+    height: 7.8%;
+    background: var(--grain), color-mix(in oklab, var(--color-card-aubergine) 82%, var(--color-card-kraft));
+    background-blend-mode: soft-light;
+    background-size: 90px 90px;
+    border-radius: 14px 0 0 14px / 50% 0 0 50%;
+    box-shadow: 0 2px 4px color-mix(in oklab, var(--color-cast) 55%, transparent);
+    transform-origin: 100% 50%;
+  }
+
+  [data-model="leather"] .flat-tie::before {
+    content: "";
+    position: absolute;
+    inset: 14% 0 14% 9%;
+    border-block: 1.5px dashed var(--color-card-kraft);
+  }
+
+  [data-model="leather"] .flat-stud {
+    position: absolute;
+    top: 59%;
+    right: 13.3%;
+    width: 4.6%;
+    height: 10.4%;
+    background: color-mix(in oklab, var(--color-card-aubergine) 88%, var(--color-cast));
+    border-radius: 3px;
+    box-shadow:
+      inset 0 1.5px 0 var(--color-card-kraft),
+      inset 0 -1.5px 0 var(--color-card-kraft),
+      0 1.5px 3px color-mix(in oklab, var(--color-cast) 50%, transparent);
+  }
+
+  /* Flannel: soft cloth in a herringbone, its nap pale at the edges, blanket stitch round. */
+  .flat-spine[data-model="flannel"],
+  [data-model="flannel"] .flat-closed-spine,
+  [data-model="flannel"] .flat-closed-cover {
+    background-color: var(--color-card-pandan);
+    background-image:
+      var(--grain),
+      repeating-linear-gradient(90deg, color-mix(in oklab, var(--color-cast) 14%, transparent) 0 1px, transparent 1px 12px),
+      repeating-linear-gradient(52deg, color-mix(in oklab, var(--color-glint) 9%, transparent) 0 1.5px, transparent 1.5px 4px);
+    background-blend-mode: soft-light, normal, normal;
+    box-shadow:
+      inset 0 0 9px color-mix(in oklab, var(--color-card-pandan-lit) 85%, transparent),
+      inset -4px 0 6px color-mix(in oklab, var(--color-cast) 24%, transparent);
+    border-radius: 7px;
+  }
+
+  [data-model="flannel"] .flat-closed-cover {
+    border-radius: 4px 18px 18px 4px;
+  }
+
+  [data-model="flannel"] .flat-closed-cover::before {
+    content: "";
+    position: absolute;
+    inset: 0.6% 1% 0.6% 8%;
+    --wool: var(--color-card-cream);
+    --legs-across: repeating-linear-gradient(90deg, var(--wool) 0 2px, transparent 2px 11px);
+    --legs-down: repeating-linear-gradient(0deg, var(--wool) 0 2px, transparent 2px 11px);
+    --run: linear-gradient(var(--wool), var(--wool));
+    background:
+      var(--legs-across) top center / 90% 3.6% no-repeat,
+      var(--legs-across) bottom center / 90% 3.6% no-repeat,
+      var(--legs-down) right center / 4.6% 92% no-repeat,
+      var(--run) top center / 90% 2px no-repeat,
+      var(--run) bottom center / 90% 2px no-repeat,
+      var(--run) right center / 2px 92% no-repeat;
+  }
+
+  .flat-spine[data-model="flannel"]::after,
+  [data-model="flannel"] .flat-closed-spine::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    --legs: repeating-linear-gradient(90deg, var(--color-card-cream) 0 2px, transparent 2px 9px);
+    --run: linear-gradient(var(--color-card-cream), var(--color-card-cream));
+    background:
+      var(--legs) left 50% top 3px / 84% 3.4% no-repeat,
+      var(--legs) left 50% bottom 3px / 84% 3.4% no-repeat,
+      var(--run) left 50% top 3px / 84% 2px no-repeat,
+      var(--run) left 50% bottom 3px / 84% 2px no-repeat;
+  }
+
+  [data-model="flannel"] .flat-tie {
+    position: absolute;
+    top: 60.9%;
+    right: 0;
+    width: 24.4%;
+    height: 10.8%;
+    transform-origin: 100% 50%;
+  }
+
+  /* The tape of the loop, from the fore edge, and the loop itself round the button. */
+  [data-model="flannel"] .flat-tie::before {
+    content: "";
+    position: absolute;
+    top: 39%;
+    right: 0;
+    width: 45%;
+    height: 22%;
+    background: var(--color-card-pandan-deep);
+    box-shadow: 0 2px 3px color-mix(in oklab, var(--color-cast) 45%, transparent);
+  }
+
+  [data-model="flannel"] .flat-tie::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    aspect-ratio: 1;
+    box-sizing: border-box;
+    border: max(3px, 0.28rem) solid var(--color-card-pandan-deep);
+    border-radius: 50%;
+    box-shadow: 0 2px 3px color-mix(in oklab, var(--color-cast) 40%, transparent);
+  }
+
+  /* The button: wood, four holes, and its thread crossed through them. */
+  [data-model="flannel"] .flat-stud {
+    position: absolute;
+    top: 66.3%;
+    right: 17.4%;
+    width: 11.7%;
+    aspect-ratio: 1;
+    translate: 50% -50%;
+    border-radius: 50%;
+    --hole: radial-gradient(closest-side, color-mix(in oklab, var(--color-cast) 80%, transparent) 90%, transparent);
+    background:
+      var(--hole) 34% 34% / 17% 17% no-repeat,
+      var(--hole) 66% 34% / 17% 17% no-repeat,
+      var(--hole) 34% 66% / 17% 17% no-repeat,
+      var(--hole) 66% 66% / 17% 17% no-repeat,
+      radial-gradient(closest-side, var(--color-card-kraft) 64%, var(--color-card-kraft-deep) 68%, var(--color-card-kraft) 80%, var(--color-card-kraft-deep));
+    box-shadow: 0 2px 4px color-mix(in oklab, var(--color-cast) 50%, transparent);
+  }
+
+  [data-model="flannel"] .flat-stud::before,
+  [data-model="flannel"] .flat-stud::after {
+    content: "";
+    position: absolute;
+    top: 47%;
+    left: 27%;
+    width: 46%;
+    height: 7%;
+    border-radius: 2px;
+    background: var(--color-card-chili);
+    rotate: 45deg;
+  }
+
+  [data-model="flannel"] .flat-stud::after {
+    rotate: -45deg;
+  }
+
   /* ——— The flat books by night ——— */
 
   /* In the light of the lamp, their colours sunk and still themselves (DESIGN.md, Book Models). */
@@ -728,6 +956,12 @@
     --color-card-sky-deep: color-mix(in oklab, var(--color-day-sky-deep) 72%, var(--lamp));
     --color-card-cream: color-mix(in oklab, var(--color-day-cream) 72%, var(--lamp));
     --color-card-cream-deep: color-mix(in oklab, var(--color-day-cream-deep) 72%, var(--lamp));
+    --color-card-kraft-deep: color-mix(in oklab, var(--color-day-kraft-deep) 72%, var(--lamp));
+    --color-card-pandan: color-mix(in oklab, var(--color-day-pandan) 72%, var(--lamp));
+    --color-card-pandan-deep: color-mix(in oklab, var(--color-day-pandan-deep) 72%, var(--lamp));
+    --color-card-pandan-lit: color-mix(in oklab, var(--color-day-pandan-lit) 72%, var(--lamp));
+    /* Lit warmer and lighter than the niche behind it, which is nearly its own colour. */
+    --color-card-aubergine: color-mix(in oklab, var(--color-day-aubergine) 82%, var(--color-lamplight));
     /* A label is pale paper under warm light, dimmed less than the book round it. */
     --label-light: brightness(0.86) sepia(0.35);
     --strip-light: brightness(0.7) sepia(0.3);
@@ -959,7 +1193,7 @@
     box-shadow:
       3px 0 0 -1px var(--color-fold-side),
       5px 0 0 -2px var(--color-white),
-      7px 0 0 -2px var(--color-card-chili);
+      7px 0 0 -2px var(--cover-edge, var(--color-card-chili));
     translate: 0 0 calc(var(--thick) * -0.5);
   }
 

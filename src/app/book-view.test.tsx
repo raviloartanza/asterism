@@ -42,6 +42,12 @@ describe("the open book without graphics", () => {
     expect(container.querySelector("[data-frame]")).not.toBeNull();
   });
 
+  it.each(["leather", "flannel"] as const)("binds the flat book in its own cover: %s", async (model) => {
+    const { container } = open({ model });
+    await waitFor(() => expect(container.querySelector(".flat-cover")).not.toBeNull());
+    expect(container.querySelector(".flat-cover")!.getAttribute("data-model")).toBe(model);
+  });
+
   it("turns by the buttons, and stops at the ends", async () => {
     open();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Previous page" }).disabled).toBe(true);
