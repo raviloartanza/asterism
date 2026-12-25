@@ -250,7 +250,12 @@ export function ClosedBook({
             aria-label={`Star ${at + 1}, ${placeOf(star)}`}
             aria-describedby={joined.includes(at) ? `${id}-joined` : undefined}
             tabIndex={at === stop ? 0 : -1}
-            onFocus={() => setStop(at)}
+            onFocus={(event) => {
+              setStop(at);
+              // Not the focus a press leaves behind.
+              if (event.target.matches(":focus-visible")) cover.current?.attend(at);
+            }}
+            onBlur={() => cover.current?.attend(-1)}
             onKeyDown={arrow(at)}
             onClick={() => cover.current?.press(at)}
           />

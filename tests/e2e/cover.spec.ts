@@ -120,6 +120,22 @@ test("draws a figure on request, and another, and takes a step back", async ({ p
   await expect(take(page)).toBeVisible();
 });
 
+test("holds its controls still while stars are joined and taken back", async ({ page }) => {
+  await arrive(page);
+  await star(page, 1).click();
+  const at = async () => await take(page).boundingBox();
+  const first = await at();
+  await star(page, 5).click();
+  expect(await at()).toEqual(first);
+  await star(page, 8).click();
+  await expect(openButton(page)).toBeVisible();
+  expect(await at()).toEqual(first);
+  await take(page).click();
+  await take(page).click();
+  await expect(count(page)).toHaveText("1 star joined.");
+  expect(await at()).toEqual(first);
+});
+
 test("keeps the figure when the window changes its size in the middle of it", async ({ page }) => {
   await arrive(page);
   await star(page, 1).click();

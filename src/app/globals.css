@@ -61,6 +61,23 @@
     grid-area: 1 / 1;
   }
 
+  /* From the first star the two places have each one width, so that neither control moves
+     under a pointer that presses it again and again. */
+  /* Measured against the window: a share of the row would be left out as the row is measured,
+     and it would break in two. */
+  .joining[data-started] .joining-place {
+    width: min(19rem, 100vw - 2rem);
+    justify-items: center;
+  }
+
+  .joining[data-started] .joining-open {
+    width: 100%;
+  }
+
+  .joining-action {
+    width: min(9.5rem, 100vw - 2rem);
+  }
+
   .joining-line {
     font-family: var(--font-title);
     font-size: 3rem;

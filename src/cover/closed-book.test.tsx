@@ -88,6 +88,22 @@ describe("the unopened cover", () => {
     expect(document.activeElement).toBe(first);
   });
 
+  it("lets the star the keyboard stands on answer, with the thread to it", () => {
+    const { host } = show();
+    const thread = host.querySelector("[data-thread]")!;
+    fireEvent.click(star(/^Star 1,/));
+    act(() => star(/^Star 1,/).focus());
+    // On the star it starts from there is nothing to run to.
+    expect(thread.hasAttribute("data-taut")).toBe(false);
+    fireEvent.keyDown(star(/^Star 1,/), { key: "ArrowRight" });
+    expect(mark(host, 4).hasAttribute("data-near")).toBe(true);
+    expect(thread.getAttribute("data-taut")).toBe("true");
+    expect(Number(thread.getAttribute("x2"))).toBe(COVER_STARS[4].x);
+    act(() => star(/^Star 5,/).blur());
+    expect(mark(host, 4).hasAttribute("data-near")).toBe(false);
+    expect(thread.hasAttribute("data-taut")).toBe(false);
+  });
+
   it("joins a star by its button, as the keyboard and screen readers press it", () => {
     const { host, said } = show();
     fireEvent.click(star(/^Star 1,/));

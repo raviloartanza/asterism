@@ -491,6 +491,17 @@ export function createCover(
   }
 
   return {
+    /**
+     * The keyboard stands on a star, or has left it: the star answers as to a near pointer, and
+     * the thread runs to it.
+     */
+    attend(star: number) {
+      if (coloured() || press.id >= 0) return;
+      answer(star);
+      if (figure.end === null || star < 0 || star === figure.end) return slacken();
+      stretch(COVER_STARS[star].x, COVER_STARS[star].y);
+    },
+
     /** A star is pressed by its button: by the keyboard, or by a screen reader. */
     press(star: number) {
       if (byPointer || coloured()) return;
