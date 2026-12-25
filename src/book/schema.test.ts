@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { newBook, newTextBox } from "./new";
-import { readBook, readItem, readPage } from "./schema";
+import { recordOf } from "./record";
+import { readBook, readItem, readPage, readRecord } from "./schema";
 import { TYPEFACES } from "./typefaces";
 
 const make = () => {
@@ -92,5 +93,42 @@ describe("the schema of a stored or imported book", () => {
     const groups = new Set(TYPEFACES.map((face) => face.group));
     expect([...groups]).toEqual(["handwriting", "marker", "storybook", "typewriter", "plain"]);
     expect(TYPEFACES[0].id).toBe("caveat");
+  });
+});
+
+describe("the schema of a book's own record", () => {
+  const stored = () => JSON.parse(JSON.stringify(recordOf(make()))) as Record<string, unknown>;
+
+  it("lists the pages by their ids, in the book's order, and holds none of them", () => {
+    const book = make();
+    const record = recordOf(book);
+    expect(record.pageIds).toEqual(book.pages.map((page) => page.id));
+    expect(record).not.toHaveProperty("pages");
+  });
+
+  it("reads a record it wrote", () => {
+    expect(readRecord(stored())).toEqual({ ok: true, value: recordOf(make()) });
+  });
+
+  it("drops a field it does not know", () => {
+    const read = readRecord({ ...stored(), owner: "someone" });
+    expect(read.ok && read.value).toEqual(recordOf(make()));
+  });
+
+  it.each([
+    ["schemaVersion", 2],
+    ["title", 7],
+    ["model", "leather-jacket"],
+    ["pageIds", []],
+    ["pageIds", Array.from({ length: 61 }, (_, i) => `p${i}`)],
+    ["pageIds", ["a", "a"]],
+    ["pageIds", [""]],
+    ["lastPage", 60],
+    ["mostFilledPages", -1],
+    ["openedAt", "yesterday"],
+    ["isExample", 1],
+    ["id", undefined],
+  ])("sets aside a record whose %s is %j", (field, value) => {
+    expect(readRecord({ ...stored(), [field]: value }).ok).toBe(false);
   });
 });

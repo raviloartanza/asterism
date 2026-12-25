@@ -3,6 +3,7 @@
  * every field is listed with its range or its length, an unknown field is dropped, and a
  * wrong one stops the reading.
  */
+import type { BookRecord } from "./record";
 import { TYPEFACES } from "./typefaces";
 import {
   ALIGNMENTS,
@@ -128,25 +129,33 @@ const page: Reader<Page> = (value, at) => {
   return read;
 };
 
+/** What a book and its record share. */
+const cover = {
+  id,
+  title: text(120),
+  model: oneOf(...MODELS),
+  lastPage: number(0, MAX_PAGES - 1, true),
+  mostFilledPages: number(0, MAX_PAGES, true),
+  createdAt: time,
+  openedAt: time,
+  backedUpAt: ((entry, at) => (entry === null ? null : time(entry, at))) as Reader<number | null>,
+  changedSinceBackup: list(id, MAX_PAGES * 4),
+  isExample: flag,
+  schemaVersion: oneOf(SCHEMA_VERSION),
+};
+
 const book: Reader<Book> = (value, at) => {
-  const read = record<Book>({
-    id,
-    title: text(120),
-    model: oneOf(...MODELS),
-    pages: list(page, MAX_PAGES, 1),
-    lastPage: number(0, MAX_PAGES - 1, true),
-    mostFilledPages: number(0, MAX_PAGES, true),
-    createdAt: time,
-    openedAt: time,
-    backedUpAt: (entry, path) => (entry === null ? null : time(entry, path)),
-    changedSinceBackup: list(id, MAX_PAGES * 4),
-    isExample: flag,
-    schemaVersion: oneOf(SCHEMA_VERSION),
-  })(value, at);
+  const read = record<Book>({ ...cover, pages: list(page, MAX_PAGES, 1) })(value, at);
   distinct(read.pages, join(at, "pages"));
   read.pages.forEach((entry, index) => {
     refuseUnless(entry.bookId === read.id, join(at, `pages.${index}.bookId`));
   });
+  return read;
+};
+
+const bookRecord: Reader<BookRecord> = (value, at) => {
+  const read = record<BookRecord>({ ...cover, pageIds: list(id, MAX_PAGES, 1) })(value, at);
+  refuseUnless(new Set(read.pageIds).size === read.pageIds.length, join(at, "pageIds"));
   return read;
 };
 
@@ -162,6 +171,7 @@ function reading<T>(reader: Reader<T>) {
 }
 
 export const readBook = reading(book);
+export const readRecord = reading(bookRecord);
 export const readPage = reading(page);
 export const readItem = reading(item);
 export const readPaper = reading(paper);
