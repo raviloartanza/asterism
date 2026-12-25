@@ -49,7 +49,7 @@ function mottle(context: Context, random: Random) {
     const y = random() * PAGE_HEIGHT;
     const radius = 140 + random() * 380;
     const warm = i % 2 === 0;
-    const colour = pageColour(warm ? "kraft" : "glint");
+    const colour = pageColour(warm ? "ochre" : "paper-glint");
     const patch = context.createRadialGradient(x, y, 0, x, y, radius);
     patch.addColorStop(0, colour);
     patch.addColorStop(1, colour.replace(")", " / 0)"));
@@ -96,7 +96,7 @@ function ruled(
 function chainLines(context: Context, random: Random) {
   for (let x = 40 + random() * 40; x < PAGE_WIDTH; x += 84 + random() * 24) {
     ruled(context, random, [x, 0], [x + (random() - 0.5) * 8, PAGE_HEIGHT], {
-      colour: "glint",
+      colour: "paper-glint",
       width: 2.6,
       alpha: 0.14,
     });
@@ -144,7 +144,7 @@ function lines(context: Context, random: Random) {
     ruled(context, random, [34 + random() * 12, y], [PAGE_WIDTH - 34 - random() * 12, y], rule);
   }
   // The head rule and the margin are ruled twice, and cross with a little to spare.
-  const red = { colour: "chili", width: 1.7, alpha: 0.55 };
+  const red = { colour: "rubric", width: 1.7, alpha: 0.55 };
   for (const y of [LINED.first - 60, LINED.first - 52]) {
     ruled(context, random, [28 + random() * 8, y], [PAGE_WIDTH - 28 - random() * 8, y], red);
   }
@@ -184,81 +184,20 @@ function squares(context: Context, random: Random) {
   for (let x = (PAGE_WIDTH % pitch) / 2; x < PAGE_WIDTH; x += pitch) ruled(context, random, [x, 0], [x, PAGE_HEIGHT], rule);
 }
 
-/** How strongly one of gingham's bands takes its thread. */
-const BAND = 0.17;
-
-/**
- * Gingham, woven: bands of one thread across and down, each as wide as the gap between two,
- * so that it is darker where they cross; the threads of the weave run through them.
- */
-function gingham(context: Context, random: Random, tone: string) {
-  const pitch = LINED.pitch;
-  const colour = pageColour(tone);
-  context.fillStyle = colour;
-  const bands = (length: number, across: number, band: (at: number, wide: number) => void) => {
-    for (let at = (across % (2 * pitch)) / 2 - pitch / 2; at < across; at += 2 * pitch) band(at, pitch);
-    // The threads lie along the band, none as strong as the next.
-    for (let at = (across % (2 * pitch)) / 2 - pitch / 2; at < across; at += 2 * pitch) {
-      for (let thread = 3; thread < pitch; thread += 6) {
-        context.globalAlpha = 0.03 + random() * 0.05;
-        if (length === PAGE_HEIGHT) context.fillRect(at + thread, 0, 2, length);
-        else context.fillRect(0, at + thread, length, 2);
-      }
-    }
-  };
-  bands(PAGE_HEIGHT, PAGE_WIDTH, (x, wide) => {
-    context.globalAlpha = BAND;
-    context.fillRect(x, 0, wide, PAGE_HEIGHT);
-  });
-  bands(PAGE_WIDTH, PAGE_HEIGHT, (y, wide) => {
-    context.globalAlpha = BAND;
-    context.fillRect(0, y, PAGE_WIDTH, wide);
-  });
-  context.globalAlpha = 1;
-}
-
-/**
- * Kraft: unbleached pulp, clouded darker and paler, with long dark fibres of bark, pale ones
- * lying over them, and specks. Sparse enough that black ink on it stays as black.
- */
-function kraft(context: Context, random: Random) {
-  for (let i = 0; i < 70; i++) {
-    const x = random() * PAGE_WIDTH;
-    const y = random() * PAGE_HEIGHT;
-    const radius = 40 + random() * 150;
-    const colour = pageColour(i % 3 ? "paper-kraft-side" : "paper-kraft-lit");
-    const patch = context.createRadialGradient(x, y, 0, x, y, radius);
-    patch.addColorStop(0, colour);
-    patch.addColorStop(1, colour.replace(")", " / 0)"));
-    context.globalAlpha = 0.07;
-    context.fillStyle = patch;
-    context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-  }
-  context.globalAlpha = 1;
-  // The long ones lie nearly straight; most are short.
-  fibres(context, random, { count: 2400, colour: "paper-kraft-side", alpha: 0.42, width: 1.2, length: 8, curl: 0.5 });
-  fibres(context, random, { count: 340, colour: "paper-kraft-side", alpha: 0.5, width: 1.6, length: 26, curl: 0.3 });
-  fibres(context, random, { count: 220, colour: "black", alpha: 0.2, width: 1.1, length: 13, curl: 0.4 });
-  fibres(context, random, { count: 1500, colour: "paper-kraft-lit", alpha: 0.6, width: 1.2, length: 9, curl: 0.5 });
-  fibres(context, random, { count: 2600, colour: "black", alpha: 0.26, width: 2.1, length: 0.7 });
-}
-
-/** The pale cut edge of the card: the side toward the window catches the light. */
-function cutEdge(context: Context, random: Random, runsOn?: "left" | "right") {
+/** The pale cut edge of the card: the side toward the light catches it. */
+function cutEdge(context: Context, random: Random) {
   const side = (from: [number, number], to: [number, number], colour: string, alpha: number) =>
     ruled(context, random, from, to, { colour, width: 3, alpha });
-  if (runsOn !== "left") side([1.5, 0], [1.5, PAGE_HEIGHT], "glint", 0.9);
-  side([0, 1.5], [PAGE_WIDTH, 1.5], "glint", 0.9);
-  if (runsOn !== "right") side([PAGE_WIDTH - 1.5, 0], [PAGE_WIDTH - 1.5, PAGE_HEIGHT], "paper-fibre", 0.2);
+  side([1.5, 0], [1.5, PAGE_HEIGHT], "paper-glint", 0.9);
+  side([0, 1.5], [PAGE_WIDTH, 1.5], "paper-glint", 0.9);
+  side([PAGE_WIDTH - 1.5, 0], [PAGE_WIDTH - 1.5, PAGE_HEIGHT], "paper-fibre", 0.2);
   side([0, PAGE_HEIGHT - 1.5], [PAGE_WIDTH, PAGE_HEIGHT - 1.5], "paper-fibre", 0.24);
 }
 
-/** `runsOn` is the side where the sheet goes on, under a wire, and so has no cut edge. */
-export function paintPaper(context: Context, paper: Paper, seed: string, runsOn?: "left" | "right") {
+export function paintPaper(context: Context, paper: Paper, seed: string) {
   const random = randomFrom(seed);
   context.save();
-  // Gingham is white card woven over in its tone.
-  context.fillStyle = pageColour(paper.kind === "gingham" ? "white" : paper.tone);
+  context.fillStyle = pageColour(paper.tone);
   context.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
   mottle(context, random);
   const tooth = context.createPattern(grainTile(), "repeat");
@@ -269,22 +208,17 @@ export function paintPaper(context: Context, paper: Paper, seed: string, runsOn?
     context.fillRect(0, 0, PAGE_WIDTH / 2, PAGE_HEIGHT / 2);
     context.restore();
   }
-  if (paper.kind === "kraft") kraft(context, random);
-  else {
-    // A woven pattern has no lines of the mould across it.
-    if (paper.kind === "gingham") gingham(context, random, paper.tone);
-    else chainLines(context, random);
-    if (paper.kind === "squared") squares(context, random);
-    if (paper.kind === "lined") lines(context, random);
-    if (paper.kind === "dotted") dots(context, random);
-    // Fibres lie over the printing, as ink sinks into paper.
-    fibres(context, random, { count: 1500, colour: "paper-fibre", alpha: 0.13, width: 0.9, length: 9 });
-    fibres(context, random, { count: 900, colour: "glint", alpha: 0.75, width: 1.3, length: 11 });
-    for (const colour of ["chili", "sky", "pandan", "kraft"]) {
-      fibres(context, random, { count: 16, colour, alpha: 0.42, width: 1.3, length: 6 });
-    }
+  chainLines(context, random);
+  if (paper.kind === "squared") squares(context, random);
+  if (paper.kind === "lined") lines(context, random);
+  if (paper.kind === "dotted") dots(context, random);
+  // Fibres lie over the printing, as ink sinks into paper.
+  fibres(context, random, { count: 1500, colour: "paper-fibre", alpha: 0.13, width: 0.9, length: 9 });
+  fibres(context, random, { count: 900, colour: "paper-glint", alpha: 0.75, width: 1.3, length: 11 });
+  for (const colour of ["rubric", "dusk", "verdigris", "ochre"]) {
+    fibres(context, random, { count: 16, colour, alpha: 0.42, width: 1.3, length: 6 });
   }
-  cutEdge(context, random, runsOn);
+  cutEdge(context, random);
   context.restore();
 }
 

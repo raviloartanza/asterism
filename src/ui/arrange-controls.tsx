@@ -46,7 +46,7 @@ export function ArrangeControls({ onStep }: { onStep: (step: Step) => void }) {
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => onStep(step)}
         >
-          <Icon size={22} strokeWidth={2.25} aria-hidden="true" />
+          <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
         </Button>
       ))}
     </div>

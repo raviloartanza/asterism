@@ -1,11 +1,11 @@
 import { BINDING, type Layout } from "@/book/open-book";
-import { PAGE_WIDTH, type Model } from "@/book/types";
+import { PAGE_WIDTH } from "@/book/types";
 
 /**
- * The open book in flat card: what surrounds the pages while the 3D book is on its way,
+ * The open book drawn flat: what surrounds the pages while the 3D book is on its way,
  * and on a device that cannot draw it (PRD NFR-09).
  */
-export function FlatBookFrame({ layout, model }: { layout: Layout; model: Model }) {
+export function FlatBookFrame({ layout }: { layout: Layout }) {
   const { spine, gutter, scale, right } = layout;
   const block = BINDING.block * scale;
   const rim = block + BINDING.cover * scale;
@@ -14,7 +14,6 @@ export function FlatBookFrame({ layout, model }: { layout: Layout; model: Model 
     <div aria-hidden="true" data-frame className="absolute inset-0">
       <div
         className="flat-cover"
-        data-model={model}
         style={{
           left: spine - gutter - page - rim,
           top: right.y - rim,
@@ -24,7 +23,7 @@ export function FlatBookFrame({ layout, model }: { layout: Layout; model: Model 
           padding: BINDING.cover * scale * 0.5,
         }}
       >
-        <div className="size-full bg-paper-kraft" />
+        <div className="size-full bg-ivory" />
       </div>
       {[-1, 1].map((side) => (
         <div

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Notice } from "./notice";
 
 afterEach(cleanup);
@@ -10,7 +10,7 @@ function Told() {
   const [there, setThere] = useState(true);
   return (
     <>
-      <button type="button">Back to the shelf</button>
+      <button type="button">Close the book</button>
       {there && (
         <Notice tone="error" onDismiss={() => setThere(false)}>
           No room.
@@ -29,12 +29,25 @@ describe("a notice", () => {
 
   it("gives the focus back to where it came from once dismissed", () => {
     render(<Told />);
-    const back = screen.getByRole("button", { name: "Back to the shelf" });
+    const back = screen.getByRole("button", { name: "Close the book" });
     const dismiss = screen.getByRole("button", { name: "Dismiss" });
     act(() => back.focus());
     act(() => dismiss.focus());
     fireEvent.click(dismiss);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(document.activeElement).toBe(back);
+  });
+});
+
+describe("a notice with something to be done about it", () => {
+  it("offers it as a button", () => {
+    const act = vi.fn();
+    render(
+      <Notice tone="error" action={{ label: "Start a new one", onPress: act }} onDismiss={() => {}}>
+        Your book can&apos;t be read. Nothing was deleted.
+      </Notice>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Start a new one" }));
+    expect(act).toHaveBeenCalledOnce();
   });
 });

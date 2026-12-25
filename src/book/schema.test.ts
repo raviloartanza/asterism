@@ -6,7 +6,7 @@ import { TYPEFACES } from "./typefaces";
 
 const make = () => {
   let next = 0;
-  const book = newBook({ model: "linen", title: "Diary", now: 5, makeId: () => `id${next++}` });
+  const book = newBook({ title: "Diary", now: 5, makeId: () => `id${next++}` });
   book.pages[0].items.push(
     newTextBox({ id: "t", x: 540, y: 120, width: 600, text: "one\ntwo", lines: ["one", "two"] }),
   );
@@ -39,11 +39,12 @@ describe("the schema of a stored or imported book", () => {
     ["schemaVersion", 2],
     ["title", 7],
     ["title", "x".repeat(121)],
-    ["model", "leather-jacket"],
     ["pages", []],
     ["pages", Array(61).fill(null)],
     ["pages.0.paper.kind", "isometric"],
+    ["pages.0.paper.kind", "gingham"],
     ["pages.0.paper.tone", "neon"],
+    ["pages.0.paper.tone", "kraft"],
     ["pages.0.items.0.kind", "video"],
     ["pages.0.items.0.x", -1],
     ["pages.0.items.0.y", 1441],
@@ -58,6 +59,7 @@ describe("the schema of a stored or imported book", () => {
     ["pages.0.items.0.italic", "yes"],
     ["pages.0.items.0.colour", "url(https://example.com)"],
     ["pages.0.items.0.colour", "#12345"],
+    ["pages.0.items.0.colour", "chili"],
     ["pages.0.items.0.align", "justify"],
     ["pages.0.items.0.lineSpacing", Number.POSITIVE_INFINITY],
     ["pages.0.items.0.id", undefined],
@@ -69,6 +71,13 @@ describe("the schema of a stored or imported book", () => {
     expect(read.ok).toBe(false);
     if (!read.ok) expect(read.at).toBe(path.split(".").slice(0, read.at.split(".").length).join("."));
   });
+
+  it.each(["black", "white", "rubric", "rose", "ochre", "verdigris", "dusk", "midnight"])(
+    "accepts the colour %s of DESIGN.md by its name",
+    (colour) => {
+      expect(readBook(changed("pages.0.items.0.colour", colour)).ok).toBe(true);
+    },
+  );
 
   it("accepts a free colour from the picker", () => {
     expect(readBook(changed("pages.0.items.0.colour", "#a1B2c3")).ok).toBe(true);
@@ -88,11 +97,14 @@ describe("the schema of a stored or imported book", () => {
     expect(readPage([]).ok).toBe(false);
   });
 
-  it("knows the twenty typefaces of DESIGN.md in their five groups", () => {
-    expect(TYPEFACES).toHaveLength(20);
-    const groups = new Set(TYPEFACES.map((face) => face.group));
-    expect([...groups]).toEqual(["handwriting", "marker", "storybook", "typewriter", "plain"]);
-    expect(TYPEFACES[0].id).toBe("caveat");
+  it("knows the typefaces of DESIGN.md in their five groups", () => {
+    const named = (group: string) => TYPEFACES.filter((face) => face.group === group).map((face) => face.name);
+    expect([...new Set(TYPEFACES.map((face) => face.group))]).toEqual(["handwriting", "marker", "old-print", "typewriter", "plain"]);
+    expect(named("handwriting")).toEqual(["Caveat", "Kalam", "Reenie Beanie", "Shadows Into Light", "Homemade Apple"]);
+    expect(named("marker")).toEqual(["Permanent Marker", "Rock Salt", "Covered By Your Grace"]);
+    expect(named("old-print")).toEqual(["IM Fell English", "IM Fell Double Pica", "Cinzel", "Playfair Display", "Lora", "Young Serif"]);
+    expect(named("typewriter")).toEqual(["Special Elite", "Courier Prime", "Cutive Mono"]);
+    expect(named("plain")).toEqual(["Instrument Sans", "Nunito", "Bagel Fat One", "Shrikhand", "Chango"]);
   });
 });
 
@@ -118,7 +130,6 @@ describe("the schema of a book's own record", () => {
   it.each([
     ["schemaVersion", 2],
     ["title", 7],
-    ["model", "leather-jacket"],
     ["pageIds", []],
     ["pageIds", Array.from({ length: 61 }, (_, i) => `p${i}`)],
     ["pageIds", ["a", "a"]],
@@ -126,7 +137,6 @@ describe("the schema of a book's own record", () => {
     ["lastPage", 60],
     ["mostFilledPages", -1],
     ["openedAt", "yesterday"],
-    ["isExample", 1],
     ["id", undefined],
   ])("sets aside a record whose %s is %j", (field, value) => {
     expect(readRecord({ ...stored(), [field]: value }).ok).toBe(false);

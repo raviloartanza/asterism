@@ -1,4 +1,4 @@
-/** Theme mode (PRD FR-29): the room by day, by night, or as the device says. */
+/** Theme mode (PRD FR-29): dark, light, or as the device says. It starts dark. */
 export type ThemeMode = "light" | "dark" | "system";
 
 export const THEME_MODE_KEY = "asterism.themeMode";
@@ -15,7 +15,7 @@ function applyThemeMode(key: string, chosen?: string) {
       // The browser refuses storage: the default applies.
     }
   }
-  if (mode !== "dark" && mode !== "system") mode = "light";
+  if (mode !== "light" && mode !== "system") mode = "dark";
   const dark =
     mode === "dark" || (mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
 

@@ -43,7 +43,6 @@ export function createSaver({
   /** Whether what is not written holds anything of the visitor's doing: words, not the page seen. */
   let content = !stored;
   let failing = false;
-  let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** When the first change not yet written was made. */
   let since: number | null = null;
@@ -66,7 +65,7 @@ export function createSaver({
   const send = () => {
     clearTimeout(timer);
     since = null;
-    if (stopped || !unwritten()) return;
+    if (!unwritten()) return;
     const its = latest.pages.filter((page) => pages.has(page.id));
     const sent = { record, content };
     pages.clear();
@@ -105,7 +104,7 @@ export function createSaver({
     failing: () => failing,
     /** The book as it now is. */
     change(next: Book) {
-      if (stopped || next === latest) return;
+      if (next === latest) return;
       const was = new Map<string, Page>(latest.pages.map((page) => [page.id, page]));
       const changed = next.pages.filter((page) => was.get(page.id) !== page);
       const [before, after] = [recordOf(latest), recordOf(next)];
@@ -123,15 +122,6 @@ export function createSaver({
       send();
       await Promise.all(sending.keys());
       return !unwritten();
-    },
-    /** For a book that is being removed: nothing of it is to come back. */
-    stop() {
-      stopped = true;
-      clearTimeout(timer);
-    },
-    resume() {
-      stopped = false;
-      if (unwritten()) schedule();
     },
     subscribe: (listener: () => void) => {
       listeners.add(listener);

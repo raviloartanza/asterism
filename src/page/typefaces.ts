@@ -1,17 +1,19 @@
 /**
- * The visitor's twenty typefaces (DESIGN.md, Typography), self-hosted by the build. None is
+ * The visitor's typefaces (DESIGN.md, Typography), self-hosted by the build. None is
  * fetched ahead: the browser downloads one when a page uses it.
  */
 import {
   Bagel_Fat_One,
   Caveat,
   Chango,
+  Cinzel,
   Courier_Prime,
   Covered_By_Your_Grace,
   Cutive_Mono,
-  Hanken_Grotesk,
   Homemade_Apple,
+  IM_Fell_Double_Pica,
   IM_Fell_English,
+  Instrument_Sans,
   Kalam,
   Lora,
   Nunito,
@@ -39,10 +41,12 @@ const youngSerif = Young_Serif({ weight: "400", subsets: ["latin"], preload: fal
 const lora = Lora({ subsets: ["latin"], preload: false });
 const playfairDisplay = Playfair_Display({ subsets: ["latin"], preload: false });
 const imFellEnglish = IM_Fell_English({ weight: "400", subsets: ["latin"], preload: false });
+const imFellDoublePica = IM_Fell_Double_Pica({ weight: "400", subsets: ["latin"], preload: false });
+const cinzel = Cinzel({ subsets: ["latin"], preload: false });
 const specialElite = Special_Elite({ weight: "400", subsets: ["latin"], preload: false });
 const courierPrime = Courier_Prime({ weight: "400", subsets: ["latin"], preload: false });
 const cutiveMono = Cutive_Mono({ weight: "400", subsets: ["latin"], preload: false });
-const hankenGrotesk = Hanken_Grotesk({ subsets: ["latin"], preload: false });
+const instrumentSans = Instrument_Sans({ subsets: ["latin"], preload: false });
 const nunito = Nunito({ subsets: ["latin"], preload: false });
 const bagelFatOne = Bagel_Fat_One({ weight: "400", subsets: ["latin"], preload: false });
 const shrikhand = Shrikhand({ weight: "400", subsets: ["latin"], preload: false });
@@ -61,10 +65,12 @@ const FAMILIES: Record<TypefaceId, { style: { fontFamily: string } }> = {
   lora,
   "playfair-display": playfairDisplay,
   "im-fell-english": imFellEnglish,
+  "im-fell-double-pica": imFellDoublePica,
+  cinzel,
   "special-elite": specialElite,
   "courier-prime": courierPrime,
   "cutive-mono": cutiveMono,
-  "hanken-grotesk": hankenGrotesk,
+  "instrument-sans": instrumentSans,
   nunito,
   "bagel-fat-one": bagelFatOne,
   shrikhand,

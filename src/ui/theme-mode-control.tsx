@@ -10,7 +10,7 @@ const MODES = [
 ] as const;
 
 const noChanges = () => () => {};
-const chosenMode = () => document.documentElement.dataset.themeMode ?? "light";
+const chosenMode = () => document.documentElement.dataset.themeMode ?? "dark";
 const unknownOnTheServer = () => null;
 
 /** A plain control for theme mode. It appears once JavaScript can answer it. */

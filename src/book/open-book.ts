@@ -30,8 +30,6 @@ export type Layout = {
   /** The spine's place from the left, and half the channel about it, in CSS pixels. */
   spine: number;
   gutter: number;
-  /** Whether the leaves curve down into a fold at the spine; on a wire they lie flat. */
-  fold: boolean;
   left: Rect | null;
   right: Rect;
 };
@@ -39,17 +37,11 @@ export type Layout = {
 /** Room kept above the book, and below it for the controls, in CSS pixels. */
 const KEPT = { top: 60, bottom: 76 };
 
-/**
- * What a book's binding asks of its open pages, in page units: the channel it keeps on each
- * side of the spine, where a wire needs more than a fold, and the strip punched for one.
- */
-export type Binding = { channel?: number; punch?: number };
-
-export function openBookLayout(viewport: Viewport, { channel = BINDING.gutter, punch }: Binding = {}): Layout {
+export function openBookLayout(viewport: Viewport): Layout {
   const { width, height, dpr } = viewport;
   const shown = pagesShown(viewport);
   const rim = BINDING.block + BINDING.cover;
-  const half = channel + PAGE_WIDTH + rim;
+  const half = BINDING.gutter + PAGE_WIDTH + rim;
   const bookWidth = shown === 2 ? half * 2 : half + BINDING.sliver;
   const margin = shown === 2 ? Math.max(16, width * 0.03) : 0;
   const room = height - KEPT.top - KEPT.bottom;
@@ -59,7 +51,7 @@ export function openBookLayout(viewport: Viewport, { channel = BINDING.gutter, p
   const across = Math.max(3, Math.floor((PAGE_WIDTH * fit * dpr) / 3) * 3);
   const page = { width: across, height: (across / 3) * 4 };
   const scale = page.width / dpr / PAGE_WIDTH;
-  const gutter = Math.max(1, Math.round(channel * scale * dpr));
+  const gutter = Math.max(1, Math.round(BINDING.gutter * scale * dpr));
 
   const spine =
     shown === 2
@@ -80,7 +72,6 @@ export function openBookLayout(viewport: Viewport, { channel = BINDING.gutter, p
     scale,
     spine: spine / dpr,
     gutter: gutter / dpr,
-    fold: !punch,
     left: shown === 2 ? at(spine - gutter - page.width) : null,
     right: at(spine + gutter),
   };
@@ -154,31 +145,6 @@ export function sheetSides(first: number, direction: 1 | -1, shown: PagesShown, 
     under: beneath,
     after: restingSides(to, shown, count),
   };
-}
-
-/**
- * The leaves that lift with the cover (DESIGN.md, Effects: Cover open): the sheet of the page
- * that lies on top, and the sheet under it, each with its two sides, and the page both leave
- * bare.
- */
-export type Leaves<Picture> = {
-  over: Picture;
-  back: Picture;
-  below: Picture | null;
-  underside: Picture | null;
-  under: Picture | null;
-};
-
-/** Which pages they are with `first` on view; none where no page lies to the right. */
-export function liftedSides(first: number, shown: PagesShown, count: number): Leaves<Side> | null {
-  const at = first + shown - 1;
-  if (at >= count) return null;
-  const pageAt = (index: number) => (index < count ? onRight(index) : null);
-  // Where two pages lie open a sheet holds two of them; else its other side is its own paper.
-  const otherSide = (index: number): Side =>
-    shown === 2 && index + 1 < count ? onLeft(index + 1) : { index, face: "through", spine: "right" };
-  const below = pageAt(at + shown);
-  return { over: onRight(at), back: otherSide(at), below, underside: below && otherSide(below.index), under: pageAt(at + 2 * shown) };
 }
 
 /** The corner of the sheet that is held: at the head of the page or at its foot. */

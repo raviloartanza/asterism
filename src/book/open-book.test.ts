@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { liftedSides, openBookLayout, pagesShown, turnOf, viewOf, type Viewport, restingSides, sheetSides, cornerAt, cornerOf } from "./open-book";
+import { openBookLayout, pagesShown, turnOf, viewOf, type Viewport, restingSides, sheetSides, cornerAt, cornerOf } from "./open-book";
 
 const laptop: Viewport = { width: 1440, height: 900, dpr: 1 };
 const tablet: Viewport = { width: 820, height: 1180, dpr: 2 };
@@ -60,24 +60,6 @@ describe("where the open book lies", () => {
     expect(layout.left).toBeNull();
     expect(layout.right.width).toBeGreaterThan(phone.width * 0.87);
     expect(layout.spine).toBeGreaterThan(0);
-  });
-
-  it("opens a channel as wide as the book asks, its pages the same size and whole", () => {
-    const [usual, wide] = [openBookLayout(laptop), openBookLayout(laptop, { channel: 30 })];
-    expect(wide.page).toEqual(usual.page);
-    expect(wide.gutter).toBeGreaterThan(2.5 * usual.gutter);
-    expect(wide.gutter).toBeCloseTo(30 * wide.scale, 0);
-    expect(wide.right.x - wide.spine).toBeCloseTo(wide.gutter, 6);
-    expect(wide.spine - (wide.left!.x + wide.left!.width)).toBeCloseTo(wide.gutter, 6);
-    // On one page, which is as wide as the window lets it be, it costs a few pixels of it.
-    const [one, ringed] = [openBookLayout(phone), openBookLayout(phone, { channel: 30 })];
-    expect(ringed.right.width).toBeGreaterThan(one.right.width * 0.97);
-    expect(ringed.right.x + ringed.right.width).toBeLessThanOrEqual(phone.width);
-  });
-
-  it("says that a leaf on a wire lies flat, with no fold to be shaded", () => {
-    expect(openBookLayout(laptop).fold).toBe(true);
-    expect(openBookLayout(laptop, { channel: 32, punch: 26 }).fold).toBe(false);
   });
 
   it("leaves room for the controls below the book", () => {
@@ -183,29 +165,6 @@ describe("what is painted where", () => {
   it("has no sheet past either end", () => {
     expect(sheetSides(0, -1, 2, 12)).toBeNull();
     expect(sheetSides(10, 1, 2, 12)).toBeNull();
-  });
-});
-
-describe("the leaves that lift with the cover", () => {
-  const right = (index: number) => ({ index, face: "page", spine: "left" });
-  const left = (index: number) => ({ index, face: "page", spine: "right" });
-
-  it("are the sheet of the right page and the sheet under it, both sides, and the page below", () => {
-    expect(liftedSides(2, 2, 12)).toEqual({ over: right(3), back: left(4), below: right(5), underside: left(6), under: right(7) });
-  });
-
-  it("are the same on one page, their backs the paper with the writing faintly through", () => {
-    const through = (index: number) => ({ index, face: "through", spine: "right" });
-    expect(liftedSides(3, 1, 12)).toEqual({ over: right(3), back: through(3), below: right(4), underside: through(4), under: right(5) });
-  });
-
-  it("end where the book ends", () => {
-    expect(liftedSides(10, 2, 12)).toEqual({ over: right(11), back: { index: 11, face: "through", spine: "right" }, below: null, underside: null, under: null });
-    expect(liftedSides(8, 2, 12)).toEqual({ over: right(9), back: left(10), below: right(11), underside: { index: 11, face: "through", spine: "right" }, under: null });
-  });
-
-  it("are none where no page lies to the right", () => {
-    expect(liftedSides(10, 2, 11)).toBeNull();
   });
 });
 

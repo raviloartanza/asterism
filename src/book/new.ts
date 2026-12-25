@@ -1,15 +1,6 @@
-import { NEW_BOOK_PAGES, SCHEMA_VERSION, type Book, type Model, type Paper, type TextBox } from "./types";
+import { NEW_BOOK_PAGES, SCHEMA_VERSION, type Book, type Paper, type TextBox } from "./types";
 
-export const FIRST_PAPER: Record<Model, Paper> = {
-  linen: { kind: "plain", tone: "white" },
-  leather: { kind: "lined", tone: "white" },
-  flannel: { kind: "dotted", tone: "white" },
-  kraft: { kind: "kraft", tone: "kraft" },
-  marbled: { kind: "plain", tone: "white" },
-  ring: { kind: "squared", tone: "white" },
-  patchwork: { kind: "gingham", tone: "sky" },
-  board: { kind: "plain", tone: "white" },
-};
+const FIRST_PAPER: Paper = { kind: "plain", tone: "white" };
 
 /** What a text box is like until the font menu changes it (DESIGN.md, Typography). */
 export const TEXT_DEFAULTS = {
@@ -34,35 +25,18 @@ export function newTextBox(
   return { ...box, height: textHeight(box) };
 }
 
-export function newBook({
-  model,
-  title,
-  now,
-  makeId,
-}: {
-  model: Model;
-  title: string;
-  now: number;
-  makeId: () => string;
-}): Book {
+export function newBook({ title, now, makeId }: { title: string; now: number; makeId: () => string }): Book {
   const id = makeId();
   return {
     id,
     title,
-    model,
-    pages: Array.from({ length: NEW_BOOK_PAGES }, () => ({
-      id: makeId(),
-      bookId: id,
-      paper: FIRST_PAPER[model],
-      items: [],
-    })),
+    pages: Array.from({ length: NEW_BOOK_PAGES }, () => ({ id: makeId(), bookId: id, paper: FIRST_PAPER, items: [] })),
     lastPage: 0,
     mostFilledPages: 0,
     createdAt: now,
     openedAt: now,
     backedUpAt: null,
     changedSinceBackup: [],
-    isExample: false,
     schemaVersion: SCHEMA_VERSION,
   };
 }

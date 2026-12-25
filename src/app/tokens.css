@@ -5,156 +5,48 @@
  */
 
 @theme static {
-  /* Colour: every colour is that of a sheet of card. */
+  /* Colour: the night plate, its paper, its metals, and the tints of hand-coloured charts. */
   --color-*: initial;
   --color-black: oklch(0.17 0.008 50);
   --color-white: oklch(0.93 0.012 85);
-  --color-sky: oklch(0.8 0.08 230);
-  --color-chili: oklch(0.62 0.2 30);
-  --color-corn: oklch(0.86 0.14 90);
-  --color-pandan: oklch(0.62 0.11 155);
-  --color-aubergine: oklch(0.28 0.07 310);
-  --color-kraft: oklch(0.7 0.06 70);
+  --color-midnight: oklch(0.22 0.05 245);
+  --color-ivory: oklch(0.93 0.025 85);
+  --color-gold: oklch(0.78 0.11 85);
+  --color-brass: oklch(0.56 0.1 75);
+  --color-silver: oklch(0.8 0.012 245);
+  --color-leather: oklch(0.27 0.06 250);
+  --color-rubric: oklch(0.5 0.14 30);
+  --color-rose: oklch(0.74 0.09 20);
+  --color-ochre: oklch(0.7 0.11 70);
+  --color-verdigris: oklch(0.62 0.08 185);
+  --color-dusk: oklch(0.48 0.09 255);
 
-  /* Roles, by day. Night overrides them below. */
-  --color-surface: var(--color-white);
-  --color-surface-dim: oklch(0.88 0.016 85);
-  --color-surface-raised: var(--color-white);
+  /* Roles, by day. The dark mode overrides them below. */
+  --color-surface: var(--color-ivory);
+  --color-surface-dim: oklch(0.88 0.03 85);
+  --color-surface-raised: oklch(0.955 0.018 85);
   --color-text: var(--color-black);
-  --color-text-muted: oklch(0.42 0.02 50);
-  --color-border: oklch(0.55 0.02 70);
-  --color-action: var(--color-corn);
+  --color-text-muted: oklch(0.42 0.03 60);
+  --color-border: oklch(0.55 0.04 75);
+  --color-action: var(--color-gold);
   --color-on-action: var(--color-black);
-  --color-danger: oklch(0.5 0.18 30);
-  --color-success: oklch(0.46 0.09 155);
-  --color-focus: oklch(0.45 0.09 240);
-  /* The hard 1 px edge of a sheet: a darker tone of it. */
-  --color-edge: oklch(0.78 0.02 85);
+  /* Gold on ivory is always a filled surface with a brass edge. */
+  --color-action-edge: var(--color-brass);
+  --color-danger: oklch(0.5 0.17 28);
+  --color-success: oklch(0.44 0.08 165);
+  --color-focus: oklch(0.45 0.1 250);
 
-  /*
-   * Cut card in the room: each sheet has a face, a side (its thickness, a darker tone),
-   * and the pale cut edge that catches the light. Tones change only lightness and chroma.
-   */
-  --color-backdrop: var(--color-sky);
-  --color-backdrop-lit: oklch(0.89 0.05 230);
-  --color-backdrop-shade: oklch(0.71 0.085 230);
-  --color-fold-face: var(--color-white);
-  --color-fold-back: oklch(0.875 0.016 85);
-  --color-fold-side: oklch(0.73 0.022 85);
-  --color-cut: oklch(0.985 0.006 85);
-  --color-glint: oklch(0.99 0.004 85);
-  --color-cast: var(--color-black);
-  --color-paper-chili: var(--color-chili);
-  --color-paper-chili-side: oklch(0.48 0.165 30);
-  --color-paper-chili-lit: oklch(0.7 0.18 30);
-  --color-paper-pandan: var(--color-pandan);
-  --color-paper-pandan-side: oklch(0.47 0.095 155);
-  --color-paper-pandan-lit: oklch(0.71 0.11 155);
-  --color-paper-corn: var(--color-corn);
-  --color-paper-corn-side: oklch(0.71 0.13 90);
-  --color-paper-corn-lit: oklch(0.93 0.11 90);
-  --color-paper-kraft: var(--color-kraft);
-  --color-paper-kraft-side: oklch(0.54 0.06 70);
-  --color-paper-kraft-lit: oklch(0.8 0.055 70);
-
-  /* Printed on a page's paper. A page looks the same by day and by night. */
+  /* Printed on a page's paper. A page looks the same in either mode. */
   --color-paper-rule: oklch(0.63 0.085 232);
   --color-paper-fibre: oklch(0.45 0.045 70);
-
-  /*
-   * The room's card, each sheet by day and by night. The scene blends from one to the other
-   * over the day-to-night change; the flat room takes whichever the theme mode shows.
-   */
-  --color-day-wall: var(--color-sky);
-  --color-day-wall-deep: oklch(0.72 0.082 232);
-  --color-day-wall-lit: oklch(0.855 0.062 228);
-  --color-day-floor: oklch(0.85 0.044 78);
-  --color-day-floor-lit: oklch(0.877 0.04 82);
-  --color-day-floor-deep: oklch(0.75 0.052 72);
-  --color-day-cream: var(--color-white);
-  --color-day-cream-deep: oklch(0.865 0.022 85);
-  --color-day-kraft: var(--color-kraft);
-  --color-day-kraft-deep: oklch(0.57 0.062 62);
-  --color-day-chili: var(--color-chili);
-  --color-day-chili-deep: oklch(0.51 0.172 30);
-  --color-day-corn: var(--color-corn);
-  --color-day-corn-deep: oklch(0.77 0.135 82);
-  --color-day-aubergine: var(--color-aubergine);
-  --color-day-pandan: var(--color-pandan);
-  --color-day-pandan-deep: oklch(0.49 0.092 158);
-  --color-day-pandan-lit: oklch(0.73 0.11 150);
-  --color-day-plum: oklch(0.47 0.09 325);
-  --color-day-hill-far: oklch(0.74 0.062 195);
-  --color-day-sky: oklch(0.905 0.042 222);
-  --color-day-sky-deep: oklch(0.5 0.095 243);
-  --color-day-night: oklch(0.3 0.072 288);
-  --color-day-moon: oklch(0.95 0.045 92);
-  --color-day-ink: oklch(0.42 0.025 55);
-  /* A marker's black, on the Board book's tape. */
-  --color-day-black: var(--color-black);
-  --color-night-wall: oklch(0.37 0.075 300);
-  --color-night-wall-deep: oklch(0.31 0.07 302);
-  --color-night-wall-lit: oklch(0.45 0.08 298);
-  --color-night-floor: oklch(0.36 0.042 325);
-  --color-night-floor-lit: oklch(0.39 0.046 322);
-  --color-night-floor-deep: oklch(0.28 0.04 322);
-  --color-night-cream: oklch(0.55 0.05 310);
-  --color-night-cream-deep: oklch(0.46 0.055 310);
-  --color-night-kraft: oklch(0.43 0.05 45);
-  --color-night-kraft-deep: oklch(0.33 0.042 35);
-  --color-night-chili: oklch(0.52 0.165 28);
-  --color-night-chili-deep: oklch(0.41 0.135 25);
-  --color-night-corn: oklch(0.68 0.115 82);
-  --color-night-corn-deep: oklch(0.56 0.1 76);
-  --color-night-pandan: oklch(0.47 0.082 172);
-  --color-night-pandan-deep: oklch(0.36 0.065 182);
-  --color-night-pandan-lit: oklch(0.56 0.085 165);
-  --color-night-plum: oklch(0.32 0.065 318);
-  --color-night-hill-far: oklch(0.34 0.055 285);
-  --color-night-sky: oklch(0.4 0.08 285);
-  --color-night-sky-deep: oklch(0.36 0.085 272);
-  --color-night-night: oklch(0.24 0.062 283);
-  --color-night-moon: oklch(0.93 0.062 92);
-  --color-night-ink: oklch(0.64 0.035 310);
-  /* The lamp on an aubergine hide: what keeps it off the aubergine niche by night. */
-  --color-night-hide: oklch(0.24 0.045 345);
-  /* The lamp on a black book: what keeps it off the aubergine niche by night. */
-  --color-night-slate: oklch(0.24 0.008 60);
-  --color-card-slate: var(--color-black);
-  --color-card-wall: var(--color-day-wall);
-  --color-card-wall-deep: var(--color-day-wall-deep);
-  --color-card-wall-lit: var(--color-day-wall-lit);
-  --color-card-floor: var(--color-day-floor);
-  --color-card-floor-lit: var(--color-day-floor-lit);
-  --color-card-floor-deep: var(--color-day-floor-deep);
-  --color-card-cream: var(--color-day-cream);
-  --color-card-cream-deep: var(--color-day-cream-deep);
-  --color-card-kraft: var(--color-day-kraft);
-  --color-card-kraft-deep: var(--color-day-kraft-deep);
-  --color-card-chili: var(--color-day-chili);
-  --color-card-chili-deep: var(--color-day-chili-deep);
-  --color-card-corn: var(--color-day-corn);
-  --color-card-corn-deep: var(--color-day-corn-deep);
-  --color-card-pandan: var(--color-day-pandan);
-  --color-card-pandan-deep: var(--color-day-pandan-deep);
-  --color-card-pandan-lit: var(--color-day-pandan-lit);
-  --color-card-plum: var(--color-day-plum);
-  --color-card-aubergine: var(--color-aubergine);
-  --color-card-hill-far: var(--color-day-hill-far);
-  --color-card-sky: var(--color-day-sky);
-  --color-card-sky-deep: var(--color-day-sky-deep);
-  --color-card-night: var(--color-day-night);
-  --color-card-moon: var(--color-day-moon);
-  --color-card-ink: var(--color-day-ink);
-  /* The light a lamp throws through thin card. */
-  --color-lamplight: oklch(0.84 0.13 78);
+  --color-paper-glint: oklch(0.99 0.004 85);
 
   /* Typography. The families are loaded by next/font in layout.tsx. */
   --font-*: initial;
-  --font-name: var(--font-antonio);
-  --font-title: var(--font-bagel);
-  --font-text: var(--font-hanken);
-  --default-font-family: var(--font-hanken);
+  --font-title: var(--font-fell-title);
+  --font-field: var(--font-fell-field);
+  --font-text: var(--font-instrument);
+  --default-font-family: var(--font-instrument);
   --text-*: initial;
   --text-label: 0.875rem;
   --text-label--line-height: 1.25rem;
@@ -162,53 +54,31 @@
   --text-body: 1rem;
   --text-body--line-height: 1.5rem;
   --text-body--font-weight: 500;
-  --text-dialog: 1.5rem;
-  --text-dialog--line-height: 1.75rem;
-  /* Room titles: the phone's size, and the laptop's. */
-  --text-title: 2.25rem;
-  --text-title--line-height: 2.5rem;
-  --text-title-wide: 3rem;
-  --text-title-wide--line-height: 3.25rem;
-  /* The application's name, sized to the screen. */
-  --text-name: clamp(min(3rem, 24vw), min(11svh, 22vw), 6.5rem);
-  --text-name--line-height: 1;
-  --text-name--font-weight: 700;
+  --text-field: 1.125rem;
+  --text-field--line-height: 1.5rem;
 
-  /* Layout and spacing: Tailwind's 4 px step; card has cut corners, not pills. */
+  /* Layout and spacing: steps of 4 px; flat plates with small corners. */
   --spacing: 0.25rem;
   --radius-*: initial;
-  --radius-control: 6px;
-  --radius-panel: 10px;
+  --radius-control: 4px;
+  --radius-panel: 8px;
 
-  /* Depth: a hard edge of the sheet and one soft shadow below it. */
+  /* Depth: one soft shadow, deeper for panels and for what is dragged. */
   --shadow-*: initial;
-  --shadow-1: 0 1px 0 var(--color-edge), 0 2px 5px oklch(0.17 0.008 50 / 0.18);
-  --shadow-2: 0 1px 0 var(--color-edge), 0 6px 14px oklch(0.17 0.008 50 / 0.22);
-  --shadow-3: 0 1px 0 var(--color-edge), 0 12px 28px oklch(0.17 0.008 50 / 0.28);
+  --shadow-1: 0 2px 6px oklch(0.1 0.03 245 / 0.22);
+  --shadow-2: 0 6px 18px oklch(0.1 0.03 245 / 0.28);
+  --shadow-3: 0 12px 30px oklch(0.1 0.03 245 / 0.34);
 
   /* Motion. */
   --ease-*: initial;
   --duration-feedback: 120ms;
   --ease-feedback: cubic-bezier(0.2, 0, 0, 1);
-  --duration-panel-open: 320ms;
-  --ease-panel-open: cubic-bezier(0.34, 1.35, 0.64, 1); /* overshoots by 4% */
-  --duration-panel-close: 220ms;
+  --duration-panel-open: 280ms;
+  --ease-panel-open: cubic-bezier(0.2, 0, 0, 1);
+  --duration-panel-close: 200ms;
   --ease-panel-close: cubic-bezier(0.4, 0, 0.2, 1);
-  --duration-pop: 600ms;
-  --delay-pop-step: 60ms;
-  --ease-pop: cubic-bezier(0.34, 1.5, 0.64, 1); /* overshoots by 8%, one settle */
-  --duration-shelf-hover: 180ms;
-  --duration-book-pull: 1400ms;
-  --ease-book-pull: cubic-bezier(0.6, 0, 0.1, 1); /* slow start, long soft end */
-  --duration-cover: 1100ms;
-  --ease-cover: cubic-bezier(0.55, 0, 0.25, 1.08); /* slow start, small settle */
   --duration-page-turn: 700ms;
   --ease-page-turn: cubic-bezier(0.22, 0.7, 0.25, 1); /* eases out */
-  --duration-scroll-lag: 600ms;
-  /* Day to night: the light sinks, the sky sheet slides, the lamps come on. */
-  --duration-nightfall: 1200ms;
-  /* The pointer's parallax follows with this time. */
-  --duration-parallax: 260ms;
   --duration-reduced: 150ms;
   /* The page's material between lit and its exact colours. */
   --duration-handover: 200ms;
@@ -221,63 +91,16 @@
 
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --color-surface: var(--color-aubergine);
-    --color-surface-dim: oklch(0.21 0.05 310);
-    --color-surface-raised: oklch(0.36 0.075 310);
+    --color-surface: var(--color-midnight);
+    --color-surface-dim: oklch(0.17 0.04 245);
+    --color-surface-raised: oklch(0.3 0.055 245);
     --color-text: var(--color-white);
-    --color-text-muted: oklch(0.78 0.025 310);
-    --color-border: oklch(0.66 0.04 310);
-    --color-danger: oklch(0.74 0.15 30);
-    --color-success: oklch(0.78 0.11 155);
-    --color-focus: var(--color-sky);
-    --color-edge: oklch(0.23 0.055 310);
-    --color-backdrop: var(--color-aubergine);
-    --color-backdrop-lit: oklch(0.33 0.08 310);
-    --color-backdrop-shade: oklch(0.22 0.058 310);
-    --color-fold-face: oklch(0.4 0.072 310);
-    --color-fold-back: oklch(0.47 0.085 310);
-    --color-fold-side: oklch(0.25 0.055 310);
-    --color-cut: oklch(0.68 0.075 310);
-    --color-cast: oklch(0.1 0.035 310);
-    --color-paper-chili: oklch(0.55 0.18 30);
-    --color-paper-chili-side: oklch(0.38 0.13 30);
-    --color-paper-chili-lit: oklch(0.72 0.18 30);
-    --color-paper-pandan: oklch(0.52 0.1 155);
-    --color-paper-pandan-side: oklch(0.37 0.072 155);
-    --color-paper-pandan-lit: oklch(0.7 0.11 155);
-    --color-paper-corn: oklch(0.88 0.13 90);
-    --color-paper-corn-side: oklch(0.66 0.12 90);
-    --color-paper-corn-lit: oklch(0.95 0.1 90);
-    --color-paper-kraft: oklch(0.55 0.06 70);
-    --color-paper-kraft-side: oklch(0.39 0.045 70);
-    --color-paper-kraft-lit: oklch(0.69 0.06 70);
-
-    /* Flat card takes no light, so it wears the moonlit black as the lit book shows it. */
-    --color-card-slate: var(--color-night-slate);
-    --color-card-wall: var(--color-night-wall);
-    --color-card-wall-deep: var(--color-night-wall-deep);
-    --color-card-wall-lit: var(--color-night-wall-lit);
-    --color-card-floor: var(--color-night-floor);
-    --color-card-floor-lit: var(--color-night-floor-lit);
-    --color-card-floor-deep: var(--color-night-floor-deep);
-    --color-card-cream: var(--color-night-cream);
-    --color-card-sky-deep: var(--color-night-sky-deep);
-    --color-card-cream-deep: var(--color-night-cream-deep);
-    --color-card-kraft: var(--color-night-kraft);
-    --color-card-kraft-deep: var(--color-night-kraft-deep);
-    --color-card-chili: var(--color-night-chili);
-    --color-card-chili-deep: var(--color-night-chili-deep);
-    --color-card-corn: var(--color-night-corn);
-    --color-card-corn-deep: var(--color-night-corn-deep);
-    --color-card-pandan: var(--color-night-pandan);
-    --color-card-pandan-deep: var(--color-night-pandan-deep);
-    --color-card-pandan-lit: var(--color-night-pandan-lit);
-    --color-card-plum: var(--color-night-plum);
-    --color-card-hill-far: var(--color-night-hill-far);
-    --color-card-sky: var(--color-night-sky);
-    --color-card-night: var(--color-night-night);
-    --color-card-moon: var(--color-night-moon);
-    --color-card-ink: var(--color-night-ink);
+    --color-text-muted: oklch(0.78 0.03 245);
+    --color-border: oklch(0.6 0.05 245);
+    --color-action-edge: var(--color-gold);
+    --color-danger: oklch(0.75 0.14 28);
+    --color-success: oklch(0.79 0.1 165);
+    --color-focus: oklch(0.86 0.09 220);
   }
 }
 

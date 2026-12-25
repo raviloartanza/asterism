@@ -23,7 +23,7 @@ describe("text written before its typeface is there", () => {
   it("is broken into lines again once the typeface arrives", async () => {
     let next = 0;
     const store = createBookStore();
-    store.open(newBook({ model: "linen", title: "", now: 1, makeId: () => `id${next++}` }));
+    store.open(newBook({ title: "", now: 1, makeId: () => `id${next++}` }));
     const pageId = store.book()!.pages[0].id;
     const { result } = renderHook(() => useEditing(store));
 
@@ -44,7 +44,7 @@ describe("what writing would change if it ended now", () => {
   const open = () => {
     let next = 0;
     const store = createBookStore();
-    store.open(newBook({ model: "linen", title: "", now: 1, makeId: () => `id${next++}` }));
+    store.open(newBook({ title: "", now: 1, makeId: () => `id${next++}` }));
     const pageId = store.book()!.pages[0].id;
     const { result } = renderHook(() => useEditing(store));
     return { store, pageId, editing: () => result.current };

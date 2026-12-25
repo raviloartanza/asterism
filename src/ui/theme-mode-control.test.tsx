@@ -21,18 +21,18 @@ describe("ThemeModeControl", () => {
     render(<ThemeModeControl />);
     expect(screen.getByRole("group", { name: "Theme mode" })).toBeDefined();
     expect(screen.getAllByRole("radio")).toHaveLength(3);
-    expect(radio("Light").checked).toBe(true);
-    expect(radio("Dark").checked).toBe(false);
+    expect(radio("Dark").checked).toBe(true);
+    expect(radio("Light").checked).toBe(false);
     expect(radio("System").checked).toBe(false);
   });
 
   it("applies and remembers the mode that is picked", async () => {
     render(<ThemeModeControl />);
-    await act(async () => fireEvent.click(radio("Dark")));
-    expect(document.documentElement.dataset.theme).toBe("dark");
-    expect(localStorage.getItem(THEME_MODE_KEY)).toBe("dark");
-    expect(radio("Dark").checked).toBe(true);
-    expect(radio("Light").checked).toBe(false);
+    await act(async () => fireEvent.click(radio("Light")));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(localStorage.getItem(THEME_MODE_KEY)).toBe("light");
+    expect(radio("Light").checked).toBe(true);
+    expect(radio("Dark").checked).toBe(false);
   });
 
   it("is not in the server's page, where nothing would answer it without JavaScript", () => {

@@ -1,29 +1,18 @@
 import type { Metadata } from "next";
-import { Bagel_Fat_One, Hanken_Grotesk } from "next/font/google";
-import localFont from "next/font/local";
+import { IM_Fell_Double_Pica, IM_Fell_English, Instrument_Sans } from "next/font/google";
 import { headers } from "next/headers";
 import { themeModeScript } from "@/ui/theme-mode";
-import { arrivalScript } from "./arrival";
 import "./globals.css";
 import themeColor from "./theme-color.json";
 
-// The name's typeface is a file in the repository: scripts/derive-icons.mts draws the
-// link preview with the same one.
-const antonio = localFont({
-  src: "../../assets/fonts/antonio-latin-700.woff2",
-  weight: "700",
-  variable: "--font-antonio",
-  fallback: ["Arial Narrow", "sans-serif"],
-});
-
-const hanken = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-hanken" });
-
-// Room titles come with a later part, so the first page does not fetch it ahead.
-const bagel = Bagel_Fat_One({
+const instrument = Instrument_Sans({ subsets: ["latin"], variable: "--font-instrument" });
+/** Titles; the cover's is the one on the first page. */
+const fellTitle = IM_Fell_Double_Pica({ weight: "400", subsets: ["latin"], variable: "--font-fell-title" });
+const fellField = IM_Fell_English({
   weight: "400",
+  style: "italic",
   subsets: ["latin"],
-  variable: "--font-bagel",
-  preload: false,
+  variable: "--font-fell-field",
 });
 
 const title = "Asterism | Digital Scrapbook";
@@ -61,29 +50,25 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
-    // The inline script sets the theme, and where the visitor arrives, before React arrives.
+    // The inline script sets the theme before React arrives.
     <html
       lang="en"
-      data-theme="light"
-      className={`${antonio.variable} ${hanken.variable} ${bagel.variable}`}
+      data-theme="dark"
+      className={`${instrument.variable} ${fellTitle.variable} ${fellField.variable}`}
       suppressHydrationWarning
     >
       <head>
         <meta
           name="theme-color"
-          content={themeColor.light}
+          content={themeColor.dark}
           data-light={themeColor.light}
           data-dark={themeColor.dark}
           suppressHydrationWarning
         />
-        {/* Constants of ours, never a visitor's text. Browsers hide the nonce from React. */}
-        <script
-          nonce={nonce}
-          suppressHydrationWarning
-          dangerouslySetInnerHTML={{ __html: `${themeModeScript()};${arrivalScript()}` }}
-        />
+        {/* A constant of ours, never a visitor's text. Browsers hide the nonce from React. */}
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeModeScript() }} />
       </head>
-      <body className="bg-backdrop font-text text-body text-text antialiased">{children}</body>
+      <body className="bg-surface font-text text-body text-text antialiased">{children}</body>
     </html>
   );
 }

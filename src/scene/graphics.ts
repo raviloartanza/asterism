@@ -6,9 +6,7 @@ import { NoGraphics } from "./errors";
 async function graphicsAvailable() {
   const gpu = (navigator as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
   if (gpu && (await gpu.requestAdapter().catch(() => null))) return true;
-  // In a worker there is no document.
-  const probe = typeof document === "undefined" ? new OffscreenCanvas(1, 1) : document.createElement("canvas");
-  return !!probe.getContext("webgl2");
+  return !!document.createElement("canvas").getContext("webgl2");
 }
 
 /** How long a renderer is quiet before it lets go of what it draws into, in milliseconds. */
@@ -47,14 +45,11 @@ export function lettingGo(renderer: object) {
   };
 }
 
-/** Draws on `given`, a canvas of the page's or one handed to a worker, or on a new one. */
-export async function createRenderer<C extends HTMLCanvasElement | OffscreenCanvas = HTMLCanvasElement>(
-  onLost: () => void,
-  given?: C,
-) {
+/** Draws on a canvas of its own. */
+export async function createRenderer(onLost: () => void) {
   if (!(await graphicsAvailable())) throw new NoGraphics();
-  const canvas = given ?? (createCanvas() as C);
-  const renderer = new WebGPURenderer({ canvas: canvas as HTMLCanvasElement, antialias: true });
+  const canvas = createCanvas();
+  const renderer = new WebGPURenderer({ canvas, antialias: true });
   try {
     await renderer.init();
   } catch {

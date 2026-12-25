@@ -6,7 +6,7 @@ import { MAX_PAGES, type Book } from "./types";
 
 function book(): Book {
   let next = 0;
-  return newBook({ model: "linen", title: "", now: 1, makeId: () => `id${next++}` });
+  return newBook({ title: "", now: 1, makeId: () => `id${next++}` });
 }
 
 const box = (id: string, text = "hello") => newTextBox({ id, x: 540, y: 200, width: 600, text, lines: [text] });
@@ -21,7 +21,7 @@ function roundTrip(start: Book, command: Command) {
 }
 
 describe("a new book", () => {
-  it("has twelve blank pages of the model's first paper", () => {
+  it("has twelve blank plain white pages", () => {
     const made = book();
     expect(made.pages).toHaveLength(12);
     expect(made.pages.every((page) => page.items.length === 0)).toBe(true);

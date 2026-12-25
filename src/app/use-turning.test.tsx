@@ -1,41 +1,31 @@
 // @vitest-environment jsdom
-import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DESCRIPTIONS } from "@/book/models";
 import { newBook, newTextBox } from "@/book/new";
 import { openBookLayout } from "@/book/open-book";
 import type { Book, Page } from "@/book/types";
 import type { Face } from "@/page/pictures";
-import type { Scene, View } from "@/scene";
-import { paintAhead, useTurning } from "./use-turning";
-
-/** What has been painted, in order. */
-const painted: string[] = [];
+import type { Scene } from "@/scene";
+import { useTurning } from "./use-turning";
 
 // The painter as it is, but for the paint: a picture is made once, and named for what it shows.
 vi.mock("@/page/pictures", () => ({
   createPictures: () => {
     const made = new Map<string, unknown>();
-    return async (page: Page, face: Face, spine: string, size: { width: number }, fold = true) => {
-      const name = `${page.id} ${face} ${spine} ${size.width} ${fold}`;
-      if (!made.has(name)) {
-        painted.push(name);
-        made.set(name, { name });
-      }
+    return async (page: Page, face: Face, spine: string, size: { width: number }) => {
+      const name = `${page.id} ${face} ${spine} ${size.width}`;
+      if (!made.has(name)) made.set(name, { name });
       return made.get(name);
     };
   },
 }));
 
-afterEach(() => {
-  cleanup();
-  painted.length = 0;
-});
+afterEach(cleanup);
 
 /** A book with words on every page, so that no page's picture can stand for another's. */
 function written(): Book {
   let id = 0;
-  const book = newBook({ model: "linen", title: "Summer", now: 1, makeId: () => `id${id++}` });
+  const book = newBook({ title: "Summer", now: 1, makeId: () => `id${id++}` });
   return {
     ...book,
     pages: book.pages.map((page) => ({
@@ -46,45 +36,46 @@ function written(): Book {
 }
 
 const layoutNow = () =>
-  openBookLayout({ width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio || 1 }, DESCRIPTIONS.linen);
+  openBookLayout({ width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio || 1 });
 
 /** A scene that notes what it is given to hold, and no more. */
 function stage() {
   const prepare = vi.fn<Scene["prepare"]>();
-  return { scene: { prepare, show: vi.fn() } as unknown as Scene, prepare };
+  const show = vi.fn<Scene["show"]>();
+  return { scene: { prepare, show } as unknown as Scene, prepare, show };
 }
 
-const shownBy = ({ pages, leaves }: View) => [pages.left, pages.right, ...Object.values(leaves ?? {})].filter((made) => made !== null);
+function turningAt(start: number) {
+  const book = written();
+  const { scene, prepare, show } = stage();
+  const layout = layoutNow();
+  const hook = renderHook(() => useTurning({ scene, book, layout, finishWriting: () => {}, start }));
+  return { book, prepare, show, layout, hook };
+}
 
-describe("the pages of a book in hand", () => {
-  it("are painted and sent to the graphics card while it is held, so that the tap on Open waits for none", async () => {
-    const book = written();
-    const { scene, prepare } = stage();
-    const picture = paintAhead(scene, book);
-    await waitFor(() => expect(prepare).toHaveBeenCalled());
-    const ahead = [...painted];
-
-    const onReady = vi.fn<(view: View | null) => void>();
-    const layout = layoutNow();
-    renderHook(() => useTurning({ scene, book, layout, finishWriting: () => {}, start: 0, live: false, onReady, picture }));
-    await waitFor(() => expect(onReady).toHaveBeenCalled());
-
-    expect(painted).toEqual(ahead);
-    const shown = shownBy(onReady.mock.lastCall![0]!);
-    expect(shown.length).toBeGreaterThan(2);
-    for (const canvas of shown) expect(prepare.mock.lastCall![0]).toContain(canvas);
+describe("the pages on view", () => {
+  it("are shown in the scene, and the flat frame can go once they are", async () => {
+    const { show, hook } = turningAt(0);
+    await waitFor(() => expect(hook.result.current.drawn).toBe(true));
+    expect(show.mock.lastCall![0].read).toBe(0);
+    expect(show.mock.lastCall![0].pages.right).not.toBeNull();
   });
 
-  it("include, once it lies open, the leaves the closing cover will lift", async () => {
-    const book = written();
-    const { scene, prepare } = stage();
-    const onReady = vi.fn<(view: View | null) => void>();
-    const layout = layoutNow();
-    const props = { scene, book, layout, finishWriting: () => {}, start: 0, onReady };
-    const { result } = renderHook(() => useTurning({ ...props, live: true }));
+  it("have their neighbours sent to the graphics card while nothing happens", async () => {
+    const { prepare, show } = turningAt(0);
     await waitFor(() => expect(prepare).toHaveBeenCalled());
+    const shown = Object.values(show.mock.lastCall![0].pages).filter((made) => made !== null);
+    for (const canvas of shown) expect(prepare.mock.lastCall![0]).toContain(canvas);
+    expect(prepare.mock.lastCall![0].length).toBeGreaterThan(shown.length);
+  });
 
-    const { view } = await result.current.resting();
-    for (const canvas of shownBy(view!)) expect(prepare.mock.lastCall![0]).toContain(canvas);
+  it("tells the page the book lies open at, for it to be kept when it is closed", async () => {
+    const { hook, layout, book } = turningAt(5);
+    await waitFor(() => expect(hook.result.current.drawn).toBe(true));
+    let page = -1;
+    act(() => void (page = hook.result.current.rest()));
+    expect(page).toBe(hook.result.current.first);
+    expect(page).toBeGreaterThanOrEqual(5 - layout.shown + 1);
+    expect(page).toBeLessThan(book.pages.length);
   });
 });

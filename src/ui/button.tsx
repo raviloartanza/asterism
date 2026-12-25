@@ -1,13 +1,13 @@
 import type { ButtonHTMLAttributes } from "react";
 
 const VARIANTS = {
-  primary: "bg-action text-on-action",
-  plain: "bg-surface-raised text-text",
-  /* Removing: the role's red, lettered in the surface it stands on, by day and by night. */
-  danger: "bg-danger text-surface",
+  primary: "bg-action text-on-action border-action-edge",
+  plain: "bg-surface-raised text-text border-border",
+  /* Removing: the role's red, lettered in the surface it stands on, in either mode. */
+  danger: "bg-danger text-surface border-danger",
 };
 
-/** A button of card: lifts a level under the pointer, sits flat when pressed. */
+/** A flat plate with a hairline (DESIGN.md, Interface Components): the hairline brightens under the pointer. */
 export function Button({
   variant = "plain",
   busy = false,
@@ -20,10 +20,10 @@ export function Button({
       type="button"
       {...rest}
       aria-busy={busy || undefined}
-      className={`relative inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center overflow-hidden rounded-control border border-border text-label shadow-1 transition-[translate,box-shadow,opacity] duration-(--duration-feedback) ease-feedback enabled:hover:-translate-y-px enabled:hover:shadow-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus enabled:active:translate-y-0 enabled:active:shadow-none disabled:cursor-default disabled:opacity-45 disabled:shadow-none motion-reduce:transition-none ${VARIANTS[variant]} ${className}`}
+      className={`relative inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center overflow-hidden rounded-control border text-label shadow-1 transition-[border-color,box-shadow,opacity] duration-(--duration-feedback) ease-feedback enabled:hover:border-text focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus enabled:active:shadow-none disabled:cursor-default disabled:opacity-45 disabled:shadow-none motion-reduce:transition-none ${VARIANTS[variant]} ${className}`}
     >
       {children}
-      {busy && <span aria-hidden="true" className="folding-strip" />}
+      {busy && <span aria-hidden="true" className="busy-line" />}
     </button>
   );
 }

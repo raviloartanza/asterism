@@ -4,7 +4,7 @@ import { createBookStore } from "./book-store";
 
 const make = () => {
   let next = 0;
-  return newBook({ model: "linen", title: "", now: 1, makeId: () => `id${next++}` });
+  return newBook({ title: "", now: 1, makeId: () => `id${next++}` });
 };
 
 const writeOn = (pageId: string, id = "a") => ({

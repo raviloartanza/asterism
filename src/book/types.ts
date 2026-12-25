@@ -10,30 +10,16 @@ export const PAGE_HEIGHT = 1440;
 export const NEW_BOOK_PAGES = 12;
 export const MAX_PAGES = 60;
 
-/** Each model brings its own cover, binding, and first paper (DESIGN.md, Book Models). */
-export const MODELS = ["linen", "leather", "flannel", "kraft", "marbled", "ring", "patchwork", "board"] as const;
-export type Model = (typeof MODELS)[number];
-
-export const PAPER_KINDS = ["plain", "lined", "dotted", "squared", "gingham", "kraft"] as const;
-/** The card a sheet is made of; of gingham, the thread its bands are woven in. */
-export const PAPER_TONES = ["white", "kraft", "sky"] as const;
+export const PAPER_KINDS = ["plain", "lined", "dotted", "squared"] as const;
+export const PAPER_TONES = ["white"] as const;
 export type Paper = {
   kind: (typeof PAPER_KINDS)[number];
   tone: (typeof PAPER_TONES)[number];
 };
 
-/** Black, white, and the card colours by name, or any colour from the picker. */
-export const CARD_COLOURS = [
-  "black",
-  "white",
-  "sky",
-  "chili",
-  "corn",
-  "pandan",
-  "aubergine",
-  "kraft",
-] as const;
-export type Colour = (typeof CARD_COLOURS)[number] | `#${string}`;
+/** Black, white, and the map colours by name (DESIGN.md, Color), or any colour from the picker. */
+export const NAMED_COLOURS = ["black", "white", "rubric", "rose", "ochre", "verdigris", "dusk", "midnight"] as const;
+export type Colour = (typeof NAMED_COLOURS)[number] | `#${string}`;
 
 export const ALIGNMENTS = ["left", "centre", "right"] as const;
 export type Alignment = (typeof ALIGNMENTS)[number];
@@ -78,7 +64,6 @@ export type Page = {
 export type Book = {
   id: string;
   title: string;
-  model: Model;
   /** In the order of the book. */
   pages: Page[];
   lastPage: number;
@@ -87,6 +72,5 @@ export type Book = {
   openedAt: number;
   backedUpAt: number | null;
   changedSinceBackup: string[];
-  isExample: boolean;
   schemaVersion: typeof SCHEMA_VERSION;
 };

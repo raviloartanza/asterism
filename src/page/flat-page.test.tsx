@@ -31,7 +31,7 @@ function Harness({ store }: { store: BookStore }) {
 
 function open(...boxes: TextBox[]) {
   let next = 0;
-  const book = newBook({ model: "linen", title: "", now: 1, makeId: () => `id${next++}` });
+  const book = newBook({ title: "", now: 1, makeId: () => `id${next++}` });
   book.pages[0].items.push(...boxes);
   const store = createBookStore();
   store.open(book);

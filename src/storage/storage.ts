@@ -1,5 +1,5 @@
 /**
- * What keeps the visitor's books (docs/ARCHITECTURE.md, API Contracts), and how what was
+ * What keeps the visitor's book (docs/ARCHITECTURE.md, API Contracts), and how what was
  * kept is read back: through the schema, and never guessed at (docs/SECURITY.md, Trust
  * Boundaries). Every failure is told to whoever asked.
  */
@@ -14,28 +14,25 @@ export type Result<T = void> = { ok: true; value: T } | { ok: false; failure: Fa
 export const done: Result = { ok: true, value: undefined };
 export const failed = (failure: Failure) => ({ ok: false, failure }) as const;
 
-export type Listed = {
-  books: BookRecord[];
-  /** How many records do not fit a book, left in the database as they are. */
-  setAside: number;
-};
-
 export type Storage = {
-  listBooks(): Promise<Result<Listed>>;
-  /** A book with its pages; null where there is none of this id. */
-  loadBook(id: string): Promise<Result<Book | null>>;
-  /** A book's record, and any of its pages with it, all written or none. */
+  /** The visitor's book, which the settings name, with its pages; null where there is none yet. */
+  loadBook(): Promise<Result<Book | null>>;
+  /** The visitor's record, any of its pages with it, and its name in the settings: all or none. */
   saveBook(record: BookRecord, pages?: readonly Page[]): Promise<Result>;
   savePage(page: Page): Promise<Result>;
-  /** The record and every page of the book. */
-  removeBook(id: string): Promise<Result>;
   /** Asks the browser not to clear what is kept; some ask the visitor first. */
   keep(): void;
 };
 
-export function listed(records: readonly unknown[]): Listed {
-  const books = records.map(readRecord).flatMap((read) => (read.ok ? [read.value] : []));
-  return { books, setAside: records.length - books.length };
+/** The setting that names the visitor's book. */
+export const NAMED = "book";
+export type Setting = { name: string; value: unknown };
+
+/** The id the setting gives; null where nothing is named. */
+export function namedBook(setting: unknown): Result<string | null> {
+  if (setting === undefined) return { ok: true, value: null };
+  const value = (setting as Setting).value;
+  return typeof value === "string" ? { ok: true, value } : failed("damaged");
 }
 
 /** `pages` is whatever is stored under the book's page ids, by id. */

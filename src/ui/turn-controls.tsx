@@ -32,7 +32,7 @@ export function TurnControls({
         disabled={first <= 1}
         onClick={() => onTurn(-1)}
       >
-        <ChevronLeft size={22} strokeWidth={2.25} aria-hidden="true" />
+        <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
       </Button>
       <p
         role="status"
@@ -47,7 +47,7 @@ export function TurnControls({
         disabled={first + shown > count}
         onClick={() => onTurn(1)}
       >
-        <ChevronRight size={22} strokeWidth={2.25} aria-hidden="true" />
+        <ChevronRight size={20} strokeWidth={1.75} aria-hidden="true" />
       </Button>
     </nav>
   );

@@ -1,8 +1,7 @@
-/** The paper table an open book lies on: a sheet in the theme mode's surface, under it all. */
+/** The paper table the open book lies on: a sheet in the theme mode's surface, under it all. */
 import { Mesh, PlaneGeometry, type DataTexture } from "three/webgpu";
-import { uniform } from "three/tsl";
-import { sheetPicture } from "./books/kit";
 import { card } from "./materials";
+import { sheetPicture } from "./textures";
 import { colourOf } from "./tokens";
 
 const DEPTH = -0.056;
@@ -18,8 +17,7 @@ export function tableSheet(fibre: DataTexture) {
   const grain = fibre.clone();
   grain.repeat.set(30, 30);
   grain.needsUpdate = true;
-  const showing = uniform(1);
-  const material = card({ map, normals: grain, relief: 0.3, opacity: showing });
+  const material = card({ map, normals: grain, relief: 0.3 });
   const geometry = new PlaneGeometry(24, 24);
   const mesh = new Mesh(geometry, material);
   mesh.position.z = DEPTH;
@@ -29,11 +27,6 @@ export function tableSheet(fibre: DataTexture) {
 
   return {
     mesh,
-    /** 0 unseen, the room behind it showing, to 1 laid. */
-    laid(amount: number) {
-      showing.value = amount;
-      mesh.visible = amount > 0;
-    },
     /** The table takes the theme mode's surface. */
     theme() {
       map.dispose();

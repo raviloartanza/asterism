@@ -7,9 +7,8 @@ import type { BookRecord } from "./record";
 import { TYPEFACES } from "./typefaces";
 import {
   ALIGNMENTS,
-  CARD_COLOURS,
   MAX_PAGES,
-  MODELS,
+  NAMED_COLOURS,
   PAGE_HEIGHT,
   PAGE_WIDTH,
   PAPER_KINDS,
@@ -89,7 +88,7 @@ const time = number(0, Number.MAX_SAFE_INTEGER);
 const colour: Reader<Colour> = (value, at) => {
   refuseUnless(
     typeof value === "string" &&
-      ((CARD_COLOURS as readonly string[]).includes(value) || /^#[0-9a-f]{6}$/i.test(value)),
+      ((NAMED_COLOURS as readonly string[]).includes(value) || /^#[0-9a-f]{6}$/i.test(value)),
     at,
   );
   return value as Colour;
@@ -133,14 +132,12 @@ const page: Reader<Page> = (value, at) => {
 const cover = {
   id,
   title: text(120),
-  model: oneOf(...MODELS),
   lastPage: number(0, MAX_PAGES - 1, true),
   mostFilledPages: number(0, MAX_PAGES, true),
   createdAt: time,
   openedAt: time,
   backedUpAt: ((entry, at) => (entry === null ? null : time(entry, at))) as Reader<number | null>,
   changedSinceBackup: list(id, MAX_PAGES * 4),
-  isExample: flag,
   schemaVersion: oneOf(SCHEMA_VERSION),
 };
 

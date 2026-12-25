@@ -4,10 +4,10 @@ import { fontOf, loadTypeface } from "./typefaces";
 // As the build gives them: the typeface, and a stand-in built on a font of the device.
 vi.mock("next/font/google", () => {
   const names = [
-    "Bagel_Fat_One", "Caveat", "Chango", "Courier_Prime", "Covered_By_Your_Grace", "Cutive_Mono",
-    "Hanken_Grotesk", "Homemade_Apple", "IM_Fell_English", "Kalam", "Lora", "Nunito", "Permanent_Marker",
-    "Playfair_Display", "Reenie_Beanie", "Rock_Salt", "Shadows_Into_Light", "Shrikhand", "Special_Elite",
-    "Young_Serif",
+    "Bagel_Fat_One", "Caveat", "Chango", "Cinzel", "Courier_Prime", "Covered_By_Your_Grace", "Cutive_Mono",
+    "Homemade_Apple", "IM_Fell_Double_Pica", "IM_Fell_English", "Instrument_Sans", "Kalam", "Lora", "Nunito",
+    "Permanent_Marker", "Playfair_Display", "Reenie_Beanie", "Rock_Salt", "Shadows_Into_Light", "Shrikhand",
+    "Special_Elite", "Young_Serif",
   ];
   return Object.fromEntries(
     names.map((name) => {

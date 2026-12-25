@@ -1,17 +1,9 @@
-import { Layers, MeshBasicNodeMaterial, type Mesh } from "three/webgpu";
+import { MeshBasicNodeMaterial, type Mesh } from "three/webgpu";
 import { describe, expect, it } from "vitest";
 import { foldFor, newFold } from "./curl";
-import { punchedSheet } from "./sheet";
+import { sheetMesh } from "./sheet";
 
 const shape = { width: 1, height: 4 / 3, gutter: 0.03 };
-const strip = 0.024;
-
-function made(width: number) {
-  const plain = new MeshBasicNodeMaterial();
-  const leaf = punchedSheet([plain.clone(), plain.clone()], [plain.clone(), plain.clone()]);
-  leaf.punch(width);
-  return leaf;
-}
 
 /** The least and the greatest x of a face's points. */
 const across = (face: Mesh) => {
@@ -21,25 +13,15 @@ const across = (face: Mesh) => {
 };
 const close = (found: number[], wanted: number[]) => found.forEach((value, i) => expect(value).toBeCloseTo(wanted[i], 5));
 
-describe("a leaf on a wire (DESIGN.md, Book Models: Ring)", () => {
-  it("carries the strip beside its page, the wire's side of it, through the whole turn", () => {
-    const leaf = made(strip);
-    const [page, beside] = [leaf.faces[0], leaf.faces[2]];
-    // Lying on the right.
+describe("the sheet in the air", () => {
+  it("lies on the right page before a turn and on the left one after it, both sides together", () => {
+    const plain = new MeshBasicNodeMaterial();
+    const leaf = sheetMesh(plain.clone(), plain.clone());
+    const [front, back] = leaf.faces;
+    expect(back.geometry).toBe(front.geometry);
     leaf.bend(shape, foldFor(shape, 0, { x: shape.gutter + shape.width, y: 0 }, newFold()));
-    close(across(page), [shape.gutter, shape.gutter + shape.width]);
-    close(across(beside), [shape.gutter - strip, shape.gutter]);
-    // Turned over, lying on the left.
+    close(across(front), [shape.gutter, shape.gutter + shape.width]);
     leaf.bend(shape, foldFor(shape, 0, { x: -(shape.gutter + shape.width), y: 0 }, newFold()));
-    close(across(page), [-(shape.gutter + shape.width), -shape.gutter]);
-    close(across(beside), [-shape.gutter, -(shape.gutter - strip)]);
-  });
-
-  it("shows no strip on a book that is not punched, whatever is made visible", () => {
-    const seen = new Layers();
-    const bare = made(0);
-    bare.faces.forEach((face) => (face.visible = true));
-    expect(bare.faces.map((face) => face.layers.test(seen))).toEqual([true, true, false, false]);
-    expect(made(strip).faces.map((face) => face.layers.test(seen))).toEqual([true, true, true, true]);
+    close(across(front), [-(shape.gutter + shape.width), -shape.gutter]);
   });
 });

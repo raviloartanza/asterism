@@ -1,16 +1,16 @@
 /**
- * The books in the browser's own database (docs/ARCHITECTURE.md, Data Model): `asterism`,
+ * The book in the browser's own database (docs/ARCHITECTURE.md, Data Model): `asterism`,
  * with five stores and no unique index but the keys, because a Safari lost the old record of a
  * write that failed on one. A write is asked for without a pause where the database is open,
  * so that what is written as the page is hidden goes out with it.
  */
 import type { Page } from "@/book/types";
-import { done, failed, listed, loaded, type Failure, type Result, type Storage } from "./storage";
+import { done, failed, loaded, NAMED, namedBook, type Failure, type Result, type Storage } from "./storage";
 
 const NAME = "asterism";
 const VERSION = 1;
 
-type Name = "books" | "pages";
+type Name = "books" | "pages" | "settings";
 type Stores = (name: Name) => IDBObjectStore;
 
 /** All five stores are made in the first version, those of later parts among them. */
@@ -96,8 +96,8 @@ export function createIndexedStorage(): Storage {
     }
   }
 
-  /** `commit`: all is asked at once, with no request that waits on the answer to another. */
-  const write = async (names: Name[], work: (stores: Stores) => void, commit = true) => {
+  /** All is asked at once, with no request that waits on the answer to another. */
+  const write = async (names: Name[], work: (stores: Stores) => void) => {
     const result = await run(
       names,
       "readwrite",
@@ -105,47 +105,40 @@ export function createIndexedStorage(): Storage {
         work(stores);
         return () => {};
       },
-      { commit },
+      { commit: true },
     );
     return result.ok ? done : result;
   };
 
   return {
-    async listBooks() {
-      const result = await run(["books"], "readonly", (stores) => {
-        const all = stores("books").getAll();
-        return () => all.result as unknown[];
-      });
-      return result.ok ? { ok: true, value: listed(result.value) } : result;
-    },
-
-    async loadBook(id) {
-      const result = await run(["books", "pages"], "readonly", (stores) => {
-        const record = stores("books").get(id);
-        const pages = stores("pages").index("bookId").getAll(id);
-        return () => loaded(record.result, new Map((pages.result as Page[]).map((page) => [page.id, page])));
+    async loadBook() {
+      const result = await run(["settings", "books", "pages"], "readonly", (stores) => {
+        const setting = stores("settings").get(NAMED);
+        let named: ReturnType<typeof namedBook> = { ok: true, value: null };
+        let record: IDBRequest | undefined;
+        let pages: IDBRequest | undefined;
+        setting.onsuccess = () => {
+          named = namedBook(setting.result);
+          if (!named.ok || named.value === null) return;
+          record = stores("books").get(named.value);
+          pages = stores("pages").index("bookId").getAll(named.value);
+        };
+        return () => {
+          if (!named.ok) return named;
+          return loaded(record?.result, new Map(((pages?.result ?? []) as Page[]).map((page) => [page.id, page])));
+        };
       });
       return result.ok ? result.value : result;
     },
 
     saveBook: (record, pages = []) =>
-      write(["books", "pages"], (stores) => {
+      write(["books", "pages", "settings"], (stores) => {
         for (const page of pages) stores("pages").put(page);
         stores("books").put(record);
+        stores("settings").put({ name: NAMED, value: record.id });
       }),
 
     savePage: (page) => write(["pages"], (stores) => void stores("pages").put(page)),
-
-    removeBook: (id) =>
-      write(
-        ["books", "pages"],
-        (stores) => {
-          stores("books").delete(id);
-          const theirs = stores("pages").index("bookId").getAllKeys(id);
-          theirs.onsuccess = () => theirs.result.forEach((key) => stores("pages").delete(key));
-        },
-        false,
-      ),
 
     keep() {
       void navigator.storage?.persist?.().catch(() => {});

@@ -14,7 +14,7 @@ export function SaveStatus({ state }: { state: SaveState }) {
   const { Sign, words } = SAID[state];
   return (
     <p className="save-status" data-state={state} aria-live="polite">
-      <Sign size={16} strokeWidth={2.25} aria-hidden="true" />
+      <Sign size={16} strokeWidth={1.75} aria-hidden="true" />
       {words}
     </p>
   );

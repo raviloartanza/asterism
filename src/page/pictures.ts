@@ -1,7 +1,6 @@
 /**
  * Pictures of pages as the sheet and the resting 3D pages show them: the page drawn at the
- * flat page's own pixels, with the same shade at the spine laid over it where the leaf has
- * a fold there.
+ * flat page's own pixels, with the same shade at the spine laid over it.
  */
 import type { Page } from "@/book/types";
 import { drawItems, drawPage, loadPage } from "./draw-page";
@@ -32,13 +31,11 @@ export function createPictures(most = 10) {
     face: Face,
     spine: "left" | "right",
     size: { width: number; height: number },
-    // A leaf on a wire has no fold: no shade at the spine, and no cut edge there either.
-    fold = true,
   ): Promise<HTMLCanvasElement> {
     // A changed page is a new object, so it gets a new number and a new picture.
     let number = numbers.get(page);
     if (number === undefined) numbers.set(page, (number = next++));
-    const key = `${number} ${face} ${spine} ${size.width} ${fold}`;
+    const key = `${number} ${face} ${spine} ${size.width}`;
     if (face !== "blank") await loadPage(page);
     let canvas = made.get(key);
     if (canvas) {
@@ -48,7 +45,7 @@ export function createPictures(most = 10) {
     }
     canvas = canvasOf(size);
     const context = canvas.getContext("2d")!;
-    drawPage(context, face === "page" ? page : { ...page, items: [] }, size, fold ? undefined : spine);
+    drawPage(context, face === "page" ? page : { ...page, items: [] }, size);
     if (face === "through") {
       const writing = canvasOf(size);
       drawItems(writing.getContext("2d")!, page, size);
@@ -59,7 +56,7 @@ export function createPictures(most = 10) {
       context.drawImage(writing, 0, 0);
       context.restore();
     }
-    if (fold) paintGutterShade(context, spine, size);
+    paintGutterShade(context, spine, size);
     made.set(key, canvas);
     if (made.size > most) made.delete(made.keys().next().value!);
     return canvas;

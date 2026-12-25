@@ -1,78 +1,81 @@
 "use client";
 
 /**
- * The open book: the flat pages over the scene, and the ways of turning, wired together. It
- * covers the window, over the scene that draws the book; what lies behind it is out of reach
- * until it is closed.
+ * The open book: the 3D binding behind, the flat pages over it, and the ways of turning,
+ * wired together. It covers the window, and gives way to the closed book by a cross-fade;
+ * until it is shown, and as it goes, it is out of reach.
  */
 import ArrowLeft from "lucide-react/icons/arrow-left";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Ref } from "react";
 import { flushSync } from "react-dom";
-import { DESCRIPTIONS } from "@/book/models";
 import { openBookLayout, viewOf, type Viewport } from "@/book/open-book";
-import { titleShown } from "@/book/title";
+import { cleanTitle } from "@/book/title";
 import { FlatPage } from "@/page/flat-page";
-import type { Pictures } from "@/page/pictures";
 import { useEditing } from "@/page/use-editing";
-import type { Scene, View } from "@/scene";
-import type { BookStore } from "@/store/book-store";
-import type { Session } from "@/store/library";
+import type { Session } from "@/store/visitor-book";
 import { ArrangeControls } from "@/ui/arrange-controls";
 import { Button } from "@/ui/button";
 import { FlatBookFrame } from "@/ui/flat-book-frame";
 import { SaveStatus } from "@/ui/save-status";
+import { TitleField } from "@/ui/title-field";
 import { TurnControls } from "@/ui/turn-controls";
+import { useScene } from "./use-scene";
 import { useTurnInput } from "./use-turn-input";
 import { useTurning } from "./use-turning";
 
 export type BookHandle = {
-  /** Puts what is being written into the book and lands any turn: how the book now lies. */
-  settle(): Promise<{ view: View | null; page: number }>;
+  /** Puts what is being written into the book, lands any turn, and tells where it lies open. */
+  settle(): void;
 };
 
 export function BookView({
-  store,
-  scene,
+  session,
   live,
   onReady,
   onClose,
-  picture,
-  session,
+  onGone,
   ref,
 }: {
-  store: BookStore;
-  /** What saves the book as it changes. */
-  session?: Session;
-  /** What draws the book; null on a device that cannot, which keeps the flat pages. */
-  scene: Scene | null;
-  /** Whether the book lies open; until then it is made ready, out of sight. */
+  /** The book, taken to be changed. */
+  session: Session;
+  /** Whether it is the view: shown, and within reach. */
   live: boolean;
-  onReady: (view: View | null) => void;
+  /** There is something to show. */
+  onReady: () => void;
+  /** The visitor asks for it to be closed. */
   onClose: () => void;
-  /** The painter that has this book's pages already. */
-  picture?: Pictures;
+  /** It has faded away. */
+  onGone?: () => void;
   ref?: Ref<BookHandle>;
 }) {
+  const { store, saver } = session;
   const book = useSyncExternalStore(store.subscribe, store.book, store.book)!;
+  const saved = useSyncExternalStore(saver.subscribe, saver.state, saver.state);
   const [start] = useState(book.lastPage);
   const editing = useEditing(store);
   const root = useRef<HTMLDivElement>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const { scene, graphics } = useScene(host);
   const [viewport, setViewport] = useState<Viewport | null>(null);
-  const layout = useMemo(() => viewport && openBookLayout(viewport, DESCRIPTIONS[book.model]), [viewport, book.model]);
-  const graphics = scene ? scene.backend : "none";
+  const layout = useMemo(() => viewport && openBookLayout(viewport), [viewport]);
 
-  const turns = useTurning({ scene, book, layout, finishWriting: () => editing.finish(), start, live, onReady, picture });
-  // Until the cover is open there is nothing to turn.
+  const turns = useTurning({ scene, book, layout, finishWriting: () => editing.finish(), start });
+  // A book that is not shown is not turned.
   const { begin: turn } = turns;
   const begin = useCallback<typeof turn>((...move) => live && turn(...move), [live, turn]);
   const input = useTurnInput({ ...turns, begin, layout, turning: turns.turning !== null });
 
+  const ready = layout !== null && (graphics === "none" || turns.drawn);
+  useEffect(() => {
+    if (ready) onReady();
+  }, [ready, onReady]);
+
   // What is being typed is saved as the book would have it; the book itself changes once.
   const { pending, selection } = editing;
-  useEffect(() => session?.sketch(pending()), [session, pending, selection, book]);
+  useEffect(() => session.sketch(pending()), [session, pending, selection, book]);
   // And the page it lies open at, which is where it opens next.
   useEffect(() => {
-    if (layout) session?.see(turns.first);
+    if (layout) session.see(turns.first);
   }, [session, layout, turns.first]);
 
   const current = useRef({ editing, turns });
@@ -106,13 +109,16 @@ export function BookView({
     return () => window.removeEventListener("resize", resize);
   }, []);
 
-  useImperativeHandle(ref, () => ({
-    settle() {
-      flushSync(() => current.current.editing.finish());
-      current.current.turns.finish();
-      return current.current.turns.resting();
-    },
-  }));
+  useImperativeHandle(
+    ref,
+    () => ({
+      settle() {
+        flushSync(() => current.current.editing.finish());
+        session.see(current.current.turns.rest());
+      },
+    }),
+    [session],
+  );
 
   useEffect(() => {
     if (live) root.current!.focus({ preventScroll: true });
@@ -141,18 +147,26 @@ export function BookView({
       data-turning={turns.turning !== null}
       data-live={live}
       inert={!live}
-      className={`fixed inset-0 touch-pinch-zoom overflow-hidden outline-none select-none ${scene ? "" : "bg-surface-dim"} ${live ? "" : "invisible"}`}
+      className="open-book fixed inset-0 touch-pinch-zoom overflow-hidden bg-surface-dim outline-none select-none"
+      onTransitionEnd={(event) => {
+        if (event.target === event.currentTarget && !live) onGone?.();
+      }}
       {...input}
     >
-      {/* Over the open book: the way back, and its name (DESIGN.md, Layout and Spacing). */}
-      <div className="book-top" onPointerDown={(event) => event.stopPropagation()}>
-        <Button aria-label="Back to the shelf" className="size-11" onClick={onClose}>
-          <ArrowLeft size={20} strokeWidth={2.25} aria-hidden="true" />
+      <div ref={host} aria-hidden="true" className="absolute inset-0" />
+      {/* Over the open book: the way back, its title, and whether it is saved. */}
+      <div data-chrome className="book-top">
+        <Button aria-label="Close the book" className="size-11" onClick={onClose}>
+          <ArrowLeft size={20} strokeWidth={1.75} aria-hidden="true" />
         </Button>
-        <h1 className="book-name">{titleShown(book.title)}</h1>
-        {session && <Saved saver={session.saver} />}
+        <TitleField
+          title={book.title}
+          onRename={(title) => store.apply({ type: "set-title", title: cleanTitle(title) })}
+          onDone={() => {}}
+        />
+        <SaveStatus state={saved} />
       </div>
-      {layout && !turns.drawn && <FlatBookFrame layout={layout} model={book.model} />}
+      {layout && !turns.drawn && <FlatBookFrame layout={layout} />}
       {layout && (
         <div className={turns.turning === null ? undefined : "invisible"}>
           {views.flatMap((first, age) => {
@@ -176,7 +190,6 @@ export function BookView({
                       rect={rect}
                       pixels={layout.page}
                       spine={spine}
-                      fold={layout.fold}
                       editing={editing}
                     />
                   </div>
@@ -199,9 +212,4 @@ export function BookView({
       )}
     </div>
   );
-}
-
-function Saved({ saver }: { saver: Session["saver"] }) {
-  const state = useSyncExternalStore(saver.subscribe, saver.state, saver.state);
-  return <SaveStatus state={state} />;
 }

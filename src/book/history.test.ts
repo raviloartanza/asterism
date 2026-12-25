@@ -4,7 +4,7 @@ import { newBook, newTextBox } from "./new";
 
 const start = () => {
   let next = 0;
-  const book = newBook({ model: "linen", title: "", now: 1, makeId: () => `id${next++}` });
+  const book = newBook({ title: "", now: 1, makeId: () => `id${next++}` });
   return { book, history: newHistory() };
 };
 

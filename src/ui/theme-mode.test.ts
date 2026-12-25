@@ -35,19 +35,20 @@ beforeEach(() => {
 });
 
 describe("theme mode before the first paint", () => {
-  it("is light at a first visit, even on a device that prefers dark", () => {
-    device(true);
-    loadPage();
-    expect(root.dataset.theme).toBe("light");
-    expect(root.dataset.themeMode).toBe("light");
-  });
-
-  it("is dark when dark was chosen, and colours the browser's bar to match", () => {
+  it("is dark at a first visit, even on a device that prefers light, and colours the browser's bar", () => {
     device(false);
-    localStorage.setItem(THEME_MODE_KEY, "dark");
     loadPage();
     expect(root.dataset.theme).toBe("dark");
+    expect(root.dataset.themeMode).toBe("dark");
     expect(barColour()).toBe("#night");
+  });
+
+  it("is light when light was chosen", () => {
+    device(true);
+    localStorage.setItem(THEME_MODE_KEY, "light");
+    loadPage();
+    expect(root.dataset.theme).toBe("light");
+    expect(barColour()).toBe("#day");
   });
 
   it("follows the device in system mode, also when the device changes later", () => {
@@ -64,24 +65,24 @@ describe("theme mode before the first paint", () => {
   it("keeps a chosen mode when the device changes", () => {
     const phone = device(false);
     loadPage();
-    phone.prefersDark(true);
-    expect(root.dataset.theme).toBe("light");
+    phone.prefersDark(false);
+    expect(root.dataset.theme).toBe("dark");
   });
 
-  it("is light when the stored value is not a mode", () => {
+  it("is dark when the stored value is not a mode", () => {
     device(true);
     localStorage.setItem(THEME_MODE_KEY, "sepia");
     loadPage();
-    expect(root.dataset.theme).toBe("light");
+    expect(root.dataset.theme).toBe("dark");
   });
 
-  it("is light when the browser refuses storage", () => {
-    device(true);
+  it("is dark when the browser refuses storage", () => {
+    device(false);
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new DOMException("denied", "SecurityError");
     });
     expect(loadPage).not.toThrow();
-    expect(root.dataset.theme).toBe("light");
+    expect(root.dataset.theme).toBe("dark");
   });
 });
 
@@ -89,11 +90,11 @@ describe("choosing a theme mode", () => {
   it("applies at once and is remembered at the next visit", () => {
     device(false);
     loadPage();
-    setThemeMode("dark");
-    expect(root.dataset.theme).toBe("dark");
+    setThemeMode("light");
+    expect(root.dataset.theme).toBe("light");
     delete root.dataset.theme;
     loadPage();
-    expect(root.dataset.theme).toBe("dark");
+    expect(root.dataset.theme).toBe("light");
   });
 
   it("still applies when the browser refuses to store it", () => {
@@ -102,8 +103,8 @@ describe("choosing a theme mode", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("full", "QuotaExceededError");
     });
-    setThemeMode("dark");
-    expect(root.dataset.theme).toBe("dark");
-    expect(root.dataset.themeMode).toBe("dark");
+    setThemeMode("light");
+    expect(root.dataset.theme).toBe("light");
+    expect(root.dataset.themeMode).toBe("light");
   });
 });

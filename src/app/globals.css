@@ -1,38 +1,241 @@
 @import "tailwindcss";
 @import "./tokens.css";
 
-@custom-variant short-landscape (@media (max-height: 32rem) and (orientation: landscape));
-
-/* What the browser draws by itself takes the room's colours too. */
+/* What the browser draws by itself takes the plate's colours too. */
 @layer base {
   :root {
-    scrollbar-color: var(--color-border) var(--color-backdrop);
-    -webkit-tap-highlight-color: color-mix(in oklab, var(--color-corn) 45%, transparent);
-  }
-
-  /* The tooth of paper, laid over what has none of its own. */
-  :root {
-    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.6' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.52 0 0 0 .24 .52 0 0 0 .24 .52 0 0 0 .24 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)'/%3E%3C/svg%3E");
+    scrollbar-color: var(--color-border) var(--color-surface);
+    -webkit-tap-highlight-color: color-mix(in oklab, var(--color-gold) 45%, transparent);
   }
 
   ::selection {
-    background: var(--color-corn);
+    background: var(--color-gold);
     color: var(--color-black);
   }
 }
 
 @layer components {
-  /* The sky sheet behind everything: paper grain, and the light of a window upper left. */
-  .room {
-    background-color: var(--color-backdrop);
-    background-image:
-      var(--grain),
-      radial-gradient(115% 90% at 12% 0%, var(--color-backdrop-lit), transparent 62%),
-      radial-gradient(110% 80% at 100% 100%, var(--color-backdrop-shade), transparent 70%);
-    background-blend-mode: soft-light, normal, normal;
+  /* ——— The closed book and what is round it (DESIGN.md, Layout and Spacing) ——— */
+
+  /* The book in the middle of the window, its title below it. */
+  .closed-stage {
+    position: relative;
+    display: grid;
+    grid-template-rows: minmax(4rem, 1fr) auto minmax(4rem, 1fr);
+    justify-items: center;
+    min-height: 100dvh;
+    background: var(--color-surface);
   }
 
-  /* The open book in flat card: cover, page block, and the fold at the spine. */
+  .closed-stage > .closed-book {
+    grid-row: 2;
+  }
+
+  .closed-stage > .title-field {
+    grid-row: 3;
+    align-self: start;
+    width: min(22rem, 100vw - 2rem);
+    margin-top: 1rem;
+  }
+
+  /* Seen straight from the front: drawn here, so that it is there with the first paint. */
+  .closed-book {
+    position: relative;
+    display: block;
+    width: min(var(--height-share) * var(--cover-ratio) * 100dvh, 100vw - 2rem);
+    aspect-ratio: var(--cover-ratio);
+    padding: 0;
+    border: 0;
+    border-radius: 1% 3.5% 3.5% 1% / 0.75% 2.6% 2.6% 0.75%;
+    background: none;
+    cursor: pointer;
+    container-type: inline-size;
+  }
+
+  .closed-book:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 6px;
+  }
+
+  .closed-book-cover {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: var(--color-leather);
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='l' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.11' numOctaves='4' seed='11' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='2.2' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='235' elevation='42'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='320' height='320' filter='url(%23l)'/%3E%3C/svg%3E"),
+      radial-gradient(120% 85% at 18% 6%, color-mix(in oklab, var(--color-silver) 17%, transparent), transparent 62%),
+      radial-gradient(130% 100% at 100% 104%, color-mix(in oklab, var(--color-black) 58%, transparent), transparent 66%);
+    background-blend-mode: soft-light, normal, normal;
+    box-shadow:
+      inset 1px 1px 0 color-mix(in oklab, var(--color-silver) 30%, transparent),
+      inset -1px -1px 2px color-mix(in oklab, var(--color-black) 70%, transparent),
+      0 2px 3px color-mix(in oklab, var(--color-black) 45%, transparent),
+      0 24px 48px -8px color-mix(in oklab, var(--color-black) 50%, transparent);
+  }
+
+  /* The groove of the hinge, where the board turns. */
+  .closed-book-cover::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 6.5%;
+    width: 2.2%;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--color-black) 46%, transparent) 42%,
+      color-mix(in oklab, var(--color-silver) 16%, transparent) 76%,
+      transparent
+    );
+  }
+
+  /* The title, stamped in gold a little under the surface; the place above it waits. */
+  .closed-book-title {
+    position: absolute;
+    top: 68%;
+    right: 12%;
+    left: 12%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: var(--color-gold);
+    font-family: var(--font-title);
+    font-size: calc(var(--title-scale) * var(--title-size) * 100cqw);
+    line-height: 1.12;
+    text-align: center;
+    text-shadow:
+      0 -1px 0 color-mix(in oklab, var(--color-black) 75%, transparent),
+      0 1px 0 color-mix(in oklab, var(--color-silver) 22%, transparent);
+    translate: 1.5% -50%;
+  }
+
+  .closed-book-title [data-line] {
+    white-space: pre;
+  }
+
+  .closed-book .busy-line {
+    bottom: -0.75rem;
+    background: var(--color-gold);
+  }
+
+  /* A phone held upright: the book in the upper two thirds, its title in the lower third. */
+  @media (max-width: 47.999rem) and (orientation: portrait) {
+    .closed-stage {
+      grid-template-rows: minmax(66.67dvh, auto) 1fr;
+    }
+
+    .closed-stage > .closed-book {
+      grid-row: 1;
+      align-self: center;
+      width: calc(var(--width-share) * 100vw);
+    }
+
+    .closed-stage > .title-field {
+      grid-row: 2;
+    }
+  }
+
+  /* Theme mode and the way to us: a quiet row at the upper edge; on a phone, behind a button. */
+  .quiet-row {
+    position: absolute;
+    top: max(0.75rem, env(safe-area-inset-top));
+    right: 0.75rem;
+    z-index: 1;
+  }
+
+  .quiet-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    cursor: pointer;
+  }
+
+  .quiet-more:focus-visible,
+  .quiet-link:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .quiet-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    border-radius: var(--radius-control);
+    color: var(--color-text-muted);
+    @apply text-label;
+  }
+
+  .quiet-link:hover {
+    color: var(--color-text);
+    text-decoration: underline;
+  }
+
+  .quiet-menu {
+    position: fixed;
+    inset: auto;
+    top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.25rem);
+    right: 0.75rem;
+    margin: 0;
+    padding: 0.75rem;
+    border: 0;
+    border-radius: var(--radius-panel);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    box-shadow: var(--shadow-2);
+    outline: 1px solid var(--color-border);
+    outline-offset: -4px;
+  }
+
+  .quiet-menu:popover-open {
+    display: grid;
+    justify-items: start;
+    gap: 0.5rem;
+  }
+
+  @media (min-width: 48rem) {
+    .quiet-more {
+      display: none;
+    }
+
+    .quiet-menu {
+      position: static;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      overflow: visible;
+      width: auto;
+      height: auto;
+      padding: 0;
+      background: none;
+      box-shadow: none;
+      outline: none;
+    }
+  }
+
+  /* ——— The open book ——— */
+
+  /* It comes by a cross-fade, and goes the same way. */
+  .open-book {
+    z-index: 10;
+    opacity: 0;
+    transition: opacity var(--duration-panel-close) var(--ease-panel-close);
+  }
+
+  .open-book[data-live="true"] {
+    opacity: 1;
+    transition: opacity var(--duration-panel-open) var(--ease-panel-open);
+  }
+
+  /* The open book drawn flat: boards, page blocks, and the fold at the spine. */
   .flat-cover,
   .flat-block,
   .flat-gutter {
@@ -40,51 +243,32 @@
   }
 
   .flat-cover {
-    --cover: var(--color-paper-chili);
-    --cover-side: var(--color-paper-chili-side);
-    background-color: var(--cover);
+    background-color: var(--color-leather);
     box-shadow:
-      0 1px 0 var(--cover-side),
-      0 14px 30px color-mix(in oklab, var(--color-cast) 30%, transparent);
-  }
-
-  /* Lying open, a cover is bound in what it is bound in shut. */
-  .flat-cover[data-model="leather"] {
-    --cover: var(--color-card-aubergine);
-    --cover-side: color-mix(in oklab, var(--color-card-aubergine) 72%, var(--color-cast));
-    /* Worn paler at its edge, which also keeps it off the night behind it. */
-    outline: 2px solid color-mix(in oklab, var(--color-card-cream) 30%, var(--color-card-aubergine));
-    outline-offset: -2px;
-  }
-
-  .flat-cover[data-model="flannel"] {
-    --cover: var(--color-card-pandan);
-    --cover-side: var(--color-card-pandan-deep);
-    /* The stitch round its edge. */
-    outline: 2px dashed var(--color-card-cream);
-    outline-offset: -5px;
+      inset 1px 1px 0 color-mix(in oklab, var(--color-silver) 30%, transparent),
+      0 14px 30px color-mix(in oklab, var(--color-black) 35%, transparent);
   }
 
   .flat-block {
     background-color: var(--color-white);
     box-shadow:
-      0 0 0 1px var(--color-fold-side),
+      0 0 0 1px var(--color-brass),
       0 2px 0 1px var(--color-white),
-      0 3px 0 1px var(--color-fold-side),
+      0 3px 0 1px var(--color-brass),
       0 5px 0 1px var(--color-white),
-      0 6px 10px 1px color-mix(in oklab, var(--color-cast) 30%, transparent);
+      0 6px 10px 1px color-mix(in oklab, var(--color-black) 30%, transparent);
   }
 
   .flat-gutter {
     background: linear-gradient(
       90deg,
       var(--color-white),
-      color-mix(in oklab, var(--color-cast) 30%, var(--color-white)) 50%,
+      color-mix(in oklab, var(--color-black) 30%, var(--color-white)) 50%,
       var(--color-white)
     );
   }
 
-  /* The selection: a dashed cutting line with a handle for width and one for tilt. Sizes are
+  /* The selection: a dashed line with a handle for width and one for tilt. Sizes are
      in screen pixels, whatever the page's scale (--unit is one screen pixel in page units). */
   .selection {
     outline: calc(1.5 * var(--unit)) dashed var(--color-focus);
@@ -107,9 +291,9 @@
     position: absolute;
     inset: calc(7 * var(--unit));
     border: calc(1.5 * var(--unit)) solid var(--color-focus);
-    background: var(--color-corn);
+    background: var(--color-gold);
     box-shadow: 0 calc(1.5 * var(--unit)) calc(3 * var(--unit))
-      color-mix(in oklab, var(--color-cast) 35%, transparent);
+      color-mix(in oklab, var(--color-black) 35%, transparent);
   }
 
   .selection-size {
@@ -199,24 +383,22 @@
     }
   }
 
-  /* A button at work: a strip of card folding and unfolding along its foot. */
-  .folding-strip {
+  /* A button at work: a line drawn along its edge. */
+  .busy-line {
     position: absolute;
     bottom: 0;
     left: 0;
     width: 100%;
-    height: 3px;
-    background: var(--color-text);
+    height: 2px;
+    background: currentColor;
     transform-origin: left;
-    animation: folding 900ms var(--ease-panel-close) infinite alternate;
+    animation: drawn calc(var(--duration-page-turn) + var(--duration-handover)) var(--ease-panel-close) infinite
+      alternate;
   }
 
-  @keyframes folding {
+  @keyframes drawn {
     from {
       transform: scaleX(0.08);
-    }
-    to {
-      transform: scaleX(1);
     }
   }
 
@@ -231,929 +413,7 @@
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .folding-strip {
-      animation: none;
-    }
-  }
-
-  /* As tall as the screen allows with the name and the line below it, never wider than it.
-     With very large text on a small screen it keeps a size you can see, and the page scrolls. */
-  .folded-paper {
-    width: auto;
-    height: min(max(100svh - 23rem, 180px), 52svh, 40rem, (100vw - 2rem) * 560 / 440);
-    aspect-ratio: 440 / 560;
-    overflow: visible;
-    flex: none;
-  }
-
-  /* Pasted inside the fold, under the cover: only the room, which opens it, draws it. */
-  .folded-paper [data-under] {
-    display: none;
-  }
-
-  /* The name stands on the sheet as cut card: a hard edge, then a soft shadow. */
-  .name {
-    letter-spacing: 0.03em;
-    text-shadow:
-      1px 2px 0 var(--color-backdrop-shade),
-      2px 5px 7px color-mix(in oklab, var(--color-cast) 20%, transparent);
-  }
-
-  .night-only,
-  :root[data-theme="dark"] .day-only {
-    display: none;
-  }
-
-  :root[data-theme="dark"] .night-only {
-    display: inline;
-  }
-
-  /* ——— The first page and the Opening ——— */
-
-  /* How far the Opening has gone, 0 to 1. Not inherited: see stage.tsx. */
-  @property --unfold {
-    syntax: "<number>";
-    inherits: false;
-    initial-value: 0;
-  }
-
-  .opening {
-    position: relative;
-    background: var(--color-backdrop);
-  }
-
-  .opening-stage {
-    position: relative;
-    min-height: 100svh;
-    overflow: hidden;
-  }
-
-  /* The scroll the Opening is played with: three screens of it, four on a laptop (DESIGN.md,
-     Effects). Without JavaScript, or with reduced motion, there is one screen and no more. */
-  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-    .opening {
-      height: 400svh;
-    }
-
-    .opening-stage {
-      position: sticky;
-      top: 0;
-      height: 100svh;
-      overflow: hidden auto;
-    }
-
-    @media (min-width: 64rem) {
-      .opening {
-        height: 500svh;
-      }
-    }
-  }
-
-  /* The room, behind everything that can be used. Clear until the Opening begins, when it
-     shows the very sheet it takes over from. */
-  .opening-scene {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    overflow: hidden;
-    pointer-events: none;
-    visibility: hidden;
-  }
-
-  [data-room="on"] .opening-scene {
-    visibility: visible;
-  }
-
-  .opening-paper {
-    display: flex;
-    flex: none;
-  }
-
-  [data-room="on"] .opening-paper {
-    visibility: hidden;
-  }
-
-  /* A visitor who scrolls before the room is ready sees the sheet answer at once. */
-  [data-graphics="loading"] [data-moving] .opening-paper > svg {
-    transform: perspective(1100px) rotateX(calc(var(--unfold) * 40deg)) scale(calc(1 + var(--unfold) * 0.4));
-    will-change: transform;
-  }
-
-  /* The name and its line leave as the sheet opens. */
-  .opening-title {
-    opacity: calc(1 - var(--unfold) * 9);
-  }
-
-  /* Where the browser can tie a movement to the scroll by itself, the answer above waits for
-     no script: not for the page's code to arrive, nor for a thread that is busy building the
-     room. It moves as the rules above do, and takes their place while it can. Nothing is
-     filled before the first pixel of scroll: the sheet at rest is not transformed. */
-  @supports (animation-timeline: scroll()) {
-    @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-      [data-graphics="loading"] .opening-paper > svg {
-        animation: sheet-answers linear forwards;
-        animation-timeline: scroll(root);
-        animation-range: 1px 100%;
-      }
-
-      [data-graphics="loading"] .opening-title {
-        animation: title-leaves linear forwards;
-        animation-timeline: scroll(root);
-        animation-range: 1px 100%;
-      }
-    }
-  }
-
-  @keyframes sheet-answers {
-    from {
-      transform: perspective(1100px) rotateX(0deg) scale(1);
-    }
-    to {
-      transform: perspective(1100px) rotateX(40deg) scale(1.4);
-    }
-  }
-
-  @keyframes title-leaves {
-    11.111%,
-    to {
-      opacity: 0;
-    }
-  }
-
-  [data-view="shelf"] .opening-line {
-    visibility: hidden;
-  }
-
-  /* One who has a book arrives at the shelf (PRD FR-03): told before the first paint
-     (app/arrival.ts), so that neither the folded sheet nor the first page's controls show. */
-  :root[data-arrival] :is(.opening-paper, .opening-title, .opening-stage > header > *, .opening-stage > footer > *) {
-    visibility: hidden;
-  }
-
-  /* Back at the shelf, the drawn room waits for its books, and for a moment nothing stands in
-     for it: what shows then shows where it stays. */
-  .opening[data-stocking] .opening-scene,
-  .opening[data-holding] :is(.opening-scene, .opening-shelf) {
-    visibility: hidden;
-  }
-
-  /* Without graphics the sheet gives way to the flat room as the visitor scrolls. */
-  [data-graphics="flat"] .opening-paper {
-    opacity: calc(1 - var(--unfold) * 1.6);
-  }
-
-  [data-view="shelf"] .opening-paper {
-    visibility: hidden;
-  }
-
-  .flat-room {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    overflow: hidden;
-    pointer-events: none;
-    background: var(--color-backdrop);
-    opacity: calc((var(--unfold) - 0.15) * 1.4);
-  }
-
-  .flat-room > svg {
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-  }
-
-  .flat-grain {
-    position: absolute;
-    inset: 0;
-    background-image: var(--grain);
-    mix-blend-mode: soft-light;
-  }
-
-  .flat-card {
-    fill: var(--paint);
-    /* The pale edge of cut card. */
-    stroke: color-mix(in oklab, var(--paint) 68%, var(--color-glint));
-    stroke-width: 0.7;
-  }
-
-  .flat-cast {
-    fill: var(--color-cast);
-    opacity: 0.2;
-    transform: translate(2px, 3.5px);
-  }
-
-  :root[data-theme="dark"] .flat-glow {
-    fill: color-mix(in oklab, var(--color-lamplight) 62%, var(--paint));
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .opening-scene {
-      transition:
-        opacity var(--duration-reduced) linear,
-        visibility var(--duration-reduced);
-    }
-
-    .opening-stage:not([data-room]) .opening-scene {
-      opacity: 0;
-    }
-  }
-
-  /* ——— The books on the shelf ——— */
-
-  .shelf-books {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-  }
-
-  .shelf-niche {
-    position: absolute;
-    overflow: hidden;
-    pointer-events: auto;
-  }
-
-  .shelf-niche[data-slides] {
-    overflow: auto hidden;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-  }
-
-  .shelf-niche ul {
-    position: relative;
-    height: 100%;
-  }
-
-  /* One spine: clear over the drawn book, and drawn itself in the flat room. It is turned
-     about its foot, as the book leans. */
-  .spine {
-    position: absolute;
-    padding: 0;
-    border: 0;
-    border-radius: 3px;
-    background: none;
-    transform-origin: 50% 100%;
-    cursor: pointer;
-    transition: translate var(--duration-shelf-hover) var(--ease-feedback);
-  }
-
-  .spine:focus-visible {
-    outline: 3px solid var(--color-focus);
-    outline-offset: 1px;
-  }
-
-  .spine[data-leaning]:has(.flat-spine) {
-    translate: 0 -6px;
-  }
-
-  .spine[data-away]:has(.flat-spine) {
-    visibility: hidden;
-  }
-
-  /* The name that lifts over the book leaning out. */
-  .book-tag {
-    position: absolute;
-    translate: -50% calc(-100% - 8px);
-    max-width: min(16rem, 80vw);
-    overflow: hidden;
-    padding: 0.25rem 0.75rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-control);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    box-shadow: var(--shadow-1);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    animation: tag-lift var(--duration-shelf-hover) var(--ease-feedback);
-    @apply text-label;
-  }
-
-  @keyframes tag-lift {
-    from {
-      opacity: 0;
-      translate: -50% -100%;
-    }
-  }
-
-  .shelf-failed {
-    position: absolute;
-    top: 0.75rem;
-    left: 50%;
-    translate: -50% 0;
-    width: max-content;
-    max-width: calc(100% - 1.5rem);
-    padding: 0.5rem 0.875rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-control);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    box-shadow: var(--shadow-2);
-    @apply text-label;
-  }
-
-  .shelf-empty {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    translate: -50% -50%;
-    rotate: -1.2deg;
-    width: max-content;
-    max-width: 92%;
-    padding: 0.375rem 0.875rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-control);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    box-shadow: var(--shadow-1);
-    @apply text-label;
-  }
-
-  /* ——— Each model in flat card: its stuff, its thread, and where its labels are ——— */
-
-  .flat-spine,
-  .flat-closed-spine {
-    overflow: hidden;
-    border-radius: 3px;
-    box-shadow:
-      inset 3px 0 5px color-mix(in oklab, var(--color-glint) 22%, transparent),
-      inset -4px 0 6px color-mix(in oklab, var(--color-cast) 35%, transparent);
-  }
-
-  .flat-spine {
-    position: absolute;
-    inset: 0;
-    display: block;
-  }
-
-  .flat-spine img,
-  .flat-closed-spine img {
-    position: absolute;
-    top: var(--spine-top);
-    left: var(--spine-left);
-    width: var(--spine-width);
-    height: var(--spine-height);
-  }
-
-  /* Linen: its weave, the long stitches across the spine, and the head bands at its ends. */
-  .flat-spine[data-model="linen"],
-  [data-model="linen"] .flat-closed-spine,
-  [data-model="linen"] .flat-closed-cover {
-    background-color: var(--color-card-chili);
-    background-image:
-      repeating-linear-gradient(0deg, color-mix(in oklab, var(--color-glint) 9%, transparent) 0 1px, transparent 1px 3px),
-      repeating-linear-gradient(90deg, color-mix(in oklab, var(--color-cast) 12%, transparent) 0 1px, transparent 1px 4px);
-  }
-
-  [data-model="linen"] .flat-closed-cover {
-    background-image:
-      repeating-linear-gradient(0deg, color-mix(in oklab, var(--color-glint) 9%, transparent) 0 1px, transparent 1px 3px),
-      repeating-linear-gradient(90deg, color-mix(in oklab, var(--color-cast) 12%, transparent) 0 1px, transparent 1px 4px),
-      var(--grain);
-    background-blend-mode: normal, normal, soft-light;
-  }
-
-  .flat-spine[data-model="linen"]::after,
-  [data-model="linen"] .flat-closed-spine::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    --thread: linear-gradient(var(--color-card-cream), var(--color-card-cream));
-    background-image: var(--thread), var(--thread), var(--thread), var(--thread), var(--thread);
-    background-position:
-      50% 6.3%,
-      50% 11.9%,
-      50% 66.9%,
-      50% 78.2%,
-      50% 89.5%;
-    background-size: 76% max(2px, 0.9%);
-    background-repeat: no-repeat;
-  }
-
-  .flat-spine[data-model="linen"]::before,
-  [data-model="linen"] .flat-closed-spine::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    --band: repeating-linear-gradient(90deg, var(--color-card-cream) 0 2px, var(--color-card-chili-deep) 2px 4px);
-    background:
-      var(--band) top / 100% max(3px, 1.8%) no-repeat,
-      var(--band) bottom / 100% max(3px, 1.8%) no-repeat;
-  }
-
-  /* Kraft: its pulp, and the waxed thread round the spine and down the cover. */
-  .flat-spine[data-model="kraft"],
-  [data-model="kraft"] .flat-closed-spine,
-  [data-model="kraft"] .flat-closed-cover {
-    background-color: var(--color-card-kraft);
-    background-image: var(--grain);
-    background-blend-mode: multiply;
-  }
-
-  .flat-spine[data-model="kraft"]::after,
-  [data-model="kraft"] .flat-closed-spine::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    --thread: linear-gradient(var(--color-card-chili-deep), var(--color-card-chili-deep));
-    background-image: var(--thread), var(--thread), var(--thread), var(--thread);
-    /* The holes stand at these heights (scene/books/kraft.ts). */
-    background-position:
-      0 3.4%,
-      0 21.1%,
-      0 78.9%,
-      0 96.6%;
-    background-size: 100% max(2px, 1%);
-    background-repeat: no-repeat;
-  }
-
-  [data-model="kraft"] .flat-closed-cover::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    --thread: linear-gradient(var(--color-card-chili-deep), var(--color-card-chili-deep));
-    background-image: var(--thread), var(--thread), var(--thread), var(--thread), var(--thread);
-    background-position:
-      8.9% 50%,
-      0 3.4%,
-      0 21.1%,
-      0 78.9%,
-      0 96.6%;
-    background-size:
-      max(2px, 1.1%) 93.2%,
-      9.4% max(2px, 0.8%),
-      9.4% max(2px, 0.8%),
-      9.4% max(2px, 0.8%),
-      9.4% max(2px, 0.8%);
-    background-repeat: no-repeat;
-  }
-
-  /* Marbled: deep blue cloth at the spine and corners, and its paper on the boards. */
-  .flat-spine[data-model="marbled"],
-  [data-model="marbled"] .flat-closed-spine {
-    background-color: var(--color-card-sky-deep);
-    background-image:
-      repeating-linear-gradient(0deg, color-mix(in oklab, var(--color-glint) 9%, transparent) 0 1px, transparent 1px 3px),
-      repeating-linear-gradient(90deg, color-mix(in oklab, var(--color-cast) 12%, transparent) 0 1px, transparent 1px 4px);
-  }
-
-  [data-model="marbled"] .flat-closed-cover {
-    /* The paper is painted in the day's colours: the cream of the theme takes the night from it. */
-    background-color: var(--color-card-cream);
-    background-image: var(--marble);
-    background-blend-mode: multiply;
-    background-size: 100% 100%;
-  }
-
-  [data-model="marbled"] .flat-closed-cover::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    --cloth: var(--color-card-sky-deep);
-    background:
-      linear-gradient(var(--cloth), var(--cloth)) left / 11.9% 100% no-repeat,
-      linear-gradient(to bottom left, var(--cloth) 50%, transparent 50%) top right / 19% 14% no-repeat,
-      linear-gradient(to top left, var(--cloth) 50%, transparent 50%) bottom right / 19% 14% no-repeat;
-  }
-
-  /* Board: black board with its sides left raw, and two bands of tape round its spine. */
-  .flat-spine[data-model="board"],
-  [data-model="board"] .flat-closed-spine,
-  [data-model="board"] .flat-closed-cover {
-    background-color: var(--color-card-slate);
-    background-image: var(--grain);
-    background-blend-mode: soft-light;
-    border-radius: 1px;
-    /* The raw edges stay light by night, so that the black book stands out from the niche. */
-    box-shadow: inset 0 0 0 2px var(--color-day-kraft-deep);
-  }
-
-  .flat-spine[data-model="board"]::after,
-  [data-model="board"] .flat-closed-spine::after,
-  [data-model="board"] .flat-closed-cover::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    /* The bands stand at these heights (scene/books/board.ts). */
-    /* The night takes less of the tape than of other card, as on the lit book. */
-    --cloth: color-mix(in oklab, var(--color-card-cream-deep) 65%, var(--color-day-cream-deep));
-    --tape: repeating-linear-gradient(90deg, var(--cloth) 0 3px, color-mix(in oklab, var(--cloth) 80%, var(--color-cast)) 3px 4px);
-    background-image: var(--tape), var(--tape);
-    background-position:
-      0 15.7%,
-      0 84.3%;
-    background-size: 100% 11.6%;
-    background-repeat: no-repeat;
-  }
-
-  [data-model="board"] .flat-closed-cover::before {
-    background-size: 16% 11.6%;
-  }
-
-  /* Ring: corn card, holes punched near the spine, and the wire through them; its spine is
-     open, the leaves' edges between the two boards and the wire round them. */
-  .flat-spine[data-model="ring"],
-  [data-model="ring"] .flat-closed-spine {
-    background-color: var(--color-card-cream);
-    background-image:
-      linear-gradient(90deg, var(--color-card-corn) 0 11%, transparent 11% 89%, var(--color-card-corn) 89%),
-      repeating-linear-gradient(90deg, transparent 0 2px, color-mix(in oklab, var(--color-cast) 16%, var(--color-card-cream)) 2px 3px);
-  }
-
-  /* Before the label in the order things are painted, so that the tab lies over the wire. */
-  .flat-spine[data-model="ring"]::before,
-  [data-model="ring"] .flat-closed-spine::before,
-  [data-model="ring"] .flat-closed-cover::before {
-    content: "";
-    position: absolute;
-    /* The pairs stand at these heights (scene/books/ring.ts): 17 of them, 5.26% apart. */
-    inset: 5.27% 0;
-    --wire: color-mix(in oklab, var(--color-card-cream) 76%, var(--color-cast));
-    background: repeating-linear-gradient(
-      to bottom,
-      transparent 0 1.6%,
-      var(--wire) 1.6% 2.35%,
-      transparent 2.35% 3.55%,
-      var(--wire) 3.55% 4.3%,
-      transparent 4.3% 5.882%
-    );
-  }
-
-  [data-model="ring"] .flat-closed-cover {
-    background-color: var(--color-card-corn);
-    background-image: var(--grain);
-    background-blend-mode: multiply;
-    border-radius: 2px 8px 8px 2px;
-  }
-
-  [data-model="ring"] .flat-closed-cover::before {
-    right: 95.4%;
-  }
-
-  /* A card board on a wire has no hinge. */
-  [data-model="ring"] .flat-closed-cover::after {
-    content: none;
-  }
-
-  [data-model="ring"] .flat-closed-block {
-    --cover-edge: var(--color-card-corn);
-  }
-
-  /* Open, the wire lies across the channel, from hole to hole. */
-  .flat-cover[data-model="ring"] {
-    --cover: var(--color-card-corn);
-    --cover-side: var(--color-card-corn-deep);
-  }
-
-  .flat-cover[data-model="ring"] ~ .flat-gutter {
-    --wire: color-mix(in oklab, var(--color-card-cream) 60%, var(--color-cast));
-    background:
-      repeating-linear-gradient(to bottom, transparent 2.45%, transparent 4.5%, var(--wire) 4.5% 5%, transparent 5% 5.5%, var(--wire) 5.5% 6%, transparent 6% 8.05%),
-      linear-gradient(90deg, var(--color-white) 0 40%, var(--color-card-corn-deep) 40% 60%, var(--color-white) 60%);
-  }
-
-  /* Patchwork: the quilt on its front, its patches one above another down its spine. */
-  .flat-spine[data-model="patchwork"],
-  [data-model="patchwork"] .flat-closed-spine {
-    background-color: var(--color-card-sky);
-    background-image:
-      repeating-linear-gradient(90deg, color-mix(in oklab, var(--color-glint) 10%, transparent) 0 1px, transparent 1px 3px),
-      linear-gradient(
-        var(--color-card-sky) 0 20.6%,
-        var(--color-card-cream) 20.6% 21.4%,
-        var(--color-card-chili) 21.4% 38.6%,
-        var(--color-card-cream) 38.6% 39.4%,
-        var(--color-card-cream) 39.4% 59%,
-        var(--color-card-chili-deep) 59% 59.6%,
-        var(--color-card-pandan) 59.6% 76%,
-        var(--color-card-cream) 76% 76.8%,
-        var(--color-card-corn) 76.8%
-      );
-  }
-
-  [data-model="patchwork"] .flat-closed-cover {
-    /* The quilt is painted in the day's colours: the cream of the theme takes the night from it. */
-    background-color: var(--color-card-cream);
-    background-image: var(--quilt);
-    background-blend-mode: multiply;
-    background-size: 100% 100%;
-    border-radius: 3px 10px 10px 3px;
-  }
-
-  [data-model="patchwork"] .flat-closed-block {
-    --cover-edge: var(--color-card-plum);
-  }
-
-  .flat-cover[data-model="patchwork"] {
-    --cover: var(--color-card-plum);
-    --cover-side: color-mix(in oklab, var(--color-card-plum) 70%, var(--color-cast));
-    outline: 2px dashed var(--color-card-cream);
-    outline-offset: -5px;
-  }
-
-  [data-model="leather"] .flat-closed-block {
-    --cover-edge: var(--color-card-aubergine);
-  }
-
-  [data-model="flannel"] .flat-closed-block {
-    --cover-edge: var(--color-card-pandan);
-  }
-
-  /* Leather: matt hide, worn paler where a hand holds it, with a line pressed round. */
-  .flat-spine[data-model="leather"],
-  [data-model="leather"] .flat-closed-spine,
-  [data-model="leather"] .flat-closed-cover {
-    background-color: var(--color-card-aubergine);
-    background-image: var(--grain);
-    background-size: 150px 150px;
-    background-blend-mode: soft-light;
-    border-radius: 5px;
-  }
-
-  [data-model="leather"] .flat-closed-cover {
-    background-image:
-      var(--grain),
-      radial-gradient(ellipse 22% 24% at 100% 58%, color-mix(in oklab, var(--color-card-kraft) 55%, transparent), transparent),
-      radial-gradient(ellipse 17% 12% at 100% 0, color-mix(in oklab, var(--color-card-kraft) 70%, transparent), transparent),
-      radial-gradient(ellipse 17% 12% at 100% 100%, color-mix(in oklab, var(--color-card-kraft) 70%, transparent), transparent);
-    background-blend-mode: soft-light, normal, normal, normal;
-    /* The grain is tiled; the wear lies where a hand holds it, once. */
-    background-size:
-      150px 150px,
-      100% 100%,
-      100% 100%,
-      100% 100%;
-    border-radius: 3px 10px 10px 3px;
-  }
-
-  [data-model="leather"] .flat-closed-cover::before {
-    content: "";
-    position: absolute;
-    inset: 3.5% 4.5% 3.5% 10%;
-    border: 1.5px solid color-mix(in oklab, var(--color-cast) 55%, transparent);
-    border-radius: 6px;
-    box-shadow: 0 1.5px 0 color-mix(in oklab, var(--color-glint) 18%, transparent);
-  }
-
-  /* The cords under the back (scene/books/leather.ts). */
-  .flat-spine[data-model="leather"]::after,
-  [data-model="leather"] .flat-closed-spine::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    --cord: linear-gradient(color-mix(in oklab, var(--color-glint) 26%, transparent), transparent 45%, color-mix(in oklab, var(--color-cast) 45%, transparent));
-    background-image: var(--cord), var(--cord);
-    background-position:
-      0 18%,
-      0 81%;
-    background-size: 100% max(4px, 2.4%);
-    background-repeat: no-repeat;
-  }
-
-  [data-model="leather"] .flat-tie {
-    position: absolute;
-    top: 60.3%;
-    right: 0;
-    width: 27.5%;
-    height: 7.8%;
-    background: var(--grain), color-mix(in oklab, var(--color-card-aubergine) 82%, var(--color-card-kraft));
-    background-blend-mode: soft-light;
-    background-size: 90px 90px;
-    border-radius: 14px 0 0 14px / 50% 0 0 50%;
-    box-shadow: 0 2px 4px color-mix(in oklab, var(--color-cast) 55%, transparent);
-    transform-origin: 100% 50%;
-  }
-
-  [data-model="leather"] .flat-tie::before {
-    content: "";
-    position: absolute;
-    inset: 14% 0 14% 9%;
-    border-block: 1.5px dashed var(--color-card-kraft);
-  }
-
-  [data-model="leather"] .flat-stud {
-    position: absolute;
-    top: 59%;
-    right: 13.3%;
-    width: 4.6%;
-    height: 10.4%;
-    background: color-mix(in oklab, var(--color-card-aubergine) 88%, var(--color-cast));
-    border-radius: 3px;
-    box-shadow:
-      inset 0 1.5px 0 var(--color-card-kraft),
-      inset 0 -1.5px 0 var(--color-card-kraft),
-      0 1.5px 3px color-mix(in oklab, var(--color-cast) 50%, transparent);
-  }
-
-  /* Flannel: soft cloth in a herringbone, its nap pale at the edges, blanket stitch round. */
-  .flat-spine[data-model="flannel"],
-  [data-model="flannel"] .flat-closed-spine,
-  [data-model="flannel"] .flat-closed-cover {
-    background-color: var(--color-card-pandan);
-    background-image:
-      var(--grain),
-      repeating-linear-gradient(90deg, color-mix(in oklab, var(--color-cast) 14%, transparent) 0 1px, transparent 1px 12px),
-      repeating-linear-gradient(52deg, color-mix(in oklab, var(--color-glint) 9%, transparent) 0 1.5px, transparent 1.5px 4px);
-    background-blend-mode: soft-light, normal, normal;
-    box-shadow:
-      inset 0 0 9px color-mix(in oklab, var(--color-card-pandan-lit) 85%, transparent),
-      inset -4px 0 6px color-mix(in oklab, var(--color-cast) 24%, transparent);
-    border-radius: 7px;
-  }
-
-  [data-model="flannel"] .flat-closed-cover {
-    border-radius: 4px 18px 18px 4px;
-  }
-
-  [data-model="flannel"] .flat-closed-cover::before {
-    content: "";
-    position: absolute;
-    inset: 0.6% 1% 0.6% 8%;
-    --wool: var(--color-card-cream);
-    --legs-across: repeating-linear-gradient(90deg, var(--wool) 0 2px, transparent 2px 11px);
-    --legs-down: repeating-linear-gradient(0deg, var(--wool) 0 2px, transparent 2px 11px);
-    --run: linear-gradient(var(--wool), var(--wool));
-    background:
-      var(--legs-across) top center / 90% 3.6% no-repeat,
-      var(--legs-across) bottom center / 90% 3.6% no-repeat,
-      var(--legs-down) right center / 4.6% 92% no-repeat,
-      var(--run) top center / 90% 2px no-repeat,
-      var(--run) bottom center / 90% 2px no-repeat,
-      var(--run) right center / 2px 92% no-repeat;
-  }
-
-  .flat-spine[data-model="flannel"]::after,
-  [data-model="flannel"] .flat-closed-spine::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    --legs: repeating-linear-gradient(90deg, var(--color-card-cream) 0 2px, transparent 2px 9px);
-    --run: linear-gradient(var(--color-card-cream), var(--color-card-cream));
-    background:
-      var(--legs) left 50% top 3px / 84% 3.4% no-repeat,
-      var(--legs) left 50% bottom 3px / 84% 3.4% no-repeat,
-      var(--run) left 50% top 3px / 84% 2px no-repeat,
-      var(--run) left 50% bottom 3px / 84% 2px no-repeat;
-  }
-
-  [data-model="flannel"] .flat-tie {
-    position: absolute;
-    top: 60.9%;
-    right: 0;
-    width: 24.4%;
-    height: 10.8%;
-    transform-origin: 100% 50%;
-  }
-
-  /* The tape of the loop, from the fore edge, and the loop itself round the button. */
-  [data-model="flannel"] .flat-tie::before {
-    content: "";
-    position: absolute;
-    top: 39%;
-    right: 0;
-    width: 45%;
-    height: 22%;
-    background: var(--color-card-pandan-deep);
-    box-shadow: 0 2px 3px color-mix(in oklab, var(--color-cast) 45%, transparent);
-  }
-
-  [data-model="flannel"] .flat-tie::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    height: 100%;
-    aspect-ratio: 1;
-    box-sizing: border-box;
-    border: max(3px, 0.28rem) solid var(--color-card-pandan-deep);
-    border-radius: 50%;
-    box-shadow: 0 2px 3px color-mix(in oklab, var(--color-cast) 40%, transparent);
-  }
-
-  /* The button: wood, four holes, and its thread crossed through them. */
-  [data-model="flannel"] .flat-stud {
-    position: absolute;
-    top: 66.3%;
-    right: 17.4%;
-    width: 11.7%;
-    aspect-ratio: 1;
-    translate: 50% -50%;
-    border-radius: 50%;
-    --hole: radial-gradient(closest-side, color-mix(in oklab, var(--color-cast) 80%, transparent) 90%, transparent);
-    background:
-      var(--hole) 34% 34% / 17% 17% no-repeat,
-      var(--hole) 66% 34% / 17% 17% no-repeat,
-      var(--hole) 34% 66% / 17% 17% no-repeat,
-      var(--hole) 66% 66% / 17% 17% no-repeat,
-      radial-gradient(closest-side, var(--color-card-kraft) 64%, var(--color-card-kraft-deep) 68%, var(--color-card-kraft) 80%, var(--color-card-kraft-deep));
-    box-shadow: 0 2px 4px color-mix(in oklab, var(--color-cast) 50%, transparent);
-  }
-
-  [data-model="flannel"] .flat-stud::before,
-  [data-model="flannel"] .flat-stud::after {
-    content: "";
-    position: absolute;
-    top: 47%;
-    left: 27%;
-    width: 46%;
-    height: 7%;
-    border-radius: 2px;
-    background: var(--color-card-chili);
-    rotate: 45deg;
-  }
-
-  [data-model="flannel"] .flat-stud::after {
-    rotate: -45deg;
-  }
-
-  /* ——— The flat books by night ——— */
-
-  /* In the light of the lamp, their colours sunk and still themselves (DESIGN.md, Book Models). */
-  :root[data-theme="dark"] :is(.flat-spine, .flat-closed) {
-    --lamp: color-mix(in oklab, var(--color-lamplight) 30%, var(--color-black));
-    --color-card-chili: color-mix(in oklab, var(--color-day-chili) 72%, var(--lamp));
-    --color-card-chili-deep: color-mix(in oklab, var(--color-day-chili-deep) 72%, var(--lamp));
-    --color-card-kraft: color-mix(in oklab, var(--color-day-kraft) 72%, var(--lamp));
-    --color-card-sky-deep: color-mix(in oklab, var(--color-day-sky-deep) 72%, var(--lamp));
-    --color-card-cream: color-mix(in oklab, var(--color-day-cream) 72%, var(--lamp));
-    --color-card-cream-deep: color-mix(in oklab, var(--color-day-cream-deep) 72%, var(--lamp));
-    --color-card-kraft-deep: color-mix(in oklab, var(--color-day-kraft-deep) 72%, var(--lamp));
-    --color-card-pandan: color-mix(in oklab, var(--color-day-pandan) 72%, var(--lamp));
-    --color-card-pandan-deep: color-mix(in oklab, var(--color-day-pandan-deep) 72%, var(--lamp));
-    --color-card-pandan-lit: color-mix(in oklab, var(--color-day-pandan-lit) 72%, var(--lamp));
-    /* Lit warmer and lighter than the niche behind it, which is nearly its own colour. */
-    --color-card-aubergine: color-mix(in oklab, var(--color-day-aubergine) 82%, var(--color-lamplight));
-    /* A label is pale paper under warm light, dimmed less than the book round it. */
-    --label-light: brightness(0.86) sepia(0.35);
-    --strip-light: brightness(0.7) sepia(0.3);
-  }
-
-  :root[data-theme="dark"] :is(.flat-spine, .flat-closed) img {
-    filter: var(--label-light);
-  }
-
-  /* A spine's strip of paper is the book's own stuff, so that it never outshines the cover. */
-  :root[data-theme="dark"] :is(.flat-spine, .flat-closed-spine) img:has(+ .flat-slip) {
-    filter: var(--strip-light);
-  }
-
-  .flat-spine img.flat-slip,
-  .flat-closed-spine img.flat-slip {
-    clip-path: inset(var(--slip-inset));
-  }
-
-  /* ——— A book off the shelf ——— */
-
-  /*
-   * The room stands soft behind the book in hand: a picture of it, blurred beforehand, fades
-   * in over it (app/soft.ts). Blurring the room as it moved would cost a phone every frame.
-   */
-  .opening-veil {
-    position: fixed;
-    z-index: 30;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity var(--duration-book-pull) var(--ease-book-pull);
-  }
-
-  .opening[data-soft] .opening-veil {
-    opacity: 1;
-  }
-
-  /* A flat room gives no picture: its sheet blurs what lies behind it. */
-  .opening[data-graphics="flat"] .opening-veil {
-    backdrop-filter: blur(7px);
-  }
-
-  .in-hand {
-    position: fixed;
-    inset: 0;
-    z-index: 40;
-  }
-
-  .in-hand[data-step="shelf"] {
-    visibility: hidden;
-  }
-
-  .in-hand-canvas {
-    position: absolute;
-    inset: 0;
-    visibility: hidden;
-  }
-
-  .in-hand[data-shown] .in-hand-canvas {
-    visibility: visible;
-  }
-
-  .in-hand-touch {
-    position: absolute;
-    inset: 0;
-    pointer-events: auto;
-  }
-
+  /* Over the open book: the way back, its title, and whether it is saved. */
   .book-top {
     position: absolute;
     top: 0;
@@ -1162,58 +422,77 @@
     z-index: 20;
     display: flex;
     align-items: center;
+    gap: 0.5rem;
     height: 3.5rem;
     padding-inline: 0.75rem;
     pointer-events: none;
   }
 
-  .book-top > button {
+  .book-top > * {
     pointer-events: auto;
   }
 
-  .book-name {
-    position: absolute;
-    left: 50%;
-    translate: -50% 0;
-    max-width: calc(100% - 16rem);
-    overflow: hidden;
-    color: var(--color-text);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    pointer-events: auto;
-    @apply text-label;
+  .book-top > .title-field {
+    flex: 1;
+    min-width: 0;
   }
 
-  @media (max-width: 47.999rem) {
-    .book-name {
-      clip-path: inset(50%);
-      width: 1px;
+  /* Wider than a phone: the title stands in the middle of the window, whatever is beside it. */
+  @media (min-width: 48rem) {
+    .book-top > .title-field {
+      position: absolute;
+      left: 50%;
+      translate: -50% 0;
+      width: min(24rem, 100vw - 24rem);
     }
   }
 
-  /* The book in hand fades out: it was removed, or it cannot be read. */
-  .in-hand-canvas,
-  .flat-hand {
-    transition: opacity var(--duration-panel-open) linear;
+  /* The title, written where it is. */
+  .title-field {
+    height: 2.75rem;
+    padding-inline: 0.5rem;
+    border: 0;
+    border-bottom: 1px solid var(--color-border);
+    border-radius: 0;
+    background: transparent;
+    color: var(--color-text);
+    font-family: var(--font-field);
+    font-style: italic;
+    text-align: center;
+    text-overflow: ellipsis;
+    @apply text-field;
   }
 
-  .in-hand[data-fading] .in-hand-canvas,
-  .in-hand[data-fading] .flat-hand {
-    opacity: 0;
+  .title-field::placeholder {
+    color: var(--color-text-muted);
+  }
+
+  .title-field:hover:enabled {
+    border-bottom-color: var(--color-text);
+  }
+
+  .title-field:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 1px;
+  }
+
+  .title-field:disabled {
+    opacity: 0.45;
   }
 
   /* ——— What the visitor is told, and whether the last change is saved ——— */
 
   .save-status {
     display: flex;
+    flex: none;
     align-items: center;
     gap: 0.375rem;
     margin-left: auto;
     padding: 0.25rem 0.75rem 0.25rem 0.625rem;
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-control);
     background: var(--color-surface-raised);
     color: var(--color-text);
-    box-shadow: var(--shadow-1);
     white-space: nowrap;
     @apply text-label;
   }
@@ -1246,16 +525,16 @@
     display: grid;
     grid-template-columns: auto 1fr auto;
     align-items: start;
-    gap: 0.75rem;
-    padding: 0.375rem 0.375rem 0.375rem 0.875rem;
-    border: 1px solid var(--color-border);
+    column-gap: 0.75rem;
+    padding: 0.5rem 0.5rem 0.5rem 1rem;
     border-radius: var(--radius-panel);
     background: var(--color-surface-raised);
     color: var(--color-text);
     box-shadow: var(--shadow-2);
+    outline: 1px solid var(--color-border);
+    outline-offset: -4px;
     pointer-events: auto;
-    transform-origin: top center;
-    animation: unfold var(--duration-panel-open) var(--ease-panel-open);
+    animation: fade-in var(--duration-panel-open) var(--ease-panel-open);
     @apply text-body;
   }
 
@@ -1265,15 +544,24 @@
   }
 
   .notice-sign {
-    margin-top: 0.6875rem;
+    margin-top: 0.75rem;
   }
 
   .notice[data-tone="error"] .notice-sign {
     color: var(--color-danger);
   }
 
+  .notice-action {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+    margin-bottom: 0.5rem;
+  }
+
   .notice-dismiss {
     display: flex;
+    grid-column: 3;
+    grid-row: 1;
     align-items: center;
     justify-content: center;
     width: 2.75rem;
@@ -1295,373 +583,35 @@
     outline-offset: -1px;
   }
 
-  .dialog {
-    width: min(26rem, 100vw - 1.5rem);
-    margin: auto;
-    padding: 1.25rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-panel);
-    background: var(--color-surface);
-    color: var(--color-text);
-    box-shadow: var(--shadow-3);
-    animation: unfold var(--duration-panel-open) var(--ease-panel-open);
-  }
-
-  .dialog::backdrop {
-    background: color-mix(in oklab, var(--color-cast) 45%, transparent);
-    animation: fade-in var(--duration-panel-open) linear;
-  }
-
-  .dialog-asked {
-    overflow-wrap: anywhere;
-    text-wrap: balance;
-    @apply text-body;
-    font-weight: 700;
-  }
-
-  .dialog-then {
-    margin-top: 0.25rem;
-    color: var(--color-text-muted);
-    @apply text-body;
-  }
-
-  .dialog-acts {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.75rem;
-    margin-top: 1.25rem;
-  }
-
-  /* The strip of card under the book in hand, where it is named. */
-  .title-strip {
-    position: absolute;
-    bottom: max(0.75rem, env(safe-area-inset-bottom));
-    left: 50%;
-    translate: -50% 0;
-    display: flex;
-    gap: 0.5rem;
-    width: min(28rem, 100vw - 1.5rem);
-    padding: 0.625rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-control);
-    background: var(--color-surface-raised);
-    box-shadow: var(--shadow-2);
-    pointer-events: auto;
-    animation: strip-in var(--duration-panel-open) var(--ease-panel-open);
-  }
-
-  @keyframes strip-in {
-    from {
-      opacity: 0;
-      translate: -50% 1.5rem;
-    }
-  }
-
-  .title-field {
-    flex: 1;
-    min-width: 0;
-    height: 3rem;
-    padding-inline: 0.75rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-control);
-    background: var(--color-surface);
-    color: var(--color-text);
-    font-size: 1rem;
-  }
-
-  .title-field::placeholder {
-    color: var(--color-text-muted);
-  }
-
-  .title-field:focus-visible {
-    outline: 3px solid var(--color-focus);
-    outline-offset: 1px;
-  }
-
-  /* The closed book in flat card, turned in space about its spine. */
-  .flat-hand {
-    position: absolute;
-    inset: 0;
-    perspective: 1800px;
-    pointer-events: none;
-  }
-
-  .flat-closed,
-  .flat-closed-front {
-    position: absolute;
-    transform-style: preserve-3d;
-    transform-origin: 0 50%;
-  }
-
-  .flat-closed {
-    transform: rotateY(14deg);
-  }
-
-  .flat-closed-front {
-    inset: 0;
-  }
-
-  .flat-closed-cover,
-  .flat-closed-inside {
-    position: absolute;
-    inset: 0;
-    border-radius: 2px 7px 7px 2px;
-    backface-visibility: hidden;
-    box-shadow:
-      inset 0 0 0 1px color-mix(in oklab, var(--color-glint) 16%, transparent),
-      0 18px 34px color-mix(in oklab, var(--color-cast) 30%, transparent);
-  }
-
-  /* The groove where the board hinges. */
-  .flat-closed-cover::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 6%;
-    width: 1.4%;
-    background: color-mix(in oklab, var(--color-cast) 30%, transparent);
-  }
-
-  .flat-closed-cover img {
-    position: absolute;
-    top: var(--cover-top);
-    left: var(--cover-left);
-    width: var(--cover-width);
-    height: var(--cover-height);
-  }
-
-  .flat-closed-inside {
-    background: var(--color-paper-kraft);
-    transform: rotateY(180deg);
-  }
-
-  .flat-closed-spine {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    right: 100%;
-    width: var(--thick);
-    transform-origin: 100% 50%;
-    transform: rotateY(-90deg);
-  }
-
-  /* The leaves under the cover, their edges to the right. */
-  .flat-closed-block {
-    position: absolute;
-    inset: 1.5% 2.5% 1.5% 0;
-    background: var(--color-white);
-    box-shadow:
-      3px 0 0 -1px var(--color-fold-side),
-      5px 0 0 -2px var(--color-white),
-      7px 0 0 -2px var(--cover-edge, var(--color-card-chili));
-    translate: 0 0 calc(var(--thick) * -0.5);
-  }
-
-  /* Tags of card, hanging from the shelf's edge on their threads. */
-  .shelf-tags {
-    position: absolute;
-    /* Where the shelf's edge is near the foot of the screen, they hang a little higher. */
-    top: min(var(--y, calc(100% - 9rem)), calc(100% - 5.5rem));
-    left: var(--x, 50%);
-    translate: -50% 0;
-    display: flex;
-    justify-content: center;
-    width: max(var(--width, 34rem), min(34rem, 100vw - 1.5rem));
-  }
-
-  .shelf-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.25rem 0.75rem;
-    width: 100%;
-  }
-
-  .shelf-tag {
-    position: relative;
-    padding-top: 1.25rem;
-    transform-origin: top center;
-  }
-
-  .shelf-tag:nth-child(1) {
-    rotate: -1.8deg;
-  }
-
-  .shelf-tag:nth-child(2) {
-    rotate: 1.2deg;
-    padding-top: 1.75rem;
-  }
-
-  .shelf-tag:nth-child(3) {
-    rotate: -0.7deg;
-    padding-top: 1rem;
-  }
-
-  /* The thread, down to the hole it is tied through. */
-  .shelf-tag::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: calc(100% - var(--hole, 1.55rem));
-    left: calc(50% - 0.75px);
-    z-index: 1;
-    width: 1.5px;
-    background: var(--color-text);
-    opacity: 0.55;
-  }
-
-  .shelf-tag::after {
-    content: "";
-    position: absolute;
-    top: calc(var(--hole, 1.55rem) - 3px);
-    left: calc(50% - 3.5px);
-    z-index: 1;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--color-backdrop-shade);
-    box-shadow: inset 0 1px 1px var(--color-cast);
-  }
-
-  .shelf-tag:nth-child(2) {
-    --hole: 2.05rem;
-  }
-
-  .shelf-tag:nth-child(3) {
-    --hole: 1.3rem;
-  }
-
-  .shelf-tag > * {
-    padding-top: 0.625rem;
-  }
-
-  .tag-face {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 3.25rem;
-    min-width: 2.75rem;
-    padding: 0.625rem 1rem 0;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-control);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    box-shadow: var(--shadow-1);
-    white-space: nowrap;
-    cursor: pointer;
-    transition:
-      translate var(--duration-feedback) var(--ease-feedback),
-      box-shadow var(--duration-feedback) var(--ease-feedback);
-    @apply text-label;
-  }
-
-  .tag-face:hover {
-    translate: 0 -1px;
-    box-shadow: var(--shadow-2);
-  }
-
-  .tag-face:focus-visible {
-    outline: 3px solid var(--color-focus);
-    outline-offset: 2px;
-  }
-
-  .tag-face:active {
-    translate: 0 0;
-    box-shadow: none;
-  }
-
-  /* In the footer of the first page it hangs from nothing. */
-  footer .tag-face {
-    min-height: 2.75rem;
-    padding-top: 0;
-  }
-
-  /* On a phone: one tag, which unfolds the others upward like a leaflet. */
-  .shelf-panel {
-    position: absolute;
-    bottom: calc(100% - 0.75rem);
-    left: 50%;
-    translate: -50% 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    width: max-content;
-    max-width: calc(100vw - 1.5rem);
-    transform-origin: bottom center;
-    animation: unfold var(--duration-panel-open) var(--ease-panel-open);
-  }
-
-  .shelf-panel[hidden] {
-    display: none;
-  }
-
-  .shelf-entry > * {
-    width: 100%;
-  }
-
-  /* No thread to clear here. */
-  .shelf-entry > .tag-face {
-    padding-top: 0;
-  }
-
-  @keyframes unfold {
-    from {
-      transform: perspective(40rem) rotateX(-84deg);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .shelf-panel,
-    .title-strip,
-    .notice,
-    .dialog {
-      animation: fade-in var(--duration-reduced) linear;
-    }
-
-    .in-hand-canvas,
-    .flat-hand {
-      transition-duration: var(--duration-reduced);
-    }
-
-    .book-tag {
-      animation: none;
-    }
-
-    .tag-face,
-    .spine,
-    .opening-veil {
-      transition: none;
-    }
-  }
-
   @keyframes fade-in {
     from {
       opacity: 0;
     }
   }
 
-  @media (forced-colors: active) {
-    .opening-scene,
-    .flat-grain {
-      forced-color-adjust: none;
+  @media (prefers-reduced-motion: reduce) {
+    .busy-line {
+      animation: none;
+    }
+
+    .notice {
+      animation-duration: var(--duration-reduced);
+    }
+
+    .open-book,
+    .open-book[data-live="true"] {
+      transition-duration: var(--duration-reduced);
     }
   }
 
-  /* With forced colours the sky is the system's own canvas; a tint behind text would only
-     bring the browser's backplates. */
+  /* With forced colours the cover is a plain frame, its title in the system's ink. */
   @media (forced-colors: active) {
-    .room {
-      background-image: none;
+    .closed-book-cover {
+      border: 2px solid;
     }
-  }
 
-  /* A phone on its side: the name stands beside the paper, so the paper takes the height. */
-  @media (max-height: 32rem) and (orientation: landscape) {
-    .folded-paper {
-      height: calc(100svh - 6rem);
+    .closed-book-title {
+      text-shadow: none;
     }
   }
 }

@@ -5,8 +5,8 @@ import { bendPoint, newBent, type Fold, type Sheet } from "./curl";
 const ACROSS = 72;
 const UP = 56;
 
-export function sheetMesh(front: Material, back: Material, pieces = ACROSS) {
-  const points = (pieces + 1) * (UP + 1);
+export function sheetMesh(front: Material, back: Material) {
+  const points = (ACROSS + 1) * (UP + 1);
   const geometry = new BufferGeometry();
   const position = new BufferAttribute(new Float32Array(points * 3), 3).setUsage(DynamicDrawUsage);
   const normal = new BufferAttribute(new Float32Array(points * 3), 3).setUsage(DynamicDrawUsage);
@@ -14,12 +14,12 @@ export function sheetMesh(front: Material, back: Material, pieces = ACROSS) {
   const uv = new BufferAttribute(new Float32Array(points * 2), 2);
   const index: number[] = [];
   for (let j = 0; j <= UP; j++) {
-    for (let i = 0; i <= pieces; i++) uv.setXY(j * (pieces + 1) + i, i / pieces, j / UP);
+    for (let i = 0; i <= ACROSS; i++) uv.setXY(j * (ACROSS + 1) + i, i / ACROSS, j / UP);
   }
   for (let j = 0; j < UP; j++) {
-    for (let i = 0; i < pieces; i++) {
-      const a = j * (pieces + 1) + i;
-      const b = a + pieces + 1;
+    for (let i = 0; i < ACROSS; i++) {
+      const a = j * (ACROSS + 1) + i;
+      const b = a + ACROSS + 1;
       index.push(a, a + 1, b + 1, a, b + 1, b);
     }
   }
@@ -51,9 +51,9 @@ export function sheetMesh(front: Material, back: Material, pieces = ACROSS) {
   const bend = (sheet: Sheet, fold: Fold) => {
     for (let j = 0; j <= UP; j++) {
       const y = (sheet.height * j) / UP;
-      for (let i = 0; i <= pieces; i++) {
-        const at = j * (pieces + 1) + i;
-        bendPoint(fold, sheet.gutter + (sheet.width * i) / pieces, y, bent);
+      for (let i = 0; i <= ACROSS; i++) {
+        const at = j * (ACROSS + 1) + i;
+        bendPoint(fold, sheet.gutter + (sheet.width * i) / ACROSS, y, bent);
         // Rolled right over, the paper lies on itself: a hair above, so they do not mix.
         const lift = bent.round === 1 ? 0.0015 * fold.strength : 0;
         position.setXYZ(at, bent.x, bent.y, bent.z + lift);
@@ -65,39 +65,4 @@ export function sheetMesh(front: Material, back: Material, pieces = ACROSS) {
   };
 
   return { faces, bend, dispose: () => geometry.dispose() };
-}
-
-/**
- * A sheet that may be on a wire (DESIGN.md, Book Models: Ring): its page, and beside it,
- * inside the channel, the strip the wire goes through, which goes wherever the page goes.
- */
-export function punchedSheet(page: [Material, Material], strip: [Material, Material]) {
-  const made = sheetMesh(...page);
-  const beside = sheetMesh(...strip, 4);
-  /** The strip as the fold takes it: the page's own measure, its width and place changed. */
-  const narrow: Sheet = { width: 0, height: 0, gutter: 0 };
-
-  /** How wide the strip is, in page widths; 0 for a leaf that is not punched. */
-  const punch = (width: number) => {
-    narrow.width = width;
-    // Out of every camera's sight and lamp's, whoever makes the leaf visible.
-    for (const face of beside.faces) face.layers.set(width ? 0 : 1);
-  };
-  punch(0);
-
-  return {
-    faces: [...made.faces, ...beside.faces],
-    punch,
-    bend(shape: Sheet, fold: Fold) {
-      made.bend(shape, fold);
-      if (!narrow.width) return;
-      narrow.height = shape.height;
-      narrow.gutter = shape.gutter - narrow.width;
-      beside.bend(narrow, fold);
-    },
-    dispose() {
-      made.dispose();
-      beside.dispose();
-    },
-  };
 }

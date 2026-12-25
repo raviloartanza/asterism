@@ -11,7 +11,7 @@ afterEach(() => vi.useRealTimers());
 
 function fresh(): Book {
   let next = 0;
-  return newBook({ model: "linen", title: "Diary", now: 5, makeId: () => `id${next++}` });
+  return newBook({ title: "Diary", now: 5, makeId: () => `id${next++}` });
 }
 
 const text = (value: string) => newTextBox({ id: "t", x: 540, y: 120, width: 600, text: value, lines: [value] });
@@ -163,14 +163,6 @@ describe("saving a book by itself", () => {
   it("writes nothing for a book that reads the same", async () => {
     const { storage, saver, book } = await saving();
     saver.change({ ...book });
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(storage.written).toEqual([]);
-  });
-
-  it("writes no more once it is stopped", async () => {
-    const { storage, saver, book } = await saving();
-    saver.change(written(book, "a"));
-    saver.stop();
     await vi.advanceTimersByTimeAsync(5000);
     expect(storage.written).toEqual([]);
   });

@@ -63,7 +63,7 @@ function Compared({ typeface }: { typeface: TypefaceId }) {
     const made = createBookStore();
     let next = 0;
     // The same ids every time, so the paper is the same sheet.
-    made.open(newBook({ model: "linen", title: "Drawing lab", now: 0, makeId: () => `lab-${next++}` }));
+    made.open(newBook({ title: "Drawing lab", now: 0, makeId: () => `lab-${next++}` }));
     return made;
   });
   const book = useSyncExternalStore(store.subscribe, store.book, store.book)!;

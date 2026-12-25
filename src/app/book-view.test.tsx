@@ -1,15 +1,21 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { createRef } from "react";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { newBook } from "@/book/new";
 import type { Book } from "@/book/types";
 import { createBookStore } from "@/store/book-store";
-import { BookView } from "./book-view";
+import type { Session } from "@/store/visitor-book";
+import { BookView, type BookHandle } from "./book-view";
 
 vi.mock("@/page/typefaces", () => ({
   fontOf: () => "400 28px serif",
   loadTypeface: () => Promise.resolve(),
 }));
+
+/** A device that cannot draw the book (PRD NFR-09), unless a test says it is still finding out. */
+let graphics: "none" | "loading" = "none";
+vi.mock("./use-scene", () => ({ useScene: () => ({ scene: null, graphics }) }));
 
 beforeAll(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1440);
@@ -17,16 +23,27 @@ beforeAll(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 });
 afterAll(() => void vi.restoreAllMocks());
+beforeEach(() => void (graphics = "none"));
 afterEach(cleanup);
 
-/** The book open on a device that cannot draw it (PRD NFR-09). */
+/** The book open, as the visitor's book hands it over. */
 function open({ live = true, ...book }: Partial<Book> & { live?: boolean } = {}) {
   const store = createBookStore();
-  const made = newBook({ model: "linen", title: "", now: 1, makeId: () => crypto.randomUUID() });
+  const made = newBook({ title: "", now: 1, makeId: () => crypto.randomUUID() });
   store.open({ ...made, ...book });
+  const session = {
+    store,
+    saver: { state: () => "saved" as const, subscribe: () => () => {} },
+    opened: vi.fn(),
+    see: vi.fn<Session["see"]>(),
+    sketch: vi.fn<Session["sketch"]>(),
+    close: vi.fn(async () => {}),
+  } satisfies Session;
   const [onReady, onClose] = [vi.fn(), vi.fn()];
-  const view = render(<BookView store={store} scene={null} live={live} onReady={onReady} onClose={onClose} />);
-  return { ...view, store, onReady, onClose };
+  const ref = createRef<BookHandle>();
+  const onGone = vi.fn();
+  const view = render(<BookView session={session} live={live} onReady={onReady} onClose={onClose} onGone={onGone} ref={ref} />);
+  return { ...view, store, session, onReady, onClose, onGone, ref };
 }
 
 const shown = () => screen.getByRole("status").getAttribute("aria-label");
@@ -40,12 +57,6 @@ describe("the open book without graphics", () => {
     expect(shown()).toBe("Page 1–2 of 12");
     expect(screen.getAllByRole("group", { name: /Press Enter to write/ })).toHaveLength(2);
     expect(container.querySelector("[data-frame]")).not.toBeNull();
-  });
-
-  it.each(["leather", "flannel"] as const)("binds the flat book in its own cover: %s", async (model) => {
-    const { container } = open({ model });
-    await waitFor(() => expect(container.querySelector(".flat-cover")).not.toBeNull());
-    expect(container.querySelector(".flat-cover")!.getAttribute("data-model")).toBe(model);
   });
 
   it("turns by the buttons, and stops at the ends", async () => {
@@ -66,16 +77,16 @@ describe("the open book without graphics", () => {
     expect(shown()).toBe("Page 1–2 of 12");
 
     fireEvent.keyDown(screen.getByRole("group", { name: "Page 1. Press Enter to write." }), { key: "Enter" });
-    await act(async () => fireEvent.keyDown(screen.getByRole("textbox"), { key: "ArrowRight" }));
+    await act(async () => fireEvent.keyDown(screen.getByRole("textbox", { name: "Text" }), { key: "ArrowRight" }));
     expect(shown()).toBe("Page 1–2 of 12");
   });
 
   it("keeps what was written on a page that was turned away from", async () => {
     open();
     fireEvent.keyDown(screen.getByRole("group", { name: "Page 1. Press Enter to write." }), { key: "Enter" });
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Sea air" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "Sea air" } });
     await press("Next page");
-    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Text" })).toBeNull();
     // Gone once it has faded away.
     await waitFor(() => expect(screen.queryByRole("group", { name: "Sea air" })).toBeNull());
     await press("Previous page");
@@ -94,8 +105,8 @@ describe("the open book without graphics", () => {
   it("moves, resizes, and tilts a selected box by buttons, with no dragging (WCAG 2.5.7)", async () => {
     open();
     fireEvent.keyDown(screen.getByRole("group", { name: "Page 1. Press Enter to write." }), { key: "Enter" });
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Sea air" } });
-    await act(async () => fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "Sea air" } });
+    await act(async () => fireEvent.keyDown(screen.getByRole("textbox", { name: "Text" }), { key: "Escape" }));
 
     const box = () => screen.getByRole("group", { name: "Sea air" });
     const place = () => [box().style.left, box().style.top, box().style.width].map(parseFloat);
@@ -119,8 +130,8 @@ describe("the open book without graphics", () => {
     open();
     const first = screen.getByRole("group", { name: "Page 1. Press Enter to write." });
     fireEvent.keyDown(first, { key: "Enter" });
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Sea air" } });
-    await act(async () => fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "Sea air" } });
+    await act(async () => fireEvent.keyDown(screen.getByRole("textbox", { name: "Text" }), { key: "Escape" }));
     expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
     await act(async () => {
       fireEvent.pointerDown(first);
@@ -130,14 +141,20 @@ describe("the open book without graphics", () => {
     expect(screen.queryByRole("button", { name: "Move right" })).toBeNull();
   });
 
-  it("shows the book's name, or that it has none, and a way back to the shelf", async () => {
-    const { onClose } = open({ title: "Summer by the sea" });
-    expect(screen.getByRole("heading", { name: "Summer by the sea" })).toBeDefined();
-    await press("Back to the shelf");
+  it("has its title above it, to be written there, and a way to close it", async () => {
+    const { store, onClose } = open({ title: "Summer by the sea" });
+    const field = screen.getByRole<HTMLInputElement>("textbox", { name: "Title" });
+    expect(field.value).toBe("Summer by the sea");
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: "  Winter  " } });
+    expect(store.book()!.title).toBe("Winter");
+    await press("Close the book");
     expect(onClose).toHaveBeenCalledOnce();
-    cleanup();
+  });
+
+  it("says whether the last change is saved", () => {
     open();
-    expect(screen.getByRole("heading", { name: "Untitled" })).toBeDefined();
+    expect(screen.getByText("Saved")).toBeDefined();
   });
 
   it("opens at the page where it was left", () => {
@@ -145,19 +162,49 @@ describe("the open book without graphics", () => {
     expect(shown()).toBe("Page 5–6 of 12");
   });
 
-  it("lies ready but out of reach until the cover is open", async () => {
-    const { container, onReady } = open({ live: false });
-    await waitFor(() => expect(onReady).toHaveBeenCalledWith(null));
-    expect(container.querySelector("[data-live=false]")?.hasAttribute("inert")).toBe(true);
+  it("says it is ready to be seen once there is something to see", async () => {
+    const { onReady } = open();
+    await waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+  });
+
+  it("is not ready while the device is still finding out whether it can draw it", async () => {
+    graphics = "loading";
+    const { onReady, container } = open();
+    await act(async () => {});
+    expect(container.querySelector("[data-graphics=loading]")).not.toBeNull();
+    expect(onReady).not.toHaveBeenCalled();
+  });
+
+  it("lies ready but out of reach until it is shown, and says when it has faded away", async () => {
+    const { container, onGone } = open({ live: false });
+    const book = container.querySelector("[data-live=false]")!;
+    expect(book.hasAttribute("inert")).toBe(true);
     await key("ArrowRight");
     expect(shown()).toBe("Page 1–2 of 12");
+    fireEvent.transitionEnd(book);
+    expect(onGone).toHaveBeenCalledOnce();
+  });
+
+  it("tells which page it lies open at", async () => {
+    const { session } = open();
+    await press("Next page");
+    expect(session.see).toHaveBeenLastCalledWith(2);
+  });
+
+  it("puts what is being written into the book when it is to be closed", () => {
+    const { ref, store, session } = open();
+    fireEvent.keyDown(screen.getByRole("group", { name: "Page 1. Press Enter to write." }), { key: "Enter" });
+    fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "Sea air" } });
+    act(() => ref.current!.settle());
+    expect(store.book()!.pages[0].items).toMatchObject([{ text: "Sea air" }]);
+    expect(session.see).toHaveBeenLastCalledWith(0);
   });
 
   it("says which keys move a text box", async () => {
     open();
     fireEvent.keyDown(screen.getByRole("group", { name: "Page 1. Press Enter to write." }), { key: "Enter" });
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Sea air" } });
-    await act(async () => fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "Sea air" } });
+    await act(async () => fireEvent.keyDown(screen.getByRole("textbox", { name: "Text" }), { key: "Escape" }));
     const hint = screen.getByRole("group", { name: "Sea air" }).getAttribute("aria-describedby");
     expect(document.getElementById(hint!)?.textContent).toMatch(/Arrow keys move it/);
   });
