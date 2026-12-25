@@ -103,6 +103,9 @@ test("on a touch screen the first tap shows which book, and the second takes it"
   await blankSpine(page).tap();
   await expect(page.locator(".book-tag")).toHaveText("Linen");
   await expect(opening(page)).toHaveAttribute("data-book", "shelf");
+  // Once the book has leant out: a tap on one still moving is retried after a scroll of the
+  // test's own, which leads back into the Opening.
+  await blankSpine(page).evaluate((spine) => Promise.all(spine.getAnimations().map((leaning) => leaning.finished)));
   await blankSpine(page).tap();
   await expect(titleField(page)).toBeVisible({ timeout: 30_000 });
 });
