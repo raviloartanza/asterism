@@ -45,8 +45,8 @@ const bent = (turned: number, by: number) => Math.sign(turned) * Math.abs(turned
 
 /**
  * Every wire in one shape, so that they are drawn at once: each a ring in the plane across the
- * spine, about (`x`, its own y, `z`), `across` by `deep`, squared off so that it lies along
- * the boards. Posed by writing its points where they stand, with nothing made.
+ * spine, about (`x`, its own y, `z`), `across` by `deep`, squared off by `square` so that it
+ * lies along the boards. Posed by writing its points where they stand, with nothing made.
  */
 export function wires(thick: number, round: number, sides: number) {
   const points = WIRES.length * (round + 1) * (sides + 1);
@@ -70,17 +70,17 @@ export function wires(thick: number, round: number, sides: number) {
   geometry.setAttribute("uv", new BufferAttribute(uv, 2));
   geometry.setIndex(index);
 
-  const shape = (x: number, z: number, across: number, deep: number) => {
+  const shape = (x: number, z: number, across: number, deep: number, square = SQUARE) => {
     let at = 0;
     for (let wire = 0; wire < WIRES.length; wire++) {
       for (let i = 0; i <= round; i++) {
         const turn = (i / round) * Math.PI * 2;
         const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
         // Across the wire, in the plane of its ring.
-        const [gx, gz] = [deep * bent(cos, 2 - SQUARE), across * bent(sin, 2 - SQUARE)];
+        const [gx, gz] = [deep * bent(cos, 2 - square), across * bent(sin, 2 - square)];
         const length = Math.hypot(gx, gz) || 1;
         const [nx, nz] = [gx / length, gz / length];
-        const [px, pz] = [x + across * bent(cos, SQUARE), z + deep * bent(sin, SQUARE)];
+        const [px, pz] = [x + across * bent(cos, square), z + deep * bent(sin, square)];
         for (let j = 0; j <= sides; j++, at++) {
           const about = (j / sides) * Math.PI * 2;
           const [out, along] = [Math.cos(about), Math.sin(about)];
@@ -101,20 +101,45 @@ export const shutLoop = (face: number) => ({
   z: (BACK + face) / 2,
   across: (IN + OUT) / 2 + 0.006,
   deep: (face - BACK) / 2 + 0.017,
+  square: SQUARE,
 });
 
 /**
- * Where the wire's round stands with the cover `k` open: at its full size round the spine until
- * the cover is well over, then drawing down, by the time the book lies flat, into the holes of
- * the leaves, `reach` either side of the spine. Written `into`, so that a frame makes nothing.
+ * Where the wire's round stands with the cover `k` open: at its full size round the spine when
+ * shut, and drawing down by the time the book lies flat into the holes of the leaves, `reach`
+ * either side of the spine. While the front cover swings, its `hole` must not be left without
+ * the wire, so the round opens out into the ring that goes through it and through the back
+ * board's. Written `into`, so that a frame makes nothing.
  */
-export function loopAt(k: number, shut: ReturnType<typeof shutLoop>, reach: number, into = { ...shut }) {
-  const t = Math.min(1, Math.max(0, (k - 0.55) / 0.45));
-  const eased = t * t * (3 - 2 * t);
+export function loopAt(
+  k: number,
+  shut: ReturnType<typeof shutLoop>,
+  reach: number,
+  into = { ...shut },
+  hole?: { x: number; z: number },
+) {
+  const step = (from: number, to: number) => {
+    const t = Math.min(1, Math.max(0, (k - from) / (to - from)));
+    return t * t * (3 - 2 * t);
+  };
+  const eased = step(0.55, 1);
   into.x = shut.x * (1 - eased);
   into.z = shut.z * (1 - eased) - 0.004 * eased;
   into.across = shut.across + (reach - shut.across) * eased;
   into.deep = shut.deep + (0.02 - shut.deep) * eased;
+  into.square = shut.square;
+  // Opened out as the cover begins to lift, and let go of where the leaves hide the holes.
+  const threaded = hole ? step(0, 0.14) * (1 - step(0.55, 0.8)) : 0;
+  if (threaded > 0) {
+    // The circle about a point over the spine through the back board's hole and the front's.
+    const middle = (hole!.x ** 2 + hole!.z ** 2 - IN ** 2 - BACK ** 2) / (2 * (hole!.z - BACK));
+    const round = Math.hypot(IN, middle - BACK);
+    into.x += -into.x * threaded;
+    into.z += (middle - into.z) * threaded;
+    into.across += (round - into.across) * threaded;
+    into.deep += (round - into.deep) * threaded;
+    into.square += (1 - into.square) * threaded;
+  }
   return into;
 }
 
@@ -273,19 +298,24 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
   };
 
   // The wire goes round the spine edge shut, and stands small over the leaves open.
-  const laced = ({ whole, face: cover, add }: Shut) => {
+  const laced = ({ whole, front, face: cover, add }: Shut) => {
     const ring = add(whole, wire.geometry, metal, 0, 0, 0, true);
     ring.frustumCulled = false;
     const shut = shutLoop(cover);
     const now = { ...shut };
+    const hole = { x: 0, z: 0 };
     let posed = -1;
     let wide = 0;
     return (k: number, gutter: number) => {
       if (k === posed && gutter === wide) return;
       [posed, wide] = [k, gutter];
+      // Where the front board's holes have swung to, the board turning about its own place.
+      const [cos, sin] = [Math.cos(front.rotation.y), Math.sin(front.rotation.y)];
+      hole.x = front.position.x - IN * cos + BACK * sin;
+      hole.z = front.position.z + IN * sin + BACK * cos;
       // Open, its ends go down into the holes, in the middle of each leaf's strip.
-      const { x, z, across, deep } = loopAt(k, shut, gutter - DESCRIPTIONS.ring.punch! / PAGE_WIDTH / 2, now);
-      wire.shape(x, z, across, deep);
+      const { x, z, across, deep, square } = loopAt(k, shut, gutter - DESCRIPTIONS.ring.punch! / PAGE_WIDTH / 2, now, hole);
+      wire.shape(x, z, across, deep, square);
     };
   };
 

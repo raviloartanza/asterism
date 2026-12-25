@@ -66,3 +66,28 @@ describe("the wire while the cover swings", () => {
     for (let i = 1; i < heights.length; i++) expect(heights[i - 1] - heights[i]).toBeLessThan((shut.deep - flat.deep) / 4);
   });
 });
+
+describe("the wire through the front cover as it swings", () => {
+  const face = 0.32;
+  const shut = shutLoop(face);
+  /** Where the hole in the front cover is found on its way: raised, upright, and well over. */
+  const way = [
+    { k: 0.18, x: -0.073, z: 0.305 },
+    { k: 0.25, x: -0.11, z: 0.285 },
+    { k: 0.5, x: -0.154, z: 0.123 },
+  ];
+
+  it("passes through that hole and through the back board's, round as a ring is", () => {
+    for (const { k, ...hole } of way) {
+      const made = loopAt(k, shut, 0.03, undefined, hole);
+      expect([made.square, made.across - made.deep]).toEqual([1, 0]);
+      expect(Math.hypot(hole.x - made.x, hole.z - made.z)).toBeCloseTo(made.across, 6);
+      expect(Math.hypot(IN - made.x, BACK - made.z)).toBeCloseTo(made.across, 6);
+    }
+  });
+
+  it("is the shut book's round while the cover is down, and lies flat in the end wherever the hole is", () => {
+    expect(loopAt(0, shut, 0.03, undefined, { x: IN, z: face })).toEqual(shut);
+    expect(loopAt(1, shut, 0.03, undefined, { x: -IN, z: BACK })).toEqual(loopAt(1, shut, 0.03));
+  });
+});
