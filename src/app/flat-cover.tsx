@@ -12,6 +12,7 @@ import { durationOf, type Rect } from "@/scene";
 import { labelPlaces } from "./label-places";
 import { paintLabels } from "./labels";
 import { marbledPaper } from "./marbled-paper";
+import { quiltPicture } from "./quilt-picture";
 import { SpineLabel } from "./spine-label";
 
 /** A closed book's cover for its height, and its thickness for its height. */
@@ -172,7 +173,18 @@ export function FlatCover({
         ref={book}
         className="flat-closed"
         data-model={model}
-        style={{ ...labelPlaces(model), ...(model === "marbled" && { "--marble": `url(${marbledPaper()})` }), left: at.x, top: at.y, width: at.width, height: at.height, "--thick": `${at.height * thickness}px` } as CSSProperties}
+        style={
+          {
+            ...labelPlaces(model),
+            ...(model === "marbled" && { "--marble": `url(${marbledPaper()})` }),
+            ...(model === "patchwork" && { "--quilt": `url(${quiltPicture()})` }),
+            left: at.x,
+            top: at.y,
+            width: at.width,
+            height: at.height,
+            "--thick": `${at.height * thickness}px`,
+          } as CSSProperties
+        }
       >
         <div className="flat-closed-spine">
           {labels && <SpineLabel model={model} src={labels.spine} />}

@@ -49,7 +49,7 @@ function texture(data: Uint8Array<ArrayBuffer>, width: number, colour: boolean, 
 }
 
 /** A height field turned into the normals that light it. */
-function normalsOf(height: Float32Array, size: number, strength: number, tall = size) {
+export function normalsOf(height: Float32Array, size: number, strength: number, tall = size) {
   const data = new Uint8Array(size * tall * 4);
   // Written out, with nothing made for a texel: there are a million of them in the cloth.
   for (let y = 0, k = 0; y < tall; y++) {

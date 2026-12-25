@@ -6,6 +6,8 @@ export const FIRST_PAPER: Record<Model, Paper> = {
   flannel: { kind: "dotted", tone: "white" },
   kraft: { kind: "kraft", tone: "kraft" },
   marbled: { kind: "plain", tone: "white" },
+  ring: { kind: "squared", tone: "white" },
+  patchwork: { kind: "gingham", tone: "sky" },
   board: { kind: "plain", tone: "white" },
 };
 

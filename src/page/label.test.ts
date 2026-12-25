@@ -137,7 +137,7 @@ describe.each(MODELS)("the labels of %s", (model) => {
 
   it("are sewn only where they are patches of cloth", async () => {
     const { cover, spine } = await paintLabels(model, "", 0.18);
-    const patch = DESCRIPTIONS[model].shape === "patch";
+    const patch = DESCRIPTIONS[model].shape === "patch" || DESCRIPTIONS[model].shape === "quilt";
     expect([sewn.has(cover), sewn.has(spine)]).toEqual([patch, patch]);
   });
 

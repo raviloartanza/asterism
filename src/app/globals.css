@@ -736,6 +736,107 @@
     background-size: 16% 11.6%;
   }
 
+  /* Ring: corn card, holes punched near the spine, and the wire through them; its spine is
+     open, the leaves' edges between the two boards and the wire round them. */
+  .flat-spine[data-model="ring"],
+  [data-model="ring"] .flat-closed-spine {
+    background-color: var(--color-card-cream);
+    background-image:
+      linear-gradient(90deg, var(--color-card-corn) 0 11%, transparent 11% 89%, var(--color-card-corn) 89%),
+      repeating-linear-gradient(90deg, transparent 0 2px, color-mix(in oklab, var(--color-cast) 16%, var(--color-card-cream)) 2px 3px);
+  }
+
+  /* Before the label in the order things are painted, so that the tab lies over the wire. */
+  .flat-spine[data-model="ring"]::before,
+  [data-model="ring"] .flat-closed-spine::before,
+  [data-model="ring"] .flat-closed-cover::before {
+    content: "";
+    position: absolute;
+    /* The pairs stand at these heights (scene/books/ring.ts): 17 of them, 5.26% apart. */
+    inset: 5.27% 0;
+    --wire: color-mix(in oklab, var(--color-card-cream) 76%, var(--color-cast));
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0 1.96%,
+      var(--wire) 1.96% 2.65%,
+      transparent 2.65% 3.23%,
+      var(--wire) 3.23% 3.92%,
+      transparent 3.92% 5.882%
+    );
+  }
+
+  [data-model="ring"] .flat-closed-cover {
+    background-color: var(--color-card-corn);
+    background-image: var(--grain);
+    background-blend-mode: multiply;
+    border-radius: 2px 8px 8px 2px;
+  }
+
+  [data-model="ring"] .flat-closed-cover::before {
+    right: 95.4%;
+  }
+
+  /* A card board on a wire has no hinge. */
+  [data-model="ring"] .flat-closed-cover::after {
+    content: none;
+  }
+
+  [data-model="ring"] .flat-closed-block {
+    --cover-edge: var(--color-card-corn);
+  }
+
+  /* Open, the wire lies across the channel, from hole to hole. */
+  .flat-cover[data-model="ring"] {
+    --cover: var(--color-card-corn);
+    --cover-side: var(--color-card-corn-deep);
+  }
+
+  .flat-cover[data-model="ring"] ~ .flat-gutter {
+    --wire: color-mix(in oklab, var(--color-card-cream) 60%, var(--color-cast));
+    background:
+      repeating-linear-gradient(to bottom, transparent 2.45%, transparent 4.5%, var(--wire) 4.5% 5%, transparent 5% 5.5%, var(--wire) 5.5% 6%, transparent 6% 8.05%),
+      linear-gradient(90deg, var(--color-white) 0 40%, var(--color-card-corn-deep) 40% 60%, var(--color-white) 60%);
+  }
+
+  /* Patchwork: the quilt on its front, its patches one above another down its spine. */
+  .flat-spine[data-model="patchwork"],
+  [data-model="patchwork"] .flat-closed-spine {
+    background-color: var(--color-card-sky);
+    background-image:
+      repeating-linear-gradient(90deg, color-mix(in oklab, var(--color-glint) 10%, transparent) 0 1px, transparent 1px 3px),
+      linear-gradient(
+        var(--color-card-sky) 0 20.6%,
+        var(--color-card-cream) 20.6% 21.4%,
+        var(--color-card-chili) 21.4% 38.6%,
+        var(--color-card-cream) 38.6% 39.4%,
+        var(--color-card-cream) 39.4% 59%,
+        var(--color-card-chili-deep) 59% 59.6%,
+        var(--color-card-pandan) 59.6% 76%,
+        var(--color-card-cream) 76% 76.8%,
+        var(--color-card-corn) 76.8%
+      );
+  }
+
+  [data-model="patchwork"] .flat-closed-cover {
+    /* The quilt is painted in the day's colours: the cream of the theme takes the night from it. */
+    background-color: var(--color-card-cream);
+    background-image: var(--quilt);
+    background-blend-mode: multiply;
+    background-size: 100% 100%;
+    border-radius: 3px 10px 10px 3px;
+  }
+
+  [data-model="patchwork"] .flat-closed-block {
+    --cover-edge: var(--color-card-plum);
+  }
+
+  .flat-cover[data-model="patchwork"] {
+    --cover: var(--color-card-plum);
+    --cover-side: color-mix(in oklab, var(--color-card-plum) 70%, var(--color-cast));
+    outline: 2px dashed var(--color-card-cream);
+    outline-offset: -5px;
+  }
+
   [data-model="leather"] .flat-closed-block {
     --cover-edge: var(--color-card-aubergine);
   }

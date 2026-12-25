@@ -22,9 +22,10 @@ export type ModelDescription = {
   lettering: TypefaceId;
   /**
    * What the labels are: a sewn patch, a slip of paper, an oval bookplate, masking tape, a
-   * plate pressed into the hide, or a patch of felt.
+   * plate pressed into the hide, a patch of felt, a sticker and an index tab of card, or a
+   * quilted piece of cloth.
    */
-  shape: "patch" | "slip" | "oval" | "tape" | "plate" | "felt";
+  shape: "patch" | "slip" | "oval" | "tape" | "plate" | "felt" | "tab" | "quilt";
   /** The label is pressed into what covers the book, and so is lit by night as the book is. */
   pressed?: boolean;
   /**
@@ -99,6 +100,29 @@ export const DESCRIPTIONS: Record<Model, ModelDescription> = {
     shape: "oval",
     thickness: 1.05,
     paint: { label: "cream", ink: "black", stitch: "night" },
+  },
+  ring: {
+    name: "Ring",
+    // A sticker on the cover, clear of the holes the wire goes through.
+    label: { width: 0.6, height: 0.36, raised: 0.2, aside: 0.04 },
+    spine: { length: 0.72, share: 0.82, raised: 0 },
+    lettering: "permanent-marker",
+    shape: "tab",
+    thickness: 1.02,
+    channel: 32,
+    punch: 26,
+    // The index tab is a card of the cover's own corn; the sticker on the cover is cream.
+    paint: { label: "corn", ink: "black", stitch: "chili" },
+  },
+  patchwork: {
+    name: "Patchwork",
+    label: { width: 0.54, height: 0.54, raised: 0.1, aside: 0.06 },
+    // Short, so that the scraps above and below it read at the shelf's size.
+    spine: { length: 0.68, share: 0.8, raised: 0.02 },
+    lettering: "bagel-fat-one",
+    shape: "quilt",
+    thickness: 1.1,
+    paint: { label: "cream", ink: "black", stitch: "chili" },
   },
   board: {
     name: "Board",

@@ -10,11 +10,11 @@ const TOP = (PAGE_HEIGHT / 2 + BINDING.block + BINDING.cover) / PAGE_WIDTH;
 
 describe("the models", () => {
   it("stand in the order of the table of DESIGN.md, Book Models", () => {
-    expect(MODELS).toEqual(["linen", "leather", "flannel", "kraft", "marbled", "board"]);
+    expect(MODELS).toEqual(["linen", "leather", "flannel", "kraft", "marbled", "ring", "patchwork", "board"]);
   });
 
   it("each start on their own paper", () => {
-    expect(MODELS.map((model) => FIRST_PAPER[model].kind)).toEqual(["plain", "lined", "dotted", "kraft", "plain", "plain"]);
+    expect(MODELS.map((model) => FIRST_PAPER[model].kind)).toEqual(["plain", "lined", "dotted", "kraft", "plain", "squared", "gingham", "plain"]);
   });
 
   it.each(MODELS)("keeps %s's labels on its cover and its spine", (model) => {
@@ -30,6 +30,18 @@ describe("the models", () => {
 
   it("gives each its own lettering", () => {
     expect(new Set(MODELS.map((model) => DESCRIPTIONS[model].lettering)).size).toBe(MODELS.length);
+  });
+
+  // The wire goes through the leaves beside the page, never across what is written on it.
+  it("gives Ring's leaves a strip inside its channel to be punched in, and no other book one", () => {
+    expect(DESCRIPTIONS.ring.punch).toBeGreaterThanOrEqual(20);
+    expect(DESCRIPTIONS.ring.channel!).toBeGreaterThan(DESCRIPTIONS.ring.punch!);
+    for (const model of MODELS) if (model !== "ring") expect([DESCRIPTIONS[model].punch, DESCRIPTIONS[model].channel]).toEqual([undefined, undefined]);
+  });
+
+  it("makes Patchwork's label a square", () => {
+    const { label } = DESCRIPTIONS.patchwork;
+    expect(label.width).toBeCloseTo(label.height, 5);
   });
 
   it("lays the oval bookplate on its side", () => {

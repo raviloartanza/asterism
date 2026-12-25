@@ -178,11 +178,11 @@ test("the whole way can be gone by keyboard", async ({ page }) => {
   // Models), the visitor's books below.
   await page.keyboard.press("Shift+Tab");
   await expect(page.getByRole("button", { name: "Blank Board book" })).toBeFocused();
-  for (const model of ["Marbled", "Kraft", "Flannel", "Leather", "Linen"]) {
+  for (const model of ["Patchwork", "Ring", "Marbled", "Kraft", "Flannel", "Leather", "Linen"]) {
     await page.keyboard.press("Shift+Tab");
     await expect(page.getByRole("button", { name: `Blank ${model} book` })).toBeFocused();
   }
-  for (const model of ["Leather", "Flannel", "Kraft", "Marbled", "Board"]) {
+  for (const model of ["Leather", "Flannel", "Kraft", "Marbled", "Ring", "Patchwork", "Board"]) {
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: `Blank ${model} book` })).toBeFocused();
   }
@@ -204,6 +204,27 @@ async function quietly(page: Page) {
   await atShelf(page);
   await expect(own(page, "Quietly")).toBeFocused();
 }
+
+test("in flat card nothing is drawn over the label on a book's spine", async ({ page }) => {
+  await arrive(page);
+  const spines = page.locator(".flat-spine");
+  await expect(spines.first().locator("img").first()).toBeVisible();
+  // The threads, wires, and bands each spine is made up of; a label hides what runs behind it.
+  const made = ".flat-spine::before, .flat-spine::after";
+  const crossed: (string | null)[] = [];
+  for (const spine of await spines.all()) {
+    const label = spine.locator("img").last();
+    await label.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = (await label.boundingBox())!;
+    // The middle of the label, inside whatever shape its card is cut to.
+    const clip = { x: x + width * 0.25, y: y + height * 0.2, width: width * 0.5, height: height * 0.6 };
+    const worn = await page.screenshot({ clip });
+    const bare = await page.addStyleTag({ content: `${made} { visibility: hidden !important; }` });
+    if (!worn.equals(await page.screenshot({ clip }))) crossed.push(await spine.getAttribute("data-model"));
+    await bare.evaluate((sheet) => sheet.parentNode!.removeChild(sheet));
+  }
+  expect(crossed).toEqual([]);
+});
 
 test("under reduced motion each step is a cross-fade", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });

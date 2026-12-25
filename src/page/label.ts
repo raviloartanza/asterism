@@ -455,6 +455,140 @@ function marbledSlip(width: number, height: number, paper: string, rule: string,
  * How each shape is made, how much of its height the letters on its cover may stand, and how
  * much of a spine's length they may run.
  */
+/** A sticker of card for a notebook's cover: rounded corners, a band of colour across its head. */
+function sticker(width: number, height: number, _card: string, band: string, seed: number) {
+  const paper = paintOf("cream");
+  const { canvas, context } = canvasOf(width, height);
+  if (!context) return { canvas, context };
+  const random = seeded(seed);
+  const { width: w, height: h } = canvas;
+  const edge = rounded(w, h, 4, Math.min(w, h) * 0.13);
+
+  context.fillStyle = paper;
+  context.fillRect(0, 0, w, h);
+  context.lineWidth = 1.2;
+  context.lineCap = "round";
+  for (let i = Math.round((w * h) / 1100); i > 0; i--) {
+    const [x, y, angle] = [random() * w, random() * h, random() * Math.PI * 2];
+    const long = 3 + random() * 8;
+    context.strokeStyle = random() < 0.5 ? "rgb(255 255 255 / 0.5)" : "rgb(110 80 50 / 0.17)";
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(x + Math.cos(angle) * long, y + Math.sin(angle) * long);
+    context.stroke();
+  }
+  context.fillStyle = band;
+  context.fillRect(0, 0, w, h * 0.13);
+  context.fillRect(0, h * 0.9, w, h * 0.025);
+  // Where it lifts a hair from the card.
+  context.strokeStyle = "rgb(70 45 20 / 0.24)";
+  context.lineWidth = 8;
+  trace(context, edge);
+  context.stroke();
+  cutOut(context, edge);
+  return { canvas, context };
+}
+
+/**
+ * An index tab: stout card folded out of the leaves, rounded at its two ends, a band of colour
+ * at its head, a crease where it leaves the block.
+ */
+function indexTab(width: number, height: number, paper: string, band: string, seed: number) {
+  const { canvas, context } = canvasOf(width, height);
+  if (!context) return { canvas, context };
+  const random = seeded(seed);
+  const { width: w, height: h } = canvas;
+  const edge = rounded(w, h, 3, Math.min(w, h) * 0.28);
+
+  context.fillStyle = paper;
+  context.fillRect(0, 0, w, h);
+  context.lineWidth = 1.2;
+  context.lineCap = "round";
+  for (let i = Math.round((w * h) / 1100); i > 0; i--) {
+    const [x, y, angle] = [random() * w, random() * h, random() * Math.PI * 2];
+    const long = 3 + random() * 8;
+    context.strokeStyle = random() < 0.5 ? "rgb(255 255 255 / 0.5)" : "rgb(110 80 50 / 0.17)";
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(x + Math.cos(angle) * long, y + Math.sin(angle) * long);
+    context.stroke();
+  }
+  context.fillStyle = band;
+  context.fillRect(0, 0, w, h * 0.055);
+  // Card stands out in a soft round: lit on one long side, shaded on the other, creased there.
+  const turned = context.createLinearGradient(0, 0, w, 0);
+  turned.addColorStop(0, "rgb(70 45 20 / 0.2)");
+  turned.addColorStop(0.14, "rgb(70 45 20 / 0)");
+  turned.addColorStop(0.8, "rgb(255 255 255 / 0)");
+  turned.addColorStop(1, "rgb(255 255 255 / 0.4)");
+  context.fillStyle = turned;
+  context.fillRect(0, 0, w, h);
+  context.strokeStyle = "rgb(70 45 20 / 0.3)";
+  context.lineWidth = 6;
+  trace(context, edge);
+  context.stroke();
+  cutOut(context, edge);
+  return { canvas, context };
+}
+
+/**
+ * A square of cloth quilted over wadding: it swells toward its middle, the stitching draws it
+ * down in a lattice and round its edge.
+ */
+function quilt(width: number, height: number, cloth: string, stitch: string, seed: number) {
+  const { canvas, context } = canvasOf(width, height);
+  if (!context) return { canvas, context };
+  const random = seeded(seed);
+  const { width: w, height: h } = canvas;
+  const edge = rounded(w, h, 3, Math.min(w, h) * 0.09);
+
+  context.fillStyle = cloth;
+  context.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 3) {
+    context.fillStyle = `rgb(${random() < 0.5 ? "255 255 255" : "80 60 40"} / ${(random() * 0.08).toFixed(3)})`;
+    context.fillRect(0, y, w, 1.5);
+  }
+  for (let x = 0; x < w; x += 3) {
+    context.fillStyle = `rgb(${random() < 0.5 ? "255 255 255" : "80 60 40"} / ${(random() * 0.06).toFixed(3)})`;
+    context.fillRect(x, 0, 1.5, h);
+  }
+  // Swollen: lit up and to the left, turning away down and to the right.
+  const puffed = context.createRadialGradient(w * 0.42, h * 0.4, 0, w / 2, h / 2, Math.hypot(w, h) / 2);
+  puffed.addColorStop(0, "rgb(255 255 255 / 0.35)");
+  puffed.addColorStop(0.55, "rgb(255 255 255 / 0)");
+  puffed.addColorStop(1, "rgb(80 50 30 / 0.3)");
+  context.fillStyle = puffed;
+  context.fillRect(0, 0, w, h);
+  // The lattice, faint under the letters: each line a furrow with its thread in it.
+  const apart = Math.min(w, h) * 0.3;
+  context.lineCap = "round";
+  for (const lean of [1, -1]) {
+    for (let at = -Math.max(w, h); at < Math.max(w, h) * 2; at += apart) {
+      context.strokeStyle = "rgb(80 50 30 / 0.12)";
+      context.lineWidth = 7;
+      context.beginPath();
+      context.moveTo(at, 0);
+      context.lineTo(at + lean * h, h);
+      context.stroke();
+      context.strokeStyle = "rgb(255 255 255 / 0.55)";
+      context.lineWidth = 2;
+      context.setLineDash([9, 8]);
+      context.stroke();
+      context.setLineDash([]);
+    }
+  }
+  cutOut(context, edge);
+
+  const inset = Math.max(10, Math.min(w, h) * 0.07);
+  context.strokeStyle = stitch;
+  context.lineWidth = Math.max(3, inset * 0.24);
+  context.setLineDash([inset * 0.9, inset * 0.6]);
+  trace(context, rounded(w, h, inset, Math.min(w, h) * 0.06));
+  context.stroke();
+  context.setLineDash([]);
+  return { canvas, context };
+}
+
 /**
  * How each shape is made; how much of its height the letters on its cover may stand and of its
  * width they may run; on its spine, how much of the label's length they may run, how tall
@@ -469,6 +603,8 @@ const SHAPES = {
   tape: { make: tape, spine: tape, size: 0.18, across: 0.86, along: 0.92, stands: 0.33, leading: 1.45 },
   plate: { make: plate, spine: plate, size: 0.17, across: 0.74, along: 0.88, stands: 0.4, leading: 1.04 },
   felt: { make: felt, spine: felt, size: 0.2, across: 0.76, along: 0.88, stands: 0.42, leading: 0.94 },
+  tab: { make: sticker, spine: indexTab, size: 0.15, across: 0.8, along: 0.86, stands: 0.38, leading: 1.25 },
+  quilt: { make: quilt, spine: quilt, size: 0.13, across: 0.76, along: 0.91, stands: 0.36, leading: 1.14 },
 } as const;
 
 /** `across` is the spine label's width in units of book space. */
