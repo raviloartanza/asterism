@@ -1,4 +1,4 @@
-# What browsers can do for Foldlore
+# What browsers can do for Asterism
 
 Read on 2026-12-23, when the current Safari was 27.3, from primary sources: specifications, vendor documentation, release notes, and browser source code. Nothing here was tested on a device. A line marked *inference* is a conclusion, not a source's claim.
 
