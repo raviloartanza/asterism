@@ -246,6 +246,23 @@ test("removing a book asks first, takes its pages, and is for good", async ({ pa
   await expect(page.locator('.opening[data-view="opening"]')).toBeVisible();
 });
 
+test("a book that cannot be removed stays, with the focus where it was", async ({ page }) => {
+  await page.addInitScript(() => {
+    IDBObjectStore.prototype.delete = () => {
+      throw new DOMException("no", "UnknownError");
+    };
+  });
+  await arrive(page);
+  await make(page, "Stays put");
+  await theirs(page, "Stays put").click();
+  await removeButton(page).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+  await expect(notice(page, REFUSED)).toBeVisible();
+  await held(page);
+  await expect(removeButton(page)).toBeFocused();
+  expect(await stored(page, "books")).toHaveLength(1);
+});
+
 test("a full browser is said, keeps the change, and writes it once there is room", async ({ page }) => {
   await page.addInitScript(() => {
     const put = IDBObjectStore.prototype.put;

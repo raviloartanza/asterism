@@ -37,7 +37,15 @@ export function RemoveDialog({
         <Button autoFocus className="h-12 px-5" onClick={() => dialog.current?.close()}>
           Keep it
         </Button>
-        <Button variant="danger" className="h-12 px-5" onClick={onRemove}>
+        <Button
+          variant="danger"
+          className="h-12 px-5"
+          onClick={() => {
+            // Closed by itself first, the focus goes back where it was, should the book stay.
+            dialog.current?.close();
+            onRemove();
+          }}
+        >
           Remove
         </Button>
       </div>
