@@ -85,6 +85,9 @@ async function apart(tool: Page, shot: Buffer, a: number, b: number): Promise<Ap
 
 for (const { id, name } of TYPEFACES) {
   test(`${name}: the flat page and the drawn page agree`, async ({ page, context }, info) => {
+    // By day: a page looks the same in either mode, and by night the dark plate, showing
+    // through the window's own corner pixel in WebKit, is taken for ink on the page.
+    await page.addInitScript(() => localStorage.setItem("asterism.themeMode", "light"));
     await page.goto("/drawing-lab");
     await page.getByLabel("Typeface").selectOption(id);
     await expect(page.locator("[data-ready=true]")).toBeAttached({ timeout: 30_000 });
