@@ -48,10 +48,11 @@ async function kept(title: string, lastPage = 4) {
   storage.written.length = 0;
 }
 
-const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
+const button = (name: string | RegExp | ((name: string) => boolean)) =>
+  screen.getByRole<HTMLButtonElement>("button", { name });
 /** The cover once it has gold, or the control that ends a figure: one of them at a time. */
 const openButton = () => button("Open the book");
-const star = (number: number) => button(new RegExp(`^Star ${number},`));
+const star = (number: number) => button((name) => name.startsWith(`Star ${number},`));
 const join = (...numbers: number[]) => numbers.forEach((number) => fireEvent.click(star(number)));
 const count = () => screen.getByRole("status").textContent;
 const onCover = () => document.querySelector(".closed-book-title")!.textContent;
