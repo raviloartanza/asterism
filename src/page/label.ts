@@ -472,6 +472,8 @@ export async function paintLabels(model: Model, title: string, across: number): 
   const [cloth, ink, stitch] = [paint.label, paint.ink, paint.stitch].map(paintOf);
 
   const cover = make(label.width * FINE, label.height * FINE, cloth, stitch, 11);
+  // The two are painted a task apart: together they would hold the page up past a frame or two.
+  await new Promise((resume) => setTimeout(resume));
   const back = makeSpine(across * FINE, spine.length * FINE, cloth, stitch, 23);
   const made = { spine: back.canvas, cover: cover.canvas };
   if (!title) return made;

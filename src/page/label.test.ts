@@ -58,6 +58,24 @@ beforeAll(() => {
 
 const TITLE = "The long way home, and everything that grew beside it in May";
 
+describe("painting a book's labels", () => {
+  it("lets the page breathe between the cover and the spine, so that neither is painted on top of the other's time", async () => {
+    let breathed = false;
+    const after = new Map<HTMLCanvasElement, boolean>();
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
+    const painted = spy.getMockImplementation()!;
+    spy.mockImplementation(function (this: HTMLCanvasElement, ...rest: unknown[]) {
+      after.set(this, breathed);
+      return (painted as (...args: unknown[]) => RenderingContext).apply(this, rest);
+    } as typeof painted);
+    setTimeout(() => (breathed = true));
+    const { cover, spine } = await paintLabels("linen", "", 0.18);
+    spy.mockImplementation(painted);
+    expect(after.get(cover)).toBe(false);
+    expect(after.get(spine)).toBe(true);
+  });
+});
+
 describe.each(MODELS)("the labels of %s", (model) => {
   it("hold a title of sixty characters, on the cover whole", async () => {
     expect(TITLE).toHaveLength(60);

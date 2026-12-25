@@ -10,11 +10,18 @@ import type { Spot } from "./shelf-layout";
 /** The latest asked for: an earlier list whose pictures arrive late is dropped. */
 let asked = 0;
 
+/** Lets the page's thread go, for whatever the visitor does meanwhile. */
+const breath = () => new Promise((resume) => setTimeout(resume));
+
 export async function shelve(room: RoomScene, books: readonly Book[], away: string | null, across: (model: Model) => number) {
   const mine = ++asked;
   const bookOf = async (key: string, model: Model, title: string, row: Spot["row"], place: number) => {
     const { spine, cover } = await paintLabels(model, title, across(model));
-    const [spinePicture, coverPicture] = await Promise.all([createImageBitmap(spine), createImageBitmap(cover)]);
+    // A canvas's drawing is at last done where a picture is taken of it: one at a time.
+    await breath();
+    const spinePicture = await createImageBitmap(spine);
+    await breath();
+    const coverPicture = await createImageBitmap(cover);
     return { key, model, title, row, place, spine: spinePicture, cover: coverPicture };
   };
   // One book at a time, the page's thread let go between them: painted all at once, a full
@@ -24,7 +31,7 @@ export async function shelve(room: RoomScene, books: readonly Book[], away: stri
     ...MODELS.map((model, place) => () => bookOf(model, model, "", 0, place)),
     ...books.map((book, place) => () => bookOf(book.id, book.model, book.title, 1, place)),
   ]) {
-    await new Promise((resume) => setTimeout(resume));
+    await breath();
     if (mine !== asked) return;
     list.push(await wanted());
   }
