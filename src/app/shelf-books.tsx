@@ -28,12 +28,17 @@ function useLabelPictures(spots: Spot[], wanted: boolean) {
   useEffect(() => {
     if (!wanted) return;
     let gone = false;
-    void Promise.all(
-      spots.map(async ({ model, title, across }) => {
+    // One book at a time, those first on the shelf first: all at once, a shelf of many books
+    // would be painted in one task.
+    void (async () => {
+      const made: Record<string, string> = {};
+      for (const [at, { model, title, across }] of spots.entries()) {
         const { spine } = await paintLabels(model, title, across);
-        return [`${model} ${title}`, spine.toDataURL()] as const;
-      }),
-    ).then((made) => !gone && setPictures(Object.fromEntries(made)));
+        if (gone) return;
+        made[`${model} ${title}`] = spine.toDataURL();
+        if (at % 8 === 7 || at === spots.length - 1) setPictures((were) => ({ ...were, ...made }));
+      }
+    })();
     return () => {
       gone = true;
     };
