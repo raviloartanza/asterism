@@ -38,3 +38,10 @@ describe("a browser with no locks", () => {
     expect(await locks.take("a")).toBeTypeOf("function");
   });
 });
+
+describe("a browser that blocks the site's data", () => {
+  it("refuses its locks too, and is let through like one that has none", async () => {
+    const refusing = { request: () => Promise.reject(new DOMException("denied", "SecurityError")) } as unknown as LockManager;
+    expect(await createLocks(refusing).take("a")).toBeTypeOf("function");
+  });
+});

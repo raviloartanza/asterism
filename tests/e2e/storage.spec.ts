@@ -304,6 +304,8 @@ test("a browser that keeps nothing is said, and the visitor can go on", async ({
     IDBFactory.prototype.open = () => {
       throw new DOMException("not here", "SecurityError");
     };
+    // Where site data is blocked, the locks are refused along with the database.
+    LockManager.prototype.request = () => Promise.reject(new DOMException("not here", "SecurityError"));
   });
   await arrive(page);
   await expect(notice(page, REFUSED)).toBeVisible();

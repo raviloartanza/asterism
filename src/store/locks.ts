@@ -14,14 +14,15 @@ export function createLocks(manager: LockManager | null = globalThis.navigator?.
   return {
     take(name) {
       if (!manager) return Promise.resolve(() => {});
-      return new Promise((taken, broken) => {
+      return new Promise((taken) => {
         manager
           .request(name, { ifAvailable: true }, (lock) => {
             if (!lock) return taken(null);
             // The lock is held for as long as this is pending.
             return new Promise<void>((release) => taken(() => release()));
           })
-          .catch(broken);
+          // Refused where the site's data is blocked: nothing is kept there to be written over.
+          .catch(() => taken(() => {}));
       });
     },
   };
