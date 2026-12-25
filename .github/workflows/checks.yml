@@ -12,7 +12,9 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # The drawn tests are rendered in software, and a slow runner takes twice as long as a
+    # quick one: the whole job has been seen to need 16 to over 30 minutes.
+    timeout-minutes: 45
     env:
       NEXT_TELEMETRY_DISABLED: "1"
     steps:

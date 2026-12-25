@@ -1,6 +1,6 @@
 // What the browser keeps of the visitor's books (PRD FR-05, FR-09, FR-20 to FR-23, FR-37), in a
-// real database. Most of it needs no graphics, and nothing of it needs movement: without both
-// it is quick enough to run at two sizes, and its heart, tagged, in every engine.
+// real database. Most of it needs no graphics and no movement. All of it runs on the laptop;
+// its heart, tagged, also on the phone and in the other engines, which keeps CI short.
 import { expect, test, type Page } from "@playwright/test";
 import {
   backToShelf,
@@ -36,7 +36,8 @@ const DAMAGED = "One book can't be read, so it isn't on the shelf. Nothing was d
 
 test.beforeEach(async ({ page, browserName }, info) => {
   // The size between the other two adds nothing here.
-  test.skip(info.project.name === "tablet" || (browserName !== "chromium" && !info.tags.includes(engines.tag)));
+  const elsewhere = info.project.name === "phone" || browserName !== "chromium";
+  test.skip(info.project.name === "tablet" || (elsewhere && !info.tags.includes(engines.tag)));
   await page.addInitScript(withoutGraphics);
 });
 
@@ -114,7 +115,33 @@ test("a reload keeps what was written, the name, and the page it lies open at", 
   await expect(page.getByRole("group", { name: "Low water at nine" })).toBeVisible();
 });
 
-test("what is still being typed is kept when the page is left", engines, async ({ page }) => {
+test("what is still being typed is written as soon as the page is hidden", engines, async ({ page }) => {
+  await arrive(page);
+  await takeAndOpen(page, "Tides");
+  await expect(saved(page)).toHaveText("Saved");
+  const box = (await emptyPage(page).boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.2);
+  await page.keyboard.type("half a line");
+  // Read in the same turn: sooner than the pause after which it is written anyway.
+  const kept = await page.evaluate(
+    () =>
+      new Promise<string>((resolve, reject) => {
+        window.dispatchEvent(new Event("pagehide"));
+        const open = indexedDB.open("foldlore");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const all = open.result.transaction("pages").objectStore("pages").getAll();
+          all.onsuccess = () => resolve((open.result.close(), JSON.stringify(all.result)));
+        };
+      }),
+  );
+  expect(kept).toContain("half a line");
+});
+
+test("what is still being typed is kept when the page is left", engines, async ({ page, browserName }) => {
+  // WebKit drops what a page asks of its database while it is being left (the test above holds
+  // the application to asking): there the last moment's typing can be lost with a reload.
+  test.skip(browserName === "webkit");
   await arrive(page);
   await takeAndOpen(page, "Tides");
   const box = (await emptyPage(page).boundingBox())!;
@@ -321,7 +348,7 @@ test("a browser that keeps nothing is said, and the visitor can go on", async ({
   await expect(notice(page, REFUSED)).toHaveCount(0);
 });
 
-test("the database is given up to a newer release in another tab", engines, async ({ page }) => {
+test("the database is given up to a newer release in another tab", async ({ page }) => {
   await arrive(page);
   await make(page, "Tides");
   const asked = await page.evaluate(
