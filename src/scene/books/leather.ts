@@ -31,6 +31,9 @@ const KEEPER = 0.17;
 /** Where the cords lie under the leather of the back. */
 const CORDS = [-0.43, 0.45];
 
+/** Dyed hide stands a shade lighter than the paint of the niche, or it would read as a hole. */
+export const DYE = 1.6;
+
 const bytes = (colour: Color): [number, number, number] => {
   const { r, g, b } = colour.clone().convertLinearToSRGB();
   return [r * 255, g * 255, b * 255];
@@ -77,12 +80,11 @@ function strapPicture(leather: Color, thread: Color) {
 function dressing(kit: BookKit, made: Stuffs): Dress {
   const { colour, card, keep, fibres } = made;
   const { label } = DESCRIPTIONS.leather;
-  // Dyed hide stands a shade lighter than the paint of the niche, or it would read as a hole.
-  const aubergine = colour("day-aubergine").clone().multiplyScalar(1.6);
+  const aubergine = colour("day-aubergine").clone().multiplyScalar(DYE);
   // Where a hand has worn it the dye is gone and the hide shows.
   const worn = aubergine.clone().lerp(colour("day-kraft"), 0.42);
-  // By night a dye this deep would sink into the niche behind it.
-  const lift = colour("night-hide").clone().multiplyScalar(0.7);
+  // By night a dye this deep would sink into the niche behind it, which the room lights.
+  const lift = colour("night-hide").clone().multiplyScalar(2.2);
 
   const skin = hide(bytes(aubergine), bytes(worn), REACH, TOP);
   for (const map of [skin.map, skin.normals]) {

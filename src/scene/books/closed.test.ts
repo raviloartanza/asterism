@@ -6,6 +6,7 @@ import { DESCRIPTIONS } from "@/book/models";
 import { MODELS, type Model } from "@/book/types";
 import { BY_NIGHT, bookLight } from "../materials";
 import { BOOK_MODELS } from ".";
+import { DYE } from "./leather";
 import { shelved } from "./shelved";
 
 /** The threads of every weave a model asked for. */
@@ -245,6 +246,23 @@ describe("a book by night", () => {
         expect(tint.getZ(i)).toBeCloseTo(tint.getX(i), 5);
       }
     }
+  });
+
+  // The niche is aubergine too, so a spine no lighter than it would be a hole in the shelf. It is
+  // the room that lights the niche: its colour here is the one read off the drawn shelf by night.
+  it("stands Leather's spine off the aubergine of the niche behind it", () => {
+    const niche = new Color().setStyle("rgb(57, 19, 54)");
+    const lift = new Color(0, 0, 0);
+    for (const { geometry } of shelved(closed("leather", false, token)).parts) {
+      const at = geometry.getAttribute("liftAt");
+      for (let i = 0; i < at.count; i++) if (at.getX(i) > lift.r) lift.setRGB(at.getX(i), at.getY(i), at.getZ(i));
+    }
+    const facing = new Vector3(0, 0, 1).dot(bookLight(token).lampward.value);
+    const spine = seen(token("day-aubergine").multiplyScalar(DYE)).add(lift.multiplyScalar(facing * 0.7 + 0.6));
+    expect(contrast(spine, niche)).toBeGreaterThan(1.25);
+    // Lifted, and still aubergine.
+    expect(spine.r).toBeGreaterThan(spine.g * 2);
+    expect(spine.b).toBeGreaterThan(spine.g * 2);
   });
 
   it("lifts Board off the niche behind it with a warm grey, and no other model", () => {
