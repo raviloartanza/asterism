@@ -24,7 +24,7 @@ export function TurnControls({
     <nav
       data-controls
       aria-label="Pages"
-      className="absolute inset-x-0 bottom-3 z-10 flex items-center justify-center gap-3"
+      className="absolute inset-x-0 bottom-3 z-10 flex items-center justify-center gap-[min(0.75rem,3vw)]"
     >
       <Button
         aria-label="Previous page"
@@ -37,7 +37,7 @@ export function TurnControls({
       <p
         role="status"
         aria-label={`Page ${range} of ${count}`}
-        className="min-w-24 rounded-control bg-surface-raised px-3 py-1 text-center text-label text-text tabular-nums shadow-1"
+        className="min-w-[min(6rem,28vw)] rounded-control bg-surface-raised px-3 py-1 text-center text-label text-text tabular-nums shadow-1"
       >
         {range} of {count}
       </p>
