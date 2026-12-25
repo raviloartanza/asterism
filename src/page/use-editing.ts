@@ -85,23 +85,35 @@ export function useEditing(store: Changes) {
       if (again.lines.join("\n") !== now.lines.join("\n")) store.apply({ type: "change-item", pageId, item: again });
     };
 
+    /** The command that ends the writing with `box`; null where it would change nothing. */
+    const ending = ({ pageId, itemId, fresh }: Selection, box: TextBox | null): Command | null => {
+      if (!box) return fresh ? null : { type: "remove-item", pageId, itemId };
+      if (fresh) return { type: "add-item", pageId, item: box };
+      return JSON.stringify(box) === JSON.stringify(boxOf(pageId, itemId)) ? null : { type: "change-item", pageId, item: box };
+    };
+
+    const trimmed = (draft: TextBox) => draft.text.replace(/\s+$/, "");
+
+    /** What ending the writing now would change: saved as it is typed, while the book stays. */
+    const pending = (): Command | null => {
+      const now = latest.current;
+      if (!now?.draft) return null;
+      const text = trimmed(now.draft);
+      const box = !text ? null : text === now.draft.text ? now.draft : laidOut(now.draft, text);
+      return ending(now, box);
+    };
+
     /** Puts what was written into the book. With `keep`, the box stays selected. */
     const finish = (keep = false) => {
       const now = latest.current;
       if (!now) return;
-      const { pageId, itemId, draft, fresh } = now;
+      const { pageId, itemId, draft } = now;
       if (draft) {
-        const text = draft.text.replace(/\s+$/, "");
-        if (!text) {
-          if (!fresh) store.apply({ type: "remove-item", pageId, itemId });
-        } else {
-          const box = laidOut(draft, text);
-          if (fresh) store.apply({ type: "add-item", pageId, item: box });
-          else if (JSON.stringify(box) !== JSON.stringify(boxOf(pageId, itemId))) {
-            store.apply({ type: "change-item", pageId, item: box });
-          }
-          void settle(pageId, itemId, box);
-        }
+        const text = trimmed(draft);
+        const box = text ? laidOut(draft, text) : null;
+        const command = ending(now, box);
+        if (command) store.apply(command);
+        if (box) void settle(pageId, itemId, box);
       }
       set(keep && boxOf(pageId, itemId) ? only(pageId, itemId) : null);
     };
@@ -128,6 +140,7 @@ export function useEditing(store: Changes) {
     return {
       current: () => latest.current,
       finish,
+      pending,
 
       /** Starts a text box whose first line is where the page was tapped. */
       write(pageId: string, at: Point) {
