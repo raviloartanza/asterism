@@ -1,4 +1,4 @@
-# Foldlore
+# Asterism
 
 This repository is one project of the Piloo workspace. The workflow, commits and branches, checks, and file ownership are defined in the workspace `CLAUDE.md` two folders up and apply here unchanged. This file holds only what is specific to this codebase.
 
@@ -19,14 +19,13 @@ The workspace standard (`STACK.md`, Project conventions). The Tech Lead changes 
 | Typecheck | `npm run typecheck` |
 | Build | `npm run build` |
 | Regenerate the icons | `npm run icons` |
-| Regenerate the sheet pictures | `npm run sheet` |
 
-`npm run test:e2e` and `npm run test:perf` run the built application, so run `npm run build` first. `test:e2e` needs Playwright's browsers (`npx playwright install chromium firefox webkit`); Firefox and WebKit run the tests under `tests/drawing/` and those tagged `@engines` in `tests/e2e/storage.spec.ts`; the phone size runs only the tagged tests of that file. After replacing a logo file in `public/logo/`, run `npm run icons` and commit what it writes. After changing `src/app/folded-paper.tsx` or a colour it uses, run `npm run build && npm run sheet` and commit what it writes; a test fails until then.
+`npm run test:e2e` and `npm run test:perf` run the built application, so run `npm run build` first. `test:e2e` needs Playwright's browsers (`npx playwright install chromium firefox webkit`); Firefox and WebKit run the tests under `tests/drawing/` and those tagged `@engines` in `tests/e2e/storage.spec.ts`; the phone size runs only the tagged tests of that file. After replacing a logo file in `public/logo/`, run `npm run icons` and commit what it writes.
 
 ## Code conventions
 
-- **Terms.** Names in code follow `GLOSSARY.md`: `Book`, `Page`, `Item`, `Mount`, `Sheet`, never their synonyms.
-- **Module boundaries.** The folders and what may import what are in `docs/ARCHITECTURE.md` (Components). `src/book` is plain TypeScript with no React, no DOM, and no Three.js, so its rules are tested without a browser. The scene never imports React, and React never imports a file inside `src/scene` except its entry module.
+- **Terms.** Names in code follow `GLOSSARY.md`: `Constellation`, `Leather`, `Book`, `Page`, `Item`, `Mount`, `Sheet`, never their synonyms.
+- **Module boundaries.** The folders and what may import what are in `docs/ARCHITECTURE.md` (Components). `src/book` is plain TypeScript with no React, no DOM, and no Three.js, so its rules are tested without a browser. The scene never imports React, and React never imports a file inside `src/scene` except its entry module. The sky never imports the scene, and nothing of Three.js is in the first load.
 - **One way to change a book.** Every change is a command applied by the book store, which records it for undo and hands it to storage. No component changes a book by itself.
 - **Units.** Positions and sizes on a page are in page units (`GLOSSARY.md`, Unit) everywhere in the model. Conversion to pixels happens in one function.
 - **Colour and motion values** come from the tokens that carry out `DESIGN.md`. The scene reads the same tokens as the CSS; no colour or duration is typed into a component.

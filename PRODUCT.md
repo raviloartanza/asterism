@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-<!-- Pointer file read by the Impeccable skill for Foldlore. Product truth lives in the linked documents and is never copied here. The Tech Lead sets Platform; everything else stays a link. -->
+<!-- Pointer file read by the Impeccable skill for Asterism. Product truth lives in the linked documents and is never copied here. The Tech Lead sets Platform; everything else stays a link. -->
 
 ## Platform
 
