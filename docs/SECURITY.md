@@ -6,13 +6,13 @@
 
 | Asset | Threat | Answer |
 | --- | --- | --- |
-| What a visitor writes, pastes, and draws: private by nature | A script that is not ours runs in the page and sends books away | No third-party script except Cloudflare's analytics; the content security policy below allows no other address to run code or receive data |
+| What a visitor writes, pastes, and draws: private by nature | A script that is not ours runs in the page and sends the book away | No third-party script except Cloudflare's analytics; the content security policy below allows no other address to run code or receive data |
 | The same | The owner of Asterism, or its host, reads it | It never leaves the browser (PRD FR-23); no server route accepts it |
 | The place a photo was taken | A shared picture or book file gives away a home address | Photos are written anew on import, without metadata (Input Validation) |
-| A visitor's books as a whole | They are lost: storage cleared, full, or removed by the browser | Automatic saving, a warning when storage fails, the book file and its reminder (PRD FR-22, FR-24, FR-30) |
+| The visitor's book as a whole | It is lost: storage cleared, full, or removed by the browser | Automatic saving, a warning when storage fails, the book file and its reminder (PRD FR-22, FR-24, FR-30) |
 | The visitor's browser | A book file made to do harm is opened | The file is read as data and checked field by field (Input Validation) |
 
-Who might attack: someone who sends a visitor a prepared book file or picture. Since friends are meant to send each other books (PRD FR-46), a file from someone else is the ordinary case and not the exception, or who gets code into a dependency. There is no account to steal and no database to break into.
+Who might attack: someone who sends a visitor a prepared book file or picture, or someone who gets code into a dependency. Friends are meant to send each other book files (PRD FR-46), so a file from someone else is the ordinary case and not the exception. There is no account to steal and no database to break into.
 
 ## Trust Boundaries
 
@@ -25,15 +25,16 @@ Who might attack: someone who sends a visitor a prepared book file or picture. S
 
 ## Authentication and Authorization
 
-Does not apply: there are no accounts, and nothing on the server belongs to a visitor. Whoever uses the same browser profile can open the books in it; the interface says so where it explains the book file.
+Does not apply: there are no accounts, and nothing on the server belongs to a visitor. Whoever uses the same browser profile can open the book in it; the interface says so where it explains the book file.
 
 ## Data Protection
 
-- Books are private data. They are kept in the browser's storage, not encrypted by Asterism, and protected by the device's own lock. Asterism offers no lock and no PIN on a book, because one without encryption would only look safe, and the interface says so where it explains the book file.
+- The book is private data. It is kept in the browser's storage, not encrypted by Asterism, and protected by the device's own lock. Asterism offers no lock and no PIN, because one without encryption would only look safe, and the interface says so where it explains the book file.
 - A book file is not encrypted either; the panel that saves it says that whoever has the file can read the book and pass it on.
-- A book opened from a file is held in memory only, until the visitor keeps a copy.
-- Removing a book removes its record, its pages, and every photo that no other page and no cut-out in "My stickers" uses.
-- Analytics see an address and a visit, never a title: a book's title is in no URL, no page title, and no log.
+- A book file holds only the photos and cut-outs that stand on its pages, never the rest of "My stickers".
+- A book opened from a file is held in memory only, until the visitor makes it their own.
+- Emptying or replacing the book deletes its record, its pages, and every photo that no cut-out in "My stickers" uses.
+- Analytics see an address and a visit, never a title: the book's title is in no URL, no page title, and no log.
 
 ## Secrets Management
 

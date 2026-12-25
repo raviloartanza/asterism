@@ -25,26 +25,26 @@
 
 **An antique star atlas that is alive.** The sky is a chart: fine engraved circles and hours, stars drawn as printers drew them, eight rays for the bright ones and fewer for the faint. By night the plate is deep blue and its lines are gold; by day it is the printed sheet, dark ink on ivory. It is one and the same chart in both.
 
-**One real book in front of it.** Bound in leather, tooled in gold, closed with a brass clasp, and lit like an object in a museum at night: one soft key light, a cool fill from the sky, and gold that answers every movement. This is where the realism lies: the chart is flat and drawn, the book can be picked up.
+**One real book in front of it, and only one.** Bound in midnight blue leather, tooled in gold, closed with a brass clasp, and lit like an object in a museum at night: one soft key light, a cool fill from the sky, and gold that answers every movement. This is where the realism lies: the chart is flat and drawn, the book can be picked up.
 
 ### Art Direction
 
-The visitor makes the first mark in the sky, and the sky gives it back as an object. Everything in the application follows from that: what is drawn becomes gold, what is written lights a star.
+The book is the whole application: it is there when the visitor arrives, it is what they touch first, and everything they make goes into it. Everything follows from one act: what is drawn becomes gold, what is written lights a star.
 
 - **Pushed:** the fineness of the engraved line, the depth between the layers of the chart, the weight and grain of the leather, the way foil goes from dull to blazing as it turns, the moment light comes out of the pages.
 - **Softened:** the astronomy. There are no labels of real stars, no degrees to read, no lesson. Circles and hours are there because they are beautiful.
 - **Left out:** nebulae, galaxies, purple and turquoise gradients, photographs of space, lens flares, zodiac signs and fortune telling, runes, steampunk gears, and gold on everything. Gold is only what the visitor touched or can press.
 - **References:** Johann Bode's [Uranographia](https://artsandculture.google.com/asset/bode-s-uranographia/jgEI3FxnmJMeBQ) of 1801 for the line, the stars, and the tints; [Shining](https://www.awwwards.com/sites/shining) for a book made of pages and light on the web. They are looked to for line, material, and light, never copied; no scan of an old chart is used anywhere, every drawing is made for Asterism.
-- **It is not** a journal in which every entry becomes a star of a yearly sky; [Constellation Journal](https://www.producthunt.com/products/constellation-journal) is one. Here the visitor draws the figure, and it belongs to a book.
+- **It is not** a journal in which every entry becomes a star of a yearly sky; [Constellation Journal](https://www.producthunt.com/products/constellation-journal) is one. Here the visitor draws the figure, and it opens the book.
 
-By **night** the plate is `midnight`, darkest at its edges, its lines a thin gold at low strength. The stars within reach are bright, those behind them small and still. By **day** the plate is `ivory`, with the fibre and the faint plate mark of old paper, lines in `brass`, stars in `black` ink, and the book lies on it with a warm shadow. The day is not a lighter night: it is a sheet of paper on a table.
+By **night** the plate is `midnight`, darkest at its edges, its lines a thin gold at low strength. The stars on the cover wait, pale and pressed into the leather, until they are touched; those in the sky are small and still, and the page stars among them burn gold. By **day** the plate is `ivory`, with the fibre and the faint plate mark of old paper, lines in `brass`, stars in `black` ink, and the book lies on it with a warm shadow. The day is not a lighter night: it is a sheet of paper on a table.
 
 ## Design Principles
 
 1. **The visitor's hand comes first.** The first thing on the screen answers the pointer. Watching comes after doing.
 2. **The page belongs to the visitor.** While a page is being filled, the sky keeps still and quiet, and the tools stay at the edge.
 3. **Gold is earned.** It marks what the visitor made, what is selected, and the one primary action. Nothing else is gold.
-4. **Movement explains.** Things come from where they were and go back there: a constellation becomes a book, a book becomes a constellation.
+4. **Movement explains.** Things come from where they were and go back there: the line becomes foil, the light comes out of the pages, the book closes over what was written.
 5. **One wonder at a time.** Each moment has one movement to look at; the rest waits.
 6. **Never lose a page.** Saving, storage, and removing are said in plain words, without a flourish.
 7. **Beautiful and light, on every device.** Neither pays for the other: a costly effect is first built another way that looks the same, and only when no other way is left does the PO choose between the two (NFR-11).
@@ -57,11 +57,12 @@ Black and white are the workspace's two. The rest are the plate, its paper, its 
 | --- | --- | --- |
 | `black` | `oklch(0.17 0.008 50)` | Printed ink, text and icons on light surfaces and on `gold` |
 | `white` | `oklch(0.93 0.012 85)` | Text and icons on dark surfaces, the plain page |
-| `midnight` | `oklch(0.22 0.05 245)` | The sky by night, one leather, one map colour |
+| `midnight` | `oklch(0.22 0.05 245)` | The sky by night, one map colour |
 | `ivory` | `oklch(0.93 0.025 85)` | The sky by day |
 | `gold` | `oklch(0.78 0.11 85)` | Foil, the line between stars, the primary button, the selected tool |
 | `brass` | `oklch(0.56 0.10 75)` | The engraved lines by day, the clasp |
-| `silver` | `oklch(0.80 0.012 245)` | Silver foil, faint stars |
+| `silver` | `oklch(0.80 0.012 245)` | Silver foil, faint stars, the unlit stars on the cover |
+| `leather` | `oklch(0.27 0.06 250)` | The book, a little lighter and bluer than the sky it stands in |
 | `rubric` | `oklch(0.50 0.14 30)` | Map colour: the red of chart titles and wax |
 | `rose` | `oklch(0.74 0.09 20)` | Map colour |
 | `ochre` | `oklch(0.70 0.11 70)` | Map colour |
@@ -94,8 +95,8 @@ A page's own colours do not change with the mode. The ink, paper, and marker col
 | Role | Typeface | Size and weight |
 | --- | --- | --- |
 | The application's name | Antonio | 700, upper case |
-| Titles in the sky, dialog titles | IM Fell Double Pica | 400; 48/54 px on the laptop, 34/40 px on the phone; 26/32 px in dialogs |
-| Titles of books in the sky and in the index | IM Fell English, italic | 400; 18/24 px |
+| The line beside the book, dialog titles | IM Fell Double Pica | 400; 48/54 px on the laptop, 34/40 px on the phone; 26/32 px in dialogs |
+| The title field of the book | IM Fell English, italic | 400; 18/24 px |
 | Interface text | Instrument Sans | 500; 16/24 px |
 | Labels and hints | Instrument Sans | 600; 14/20 px |
 | Page numbers, counters | Instrument Sans with tabular figures | 600; 14/20 px |
@@ -144,16 +145,14 @@ The laptop is designed first. The phone gets the same features in a layout of it
 
 | Region | Laptop, from 1024 px | Tablet, 768 to 1023 px | Phone, below 768 px |
 | --- | --- | --- | --- |
-| Joining the stars | Full window; the stars within reach fill the middle two thirds. One line of text below, "Draw one for me" and "See a finished book" beside it | The same | The stars fill the upper two thirds, at least 56 px apart; text and controls in the lower third |
-| Book in hand | The book in the middle, 60% of the window's height. Leathers and title below it, with "Open" | The same | The book at 78% of the width; leathers, title, and "Open" at the bottom |
-| Sky with books | The last book in the middle; the other constellations around it, the sky slides sideways when there are more | The same | The last book in the middle; the others above and below, the sky slides sideways |
+| The closed book | The book in the middle, 68% of the window's height. Below it one line of text while it is unopened, with "Draw one for me" beside it; the title field once it has gold | The same | The book at 82% of the width in the upper two thirds, its stars at least 44 px apart; text and controls in the lower third |
 | Open book | Two facing pages, centred on the table | Two facing pages held sideways, one upright | One page, as wide as the screen |
 | Tools | A strip at the bottom: Write, Stickers, Photos, Draw, Paper, Pages | The same strip | The same strip, icons with short labels, above the system bar |
 | Sticker, paper, and photo panels | A plate at the left edge, 340 px wide; the book moves aside and stays whole | A plate from the bottom, 45% high | A plate from the bottom, 55% high; the page moves up and stays in view |
 | Text bar | 12 px above the selected text, below it where there is no room | The same | On the keyboard, sliding sideways |
 | Text panel | A plate at the right edge, 320 px wide | From the bottom, 45% high | From the bottom, 55% high |
-| Top | Left: back to the sky. Centre: title. Right: saved state, undo, redo, Share | The same | Left: back. Right: undo, redo, Share; the title is in the page overview, the saved state beside it |
-| Index, theme mode, open a book file, replay of the opening, contact link | A quiet row at the upper edge of the sky | The same | Index in the row, the rest behind one button |
+| Top | Left: close the book. Centre: the title, which is also its field. Right: saved state, undo, redo, Share | The same | Left: close. Right: undo, redo, Share; the title is in the page overview, the saved state beside it |
+| Theme mode, open a book file, save the book file, empty the book, contact link | A quiet row at the upper edge of the sky, the last three behind one button | The same | All behind one button |
 
 No feature is left out on any device.
 
@@ -164,8 +163,7 @@ Interface parts are flat, still, and exact, so that they read as tools and not a
 | Component | Variants | States |
 | --- | --- | --- |
 | Button | Primary (`action`), plain (`surface-raised`), danger | Hover brightens the hairline; pressed sits flat; focus shows a 3 px ring; disabled drops to 45% opacity with no shadow; busy shows a line being drawn along its edge and keeps its width |
-| Star | Within reach, joined, last joined | It grows toward a near pointer; joined it turns gold; focus shows the ring; its name for a screen reader is its place, "Star, upper left" |
-| Leather swatch | Six | Shows real grain and a line of gold; selected: a ring and a tick |
+| Star | Unlit, near, joined, last joined | It brightens and opens its rays toward a near pointer; joined it is gold; focus shows the ring; its name for a screen reader is its place, "Star, upper left" |
 | Tool tab | Six tools | The selected one is gold |
 | Panel | Left, right, bottom | Opening, open, closing; one at a time |
 | Text bar | Typeface, size, B, I, U, colour, alignment, "More" | "More" turns gold while the text panel is open |
@@ -175,12 +173,12 @@ Interface parts are flat, still, and exact, so that they read as tools and not a
 | Swatch row | Ink, paper, marker, finish | Selected: a ring and a tick |
 | Slider | Size, width, letter spacing, line spacing | Shows its value while dragged; a double click sets it back |
 | Page overview | Thumbnails | Current page marked; dragged page lifts; an empty page shows its paper |
-| Title field | A plate under the book in hand | What is typed is stamped on the cover at once. Up to 60 characters; a long title takes up to three lines and then a smaller size |
-| Index row | The visitor's book, the example book | Constellation, title, filled pages, day; its actions open in place |
+| Title field | Below the closed book, above the open one | Empty it reads "Give it a title" in muted text; what is typed is stamped on the cover. Up to 60 characters; on the cover a long title takes up to three lines and then a smaller size |
+| Invitation | First page of a book without any item | One line of printed text in the middle of the page; it goes as soon as a first item is there, or while a tool is in use |
 | Share panel | Picture, PDF, video, book file | One line on what each is good for; a preview that is the real result; progress with "Cancel"; then "Share" and "Download" |
-| Dialog | Remove, book file | Closes with Escape; focus stays inside |
+| Dialog | Empty the book, make a file's book one's own | Closes with Escape; focus stays inside |
 | Notice | Saved, warning, error | An error stays until dismissed |
-| Reminder | One line at the upper edge of the sky | Stays until the file is saved or it is put away for a week |
+| Reminder | One line beside the closed book | Stays until the file is saved or it is put away for a week |
 
 Icons are from Lucide at 20 px with a stroke of 1.75, fine enough to stand beside engraved lines.
 
@@ -188,7 +186,7 @@ Icons are from Lucide at 20 px with a stroke of 1.75, fine enough to stand besid
 
 ### Craft of Every Asset
 
-Stickers, tape, papers, leathers, ready styles, and the example book are finished work, each made and refined by itself. None is a placeholder, a quick shape, a scan, a font's glyph, or a variation made by changing a colour. An asset is done when all of these hold:
+Stickers, tape, papers, the book, and the ready styles are finished work, each made and refined by itself. None is a placeholder, a quick shape, a scan, a font's glyph, or a variation made by changing a colour. An asset is done when all of these hold:
 
 1. **It is recognised at once** by its outline alone, at 64 px, without its name.
 2. **It is made of something.** An object sticker has real form, a material that answers light, and a shadow where it touches the paper. An engraving is built of lines that follow its form and swell with the shade, as a burin cuts them, with a tint laid slightly out of register.
@@ -201,16 +199,11 @@ How it gets there: study what the real thing looks like, draw it, render it, loo
 
 ### The Book
 
-One book, made as well as it can be: boards with a real thickness and softly rounded corners, a spine with five raised bands, gilt page edges, a brass clasp on the fore edge, endpapers printed with the chart. The constellation stands on the front in gold, scaled to fill the upper two thirds of the cover; the title stands below it and again on the spine. Both are stamped: they lie a little under the surface of the leather.
+There is one, so it gets all the care that several would have shared: boards with a real thickness and softly rounded corners, fine goatskin in `leather` that is softer and shinier where hands would hold it, a spine with five raised bands, gilt page edges, a brass clasp on the fore edge, endpapers printed with the chart.
 
-| Leather | Colour | Grain |
-| --- | --- | --- |
-| Midnight | `midnight` | Fine goatskin; the one a first book starts in |
-| Oxblood | `oklch(0.36 0.10 25)` | Smooth calf, darker at the edges |
-| Moss | `oklch(0.36 0.055 175)` | Deep-grained goatskin |
-| Umber | `oklch(0.38 0.065 55)` | Worn calf, paler where hands hold it |
-| Plum | `oklch(0.32 0.08 340)` | Fine goatskin |
-| Vellum | `oklch(0.86 0.045 80)` | Pale parchment with veins; its lettering is `oklch(0.36 0.06 50)` and its constellation gold with a dark edge |
+An **unopened** cover carries 16 stars pressed blind into the leather, faint in `silver`, scattered so that every way of joining them makes a good figure: no two on one line with a third, none closer than 15% of the cover's width to another, none near the edge. Once joined, the figure is gold foil and the stars that were not used sink back until only their pressure can be seen in a slanting light.
+
+The title stands below the figure and again on the spine, in IM Fell Double Pica. Figure and title are stamped: they lie a little under the surface of the leather. A cover without a title keeps the place empty, and does not look as if something were missing.
 
 ### Papers
 
@@ -238,10 +231,6 @@ The first three groups carry the theme, the other six serve any page. None carri
 
 **Tape** comes in eight rolls: plain in three map colours, stars, hours of the chart, waves, a woven one, and gold foil. It is slightly see-through, darker where it overlaps, and torn at both ends.
 
-### Example Book
-
-*Borrowed Light*, in Oxblood, 12 pages, its constellation a swan. Each spread is another person's use of the same book: a diary entry, a train journey, a family recipe, a birthday in photos, a page of doodles; the last spread is empty and says "Your turn." Its photos are CC0, and the people it speaks of are invented.
-
 ### The Asterism Mark
 
 The name in Antonio 700, upper case, in `black` or `white`, whichever the background carries better, 28 px high at 1080 px wide, centred below the page. It stands on the background, never on the page.
@@ -254,34 +243,32 @@ The name in Antonio 700, upper case, in `black` or `white`, whichever the backgr
 | A panel sliding in, out | 280 ms, 200 ms | Long soft end; none overshoots |
 | A star answering the pointer | 160 ms | Eases out |
 | The line reaching a star | 140 ms | Snaps the last 24 px |
-| Gilding | 1,800 ms | Gathers, falls, and settles without a bounce |
-| A constellation becoming a book in hand | 1,200 ms | Slow start, long soft end |
+| Gilding | 900 ms | Runs from the first star to the last and settles |
 | The clasp and the cover | 1,500 ms | The clasp first, then the cover with weight |
 | A page turning | 700 ms by button; follows the finger while dragged | Eases out; the paper lags at its free edge |
 
 - Movements have weight and no bounce: this is brass, leather, and paper.
 - Something the visitor waits for can always be cut short: a click during a movement jumps to its end.
 - While a page is being filled, nothing behind it moves.
-- **Reduced motion:** gilding, becoming a book, the cover, and the page turn become a 150 ms cross-fade; the sky holds still.
+- **Reduced motion:** gilding, the cover, and the page turn become a 150 ms cross-fade; the sky holds still.
 
 ## Effects
 
 | Effect | What the visitor sees | Where it is used | Settings | Tablet and phone |
 | --- | --- | --- | --- | --- |
-| Engraved chart in layers | Circles, hours, and three depths of stars that shift against each other as the pointer moves | The sky | Shift of 4, 10, and 22 px over the whole window; lines 1 px, gold at 22% by night, `brass` at 45% by day | The layers follow a finger that slides the sky; no use of the motion sensor |
-| Star that answers | A star near the pointer opens its rays and brightens; a thin line reaches out to it | Joining | Reach 90 px; rays grow by 60% | Reach 56 px, shown above the finger |
-| Line of gold | Between the last star and the pointer runs a taut thread; when it meets a star it becomes a drawn line of gold with a spark that runs along it | Joining | Line 1.5 px; spark 240 ms | The same |
-| Gilding | The constellation lifts off the chart, a dark book turns up beneath it, the lines fall onto the leather, press in, and a wave of light runs over the fresh gold; a few flecks of leaf drift off | After the last star | 1,800 ms; about 60 flecks, gone in 1 s | 24 flecks |
-| Leather (normal mapping + roughness map) | Grain, pores, softer and shinier where hands would hold it | The book | One texture set per grain, tinted per leather | Smaller textures |
-| Gold foil (metalness + environment light) | Dull from one side, blazing from the other as the book tilts under the pointer | Constellation and title on the cover, page edges, clasp | Roughness 0.22 to 0.38 with a fine crackle; the book tilts up to 6° toward the pointer | It tilts by itself, once, slowly, when it arrives, and follows a finger dragged over it |
+| Engraved chart in layers | Circles, hours, and three depths of stars that shift against each other and behind the book as the pointer moves | The sky | Shift of 4, 10, and 22 px over the whole window; lines 1 px, gold at 22% by night, `brass` at 45% by day | They shift once, slowly, as the book arrives; no use of the motion sensor |
+| Star that answers | A star on the cover near the pointer opens its rays and brightens, and a thin line reaches out to it | Joining, on the cover | Reach 90 px; rays grow by 60% | Reach 56 px, shown above the finger |
+| Line of gold | Between the last star and the pointer runs a taut thread; when it meets a star it lies down on the leather as a line of gold, with a spark that runs along it | Joining | Line 2 px at a book 600 px high; spark 240 ms | The same |
+| Gilding | The finished figure presses into the leather and a wave of light runs through it from the first star to the last; where it passes, thread becomes foil and a few flecks of leaf drift off | After the last star | 900 ms; about 60 flecks, gone in 1 s | 24 flecks |
+| Leather (normal mapping + roughness map) | Grain, pores, softer and shinier where hands would hold it | The book | One texture set | Smaller textures |
+| Gold foil (metalness + environment light) | Dull from one side, blazing from the other as the book tilts under the pointer | Constellation and title on the cover, page edges, clasp | Roughness 0.22 to 0.38 with a fine crackle; the book tilts up to 6° toward the pointer, once it has gold; while stars are being joined it holds still and only the light moves | It tilts by itself, once, slowly, when the visitor arrives, and follows a finger dragged beside it |
 | Clasp | The brass piece turns and falls open with weight | Before the cover | 320 ms | The same |
 | Light from the pages | As the cover rises, warm light pours from the gap, lies on the inside of the board and on the visitor's side of the sky, and settles into plain paper | Opening | Strongest at a third of the way, gone when the camera arrives; a light with a soft shadow and two gradient sheets, no fog and no bloom | One gradient sheet |
 | Soft shadows + ambient occlusion | The book stands on the sheet by day and in the air by night; joints and bands are darker | The book | One key light from the upper left; occlusion baked | Smaller shadow map |
 | Cover open | The cover swings, the first leaves lift and fall, the camera rises until it looks straight down | Opening | Part of the 1,500 ms; light evens out as the camera arrives | The same |
 | Seamless hand-over | Nothing: the 3D page and the flat page being filled are the same to the eye | Whenever a page comes to rest or starts to turn | The page's material goes from lit to its exact colours over 200 ms, then the flat page takes its place at the same position | The same |
 | Page turn | The sheet bends from the corner that is held, shows its back, and falls; the pages under it are shaded by it | Open book | A curved fold that follows the pointer; the sheet has a front and a back with the real content of both pages | One page at a time, the same bend |
-| Book to constellation | The book in front closes in on its gold, the leather fades, and the figure flies back to its place; the chosen one comes the other way | Choosing another book, closing | 1,200 ms, both at once | One after the other |
-| Page star | A small star lights near the constellation, with one ring that widens and fades | On closing a book that gained filled pages | 500 ms each, 80 ms apart, at most 8 one by one and the rest together | The same |
+| Page star | A star in the sky near the book turns gold, with one ring that widens and fades | On closing the book after it gained filled pages | 500 ms each, 80 ms apart, at most 8 one by one and the rest together; 60 places in the sky, nearest to the book first | The same |
 | Night to day | The plate pales from the middle outward, gold lines turn to ink, the book's shadow appears | Changing the theme mode in the sky | 900 ms; in an open book the interface changes in 200 ms and the sky follows unseen | A cross-fade of 400 ms |
 | Sticker peel + press | A corner lifts, the sticker curls off its sheet and follows the pointer with a shadow; let go, it lies flat | Sticker catalogue to page | Peel 260 ms; tilt follows the speed of the drag up to 8°; press 160 ms with a 3% squash. An object sticker lifts whole instead of curling | The same under the finger, held 40 px above it so it stays visible |
 | Cut-out | A dashed line follows the finger around the subject; when it closes, the piece lifts out of the photo, its pale edge appears, and it falls onto the page | Cutting a photo into a sticker | The line snaps shut within 40 units of its start; lift 320 ms, landing 160 ms | The same; a loupe beside the finger shows the line under it |
@@ -293,8 +280,8 @@ Techniques for realistic scenes that Asterism leaves out: planar reflection, cau
 ## Accessibility
 
 - WCAG 2.2 level AA. Text has a contrast of at least 4.5:1 and controls at least 3:1; every pair in the role table meets it.
-- Stars within reach are real buttons in reading order. Arrow keys move to the nearest star in that direction, Enter joins it, Backspace takes the last one back, and "Make it a book" ends it. "Draw one for me" makes a figure without any of that.
-- Each constellation in the sky is a real button with the book's title; the index holds the same books as a plain list.
+- The stars on the cover are real buttons in reading order. Arrow keys move to the nearest star in that direction, Enter joins it, Backspace takes the last one back, and "Open the book" ends it. "Draw one for me" makes a figure without any of that.
+- The closed book is a real button, "Open the book", with its title. The number of filled pages is said in text, so the page stars carry no information of their own.
 - Keyboard in an open book: Tab moves between items on a page in reading order, arrow keys move the selected item by 8 units (1 with Alt), `+` and `-` change its size, `[` and `]` tilt it, Delete removes it, and with nothing selected the arrow keys turn the page.
 - Screen readers read a page as its text boxes in reading order, photos with the description the visitor gave, and stickers by name.
 - Status messages (saved, exported, storage full) are announced without taking the focus.
@@ -305,23 +292,25 @@ Short, calm, and concrete. A little wonder is welcome in the sky and never appea
 
 | Moment | Right | Wrong |
 | --- | --- | --- |
-| The first scene | "Join a few stars. They'll be the cover of your book." | "Welcome to your creative journey!" |
+| An unopened book | "Join the stars to open it." | "Welcome to your creative journey!" |
 | Fewer than 3 stars | "One more star." | "Minimum 3 nodes required" |
-| A figure is ready | "Make it a book" | "Submit" |
-| Not wanting to draw | "Draw one for me", "See a finished book" | "Skip onboarding" |
-| Naming a book | "What's it called?" | "Please enter a project name" |
+| A figure is ready | "Open the book" | "Submit" |
+| Not wanting to draw | "Draw one for me" | "Skip onboarding" |
+| The first page | "Write, stick, draw. It's yours." | "Get started by adding your first element" |
+| The title | "Give it a title" | "Please enter a project name" |
 | Saved | "Saved" | "All changes synced successfully" |
 | Not saved yet | "Saving" | "Sync in progress" |
 | A change that could not be saved, in the open book | "Not saved" | "Sync failed" |
-| Backup | "Your books live in this browser. Save a file of them, in case it forgets." | "Export your data to avoid data loss" |
+| Backup | "Your book lives in this browser. Save a file of it, in case it forgets." | "Export your data to avoid data loss" |
 | Reminder | "'Summer in Bandung' has grown. Save a file of it?" | "Warning: 12 unsaved changes" |
 | What to share | Picture: "For a feed or a story." Video: "Your book, opened and leafed through." PDF: "To print or to keep." Book file: "For a friend to open here and leaf through." | "Select export format" |
-| A book from a friend | "This book was sent to you. Leaf through it, or keep a copy." | "Import successful" |
+| A book from a file | "You're reading a book from a file. Your own is safe." with the button "Make it my book" | "Import successful" |
+| Making it one's own | "Put this book in the place of yours? Yours has 24 filled pages." with the buttons "Save a file of mine first", "Replace mine", "Keep mine" | "Overwrite existing data?" |
 | A file that is not a book | "This file isn't an Asterism book." | "Parse error" |
 | Storage full | "This browser has no room left. Your last change isn't saved. Save the book as a file now." | "Oops! Something went wrong" |
-| Storage refused | "This browser won't keep your books. They're gone when this tab closes." | "IndexedDB unavailable" |
-| A book that cannot be read | "One book can't be read, so it isn't in your sky. Nothing was deleted." Several: "2 books can't be read, so they aren't in your sky. Nothing was deleted." | "Data corrupted" |
-| Removing a book | "Remove 'Summer in Bandung' for good? Its 24 pages go with it." with the buttons "Save a file first", "Remove", "Keep it". One page: "Its 1 page goes with it." | "Are you sure?" |
+| Storage refused | "This browser won't keep your book. It's gone when this tab closes." | "IndexedDB unavailable" |
+| A book that cannot be read | "Your book can't be read. Nothing was deleted." with the buttons "Open a book file", "Start a new one" | "Data corrupted" |
+| Emptying the book | "Empty the book? Its 24 filled pages are gone for good." with the buttons "Save a file first", "Empty it", "Keep it" | "Are you sure?" |
 | Text at the end of a page | "Continue on the next page" | "Text limit reached" |
-| Book open in another tab | "This book is open in another tab. Fill it there." | "Error: resource locked" |
+| Book open in another tab | "Your book is open in another tab. Fill it there." | "Error: resource locked" |
 | Video not possible | "This browser can't make videos. A picture or a PDF works." | "Unsupported codec" |

@@ -4,7 +4,7 @@
 
 ## About
 
-Asterism is a digital scrapbook under a night sky. A visitor joins stars into a figure of their own, the figure becomes the gold on the cover of a leather book, and the book opens to be filled with writing, stickers, photos, and drawings. It is for people who keep a diary or decorate pages and want the pleasure of a real book, without an account: books stay in the visitor's own browser, and any page, or the whole book, can leave as a picture, a PDF, a short video, or a book file a friend can leaf through.
+Asterism is a digital scrapbook under a night sky. There is one leather book: a visitor joins the stars on its cover into a figure of their own, the line turns to gold, and the book opens to be filled with writing, stickers, photos, and drawings. It is for people who keep a diary or decorate pages and want the pleasure of a real book, without an account: the book stays in the visitor's own browser, and any page, or the whole book, can leave as a picture, a PDF, a short video, or a book file a friend can leaf through.
 
 An asterism is a small group of stars, and also the mark ⁂ that printers set between the sections of a book.
 
@@ -16,12 +16,12 @@ Node.js, in the major version `engines.node` in `package.json` names. The comman
 
 Production address: https://asterism.piloo.site, from the first release on.
 
-1. Join a few stars. They become the cover of your book.
-2. Choose its leather, give it a title, and open it.
-3. Write, add stickers, tape, and photos, cut a photo into a sticker of your own, draw, and change the paper. Everything is saved in your browser by itself.
+1. Join the stars on the cover. The book opens.
+2. Write, add stickers, tape, and photos, cut a photo into a sticker of your own, draw, and change the paper. Everything is saved in your browser by itself.
+3. Give the book a title whenever you like; it is stamped in gold on the cover.
 4. Share a page as a picture, or the whole book as a PDF, a video, or a book file.
-5. To send a book to a friend, save its file and send it any way you like. Your friend opens it at the same address.
-6. Save a book file now and then for yourself too: clearing the browser's data removes your books, and the file brings them back, on another device as well.
+5. To let a friend leaf through your book, send its file (`.asterism`) any way you like. Your friend opens it at the same address with "Open a book file".
+6. Save a book file now and then for yourself too: clearing the browser's data removes your book, and the file brings it back, on another device as well.
 
 ## Documentation
 

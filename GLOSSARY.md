@@ -4,17 +4,17 @@
 
 | Term | Meaning | Avoid |
 | --- | --- | --- |
-| Sky | The place around the books: a star chart, engraved in gold by night and printed on ivory by day | World, room, background, home, dashboard |
-| Star | A point in the sky a line can be drawn to | Node, dot, point |
-| Constellation | The figure of 3 to 12 stars a visitor joined for one book; it is the book's place in the sky and the gold ornament of its cover | Asterism (only the application's name), pattern, logo, icon |
+| Sky | The place around the book: a star chart, engraved in gold by night and printed on ivory by day | World, room, background, home, dashboard |
+| Star | A point on an unopened cover a line can be drawn to | Node, dot, point |
+| Constellation | The figure of 3 to 12 stars the visitor joined on the cover; it stays there in gold | Asterism (only the application's name), pattern, logo, icon |
 | Joining | Drawing the line from star to star | Tracing, connecting, onboarding |
-| Page star | A small star near a constellation that stands for one filled page | Reward, progress, level |
-| Gilding | The movement in which a constellation sinks into a cover as gold | Stamping animation, morph |
-| Book | What a visitor makes: a constellation, a leather, a title, and an ordered list of pages | Project, scrapbook, document, album |
-| Leather | The colour and grain a book is bound in, one of six | Model, theme, skin, cover style |
+| Page star | A star in the sky that stands for one filled page | Reward, progress, level |
+| Gilding | The movement in which the finished figure becomes foil and light runs over it | Stamping animation, morph |
+| Book | The one thing a visitor has: a constellation, a title, and an ordered list of pages | Project, scrapbook, document, album |
+| Cover | The front of the closed book: its stars or its constellation, and its title | Front page, landing, hero |
 | Clasp | The brass piece that holds a closed book shut | Lock, fastening |
-| In hand | A closed book in front of the visitor, ready to be named, dressed, and opened | Preview, detail |
-| Index | The list of all books | Library, shelf, gallery |
+| Unopened | The state of a cover whose stars are not joined yet: at the first visit and after emptying | New, empty state, onboarding |
+| Emptying | Starting over: blank pages, no title, an unopened cover | Delete, reset, new book |
 | Page | One side of a leaf in a book, 1080×1440 units, with its paper and its items | Canvas, slide, sheet |
 | Spread | The two facing pages seen when a book lies open | Double page |
 | Unit | The length pages are measured in: 1/1080 of a page's width | Pixel |
@@ -35,13 +35,13 @@
 | Paper | The background of a page: its kind and its tone | Background, texture |
 | Filled page | A page that holds at least one item | Used page |
 | Map colours | The six tints of a hand-coloured chart: rubric, rose, ochre, verdigris, dusk, midnight | Palette, brand colours |
-| Example book | The finished book that stands in the sky from the first visit | Demo, sample, tutorial |
+| Invitation | The one line on the first page of a book without any item | Placeholder, hint, tooltip |
 | Fill view | The state in which a book lies open and its pages can be changed | Editor, edit mode, workspace |
-| Reading view | The state in which a book from a file lies open and can only be leafed through | Preview, viewer |
+| Reading view | The state in which a book from a file is shown and can only be leafed through | Preview, viewer |
 | Flat page | The page as the browser's own elements, shown while the page rests | DOM page, overlay |
 | Sheet | The bending 3D page that shows two pages, front and back, while it turns | Leaf, mesh |
 | Hand-over | The change between a flat page and a sheet, which must not be seen | Swap, transition |
-| Book file | One file that holds one book or all of them, with their photos: what a friend opens, and the backup | Export, save file, backup file |
+| Book file | One `.asterism` file that holds a book with its photos: what a friend opens, and the backup | Export, save file, backup file |
 | Export | A picture, a PDF, or a video made to be shared | Backup, download |
 | Asterism mark | The application's name, small, beside the page on a story, a square post, or a video | Watermark, badge |
 | Theme mode | Dark, light, or system: the night sky, the ivory chart, or as the device says | Skin |
