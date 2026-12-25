@@ -540,7 +540,7 @@
   }
 
   .cover-button:focus-visible {
-    outline: 3px solid var(--color-focus);
+    outline: 3px solid var(--color-focus-on-leather);
     outline-offset: -3px;
   }
 

@@ -35,6 +35,8 @@
   --color-danger: oklch(0.5 0.17 28);
   --color-success: oklch(0.44 0.08 165);
   --color-focus: oklch(0.45 0.1 250);
+  /* The cover's leather is dark in either mode, so a ring on it keeps the night value. */
+  --color-focus-on-leather: oklch(0.86 0.09 220);
 
   /* Printed on a page's paper. A page looks the same in either mode. */
   --color-paper-rule: oklch(0.63 0.085 232);

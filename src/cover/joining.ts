@@ -388,6 +388,11 @@ export function createCover(
     setTimeout(() => (byPointer = false));
   }
 
+  /** The cover has lost the pointer it held. A star under a finger letting go of it is not that. */
+  function lost(event: PointerEvent) {
+    if (event.target === host) release(event);
+  }
+
   function away() {
     host.removeAttribute("data-lit");
     if (press.id >= 0) return;
@@ -397,7 +402,7 @@ export function createCover(
 
   host.addEventListener("pointerdown", down);
   // A press taken away, by the system or another window, is over too.
-  host.addEventListener("lostpointercapture", release);
+  host.addEventListener("lostpointercapture", lost);
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", release);
   window.addEventListener("pointercancel", release);
@@ -591,7 +596,7 @@ export function createCover(
       still();
       slacken();
       host.removeEventListener("pointerdown", down);
-      host.removeEventListener("lostpointercapture", release);
+      host.removeEventListener("lostpointercapture", lost);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", release);
       window.removeEventListener("pointercancel", release);

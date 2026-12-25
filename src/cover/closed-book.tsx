@@ -237,7 +237,7 @@ export function ClosedBook({
           <use href="#as-cut-1" />
         </svg>
       </span>
-      <div className="cover-stars" hidden={gold === true}>
+      <div className="cover-stars" role="group" aria-label="Stars on the cover" hidden={gold === true}>
         {COVER_STARS.map((star, at) => (
           <button
             key={at}

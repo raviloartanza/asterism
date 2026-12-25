@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLOSED_BOOK } from "@/book/closed-book";
@@ -104,6 +104,12 @@ describe("the unopened cover", () => {
     expect(thread.hasAttribute("data-taut")).toBe(false);
   });
 
+  it("says what its sixteen buttons are", () => {
+    show();
+    const stars = screen.getByRole("group", { name: "Stars on the cover" });
+    expect(within(stars).getAllByRole("button")).toHaveLength(16);
+  });
+
   it("joins a star by its button, as the keyboard and screen readers press it", () => {
     const { host, said } = show();
     fireEvent.click(star(/^Star 1,/));
@@ -204,6 +210,15 @@ describe("joining by the pointer", () => {
     fireEvent.lostPointerCapture(host, pointer);
     move(host, { clientX: at(8).clientX + 40, clientY: at(8).clientY });
     expect(mark(host, 8).hasAttribute("data-near")).toBe(true);
+  });
+
+  it("keeps a press whose finger is handed from a star to the cover", () => {
+    const { host } = show();
+    down(host, at(0));
+    // A touch starts out held by what it fell on, and the browser says when that lets go.
+    fireEvent.lostPointerCapture(screen.getByRole("button", { name: /^Star 1,/ }), pointer);
+    move(host, { clientX: at(8).clientX, clientY: at(8).clientY });
+    expect(mark(host, 8).hasAttribute("data-lit")).toBe(true);
   });
 
   it("keeps the figure when the window changes its size", () => {

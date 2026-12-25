@@ -203,3 +203,29 @@ test("only cross-fades the stars when less motion is asked for", async ({ page }
   ]);
   expect(paces).toEqual(["0.15s"]);
 });
+
+// The leather is dark by day too, so the day's dark focus ring would be lost on it.
+for (const mode of ["light", "dark"]) {
+  test(`shows where the keyboard stands on the leather in ${mode} mode`, async ({ page }) => {
+    await page.addInitScript((chosen) => localStorage.setItem("asterism.themeMode", chosen), mode);
+    await arrive(page);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
+    await star(page, 1).focus();
+    await page.keyboard.press("ArrowRight");
+    const contrast = await page.locator(".cover-button:focus-visible").evaluate((button) => {
+      const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+      const luminance = (colour: string) => {
+        context.fillStyle = colour;
+        context.fillRect(0, 0, 1, 1);
+        return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)]
+          .map((v) => v / 255)
+          .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+          .reduce((sum, v, at) => sum + v * [0.2126, 0.7152, 0.0722][at], 0);
+      };
+      const ring = luminance(getComputedStyle(button).outlineColor);
+      const leather = luminance(getComputedStyle(document.querySelector(".closed-book-cover")!).backgroundColor);
+      return (Math.max(ring, leather) + 0.05) / (Math.min(ring, leather) + 0.05);
+    });
+    expect(contrast).toBeGreaterThanOrEqual(3);
+  });
+}
