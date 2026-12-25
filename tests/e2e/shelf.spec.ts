@@ -178,11 +178,11 @@ test("the whole way can be gone by keyboard", async ({ page }) => {
   // Models), the visitor's books below.
   await page.keyboard.press("Shift+Tab");
   await expect(page.getByRole("button", { name: "Blank Board book" })).toBeFocused();
-  for (const model of ["Marbled", "Kraft", "Linen"]) {
+  for (const model of ["Marbled", "Kraft", "Flannel", "Leather", "Linen"]) {
     await page.keyboard.press("Shift+Tab");
     await expect(page.getByRole("button", { name: `Blank ${model} book` })).toBeFocused();
   }
-  for (const model of ["Kraft", "Marbled", "Board"]) {
+  for (const model of ["Leather", "Flannel", "Kraft", "Marbled", "Board"]) {
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: `Blank ${model} book` })).toBeFocused();
   }
