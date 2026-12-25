@@ -60,6 +60,14 @@ beforeAll(() => {
   vi.stubGlobal("Path2D", class {});
 });
 
+describe("Ring, in hand", () => {
+  it("has its row of holes drawn in one call a board, not one a hole", () => {
+    let meshes = 0;
+    closed("ring", true).group.traverseVisible((object) => void (object instanceof Mesh && meshes++));
+    expect(meshes).toBeLessThanOrEqual(30);
+  });
+});
+
 describe.each(MODELS)("%s, closed", (model) => {
   // Its pictures are painted on a canvas, which there is none of here: what is painted is not asked.
   it("is cut coarser on the shelf, where it is a few dozen pixels wide, than in the hand", () => {

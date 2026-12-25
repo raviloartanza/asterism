@@ -14,6 +14,7 @@ import {
   PlaneGeometry,
   SRGBColorSpace,
 } from "three/webgpu";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { DESCRIPTIONS } from "@/book/models";
 import { PAGE_HEIGHT, PAGE_WIDTH } from "@/book/types";
 import { codex, stuffs, type Dress, type Shut, type Stuffs } from "./codex";
@@ -285,16 +286,18 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
     // Read upward through the block, as the leaves' picture is.
     add(over, edge, open, channel * 0.3, 0, BACK + BOARD + block / 2);
     // Under each pair, its shade: it is what tells the wire from the leaves at a distance.
-    const shade = own(new PlaneGeometry(block, BETWEEN * 0.8).rotateY(-Math.PI / 2));
-    for (let i = 0; i < WIRES.length; i += 2) {
-      add(over, shade, shaded, channel * 0.3 - 0.0006, (WIRES[i] + WIRES[i + 1]) / 2 - BETWEEN, BACK + BOARD + block / 2);
-    }
+    const shade = new PlaneGeometry(block, BETWEEN * 0.8).rotateY(-Math.PI / 2);
+    const pairs = WIRES.filter((_, i) => i % 2 === 0).map((y) => shade.clone().translate(0, y - BETWEEN / 2, 0));
+    add(over, own(mergeGeometries(pairs)), shaded, channel * 0.3 - 0.0006, 0, BACK + BOARD + block / 2);
+    shade.dispose();
     // The holes it goes through, in both boards: on the shelf no board's face is seen.
-    const hole = own(new CircleGeometry(HOLE / PAGE_WIDTH + 0.0012, 12).rotateY(Math.PI));
-    for (const y of fine ? WIRES : []) {
-      add(front, hole, hollow, -IN, y, BACK - 0.001);
-      add(back, hole, hollow, IN, y, BACK - 0.001);
-    }
+    if (!fine) return;
+    const hole = new CircleGeometry(HOLE / PAGE_WIDTH + 0.0012, 12).rotateY(Math.PI);
+    // A board's whole row in one shape, drawn at once.
+    const holes = own(mergeGeometries(WIRES.map((y) => hole.clone().translate(0, y, 0))));
+    hole.dispose();
+    add(front, holes, hollow, -IN, 0, BACK - 0.001);
+    add(back, holes, hollow, IN, 0, BACK - 0.001);
   };
 
   // The wire goes round the spine edge shut, and stands small over the leaves open.
