@@ -197,6 +197,15 @@ describe("joining by the pointer", () => {
     expect(onStar).toHaveBeenCalledTimes(1);
   });
 
+  it("answers a hovering pointer again where a press was taken from it", () => {
+    const { host } = show();
+    down(host, at(0));
+    // The press ends without ever being lifted.
+    fireEvent.lostPointerCapture(host, pointer);
+    move(host, { clientX: at(8).clientX + 40, clientY: at(8).clientY });
+    expect(mark(host, 8).hasAttribute("data-near")).toBe(true);
+  });
+
   it("keeps the figure when the window changes its size", () => {
     const { host, said } = show();
     tap(host, 0);

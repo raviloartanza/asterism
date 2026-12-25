@@ -194,3 +194,12 @@ test("needs nothing of the 3D engine to answer the first star", async ({ page })
   await page.waitForLoadState("networkidle");
   expect((await Promise.all(scripts)).join("")).not.toContain("isWebGPUBackend");
 });
+
+test("only cross-fades the stars when less motion is asked for", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await arrive(page);
+  const paces = await page.locator(".cover-star use").evaluateAll((uses) => [
+    ...new Set(uses.map((use) => getComputedStyle(use).transitionDuration)),
+  ]);
+  expect(paces).toEqual(["0.15s"]);
+});

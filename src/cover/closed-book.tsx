@@ -203,6 +203,7 @@ export function ClosedBook({
                   <use href={`#as-star-${magnitude}`} className="lip-light" x="1.6" y="2" />
                   <use href={`#as-star-${magnitude}`} className="lip-dark" x="-1.6" y="-2" />
                   <use href={`#as-cut-${magnitude}`} />
+                  <use href={`#as-cut-${magnitude}`} className="answer" />
                 </g>
               </g>
             ))}

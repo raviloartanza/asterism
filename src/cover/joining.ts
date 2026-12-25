@@ -43,6 +43,9 @@ const SLOP = 8;
 const ABOVE = 72;
 
 const { width: WIDTH, figure: PLACE } = CLOSED_BOOK;
+/** The drawing of each size of star (closed-book.tsx). */
+const CUTS = { 1: "#as-cut-1", 2: "#as-cut-2", 3: "#as-cut-3" };
+
 /** Cover units to one unit of the figure's square. */
 const UNIT = PLACE.side / SQUARE;
 
@@ -71,6 +74,7 @@ export function createCover(
   const light = find<HTMLElement>(".cover-light");
   const loupe = find<HTMLElement>(".cover-loupe");
   const glint = find<HTMLElement>(".cover-glint");
+  const shown = loupe.querySelector("use")!;
 
   let figure: Figure = NO_FIGURE;
   let hand = false;
@@ -313,7 +317,7 @@ export function createCover(
     if (near < 0 || event.pointerType !== "touch" || press.id < 0) return loupe.removeAttribute("data-held");
     const { left, top } = measure();
     loupe.style.transform = `translate3d(${event.clientX - left}px, ${event.clientY - top - ABOVE}px, 0)`;
-    loupe.querySelector("use")!.setAttribute("href", `#as-cut-${COVER_STARS[near].magnitude}`);
+    shown.setAttribute("href", CUTS[COVER_STARS[near].magnitude]);
     loupe.toggleAttribute("data-lit", figure.joined.includes(near));
     loupe.setAttribute("data-held", "");
   }
@@ -376,7 +380,7 @@ export function createCover(
     if (tapped) go(press.star);
     loupe.removeAttribute("data-held");
     // A finger lifted leaves no thread and no near star behind it.
-    if (event.pointerType === "touch" || event.type === "pointercancel") {
+    if (event.pointerType === "touch" || event.type !== "pointerup") {
       answer(-1);
       slacken();
     }
@@ -392,6 +396,8 @@ export function createCover(
   }
 
   host.addEventListener("pointerdown", down);
+  // A press taken away, by the system or another window, is over too.
+  host.addEventListener("lostpointercapture", release);
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", release);
   window.addEventListener("pointercancel", release);
@@ -585,6 +591,7 @@ export function createCover(
       still();
       slacken();
       host.removeEventListener("pointerdown", down);
+      host.removeEventListener("lostpointercapture", release);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", release);
       window.removeEventListener("pointercancel", release);

@@ -94,17 +94,14 @@
      walls take their colours from the state of their star. */
   .wall-lit {
     fill: var(--wall-lit);
-    transition: fill var(--duration-star) var(--ease-star);
   }
 
   .wall-half {
     fill: var(--wall-half);
-    transition: fill var(--duration-star) var(--ease-star);
   }
 
   .wall-shade {
     fill: var(--wall-shade);
-    transition: fill var(--duration-star) var(--ease-star);
   }
 
   .cover-star {
@@ -121,10 +118,17 @@
     fill: color-mix(in oklab, var(--color-silver) 42%, transparent);
   }
 
-  .cover-star[data-near] {
+  /* The brighter star that answers lies over the other, and fades in: nothing but transform
+     and opacity moves. */
+  .cover-star .answer {
     --wall-lit: var(--color-white);
     --wall-half: color-mix(in oklab, var(--color-white) 55%, var(--color-silver));
     --wall-shade: color-mix(in oklab, var(--color-silver) 68%, var(--color-leather));
+    opacity: 0;
+  }
+
+  .cover-star[data-near] .answer {
+    opacity: 1;
   }
 
   .cover-star[data-lit],
@@ -135,7 +139,7 @@
     --wall-shade: color-mix(in oklab, var(--color-brass) 82%, var(--color-black));
   }
 
-  .cover-star[data-lit][data-near] {
+  .cover-star[data-lit] .answer {
     --wall-lit: color-mix(in oklab, var(--color-gold) 22%, var(--color-white));
     --wall-half: color-mix(in oklab, var(--color-gold) 68%, var(--color-white));
     --wall-shade: var(--color-gold);
@@ -157,6 +161,10 @@
   /* Once there is a figure the stars not used sink back: only their pressure can be seen. */
   .cover-star :is(.cover-star-open > use) {
     transition: opacity var(--duration-sink) var(--ease-panel-close);
+  }
+
+  .cover-star .cover-star-open > .answer {
+    transition: opacity var(--duration-star) var(--ease-star);
   }
 
   html[data-figure] .cover-star:not([data-lit]) use[href^="#as-cut"] {
@@ -616,7 +624,8 @@
       animation: fade-in var(--duration-reduced) linear;
     }
 
-    .cover-star use {
+    .cover-star .cover-star-open > use,
+    .cover-star .cover-star-open > .answer {
       transition-duration: var(--duration-reduced);
     }
   }
@@ -657,7 +666,7 @@
     }
 
     .cover-star[data-lit],
-    .cover-star[data-near],
+    .cover-star .answer,
     .gold-star,
     .cover-loupe {
       --wall-lit: Highlight;
