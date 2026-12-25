@@ -134,7 +134,7 @@ export function Stage({ paper }: { paper: ReactNode }) {
     arrival.current = arrivedFor();
   }, []);
   useEffect(() => {
-    if (!answered) return;
+    if (!answered || !library.knows()) return;
     const any = books.some((book) => !book.isExample) || aside > 0;
     rememberBooks(any);
     if (decided.current) return;
@@ -145,7 +145,7 @@ export function Stage({ paper }: { paper: ReactNode }) {
       endArrival();
       fold();
     }
-  }, [answered, books, aside, skip, fold]);
+  }, [library, answered, books, aside, skip, fold]);
 
   // What was drawn or set before the room was ready is put into it, and kept so.
   useEffect(() => {

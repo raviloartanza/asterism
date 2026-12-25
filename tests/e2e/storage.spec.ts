@@ -353,6 +353,12 @@ test("a book that cannot be read is said, left off the shelf, and left as it is"
   expect(await stored(page, "books")).toContainEqual({ id: "broken", title: 7 });
 });
 
+/** Says that there is a book, on a page of the same address that reads none of them. */
+async function rememberWithoutBooks(page: Page) {
+  await page.goto("/nowhere");
+  await page.evaluate(() => localStorage.setItem("foldlore.hasBooks", "1"));
+}
+
 test.describe("arriving", () => {
   // The opening is what is passed by, and only a visitor who has not asked for stillness has it.
   test.use({ contextOptions: { reducedMotion: "no-preference" } });
@@ -376,6 +382,19 @@ test.describe("arriving", () => {
     await expect(shelf(page)).toBeVisible();
     await expect(theirs(page, "Tides")).toBeVisible();
     await expect(page.locator("html")).not.toHaveAttribute("data-arrival", /./);
+  });
+
+  test("a database that will not be read is not taken to hold no books", async ({ page }) => {
+    await rememberWithoutBooks(page);
+    await page.addInitScript(() => {
+      IDBFactory.prototype.open = () => {
+        throw new DOMException("not now", "UnknownError");
+      };
+    });
+    await page.goto("/");
+    await expect(notice(page, REFUSED)).toBeVisible();
+    await expect(shelf(page)).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("foldlore.hasBooks"))).toBe("1");
   });
 
   test("the drawn room takes its place under the shelf of one who comes back, and can be replayed", async ({ page, context, browserName }, info) => {
@@ -422,9 +441,8 @@ test.describe("arriving", () => {
 
   test("the database is the truth where it and what was remembered differ", async ({ page }) => {
     // Remembered, and nothing there: back to the folded sheet.
+    await rememberWithoutBooks(page);
     await page.goto("/");
-    await page.evaluate(() => localStorage.setItem("foldlore.hasBooks", "1"));
-    await page.reload();
     await expect(page.locator('.opening[data-view="opening"]')).toBeVisible();
     await expect(page.locator(".opening-paper").first()).toBeVisible();
     await expect.poll(() => page.evaluate(() => localStorage.getItem("foldlore.hasBooks"))).toBeNull();

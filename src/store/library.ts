@@ -212,6 +212,8 @@ export function createLibrary({ storage, locks, now = Date.now }: { storage: Sto
     setAside,
     /** Whether the database has said what it holds, or that it will not. */
     answered: () => answered,
+    /** Whether it said what it holds: one that will not be read says nothing about that. */
+    knows: () => answered && !unkept,
     dismiss,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
