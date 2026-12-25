@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { Color, DataTexture, Mesh, Vector3 } from "three/webgpu";
+import { ClampToEdgeWrapping, Color, DataTexture, Mesh, type Texture, Vector2, Vector3 } from "three/webgpu";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { DESCRIPTIONS } from "@/book/models";
 import { MODELS, type Model } from "@/book/types";
@@ -121,6 +121,24 @@ describe.each(["leather", "flannel"] as const)("boards covered in %s", (name) =>
     });
     expect(least.boards).toBe(2);
     expect(least.share).toBeGreaterThan(0.3);
+  });
+
+  // The way round an edge leads past the picture: there its last row would be drawn out.
+  it("carry it past the picture's head and foot too, not one row of it drawn out", () => {
+    const drawnOut = new Set<string>();
+    closed(name, true).group.traverse((object) => {
+      if (!(object instanceof Mesh) || object.geometry.type !== "ExtrudeGeometry") return;
+      const { map } = object.material.userData.bound as { map: Texture };
+      map.updateMatrix();
+      const { uv } = object.geometry.attributes;
+      const at = new Vector2();
+      for (let i = 0; i < uv.count; i++) {
+        at.fromBufferAttribute(uv, i).applyMatrix3(map.matrix);
+        if (Math.abs(at.x - 0.5) > 0.501 && map.wrapS === ClampToEdgeWrapping) drawnOut.add("fore edge");
+        if (Math.abs(at.y - 0.5) > 0.501 && map.wrapT === ClampToEdgeWrapping) drawnOut.add("head and foot");
+      }
+    });
+    expect([...drawnOut]).toEqual([]);
   });
 });
 

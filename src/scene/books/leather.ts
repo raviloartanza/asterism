@@ -8,7 +8,6 @@ import {
   CanvasTexture,
   CatmullRomCurve3,
   CircleGeometry,
-  ClampToEdgeWrapping,
   MirroredRepeatWrapping,
   PlaneGeometry,
   SRGBColorSpace,
@@ -91,7 +90,7 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
     // Once over a board, from the spine to its fore edge and from foot to head; the other board
     // is its mirror.
     map.wrapS = MirroredRepeatWrapping;
-    map.wrapT = ClampToEdgeWrapping;
+    map.wrapT = MirroredRepeatWrapping;
     map.repeat.set(1 / REACH, 1 / (2 * TOP));
     map.offset.set(0, 0.5);
   }

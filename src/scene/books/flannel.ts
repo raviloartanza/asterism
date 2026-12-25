@@ -7,7 +7,6 @@ import {
   BufferGeometry,
   CatmullRomCurve3,
   CircleGeometry,
-  ClampToEdgeWrapping,
   CylinderGeometry,
   MirroredRepeatWrapping,
   TorusGeometry,
@@ -113,7 +112,7 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
   for (const map of [weave.map, weave.normals]) {
     keep(map);
     map.wrapS = MirroredRepeatWrapping;
-    map.wrapT = ClampToEdgeWrapping;
+    map.wrapT = MirroredRepeatWrapping;
     map.repeat.set(1 / REACH, 1 / (2 * TOP));
     map.offset.set(0, 0.5);
   }
