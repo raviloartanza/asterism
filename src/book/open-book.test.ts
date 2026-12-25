@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { openBookLayout, pagesShown, turnOf, viewOf, type Viewport, restingSides, sheetSides, cornerAt, cornerOf } from "./open-book";
+import { liftedSides, openBookLayout, pagesShown, turnOf, viewOf, type Viewport, restingSides, sheetSides, cornerAt, cornerOf } from "./open-book";
 
 const laptop: Viewport = { width: 1440, height: 900, dpr: 1 };
 const tablet: Viewport = { width: 820, height: 1180, dpr: 2 };
@@ -165,6 +165,29 @@ describe("what is painted where", () => {
   it("has no sheet past either end", () => {
     expect(sheetSides(0, -1, 2, 12)).toBeNull();
     expect(sheetSides(10, 1, 2, 12)).toBeNull();
+  });
+});
+
+describe("the leaves that lift with the cover", () => {
+  const right = (index: number) => ({ index, face: "page", spine: "left" });
+  const left = (index: number) => ({ index, face: "page", spine: "right" });
+
+  it("are the sheet of the right page and the sheet under it, both sides, and the page below", () => {
+    expect(liftedSides(2, 2, 12)).toEqual({ over: right(3), back: left(4), below: right(5), underside: left(6), under: right(7) });
+  });
+
+  it("are the same on one page, their backs the paper with the writing faintly through", () => {
+    const through = (index: number) => ({ index, face: "through", spine: "right" });
+    expect(liftedSides(3, 1, 12)).toEqual({ over: right(3), back: through(3), below: right(4), underside: through(4), under: right(5) });
+  });
+
+  it("end where the book ends", () => {
+    expect(liftedSides(10, 2, 12)).toEqual({ over: right(11), back: { index: 11, face: "through", spine: "right" }, below: null, underside: null, under: null });
+    expect(liftedSides(8, 2, 12)).toEqual({ over: right(9), back: left(10), below: right(11), underside: { index: 11, face: "through", spine: "right" }, under: null });
+  });
+
+  it("are none where no page lies to the right", () => {
+    expect(liftedSides(10, 2, 11)).toBeNull();
   });
 });
 

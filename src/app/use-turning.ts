@@ -18,6 +18,7 @@ import {
   type Sides,
 } from "@/book/open-book";
 import type { Book } from "@/book/types";
+import { leafPictures } from "@/page/leaf-pictures";
 import { createPictures, type Pictures } from "@/page/pictures";
 import type { Scene, SheetSpec, TurnHandle, View } from "@/scene";
 
@@ -50,6 +51,14 @@ async function pair(picture: Pictures, book: Book, layout: Layout, [left, right]
     left: left && (await paint(picture, book, layout, left)),
     right: right && (await paint(picture, book, layout, right)),
   };
+}
+
+/** How the book lies at `first`, with the pages that would lift as its cover swings. */
+async function lying(picture: Pictures, book: Book, layout: Layout, first: number): Promise<View> {
+  const pages = await pair(picture, book, layout, restingSides(first, layout.shown, book.pages.length));
+  // With less motion asked for, the cover does not swing.
+  const leaves = reducedMotion() ? null : await leafPictures(picture, book.pages, layout, first, pages);
+  return { layout, pages, read: readAt(first, book, layout), leaves };
 }
 
 async function sheetOf(
@@ -234,13 +243,15 @@ export function useTurning({
     }
     let gone = false;
     let cancel = () => {};
-    const read = readAt(first, book, layout);
     void (async () => {
+      if (!live) {
+        const view = await lying(picture, book, layout, first);
+        return gone ? undefined : latest.current.onReady?.(view);
+      }
       const resting = await pair(picture, book, layout, restingSides(first, layout.shown, book.pages.length));
       // A turn that has started owns the scene.
       if (gone || job.current) return;
-      if (!live) return latest.current.onReady?.({ layout, pages: resting, read });
-      scene.show({ layout, pages: resting, read });
+      scene.show({ layout, pages: resting, read: readAt(first, book, layout) });
       setDrawn(true);
       cancel = whenIdle(() => {
         void (async () => {
@@ -252,6 +263,8 @@ export function useTurning({
             pictures.push(sheet.front, sheet.back, sheet.under.left, sheet.under.right);
           }
           if (!gone && !job.current) scene.prepare(pictures.filter((made) => made !== null));
+          // And the leaves that will lift when the book is closed, so that closing does not wait.
+          if (!gone && !job.current) await leafPictures(picture, book.pages, layout, first, resting);
         })();
       });
     })();
@@ -266,9 +279,7 @@ export function useTurning({
     const { layout, book, index } = latest.current;
     if (!layout) return { view: null, page: index };
     const from = viewOf(index, layout.shown, book.pages.length).first;
-    const sides = restingSides(from, layout.shown, book.pages.length);
-    const pages = await pair(picture, book, layout, sides);
-    return { view: { layout, pages, read: readAt(from, book, layout) }, page: from };
+    return { view: await lying(picture, book, layout, from), page: from };
   }, [picture]);
 
   // Without the scene there is no sheet in the air, and the flat pages are in sight.

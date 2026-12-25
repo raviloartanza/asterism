@@ -147,6 +147,31 @@ export function sheetSides(first: number, direction: 1 | -1, shown: PagesShown, 
   };
 }
 
+/**
+ * The leaves that lift with the cover (DESIGN.md, Effects: Cover open): the sheet of the page
+ * that lies on top, and the sheet under it, each with its two sides, and the page both leave
+ * bare.
+ */
+export type Leaves<Picture> = {
+  over: Picture;
+  back: Picture;
+  below: Picture | null;
+  underside: Picture | null;
+  under: Picture | null;
+};
+
+/** Which pages they are with `first` on view; none where no page lies to the right. */
+export function liftedSides(first: number, shown: PagesShown, count: number): Leaves<Side> | null {
+  const at = first + shown - 1;
+  if (at >= count) return null;
+  const pageAt = (index: number) => (index < count ? onRight(index) : null);
+  // Where two pages lie open a sheet holds two of them; else its other side is its own paper.
+  const otherSide = (index: number): Side =>
+    shown === 2 && index + 1 < count ? onLeft(index + 1) : { index, face: "through", spine: "right" };
+  const below = pageAt(at + shown);
+  return { over: onRight(at), back: otherSide(at), below, underside: below && otherSide(below.index), under: pageAt(at + 2 * shown) };
+}
+
 /** The corner of the sheet that is held: at the head of the page or at its foot. */
 export type Held = "top" | "bottom";
 

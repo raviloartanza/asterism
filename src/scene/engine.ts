@@ -21,7 +21,6 @@ import {
   Texture,
   Vector3,
 } from "three/webgpu";
-import { FIRST_PAPER } from "@/book/new";
 import type { Layout } from "@/book/open-book";
 import type { Model } from "@/book/types";
 import { BOOK_MODELS } from "./books";
@@ -30,6 +29,7 @@ import { inHand, matrixOf, newPlacement, onShelf } from "./books/place";
 import { foldFor, follow, newFold, pathAt, progressAt, type Sheet, type Target } from "./curl";
 import { stagingReadout } from "./canvas";
 import { createRenderer } from "./graphics";
+import { liftedLeaves, type LeafPictures } from "./lifted";
 import { bookLight, exactness, LAMPWARD, paperPage } from "./materials";
 import type { Pose, Rect } from "./room/framing";
 import { budgetFor, ratioAt, QUALITY, stepFor } from "./room/quality";
@@ -37,7 +37,7 @@ import { BOOK, SCALE, type Stand } from "./room/rows";
 import { sheetMesh } from "./sheet";
 import { tableSheet } from "./table";
 import { fibreNormals } from "./textures";
-import { colourOf, cssColour, motionTokens } from "./tokens";
+import { colourOf, motionTokens } from "./tokens";
 
 /** The pictures of the pages that lie open. */
 export type Sides = { left: HTMLCanvasElement | null; right: HTMLCanvasElement | null };
@@ -47,6 +47,8 @@ export type View = {
   pages: Sides;
   /** How far through the book, 0 to 1. */
   read: number;
+  /** The pages that lift with the cover as it swings. */
+  leaves?: LeafPictures | null;
 };
 
 export type SheetSpec = {
@@ -217,7 +219,6 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     mesh.visible = false;
     return mesh;
   });
-
   const bookOf = (model: Model, depth: number) => {
     const wanted = `${model} ${depth.toFixed(3)}`;
     if (body && made === wanted) return body;
@@ -243,26 +244,8 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     stage.add(face);
   }
 
-  /** The blank picture as the paper of a book of `model`: what its lifting leaves show. */
-  const paper = (model: Model) => {
-    const context = blank.getContext("2d")!;
-    context.fillStyle = cssColour(FIRST_PAPER[model].tone);
-    context.fillRect(0, 0, blank.width, blank.height);
-    pictureOf(blank).needsUpdate = true;
-  };
-
-  // Two leaves of plain paper that the air lifts as the cover swings over.
-  const blankPaper = () => paperPage({ picture: pictureOf(blank), normals: fibre, exact, face: "front" });
-  const lifted = [0, 1].map(() => {
-    const [over, below] = [blankPaper(), blankPaper()];
-    const leafSheet = sheetMesh(over.material, below.material);
-    for (const face of leafSheet.faces) {
-      face.position.y = -HEIGHT / 2;
-      face.visible = false;
-      stage.add(face);
-    }
-    return { sheet: leafSheet, sides: [over, below] };
-  });
+  const leaves = liftedLeaves({ normals: fibre, exact, blank, textureOf: pictureOf });
+  for (const { faces } of leaves.leaves) for (const face of faces) stage.add(face);
 
   const readout = stagingReadout(host);
   if (readout) Object.assign(readout.style, { top: "6px", bottom: "auto" });
@@ -366,6 +349,12 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
       resting[side].visible = picture !== null;
       if (picture) flat[side].sample.value = pictureOf(picture);
     });
+  };
+
+  /** The pages that are to lift with the cover, sent to the graphics card before it moves. */
+  const lifting = (pictures: LeafPictures | null = null) => {
+    leaves.take(pictures);
+    for (const picture of Object.values(pictures ?? {})) if (picture) renderer.initTexture(pictureOf(picture));
   };
 
   /** Lets go of textures that no page on view, or about to be, uses. */
@@ -613,7 +602,7 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
    */
   const warmOpen = () => {
     const open = body!;
-    const hidden = [table.mesh, ...resting, ...[sheet, ...lifted.map((leaf) => leaf.sheet)].flatMap((leaf) => leaf.faces)];
+    const hidden = [table.mesh, ...resting, ...[sheet, ...leaves.leaves].flatMap((leaf) => leaf.faces)];
     const was = hidden.map((mesh) => mesh.visible);
     open.open(1, readOfView());
     hidden.forEach((mesh) => (mesh.visible = true));
@@ -686,16 +675,12 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
     );
     camera.updateProjectionMatrix();
 
-    // The first leaves lift with the cover and fall back.
-    lifted.forEach(({ sheet: leafSheet }, i) => {
-      const up = Math.sin(Math.PI * clamp01((t - 0.36 - i * 0.07) / 0.56)) * (0.3 - i * 0.12);
-      const shown = up > 0.004;
-      for (const face of leafSheet.faces) face.visible = shown;
-      if (!shown) return;
-      pathAt(shape, 0, up, path);
-      leafSheet.bend(shape, foldFor(shape, 0, path, fold));
-      for (const face of leafSheet.faces) face.position.z = closed.leaves.right.position.z + 0.0012 * (2 - i);
-    });
+    // The first leaves lift with the cover and fall back, leaving bare what lies under them.
+    const top = leaves.pose(t, shape, closed.leaves.right.position.z);
+    if (top !== undefined) {
+      resting[1].visible = top !== null;
+      if (top) flat[1].sample.value = pictureOf(top);
+    }
     draw();
   };
 
@@ -793,7 +778,7 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
       openView = null;
       kind = { model: next.model, depth: next.stand.thickness / SCALE };
       settle(next.step);
-      paper(kind.model);
+      lifting();
       bookOf(kind.model, kind.depth).labels(labelled[0] ?? null, labelled[1] ?? null);
       light.night.value = next.night ? 1 : 0;
       for (const mesh of resting) mesh.visible = false;
@@ -835,6 +820,7 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
       const closed = body!;
       closed.shape(shape.gutter, view.read);
       lay(view.pages);
+      lifting(view.leaves);
       exact.value = 0;
       const { coverEase, coverFor, handover } = motionTokens();
       size.width = 0;
@@ -843,7 +829,7 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
       const eased = (t: number) => clamp01(coverEase(t));
       tweenTo(unfolded, 1, coverFor, eased, drawUnfolded, () => {
         // Arrived: the pages take their own colours, for the flat pages to take their place.
-        for (const { sheet: leafSheet } of lifted) for (const face of leafSheet.faces) face.visible = false;
+        lifting();
         place(view.layout);
         lieOpen(view.read);
         const light_ = { t: 0 };
@@ -892,6 +878,7 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
       measureFlat();
       lieOpen(view.read);
       lay(view.pages);
+      lifting(view.leaves);
       const { coverEase, coverFor, handover } = motionTokens();
       const light_ = { t: 1 };
       unfolded.t = 1;
@@ -909,6 +896,7 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
           size.resolution = 0;
           const eased = (t: number) => clamp01(coverEase(t));
           tweenTo(unfolded, 0, coverFor, eased, drawUnfolded, () => {
+            lifting();
             for (const mesh of resting) mesh.visible = false;
             frameHand();
             drawHand();
@@ -1042,10 +1030,7 @@ export async function createScene(host: HTMLElement, onLost: () => void): Promis
       models.forEach((model) => model.dispose());
       table.dispose();
       labelled.forEach((texture) => texture?.dispose());
-      lifted.forEach(({ sheet: leafSheet, sides }) => {
-        leafSheet.dispose();
-        sides.forEach(({ material }) => material.dispose());
-      });
+      leaves.dispose();
       sheet.dispose();
       plane.dispose();
       [...flat, front, back].forEach(({ material }) => material.dispose());
