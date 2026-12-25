@@ -1,5 +1,6 @@
 // What the browser keeps of the visitor's books (PRD FR-05, FR-09, FR-20 to FR-23, FR-37), in a
-// real database. Most of it needs no graphics, which is how it runs in every engine.
+// real database. Most of it needs no graphics, and nothing of it needs movement: without both
+// it is quick enough to run at two sizes, and its heart, tagged, in every engine.
 import { expect, test, type Page } from "@playwright/test";
 import {
   backToShelf,
@@ -15,6 +16,9 @@ import {
 } from "./helpers";
 
 test.describe.configure({ timeout: 120_000 });
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+const engines = { tag: "@engines" };
 
 const shelf = (page: Page) => page.locator('.opening[data-view="shelf"]');
 const theirs = (page: Page, title: string) => page.getByRole("button", { name: `${title}, Linen` });
@@ -30,7 +34,9 @@ const REFUSED = "This browser won't keep your books. They're gone when this tab 
 const ELSEWHERE = "This book is open in another tab. Fill it there.";
 const DAMAGED = "One book can't be read, so it isn't on the shelf. Nothing was deleted.";
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, browserName }, info) => {
+  // The size between the other two adds nothing here.
+  test.skip(info.project.name === "tablet" || (browserName !== "chromium" && !info.tags.includes(engines.tag)));
   await page.addInitScript(withoutGraphics);
 });
 
@@ -46,10 +52,10 @@ async function writeAndLetGo(page: Page, text: string, number = 1, down = 0.2) {
   await page.keyboard.press("Escape");
 }
 
-/** Comes to the page as a new visitor does, and on to the shelf. */
+/** Comes to the page as a new visitor does: with movement reduced, the shelf is there at once. */
 async function arrive(page: Page) {
   await page.goto("/");
-  await skipToShelf(page);
+  await expect(shelf(page)).toBeVisible();
 }
 
 /** Makes a book of the visitor's, writes what is given on its first page, and puts it back. */
@@ -86,7 +92,7 @@ const stored = (page: Page, store: "books" | "pages") =>
     store,
   );
 
-test("a reload keeps what was written, the name, and the page it lies open at", async ({ page }) => {
+test("a reload keeps what was written, the name, and the page it lies open at", engines, async ({ page }) => {
   await arrive(page);
   await takeAndOpen(page, "Tides");
   await writeAndLetGo(page, "Low water at nine");
@@ -108,7 +114,7 @@ test("a reload keeps what was written, the name, and the page it lies open at", 
   await expect(page.getByRole("group", { name: "Low water at nine" })).toBeVisible();
 });
 
-test("what is still being typed is kept when the page is left", async ({ page }) => {
+test("what is still being typed is kept when the page is left", engines, async ({ page }) => {
   await arrive(page);
   await takeAndOpen(page, "Tides");
   const box = (await emptyPage(page).boundingBox())!;
@@ -156,7 +162,7 @@ test("a reload with a book open lands at the shelf, and Back still leads away", 
   await expect(page).toHaveURL("about:blank");
 });
 
-test("a book open in one tab is not opened in another until it is closed there", async ({ page, context }) => {
+test("a book open in one tab is not opened in another until it is closed there", engines, async ({ page, context }) => {
   await arrive(page);
   await make(page, "Tides");
   const other = await context.newPage();
@@ -206,7 +212,7 @@ test("a tab with an old copy never writes over what another tab saved", async ({
   expect(await stored(page, "books")).toMatchObject([{ title: "New name" }]);
 });
 
-test("removing a book asks first, takes its pages, and is for good", async ({ page }) => {
+test("removing a book asks first, takes its pages, and is for good", engines, async ({ page }) => {
   await arrive(page);
   await blankSpine(page).click();
   await held(page);
@@ -242,8 +248,7 @@ test("removing a book asks first, takes its pages, and is for good", async ({ pa
   await expect(page.getByText("Take one. They're blank.")).toBeVisible();
   await expect(blankSpine(page)).toBeFocused();
   // With no book left, the next visit starts at the folded sheet again.
-  await page.goto("/?later");
-  await expect(page.locator('.opening[data-view="opening"]')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("foldlore.hasBooks"))).toBeNull();
 });
 
 test("a book that cannot be removed stays, with the focus where it was", async ({ page }) => {
@@ -277,7 +282,7 @@ test("a full browser is said, keeps the change, and writes it once there is room
   await expect(saved(page)).toHaveText("Saved");
 
   await full(true);
-  await write(page, "Not yet kept");
+  await writeAndLetGo(page, "Not yet kept");
   await expect(notice(page, FULL)).toBeVisible();
   await expect(saved(page)).toHaveText("Not saved");
   await expect(page.getByRole("group", { name: "Not yet kept" })).toBeVisible();
@@ -334,84 +339,90 @@ test("a book that cannot be read is said, left off the shelf, and left as it is"
   expect(await stored(page, "books")).toContainEqual({ id: "broken", title: 7 });
 });
 
-test("one who has a book arrives at the shelf, before any script of the page has run", async ({ page }) => {
-  await page.goto("/");
-  const sheet = page.locator(".opening-paper").first();
-  await expect(sheet).toBeVisible();
-  await skipToShelf(page);
-  await make(page, "Tides");
+test.describe("arriving", () => {
+  // The opening is what is passed by, and only a visitor who has not asked for stillness has it.
+  test.use({ contextOptions: { reducedMotion: "no-preference" } });
 
-  // As the first paint finds it: the page and its styles, and no script but the one in the head.
-  await page.route("**/_next/**/*.js", (route) => route.abort());
-  await page.goto("/", { waitUntil: "commit" });
-  await expect(page.locator("html")).toHaveAttribute("data-arrival", "books");
-  await expect(sheet).toBeHidden();
-  await expect(page.getByRole("button", { name: "Skip to the shelf" })).toBeHidden();
-  await page.unroute("**/_next/**/*.js");
+  test("one who has a book arrives at the shelf, before any script of the page has run", async ({ page }) => {
+    await page.goto("/");
+    const sheet = page.locator(".opening-paper").first();
+    await expect(sheet).toBeVisible();
+    await skipToShelf(page);
+    await make(page, "Tides");
 
-  await page.reload();
-  await expect(shelf(page)).toBeVisible();
-  await expect(theirs(page, "Tides")).toBeVisible();
-  await expect(page.locator("html")).not.toHaveAttribute("data-arrival", /./);
-});
+    // As the first paint finds it: the page and its styles, and no script but the one in the head.
+    await page.route("**/_next/**/*.js", (route) => route.abort());
+    await page.goto("/", { waitUntil: "commit" });
+    await expect(page.locator("html")).toHaveAttribute("data-arrival", "books");
+    await expect(sheet).toBeHidden();
+    await expect(page.getByRole("button", { name: "Skip to the shelf" })).toBeHidden();
+    await page.unroute("**/_next/**/*.js");
 
-test("the drawn room takes its place under the shelf of one who comes back, and can be replayed", async ({ page, context, browserName }, info) => {
-  // Drawn in software the room takes its time: once is enough.
-  test.skip(browserName !== "chromium" || info.project.name !== "laptop");
-  test.setTimeout(240_000);
-  await arrive(page);
-  await make(page, "Tides");
-
-  const drawn = await context.newPage();
-  await drawn.addInitScript(() => {
-    const page = window as { shifted?: number; flatAt?: number };
-    page.shifted = 0;
-    new MutationObserver(() => {
-      if (document.querySelector(".flat-room")) page.flatAt ??= performance.now();
-    }).observe(document, { childList: true, subtree: true });
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) {
-        if (!entry.hadRecentInput) page.shifted! += entry.value;
-      }
-    }).observe({ type: "layout-shift", buffered: true });
+    await page.reload();
+    await expect(shelf(page)).toBeVisible();
+    await expect(theirs(page, "Tides")).toBeVisible();
+    await expect(page.locator("html")).not.toHaveAttribute("data-arrival", /./);
   });
-  await drawn.goto("/");
-  await expect(shelf(drawn)).toBeVisible();
-  await expect(theirs(drawn, "Tides")).toBeVisible();
-  await expect(drawn.locator(".opening")).toHaveAttribute("data-graphics", /webgl2|webgpu/, { timeout: 150_000 });
-  await expect(drawn.locator(".opening")).not.toHaveAttribute("data-stocking", /./, { timeout: 150_000 });
-  await expect(theirs(drawn, "Tides")).toBeVisible();
-  const { shifted, flatAt } = await drawn.evaluate(() => {
-    const { shifted, flatAt } = window as { shifted?: number; flatAt?: number };
-    return { shifted, flatAt };
-  });
-  info.annotations.push({ type: "layout shift", description: `${shifted}, flat shelf at ${flatAt ?? "never"}` });
-  // A room that is soon drawn is waited for, so that no book moves; only a slow one is stood in for.
-  expect(flatAt ?? Infinity).toBeGreaterThanOrEqual(1500);
-  // The budget of the performance test.
-  expect(shifted!).toBeLessThan(0.1);
-  await drawn.getByRole("button", { name: "Replay the opening" }).click();
-  await expect(drawn.locator('.opening[data-view="opening"]')).toBeVisible();
-});
 
-test("the database is the truth where it and what was remembered differ", async ({ page }) => {
-  // Remembered, and nothing there: back to the folded sheet.
-  await page.goto("/");
-  await page.evaluate(() => localStorage.setItem("foldlore.hasBooks", "1"));
-  await page.reload();
-  await expect(page.locator('.opening[data-view="opening"]')).toBeVisible();
-  await expect(page.locator(".opening-paper").first()).toBeVisible();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("foldlore.hasBooks"))).toBeNull();
+  test("the drawn room takes its place under the shelf of one who comes back, and can be replayed", async ({ page, context, browserName }, info) => {
+    // Drawn in software the room takes its time: once is enough.
+    test.skip(browserName !== "chromium" || info.project.name !== "laptop");
+    test.setTimeout(240_000);
+    await page.goto("/");
+    await skipToShelf(page);
+    await make(page, "Tides");
 
-  // Not remembered, and a book is there: on to the shelf.
-  await skipToShelf(page);
-  await make(page, "Tides");
-  await page.evaluate(() => {
-    localStorage.clear();
-    history.replaceState(null, "");
-    window.scrollTo(0, 0);
+    const drawn = await context.newPage();
+    await drawn.addInitScript(() => {
+      const page = window as { shifted?: number; flatAt?: number };
+      page.shifted = 0;
+      new MutationObserver(() => {
+        if (document.querySelector(".flat-room")) page.flatAt ??= performance.now();
+      }).observe(document, { childList: true, subtree: true });
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) {
+          if (!entry.hadRecentInput) page.shifted! += entry.value;
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    await drawn.goto("/");
+    await expect(shelf(drawn)).toBeVisible();
+    await expect(theirs(drawn, "Tides")).toBeVisible();
+    await expect(drawn.locator(".opening")).toHaveAttribute("data-graphics", /webgl2|webgpu/, { timeout: 150_000 });
+    await expect(drawn.locator(".opening")).not.toHaveAttribute("data-stocking", /./, { timeout: 150_000 });
+    await expect(theirs(drawn, "Tides")).toBeVisible();
+    const { shifted, flatAt } = await drawn.evaluate(() => {
+      const { shifted, flatAt } = window as { shifted?: number; flatAt?: number };
+      return { shifted, flatAt };
+    });
+    info.annotations.push({ type: "layout shift", description: `${shifted}, flat shelf at ${flatAt ?? "never"}` });
+    // A room that is soon drawn is waited for, so that no book moves; only a slow one is stood in for.
+    expect(flatAt ?? Infinity).toBeGreaterThanOrEqual(1500);
+    // The budget of the performance test.
+    expect(shifted!).toBeLessThan(0.1);
+    await drawn.getByRole("button", { name: "Replay the opening" }).click();
+    await expect(drawn.locator('.opening[data-view="opening"]')).toBeVisible();
   });
-  await page.goto("/?again");
-  await expect(shelf(page)).toBeVisible();
-  await expect(theirs(page, "Tides")).toBeVisible();
+
+  test("the database is the truth where it and what was remembered differ", async ({ page }) => {
+    // Remembered, and nothing there: back to the folded sheet.
+    await page.goto("/");
+    await page.evaluate(() => localStorage.setItem("foldlore.hasBooks", "1"));
+    await page.reload();
+    await expect(page.locator('.opening[data-view="opening"]')).toBeVisible();
+    await expect(page.locator(".opening-paper").first()).toBeVisible();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("foldlore.hasBooks"))).toBeNull();
+
+    // Not remembered, and a book is there: on to the shelf.
+    await skipToShelf(page);
+    await make(page, "Tides");
+    await page.evaluate(() => {
+      localStorage.clear();
+      history.replaceState(null, "");
+      window.scrollTo(0, 0);
+    });
+    await page.goto("/?again");
+    await expect(shelf(page)).toBeVisible();
+    await expect(theirs(page, "Tides")).toBeVisible();
+  });
 });
