@@ -153,6 +153,29 @@ function lines(context: Context, random: Random) {
   }
 }
 
+/** Dots at the pace of the lined paper's rules, quiet enough to be written across. */
+function dots(context: Context, random: Random) {
+  const pitch = LINED.pitch;
+  const columns = Math.floor((PAGE_WIDTH - 120) / pitch) + 1;
+  const rows = Math.floor((PAGE_HEIGHT - 140) / pitch) + 1;
+  const left = (PAGE_WIDTH - (columns - 1) * pitch) / 2;
+  const top = (PAGE_HEIGHT - (rows - 1) * pitch) / 2;
+  context.fillStyle = pageColour("paper-rule");
+  context.globalAlpha = 0.8;
+  context.beginPath();
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const [x, y] = [left + column * pitch, top + row * pitch];
+      // Inked unevenly, as a press leaves them: no two quite the same size.
+      const radius = 2.4 + (random() - 0.5) * 0.7;
+      context.moveTo(x + radius, y);
+      context.arc(x, y, radius, 0, Math.PI * 2);
+    }
+  }
+  context.fill();
+  context.globalAlpha = 1;
+}
+
 /**
  * Kraft: unbleached pulp, clouded darker and paler, with long dark fibres of bark, pale ones
  * lying over them, and specks. Sparse enough that black ink on it stays as black.
@@ -207,6 +230,7 @@ export function paintPaper(context: Context, paper: Paper, seed: string) {
   else {
     chainLines(context, random);
     if (paper.kind === "lined") lines(context, random);
+    if (paper.kind === "dotted") dots(context, random);
     // Fibres lie over the printing, as ink sinks into paper.
     fibres(context, random, { count: 1500, colour: "paper-fibre", alpha: 0.13, width: 0.9, length: 9 });
     fibres(context, random, { count: 900, colour: "glint", alpha: 0.75, width: 1.3, length: 11 });

@@ -37,7 +37,50 @@ describe.each(MODELS)("%s's label", (model) => {
   it("is lettered dark enough to read by night too (DESIGN.md, Accessibility)", () => {
     const { label, ink } = DESCRIPTIONS[model].paint;
     // By day the lettering has more than it needs: the night's light takes about a third of it.
-    expect((luminance(`day-${label}`) + 0.05) / (luminance(`day-${ink}`) + 0.05)).toBeGreaterThan(6.5);
+    // Leather's letters are pale on a dark plate, so either may be the paler.
+    const [one, other] = [luminance(`day-${label}`), luminance(`day-${ink}`)];
+    expect((Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05)).toBeGreaterThan(6.5);
+  });
+});
+
+describe("dotted paper", () => {
+  /** Where a sheet was dotted, and in what colour. */
+  function dots(kind: "plain" | "dotted") {
+    const found: { x: number; y: number; radius: number; colour: string; strength: number }[] = [];
+    const state: Record<string | symbol, unknown> = { fillStyle: "", globalAlpha: 1 };
+    const nothing: unknown = new Proxy(function () {}, { get: () => nothing, apply: () => nothing });
+    const context = new Proxy(
+      {},
+      {
+        get: (_, key) =>
+          key === "arc"
+            ? (x: number, y: number, radius: number) =>
+                found.push({ x, y, radius, colour: state.fillStyle as string, strength: state.globalAlpha as number })
+            : nothing,
+        set: (_, key, value) => ((state[key] = value), true),
+      },
+    ) as unknown as CanvasRenderingContext2D;
+    const grain = { createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(4 * w * h) }), putImageData() {} };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(grain as unknown as RenderingContext);
+    // The page's colours are read from the tokens; here each stands for itself.
+    vi.spyOn(window, "getComputedStyle").mockReturnValue({ getPropertyValue: () => "" } as unknown as CSSStyleDeclaration);
+    paintPaper(context, { kind, tone: "white" }, "seed");
+    return found;
+  }
+
+  it("is dotted at the pace of lined paper, quietly, and nowhere else (DESIGN.md, Papers)", () => {
+    const dotted = dots("dotted");
+    for (const axis of ["x", "y"] as const) {
+      const places = [...new Set(dotted.map((dot) => Math.round(dot[axis])))].sort((a, b) => a - b);
+      expect(places.length).toBeGreaterThan(15);
+      for (let i = 1; i < places.length; i++) expect(places[i] - places[i - 1]).toBe(LINED.pitch);
+    }
+    for (const { radius, colour, strength } of dotted) {
+      expect(radius).toBeLessThan(3.5);
+      expect(colour).toBe("paper-rule");
+      expect(strength).toBeLessThan(1);
+    }
+    expect(dots("plain")).toHaveLength(0);
   });
 });
 

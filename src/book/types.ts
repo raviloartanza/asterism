@@ -14,7 +14,7 @@ export const MAX_PAGES = 60;
 export const MODELS = ["linen", "kraft", "marbled", "board"] as const;
 export type Model = (typeof MODELS)[number];
 
-export const PAPER_KINDS = ["plain", "lined", "kraft"] as const;
+export const PAPER_KINDS = ["plain", "lined", "dotted", "kraft"] as const;
 export const PAPER_TONES = ["white", "kraft"] as const;
 export type Paper = {
   kind: (typeof PAPER_KINDS)[number];
