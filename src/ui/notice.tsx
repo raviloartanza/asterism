@@ -1,0 +1,21 @@
+/**
+ * Something the visitor must know (DESIGN.md, Notice): in plain words, announced without
+ * taking the focus, and there until it is dismissed.
+ */
+import BookOpen from "lucide-react/icons/book-open";
+import TriangleAlert from "lucide-react/icons/triangle-alert";
+import X from "lucide-react/icons/x";
+import type { ReactNode } from "react";
+
+export function Notice({ tone, onDismiss, children }: { tone: "warning" | "error"; onDismiss: () => void; children: ReactNode }) {
+  const Sign = tone === "error" ? TriangleAlert : BookOpen;
+  return (
+    <div className="notice" data-tone={tone}>
+      <Sign size={22} strokeWidth={2.25} aria-hidden="true" className="notice-sign" />
+      <p role="alert">{children}</p>
+      <button type="button" className="notice-dismiss" aria-label="Dismiss" onClick={onDismiss}>
+        <X size={20} strokeWidth={2.25} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}

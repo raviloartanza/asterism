@@ -3,6 +3,8 @@ import type { ButtonHTMLAttributes } from "react";
 const VARIANTS = {
   primary: "bg-action text-on-action",
   plain: "bg-surface-raised text-text",
+  /* Removing: the role's red, lettered in the surface it stands on, by day and by night. */
+  danger: "bg-danger text-surface",
 };
 
 /** A button of card: lifts a level under the pointer, sits flat when pressed. */
