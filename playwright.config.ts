@@ -23,9 +23,10 @@ export default defineConfig({
       use: { ...chrome, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
       testIgnore: "**/drawing/**",
     },
-    // Page drawing is also compared in the other engines (docs/ARCHITECTURE.md, Testing Strategy).
-    { name: "firefox", testMatch: "**/drawing/**", use: devices["Desktop Firefox"] },
-    { name: "webkit", testMatch: "**/drawing/**", use: devices["Desktop Safari"] },
+    // Page drawing is also compared in the other engines, and what is kept in the database is
+    // tried in them (docs/ARCHITECTURE.md, Testing Strategy).
+    { name: "firefox", testMatch: ["**/drawing/**", "**/storage.spec.ts"], use: devices["Desktop Firefox"] },
+    { name: "webkit", testMatch: ["**/drawing/**", "**/storage.spec.ts"], use: devices["Desktop Safari"] },
   ],
   webServer: {
     command: "node scripts/start.mjs",
