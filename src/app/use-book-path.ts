@@ -5,8 +5,18 @@
  * a step of its own in the history, without an address, so that Back closes it (PRD FR-04).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Constellation } from "@/book/constellation";
 import type { Session, VisitorBook } from "@/store/visitor-book";
 import type { BookHandle, BookView } from "./book-view";
+
+/** A figure just finished on the cover, to be kept as the book is opened by it. */
+export type Made = {
+  constellation: Constellation;
+  /** Ends with the wave of light: the open book is built after it, so that nothing halts it. */
+  gilded: Promise<void>;
+  /** The book could not be taken: the figure was not kept. */
+  lost: () => void;
+};
 
 /** "opening" and "closing" are the two ways of the cross-fade between the two views. */
 export type At = "closed" | "opening" | "open" | "closing";
@@ -27,13 +37,18 @@ export function useBookPath(visitor: VisitorBook) {
     setAt(next);
   }, []);
 
-  const open = useCallback(async () => {
+  const open = useCallback(async (made?: Made) => {
     if (now.current !== "closed") return;
     const own = ++attempt.current;
     go("opening");
     setStalled(false);
     window.history.pushState({ ...window.history.state, asterism: "book" }, "");
-    const [session, view] = await Promise.all([visitor.hold(), import("./book-view").catch(() => null)]);
+    const [session, view] = await Promise.all([
+      made ? visitor.join(made.constellation) : visitor.hold(),
+      import("./book-view").catch(() => null),
+      made?.gilded,
+    ]);
+    if (made && typeof session === "string") made.lost();
     if (own !== attempt.current) return;
     if (typeof session === "string" || !view) {
       go("closed");

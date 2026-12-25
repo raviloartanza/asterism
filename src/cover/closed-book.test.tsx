@@ -1,68 +1,340 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createRef } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLOSED_BOOK } from "@/book/closed-book";
-import { ClosedBook } from "./closed-book";
+import { constellationOf, COVER_STARS, NO_FIGURE, SQUARE, step } from "@/book/constellation";
+import { ClosedBook, type ClosedBookHandle } from "./closed-book";
+import type { Joining } from "./joining";
 
-afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
+/** One CSS pixel to one of the cover's units, the cover at the window's corner. */
+const COVER = { x: 0, y: 0, left: 0, top: 0, width: CLOSED_BOOK.width, height: CLOSED_BOOK.height } as DOMRect;
+/** Where a star stands in the window, and so where a pointer is put to meet it. */
+const at = (star: number) => ({
+  clientX: CLOSED_BOOK.figure.x + (COVER_STARS[star].x * CLOSED_BOOK.figure.side) / SQUARE,
+  clientY: CLOSED_BOOK.figure.y + (COVER_STARS[star].y * CLOSED_BOOK.figure.side) / SQUARE,
 });
 
-const book = () => screen.getByRole<HTMLButtonElement>("button", { name: "Open the book" });
+beforeEach(() => vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(COVER));
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  delete document.documentElement.dataset.figure;
+});
+
+function show({ title = "", gold = false, busy = false } = {}) {
+  const onOpen = vi.fn();
+  const onStar = vi.fn<(joining: Joining) => void>();
+  const onFinish = vi.fn();
+  const ref = createRef<ClosedBookHandle>();
+  const view = render(
+    <ClosedBook ref={ref} title={title} gold={gold} busy={busy} onOpen={onOpen} onStar={onStar} onFinish={onFinish} />,
+  );
+  const host = view.container.querySelector<HTMLElement>(".closed-book")!;
+  const said = () => onStar.mock.calls.at(-1)?.[0];
+  return { ...view, host, onOpen, onStar, onFinish, ref, said };
+}
+
+const star = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
+const stars = () => screen.getAllByRole<HTMLButtonElement>("button", { name: /^Star / });
+const mark = (host: HTMLElement, at: number) => host.querySelector(`[data-star="${at}"]`)!;
+const laid = (host: HTMLElement) => host.querySelectorAll("[data-laid] > :not(.leaving)");
+
+const pointer = { pointerId: 1, isPrimary: true, button: 0, pointerType: "mouse" };
+const down = (host: HTMLElement, where: { clientX: number; clientY: number }, more = {}) =>
+  fireEvent.pointerDown(host, { ...pointer, ...where, ...more });
+const move = (host: HTMLElement, where: { clientX: number; clientY: number }, more = {}) =>
+  fireEvent.pointerMove(host, { ...pointer, ...where, ...more });
+const up = (host: HTMLElement, where: { clientX: number; clientY: number }, more = {}) =>
+  fireEvent.pointerUp(host, { ...pointer, ...where, ...more });
+const tap = (host: HTMLElement, index: number) => {
+  down(host, at(index));
+  up(host, at(index));
+};
+
+describe("the unopened cover", () => {
+  it("offers its sixteen stars as buttons, numbered and named by their places, with one stop for Tab", () => {
+    show();
+    expect(stars()).toHaveLength(16);
+    expect(star("Star 1, upper left").tabIndex).toBe(0);
+    expect(stars().filter((button) => button.tabIndex === 0)).toHaveLength(1);
+    for (const [index, button] of stars().entries()) {
+      expect(button.getAttribute("aria-label")).toMatch(
+        new RegExp(`^Star ${index + 1}, (upper|middle|lower)( left| centre| right)?$`),
+      );
+    }
+  });
+
+  it("is drawn with its stars in the markup, before any script runs", () => {
+    const { host } = show();
+    expect(host.querySelectorAll(".cover-star")).toHaveLength(16);
+    expect(mark(host, 0).getAttribute("data-at")).toBe(`${COVER_STARS[0].x},${COVER_STARS[0].y}`);
+  });
+
+  it("moves to the nearest star in the direction of an arrow key", () => {
+    show();
+    const first = star("Star 1, upper left");
+    first.focus();
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    // The fifth is nearer to the right of the first than the second is.
+    expect(document.activeElement).toBe(star(/^Star 5,/));
+    expect(star(/^Star 5,/).tabIndex).toBe(0);
+    expect(first.tabIndex).toBe(-1);
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(first);
+    // Nothing further that way: the focus stays.
+    fireEvent.keyDown(first, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(first);
+  });
+
+  it("joins a star by its button, as the keyboard and screen readers press it", () => {
+    const { host, said } = show();
+    fireEvent.click(star(/^Star 1,/));
+    expect(said()).toMatchObject({ joined: [0], end: 0, hand: true });
+    fireEvent.click(star(/^Star 4,/));
+    expect(said()).toMatchObject({ joined: [0, 3], end: 3 });
+    expect(mark(host, 3).hasAttribute("data-lit")).toBe(true);
+    expect(star(/^Star 4,/).getAttribute("aria-describedby")).not.toBeNull();
+    expect(star(/^Star 2,/).getAttribute("aria-describedby")).toBeNull();
+    expect(laid(host)).toHaveLength(1);
+  });
+});
+
+describe("joining by the pointer", () => {
+  it("takes one star after another by tapping", () => {
+    const { host, said } = show();
+    tap(host, 0);
+    tap(host, 4);
+    tap(host, 7);
+    expect(said()).toMatchObject({ joined: [0, 4, 7], end: 7 });
+    expect(laid(host)).toHaveLength(2);
+    // A tap on a star joined already closes the shape.
+    tap(host, 0);
+    expect(said()).toMatchObject({ joined: [0, 4, 7], end: 0 });
+    expect(laid(host)).toHaveLength(3);
+  });
+
+  it("joins the stars a drag passes over", () => {
+    const { host, said } = show();
+    down(host, at(0));
+    move(host, at(4));
+    move(host, at(8));
+    up(host, at(8));
+    expect(said()).toMatchObject({ joined: [0, 4, 8], end: 8 });
+    expect(laid(host)).toHaveLength(2);
+  });
+
+  it("branches from a joined star a drag starts at", () => {
+    const { host, said } = show();
+    tap(host, 0);
+    tap(host, 4);
+    tap(host, 7);
+    down(host, at(4));
+    move(host, at(8));
+    up(host, at(8));
+    expect(said()).toMatchObject({ joined: [0, 4, 7, 8], end: 8 });
+    expect(laid(host)).toHaveLength(3);
+    expect([...laid(host)].at(-1)!.getAttribute("data-line")).toBe("4-8");
+  });
+
+  it("leaves the figure as it is where nothing is met, and takes no tap beside the stars", () => {
+    const { host, said, onStar } = show();
+    down(host, { clientX: 20, clientY: 1500 });
+    up(host, { clientX: 20, clientY: 1500 });
+    expect(onStar).not.toHaveBeenCalled();
+    down(host, at(0));
+    move(host, { clientX: 20, clientY: 1500 });
+    up(host, { clientX: 20, clientY: 1500 });
+    expect(said()).toMatchObject({ joined: [0], end: 0 });
+  });
+
+  it("lets a near star answer a hovering pointer, and runs the thread to it", () => {
+    const { host } = show();
+    const near = { clientX: at(8).clientX + 60, clientY: at(8).clientY };
+    move(host, near);
+    expect(mark(host, 8).hasAttribute("data-near")).toBe(true);
+    move(host, { clientX: 2000, clientY: 2000 });
+    expect(mark(host, 8).hasAttribute("data-near")).toBe(false);
+    tap(host, 0);
+    const thread = host.querySelector("[data-thread]")!;
+    move(host, { clientX: 600, clientY: 700 });
+    expect(thread.getAttribute("data-taut")).toBe("true");
+    expect(Number(thread.getAttribute("x1"))).toBeCloseTo(COVER_STARS[0].x, 0);
+  });
+
+  it("does not press the star a second time for the click that follows a tap", () => {
+    const { host, onStar } = show();
+    down(host, at(0));
+    up(host, at(0));
+    fireEvent.click(star(/^Star 1,/), { detail: 1 });
+    expect(onStar).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the figure when the window changes its size", () => {
+    const { host, said } = show();
+    tap(host, 0);
+    tap(host, 4);
+    fireEvent(window, new Event("resize"));
+    tap(host, 7);
+    expect(said()).toMatchObject({ joined: [0, 4, 7] });
+    expect(laid(host)).toHaveLength(2);
+  });
+});
+
+describe("taking back and drawing on request", () => {
+  it("takes the last step back", () => {
+    const { host, ref, said } = show();
+    tap(host, 0);
+    tap(host, 4);
+    act(() => ref.current!.take());
+    expect(said()).toMatchObject({ joined: [0], end: 0, hand: true });
+    act(() => ref.current!.take());
+    expect(said()).toMatchObject({ joined: [], end: null, hand: false });
+    expect(mark(host, 0).hasAttribute("data-lit")).toBe(false);
+  });
+
+  it("draws a figure star by star, and another when asked again", () => {
+    vi.useFakeTimers();
+    const { host, ref, said } = show();
+    act(() => ref.current!.draw());
+    // The first at once, the rest one by one.
+    expect(said()!.joined).toHaveLength(1);
+    act(() => vi.advanceTimersByTime(5000));
+    const first = said()!;
+    expect(first.joined.length).toBeGreaterThanOrEqual(5);
+    expect(first).toMatchObject({ drawn: true, hand: false });
+    const lines = () => [...laid(host)].map((line) => line.getAttribute("data-line")).sort();
+    const before = lines();
+    act(() => ref.current!.draw());
+    act(() => vi.advanceTimersByTime(5000));
+    expect(lines()).not.toEqual(before);
+  });
+
+  it("keeps the pace of the token, however the build writes it", () => {
+    // The build writes 170ms as .17s.
+    document.documentElement.style.setProperty("--duration-draw-step", ".17s");
+    vi.useFakeTimers();
+    const { ref, said } = show();
+    act(() => ref.current!.draw());
+    act(() => vi.advanceTimersByTime(160));
+    expect(said()!.joined).toHaveLength(1);
+    act(() => vi.advanceTimersByTime(20));
+    expect(said()!.joined).toHaveLength(2);
+    document.documentElement.style.removeProperty("--duration-draw-step");
+  });
+
+  it("is cut short by a press", () => {
+    vi.useFakeTimers();
+    const { host, ref, said } = show();
+    act(() => ref.current!.draw());
+    down(host, { clientX: 20, clientY: 1500 });
+    expect(said()!.joined.length).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe("the figure finished", () => {
+  it("is given as the book keeps it, and turns to gold", async () => {
+    const { host, ref, onFinish } = show();
+    tap(host, 0);
+    tap(host, 4);
+    // Two stars are not yet a figure.
+    act(() => ref.current!.finish());
+    expect(onFinish).not.toHaveBeenCalled();
+    tap(host, 7);
+    act(() => ref.current!.finish());
+    expect(onFinish).toHaveBeenCalledWith(constellationOf([0, 4, 7].reduce(step, NO_FIGURE)), expect.any(Promise));
+    expect(document.documentElement.dataset.figure).toBe("gilding");
+    await act(async () => onFinish.mock.calls[0][1] as Promise<void>);
+    expect(host.querySelectorAll("[data-gold] .gold-star")).toHaveLength(3);
+    // Gold answers no pointer: nothing more is joined.
+    tap(host, 8);
+    expect(onFinish).toHaveBeenCalledOnce();
+    act(() => ref.current!.settle());
+    expect(document.documentElement.dataset.figure).toBe("gold");
+  });
+
+  it("is as it was where it could not be kept", async () => {
+    const { host, ref } = show();
+    for (const index of [0, 4, 7]) tap(host, index);
+    await act(async () => ref.current!.finish());
+    act(() => ref.current!.unfinish());
+    expect(document.documentElement.dataset.figure).toBeUndefined();
+    expect(host.querySelector("[data-gold]")!.childElementCount).toBe(0);
+    expect(laid(host)).toHaveLength(2);
+  });
+
+  it("of the book that was kept is shown in gold, and gone with it", async () => {
+    const { host, ref } = show();
+    const kept = constellationOf([1, 2, 3].reduce(step, NO_FIGURE));
+    act(() => ref.current!.show(kept));
+    expect(document.documentElement.dataset.figure).toBe("gold");
+    expect(host.querySelectorAll("[data-gold] .gold-star")).toHaveLength(3);
+    act(() => ref.current!.show(null));
+    expect(document.documentElement.dataset.figure).toBeUndefined();
+    expect(host.querySelector("[data-gold]")!.childElementCount).toBe(0);
+  });
+});
+
 /** Every letter as wide as the next: `each` units of the cover. */
 const letters = (each: number) =>
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
     measureText: (text: string) => ({ width: text.length * each }),
   } as unknown as CanvasRenderingContext2D);
-const lines = () => [...book().querySelectorAll("[data-line]")].map((line) => line.textContent);
+const book = () => screen.getByRole<HTMLButtonElement>("button", { name: "Open the book" });
+const lines = () => [...document.querySelectorAll(".closed-book-title [data-line]")].map((line) => line.textContent);
 
-describe("the closed book", () => {
-  it("is one button that opens the book", () => {
-    const onOpen = vi.fn();
-    render(<ClosedBook title="" onOpen={onOpen} />);
+describe("the cover in gold", () => {
+  it("is one button that opens the book, and offers no star", () => {
+    const { onOpen } = show({ gold: true });
     fireEvent.click(book());
     expect(onOpen).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: /^Star / })).toBeNull();
   });
 
-  it("carries nothing but its title, which describes the button", () => {
+  it("is no button while it is unopened", () => {
+    show();
+    expect(screen.queryByRole("button", { name: "Open the book" })).toBeNull();
+  });
+
+  it("says it is busy while the book is got ready, and takes no second tap", () => {
+    const { onOpen } = show({ gold: true, busy: true });
+    expect(book().getAttribute("aria-busy")).toBe("true");
+    fireEvent.click(book());
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("is described by its title", () => {
     letters(10);
-    const { rerender } = render(<ClosedBook title="" onOpen={() => {}} />);
-    expect(book().textContent).toBe("");
-    expect(book().hasAttribute("aria-describedby")).toBe(false);
-    rerender(<ClosedBook title="Days" onOpen={() => {}} />);
+    show({ gold: true, title: "Days" });
     expect(document.getElementById(book().getAttribute("aria-describedby")!)!.textContent).toBe("Days");
   });
+});
 
-  it("stamps a long title on up to three lines, and then smaller", async () => {
+describe("the title on the cover", () => {
+  it("is stamped on up to three lines, and then smaller", async () => {
     letters(60);
     const title = "one two three four five six seven eight nine ten eleven";
-    render(<ClosedBook title={title} onOpen={() => {}} />);
+    const { host } = show({ gold: true, title });
     await waitFor(() => expect(lines().length).toBeGreaterThan(1));
     expect(lines().length).toBeLessThanOrEqual(3);
     expect(lines().join(" ")).toBe(title);
-    expect(Number(book().style.getPropertyValue("--title-scale"))).toBeLessThan(1);
+    expect(Number(host.style.getPropertyValue("--title-scale"))).toBeLessThan(1);
   });
 
-  it("shows the title on one line where the browser cannot measure it", () => {
+  it("is on one line where the browser cannot measure it", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-    render(<ClosedBook title="Summer by the sea" onOpen={() => {}} />);
+    show({ title: "Summer by the sea" });
     expect(lines()).toEqual(["Summer by the sea"]);
   });
 
   it("stands on the screen by the one layout of the closed book", () => {
-    render(<ClosedBook title="" onOpen={() => {}} />);
-    const { style } = book();
-    expect(Number(style.getPropertyValue("--cover-ratio"))).toBeCloseTo(CLOSED_BOOK.width / CLOSED_BOOK.height, 6);
-    expect(Number(style.getPropertyValue("--height-share"))).toBe(CLOSED_BOOK.heightShare);
-    expect(Number(style.getPropertyValue("--width-share"))).toBe(CLOSED_BOOK.widthShare);
-  });
-
-  it("says it is busy while the book is got ready, and takes no second tap", () => {
-    const onOpen = vi.fn();
-    render(<ClosedBook title="" busy onOpen={onOpen} />);
-    expect(book().getAttribute("aria-busy")).toBe("true");
-    fireEvent.click(book());
-    expect(onOpen).not.toHaveBeenCalled();
+    const { host } = show();
+    const value = (name: string) => Number(host.style.getPropertyValue(name));
+    expect(value("--cover-ratio")).toBeCloseTo(CLOSED_BOOK.width / CLOSED_BOOK.height, 6);
+    expect(value("--height-share")).toBe(CLOSED_BOOK.heightShare);
+    expect(value("--width-share")).toBe(CLOSED_BOOK.widthShare);
+    expect(value("--title-at")).toBeCloseTo(CLOSED_BOOK.title.y / CLOSED_BOOK.height, 6);
+    expect(value("--title-across")).toBeCloseTo(CLOSED_BOOK.title.x / CLOSED_BOOK.width, 6);
   });
 });

@@ -82,6 +82,15 @@
   --duration-reduced: 150ms;
   /* The page's material between lit and its exact colours. */
   --duration-handover: 200ms;
+  /* Joining: a star answers, the line reaches a star, a spark runs along it, and the gilding.
+     A figure on request is drawn one star at a time; the stars not used sink back. */
+  --duration-star: 160ms;
+  --ease-star: cubic-bezier(0, 0, 0.2, 1); /* eases out */
+  --duration-line: 140ms;
+  --duration-spark: 240ms;
+  --duration-gilding: 900ms;
+  --duration-draw-step: 170ms;
+  --duration-sink: 600ms;
 }
 
 @layer base {

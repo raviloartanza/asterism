@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { constellationOf, NO_FIGURE, step } from "@/book/constellation";
 import { newBook, newTextBox } from "@/book/new";
 import { recordOf } from "@/book/record";
 import { createMemoryStorage } from "@/storage/memory";
@@ -30,24 +31,38 @@ beforeEach(() => {
   storage = createMemoryStorage();
   locks = createMemoryLocks();
   window.history.replaceState(null, "");
+  localStorage.clear();
+  delete document.documentElement.dataset.figure;
 });
 afterEach(cleanup);
 
-/** A book kept before this visit, left at its fifth page. */
-async function kept(title: string) {
+const figure = constellationOf([0, 4, 7].reduce(step, NO_FIGURE));
+
+/** A book kept before this visit, its figure joined, left at its fifth page. */
+async function kept(title: string, lastPage = 4) {
   let next = 0;
   const book = newBook({ title, now: 1, makeId: () => `id${next++}` });
+  book.constellation = figure;
   book.pages[4].items.push(newTextBox({ id: "t", x: 500, y: 300, width: 400, text: "Sea air", lines: ["Sea air"] }));
-  await storage.saveBook({ ...recordOf(book), lastPage: 4 }, book.pages);
+  await storage.saveBook({ ...recordOf(book), lastPage }, book.pages);
   storage.written.length = 0;
 }
 
-const openButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Open the book" });
+const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
+/** The cover once it has gold, or the control that ends a figure: one of them at a time. */
+const openButton = () => button("Open the book");
+const star = (number: number) => button(new RegExp(`^Star ${number},`));
+const join = (...numbers: number[]) => numbers.forEach((number) => fireEvent.click(star(number)));
+const count = () => screen.getByRole("status").textContent;
+const onCover = () => document.querySelector(".closed-book-title")!.textContent;
+/** The book has been read: the cover knows whether it has a figure. */
+const read = () => waitFor(() => expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull());
 const openBook = () => screen.queryByRole("region", { name: "Open book" });
 const titleField = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Title" });
 
 /** Presses the closed book, and waits for the open one to be the view. */
 async function open() {
+  await waitFor(() => expect(openButton()).toBeDefined());
   fireEvent.click(openButton());
   await waitFor(() => expect(openBook()?.getAttribute("data-live")).toBe("true"));
 }
@@ -56,10 +71,13 @@ async function open() {
 const faded = () => waitFor(() => expect(openBook()).toBeNull());
 
 describe("whoever arrives", () => {
-  it("sees the closed book, its title to be written below it, and ways to the mode and to us", async () => {
+  it("sees the unopened book with its stars, what to do, and ways to the mode and to us", async () => {
     render(<Stage />);
-    expect(openButton()).toBeDefined();
-    expect(titleField().value).toBe("");
+    await read();
+    expect(screen.getAllByRole("button", { name: /^Star / })).toHaveLength(16);
+    expect(screen.getByText("Join the stars to open it.")).toBeDefined();
+    expect(button("Draw one for me")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Open the book" })).toBeNull();
     expect(screen.getByRole("heading", { level: 1, name: "Asterism" })).toBeDefined();
     // Behind one button on a phone, and in sight on wider screens: the styles say which.
     expect(screen.getByRole("button", { name: "More" })).toBeDefined();
@@ -68,11 +86,109 @@ describe("whoever arrives", () => {
     expect(storage.stores.books.size).toBe(0);
   });
 
-  it("sees the title of the book that was kept, on it and below it", async () => {
+  it("finds their figure in gold on the cover, its title on it and below it", async () => {
     await kept("Summer");
     render(<Stage />);
     await waitFor(() => expect(titleField().value).toBe("Summer"));
-    expect(openButton().textContent).toBe("Summer");
+    expect(onCover()).toBe("Summer");
+    expect(document.documentElement.dataset.figure).toBe("gold");
+    expect(document.querySelectorAll("[data-gold] .gold-star")).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: /^Star / })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Draw one for me" })).toBeNull();
+    // Kept beside the book for the next first paint, as numbers only.
+    expect(JSON.parse(localStorage.getItem("asterism.figure")!)).toEqual([
+      figure.stars.flatMap(({ x, y }) => [x, y]),
+      [0, 1, 1, 2],
+    ]);
+  });
+
+  it("is shown the stars when the database holds no figure, whatever else was kept", async () => {
+    localStorage.setItem("asterism.figure", "[[1,2,3,4,5,6],[0,1,1,2]]");
+    document.documentElement.dataset.figure = "gold";
+    render(<Stage />);
+    await waitFor(() => expect(localStorage.getItem("asterism.figure")).toBeNull());
+    expect(document.documentElement.dataset.figure).toBeUndefined();
+    expect(screen.getAllByRole("button", { name: /^Star / })).toHaveLength(16);
+  });
+});
+
+describe("joining the stars", () => {
+  it("counts them, and offers to open the book from the third", async () => {
+    render(<Stage />);
+    await read();
+    expect(count()).toBe("");
+    join(1);
+    expect(count()).toBe("1 star joined.");
+    expect(screen.getByText("Two more stars.")).toBeDefined();
+    expect(button("Take back")).toBeDefined();
+    join(5);
+    expect(screen.getByText("One more star.")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Open the book" })).toBeNull();
+    join(8);
+    expect(count()).toBe("3 stars joined.");
+    expect(openButton()).toBeDefined();
+    expect(screen.queryByText("One more star.")).toBeNull();
+  });
+
+  it("takes the last step back by its button and by Backspace", async () => {
+    render(<Stage />);
+    await read();
+    join(1, 5, 8);
+    fireEvent.click(button("Take back"));
+    expect(count()).toBe("2 stars joined.");
+    fireEvent.keyDown(star(1), { key: "Backspace" });
+    fireEvent.keyDown(star(1), { key: "Backspace" });
+    expect(count()).toBe("No star joined.");
+    expect(screen.getByText("Join the stars to open it.")).toBeDefined();
+    expect(button("Draw one for me")).toBeDefined();
+  });
+
+  it("draws one on request, and another, and keeps none of them yet", async () => {
+    render(<Stage />);
+    await read();
+    fireEvent.click(button("Draw one for me"));
+    await waitFor(() => expect(openButton()).toBeDefined());
+    await waitFor(() => expect(button("Draw another")).toBeDefined());
+    fireEvent.click(button("Draw another"));
+    await waitFor(() => expect(openButton()).toBeDefined());
+    expect(storage.stores.books.size).toBe(0);
+    expect(localStorage.getItem("asterism.figure")).toBeNull();
+  });
+
+  it("opens the book with the figure finished, which is kept from then on", async () => {
+    render(<Stage />);
+    await read();
+    join(1, 5, 8);
+    fireEvent.click(openButton());
+    await waitFor(() => expect(openBook()?.getAttribute("data-live")).toBe("true"));
+    await waitFor(async () => {
+      const loaded = await storage.loadBook();
+      expect(loaded.ok && loaded.value?.constellation).toEqual(figure);
+      expect(loaded.ok && loaded.value?.pages).toHaveLength(12);
+    });
+    expect(localStorage.getItem("asterism.figure")).not.toBeNull();
+    await act(async () => fireEvent.click(button("Close the book")));
+    await faded();
+    // Gold, and the one button now: the book is opened by it from here on.
+    expect(document.documentElement.dataset.figure).toBe("gold");
+    expect(document.activeElement).toBe(openButton());
+    expect(titleField()).toBeDefined();
+  });
+
+  it("leaves the figure as thread when the book is in another tab", async () => {
+    await locks.take("asterism.book");
+    render(<Stage />);
+    await read();
+    join(1, 5, 8);
+    fireEvent.click(openButton());
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Your book is open in another tab. Fill it there."));
+    expect(openBook()).toBeNull();
+    // The wave ends, and the gold goes with it: the thread is as it was.
+    await waitFor(() => expect(document.documentElement.dataset.figure).toBeUndefined());
+    expect(count()).toBe("3 stars joined.");
+    await waitFor(() => expect(document.activeElement).toBe(openButton()));
+    expect(localStorage.getItem("asterism.figure")).toBeNull();
+    await waitFor(() => expect(window.history.state?.asterism).not.toBe("book"));
   });
 });
 
@@ -87,6 +203,7 @@ describe("the closed book", () => {
   });
 
   it("is closed again by the close button, with the keyboard back on it", async () => {
+    await kept("");
     render(<Stage />);
     await open();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Close the book" })));
@@ -96,6 +213,7 @@ describe("the closed book", () => {
   });
 
   it("is closed again by the browser's Back button, with what was being written kept", async () => {
+    await kept("", 0);
     render(<Stage />);
     await open();
     fireEvent.keyDown(screen.getByRole("group", { name: "Page 1. Press Enter to write." }), { key: "Enter" });
@@ -116,8 +234,10 @@ describe("the closed book", () => {
   });
 
   it("stays closed, and says so, when another tab has the book", async () => {
+    await kept("");
     await locks.take("asterism.book");
     render(<Stage />);
+    await waitFor(() => expect(openButton()).toBeDefined());
     fireEvent.click(openButton());
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Your book is open in another tab. Fill it there."));
     expect(openBook()).toBeNull();
@@ -127,10 +247,12 @@ describe("the closed book", () => {
 
 describe("the title below the closed book", () => {
   it("is kept once written, and shows on the book", async () => {
+    await kept("");
     render(<Stage />);
+    await waitFor(() => expect(document.documentElement.dataset.figure).toBe("gold"));
     fireEvent.focus(titleField());
     fireEvent.change(titleField(), { target: { value: "Winter" } });
-    await waitFor(() => expect(openButton().textContent).toBe("Winter"));
+    await waitFor(() => expect(onCover()).toBe("Winter"));
     fireEvent.blur(titleField());
     await waitFor(async () => {
       const loaded = await storage.loadBook();
@@ -148,6 +270,8 @@ describe("a book that cannot be read", () => {
     expect(titleField().disabled).toBe(true);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Start a new one" })));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
-    expect(titleField().disabled).toBe(false);
+    // An unopened book: it has its stars, and no title yet.
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull());
+    expect(screen.getAllByRole("button", { name: /^Star / })).toHaveLength(16);
   });
 });

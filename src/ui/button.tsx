@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentPropsWithRef } from "react";
 
 const VARIANTS = {
   primary: "bg-action text-on-action border-action-edge",
@@ -14,7 +14,7 @@ export function Button({
   className = "",
   children,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof VARIANTS; busy?: boolean }) {
+}: ComponentPropsWithRef<"button"> & { variant?: keyof typeof VARIANTS; busy?: boolean }) {
   return (
     <button
       type="button"

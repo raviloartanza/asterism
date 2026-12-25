@@ -4,6 +4,7 @@
  * takes it, so that an old copy is never written over what another tab saved (PRD FR-37).
  */
 import { applyCommand, type Command } from "@/book/commands";
+import type { Constellation } from "@/book/constellation";
 import { newBook } from "@/book/new";
 import { recordOf } from "@/book/record";
 import { cleanTitle } from "@/book/title";
@@ -141,7 +142,7 @@ export function createVisitorBook({
 
     store.subscribe(() => {
       const next = store.book()!;
-      if (next.title !== before.title || next.pages !== before.pages) keep();
+      if (next.title !== before.title || next.pages !== before.pages || next.constellation !== before.constellation) keep();
       before = next;
       // The book holds it now, or has moved on from it.
       sketched = null;
@@ -230,6 +231,8 @@ export function createVisitorBook({
   return {
     /** The book as this tab has it, or as it was last read; null where there is none. */
     book: () => (mine ? mine.session.store.book() : known),
+    /** Whether that answer is the database's: before it has spoken, nothing is known. */
+    answered: () => answered,
     damaged: () => damaged,
     notices: () => notices,
     dismiss,
@@ -248,6 +251,13 @@ export function createVisitorBook({
       if (result.ok) readable(result.value);
       else if (result.failure === "damaged") unreadable();
       else fail(result.failure);
+    },
+
+    /** The figure finished on the cover becomes part of the book, which is taken to be opened. */
+    async join(constellation: Constellation) {
+      const session = await hold();
+      if (typeof session !== "string") session.store.apply({ type: "set-constellation", constellation });
+      return session;
     },
 
     /** Writes a title, on the closed book or the open one (PRD FR-08). */

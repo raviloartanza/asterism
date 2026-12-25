@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./tokens.css";
+@import "../cover/cover.css";
 
 /* What the browser draws by itself takes the plate's colours too. */
 @layer base {
@@ -15,9 +16,10 @@
 }
 
 @layer components {
-  /* ——— The closed book and what is round it (DESIGN.md, Layout and Spacing) ——— */
+  /* ——— The closed stage: the book in the middle, what goes with it below ——— */
 
-  /* The book in the middle of the window, its title below it. */
+  /* The book in the middle of the window; below it the line and its controls while it is
+     unopened, and its title once it has gold. */
   .closed-stage {
     position: relative;
     display: grid;
@@ -31,6 +33,41 @@
     grid-row: 2;
   }
 
+  .closed-stage > .joining {
+    display: flex;
+    grid-row: 3;
+    align-self: start;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem 1.5rem;
+    max-width: 100%;
+    margin-top: 1rem;
+    padding: 0 1rem max(1rem, env(safe-area-inset-bottom));
+    text-align: center;
+  }
+
+  /* The line, or in its place the button that opens the book: the control beside them holds
+     still, whichever is there. */
+  .joining-place {
+    display: grid;
+    justify-items: end;
+    align-items: center;
+    min-height: 3.375rem;
+    min-width: 0;
+  }
+
+  .joining-place > * {
+    grid-area: 1 / 1;
+  }
+
+  .joining-line {
+    font-family: var(--font-title);
+    font-size: 3rem;
+    line-height: 3.375rem;
+    text-wrap: balance;
+  }
+
   .closed-stage > .title-field {
     grid-row: 3;
     align-self: start;
@@ -38,99 +75,37 @@
     margin-top: 1rem;
   }
 
-  /* Seen straight from the front: drawn here, so that it is there with the first paint. */
-  .closed-book {
-    position: relative;
-    display: block;
-    width: min(var(--height-share) * var(--cover-ratio) * 100dvh, 100vw - 2rem);
-    aspect-ratio: var(--cover-ratio);
-    padding: 0;
-    border: 0;
-    border-radius: 1% 3.5% 3.5% 1% / 0.75% 2.6% 2.6% 0.75%;
-    background: none;
-    cursor: pointer;
-    container-type: inline-size;
+  /* Which of the two is there is known before the first paint (src/cover/first-paint.ts). */
+  html:not([data-figure="gold"]) .closed-stage > .title-field,
+  html[data-figure="gold"] .closed-stage > .joining {
+    display: none;
   }
 
-  .closed-book:focus-visible {
-    outline: 3px solid var(--color-focus);
-    outline-offset: 6px;
+  html[data-figure="gilding"] .closed-stage > .joining {
+    visibility: hidden;
   }
 
-  .closed-book-cover {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    border-radius: inherit;
-    background-color: var(--color-leather);
-    background-image:
-      radial-gradient(120% 85% at 18% 6%, color-mix(in oklab, var(--color-silver) 15%, transparent), transparent 62%),
-      radial-gradient(130% 100% at 100% 104%, color-mix(in oklab, var(--color-black) 55%, transparent), transparent 66%);
-    box-shadow:
-      inset 1px 1px 0 color-mix(in oklab, var(--color-silver) 30%, transparent),
-      inset -1px -1px 2px color-mix(in oklab, var(--color-black) 70%, transparent),
-      0 2px 3px color-mix(in oklab, var(--color-black) 45%, transparent),
-      0 24px 48px -8px color-mix(in oklab, var(--color-black) 50%, transparent);
-    isolation: isolate;
+  @media (max-width: 47.999rem) {
+    .joining-line {
+      font-size: 2.125rem;
+      line-height: 2.5rem;
+    }
+
+    .joining-place {
+      justify-items: center;
+      min-height: 2.75rem;
+    }
   }
 
-  /* The pebble of the hide, lit from the upper left. */
-  .closed-book-cover::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='l' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.28' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='1.1' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='235' elevation='30'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='320' height='320' filter='url%28%23l%29'/%3E%3C/svg%3E");
-    mix-blend-mode: soft-light;
-    opacity: 0.85;
+  /* A control nothing would answer is not shown. */
+  @media (scripting: none) {
+    .joining-action,
+    .cover-stars {
+      display: none;
+    }
   }
 
-  /* The groove of the hinge, where the board turns. */
-  .closed-book-cover::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 6.5%;
-    width: 2.2%;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      color-mix(in oklab, var(--color-black) 46%, transparent) 42%,
-      color-mix(in oklab, var(--color-silver) 16%, transparent) 76%,
-      transparent
-    );
-  }
-
-  /* The title, stamped in gold a little under the surface; the place above it waits. */
-  .closed-book-title {
-    position: absolute;
-    top: 68%;
-    right: 12%;
-    left: 12%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    color: var(--color-gold);
-    font-family: var(--font-title);
-    font-size: calc(var(--title-scale) * var(--title-size) * 100cqw);
-    line-height: 1.12;
-    text-align: center;
-    text-shadow:
-      0 -1px 0 color-mix(in oklab, var(--color-black) 75%, transparent),
-      0 1px 0 color-mix(in oklab, var(--color-silver) 22%, transparent);
-    translate: 1.5% -50%;
-  }
-
-  .closed-book-title [data-line] {
-    white-space: pre;
-  }
-
-  .closed-book .busy-line {
-    bottom: -0.75rem;
-    background: var(--color-gold);
-  }
-
-  /* A phone held upright: the book in the upper two thirds, its title in the lower third. */
+  /* A phone held upright: the book in the upper two thirds, the rest in the lower third. */
   @media (max-width: 47.999rem) and (orientation: portrait) {
     .closed-stage {
       grid-template-rows: minmax(66.67dvh, auto) 1fr;
@@ -145,6 +120,13 @@
       align-self: start;
       width: var(--across);
       margin-top: max(var(--clear), (66.67dvh - var(--across) / var(--cover-ratio)) / 2);
+    }
+
+    .closed-stage > .joining {
+      grid-row: 2;
+      flex-direction: column;
+      align-self: center;
+      margin-top: 0.75rem;
     }
 
     .closed-stage > .title-field {
@@ -616,22 +598,6 @@
     .open-book,
     .open-book[data-live="true"] {
       transition-duration: var(--duration-reduced);
-    }
-  }
-
-  /* With forced colours the cover is a plain frame, its title in the system's ink. */
-  @media (forced-colors: active) {
-    .closed-book-cover {
-      border: 2px solid;
-    }
-
-    .closed-book-cover::before,
-    .closed-book-cover::after {
-      content: none;
-    }
-
-    .closed-book-title {
-      text-shadow: none;
     }
   }
 }
