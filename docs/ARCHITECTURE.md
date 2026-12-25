@@ -75,19 +75,21 @@ Every item has an `id`, a place (`x`, `y`), a size, a tilt, and one of five kind
 | Photo | Photo id, crop, mount, description |
 | Drawing | Strokes: tool, colour, width, points with pressure |
 
-A page is stored by itself, so saving one change writes one page and not the book. A photo or a cut-out is deleted when no page uses it and "My stickers" does not list it. A cut-out is kept as a line over its photo and not as a second picture, which saves space and stays sharp at every size. Theme mode is also kept in `localStorage`, because it has to be known before the first paint.
+A page is stored by itself, so saving one change writes one page and not the book. The shelf reads only the `books` store; a book's pages are read when it is taken. All five stores are made in version 1 of the database. A photo or a cut-out is deleted when no page uses it and "My stickers" does not list it. A cut-out is kept as a line over its photo and not as a second picture, which saves space and stays sharp at every size. Theme mode is also kept in `localStorage`, because it has to be known before the first paint.
 
 The example book is content: `content/example-book/` holds it in the form of a backup file's manifest with its photos, and it is placed on the shelf by the same code that opens a backup.
 
 ## Data Flow
 
-1. **A change.** Gesture or key → command → `book` returns the changed page → the store shows it and records it for undo → storage writes that page after 400 ms without another change, and at once when the page is hidden. The interface says "Saved" when the write is complete, not before.
+1. **A change.** Gesture or key → command → `book` returns the changed page → the store shows it and records it for undo → storage writes that page after 400 ms without another change, at the latest one second after the first change not yet written, and at once when the page is hidden or the book is closed. The interface says "Saved" when the write is complete, not before.
 2. **A photo.** File from the device → checked and re-encoded as JPEG, or as PNG when it has transparent parts (`SECURITY.md`, Input Validation) → stored → a photo item refers to it. The file input names JPEG, PNG, and WebP, because that makes an iPhone hand over a converted picture instead of HEIC.
 3. **A turn.** Flat page → `drawPage` → sheet → flat page of the next spread.
 4. **A picture or a PDF.** Pages → `drawPage` at the export size → PNG, or JPEG inside the PDF.
 5. **A video.** The scene runs its own clock at 30 frames per second on a separate 1080×1920 target; every frame is encoded in turn, faster than real time where the device can. A test frame decides first whether this browser can encode H.264. Where it cannot, among them Firefox on Android, the interface says so and offers pictures and PDF.
 6. **Sharing.** When a file is ready the dialog shows a Share and a Download button. Sharing starts from that new tap, because browsers refuse it when the first tap is more than a few seconds old.
 7. **A backup.** Books, pages, and photos → one `.foldlore` file: a fixed header, the length of the manifest, the manifest as JSON, then the photos at the offsets it names. Opening one checks it, gives every record a new id, and adds the books beside those already there.
+
+**Two tabs.** A book is held by a Web Lock on its id from Open until it is closed, and removing one takes the same lock. The tab that gets the lock reads the book from storage again before it shows it, so a tab never writes over what another one saved. A tab that comes back into view reads the list of books again.
 
 **The view** (opening, shelf, book in hand, open book) is kept in the browser's history without changing the address, so the Back button closes a book and nothing about a book is in the URL.
 

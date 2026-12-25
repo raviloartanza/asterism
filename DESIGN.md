@@ -281,8 +281,11 @@ Short, warm, and concrete. A light joke is welcome in the room and never appears
 | Naming a book | "What's it called?" | "Please enter a project name" |
 | Saved | "Saved" | "All changes synced successfully" |
 | Backup | "Your books live in this browser. Save a copy, in case it forgets." | "Export your data to avoid data loss" |
+| Not saved yet | "Saving" | "Sync in progress" |
 | Storage full | "This browser has no room left. Your last change isn't saved. Save the book as a file now." | "Oops! Something went wrong" |
 | Removing a book | "Remove 'Summer in Bandung' for good? Its 24 pages go with it." with the buttons "Save a copy first", "Remove", "Keep it" | "Are you sure?" |
+| Storage refused | "This browser won't keep your books. They're gone when this tab closes." | "IndexedDB unavailable" |
+| A book that cannot be read | "One book can't be read, so it isn't on the shelf. Nothing was deleted." | "Data corrupted" |
 | Backup reminder | "'Summer in Bandung' has grown. Save a copy?" | "Warning: 12 unsaved changes" |
 | Installing | "Put Foldlore on your home screen, so your phone keeps your books." | "Install our app for the best experience" |
 | Text at the end of a page | "Continue on the next page" | "Text limit reached" |
