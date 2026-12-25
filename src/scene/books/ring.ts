@@ -103,6 +103,21 @@ export const shutLoop = (face: number) => ({
   deep: (face - BACK) / 2 + 0.017,
 });
 
+/**
+ * Where the wire's round stands with the cover `k` open: at its full size round the spine until
+ * the cover is well over, then drawing down, by the time the book lies flat, into the holes of
+ * the leaves, `reach` either side of the spine. Written `into`, so that a frame makes nothing.
+ */
+export function loopAt(k: number, shut: ReturnType<typeof shutLoop>, reach: number, into = { ...shut }) {
+  const t = Math.min(1, Math.max(0, (k - 0.55) / 0.45));
+  const eased = t * t * (3 - 2 * t);
+  into.x = shut.x * (1 - eased);
+  into.z = shut.z * (1 - eased) - 0.004 * eased;
+  into.across = shut.across + (reach - shut.across) * eased;
+  into.deep = shut.deep + (0.02 - shut.deep) * eased;
+  return into;
+}
+
 /** The holes punched down a leaf's strip, one for each wire, in page units. */
 export function paintHoles(context: OffscreenCanvasRenderingContext2D, lip: string, dark: string) {
   const units = DESCRIPTIONS.ring.punch!;
@@ -262,22 +277,15 @@ function dressing(kit: BookKit, made: Stuffs): Dress {
     const ring = add(whole, wire.geometry, metal, 0, 0, 0, true);
     ring.frustumCulled = false;
     const shut = shutLoop(cover);
+    const now = { ...shut };
     let posed = -1;
     let wide = 0;
     return (k: number, gutter: number) => {
       if (k === posed && gutter === wide) return;
       [posed, wide] = [k, gutter];
-      // It draws in as the cover swings about it.
-      const t = Math.min(1, k / 0.7);
-      const eased = t * t * (3 - 2 * t);
       // Open, its ends go down into the holes, in the middle of each leaf's strip.
-      const reachOpen = gutter - DESCRIPTIONS.ring.punch! / PAGE_WIDTH / 2;
-      wire.shape(
-        shut.x * (1 - eased),
-        shut.z * (1 - eased) - 0.004 * eased,
-        shut.across + (reachOpen - shut.across) * eased,
-        shut.deep + (0.02 - shut.deep) * eased,
-      );
+      const { x, z, across, deep } = loopAt(k, shut, gutter - DESCRIPTIONS.ring.punch! / PAGE_WIDTH / 2, now);
+      wire.shape(x, z, across, deep);
     };
   };
 

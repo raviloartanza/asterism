@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BACK } from "./model";
-import { BETWEEN, IN, paintHoles, shutLoop, THICK, WIRES, wires } from "./ring";
+import { BETWEEN, IN, loopAt, paintHoles, shutLoop, THICK, WIRES, wires } from "./ring";
 
 describe("the strip of a leaf on a wire", () => {
   it("has its holes and nothing else painted on it, so that the leaf's own paper shows between them", () => {
@@ -46,5 +46,23 @@ describe("the wire of a shut book on the shelf", () => {
   it("keeps the two wires of a pair apart, so that they read as two loops and not one thick line", () => {
     const gap = BETWEEN - 2 * THICK.coarse;
     expect(gap).toBeGreaterThanOrEqual(0.006);
+  });
+});
+
+describe("the wire while the cover swings", () => {
+  const shut = shutLoop(0.14);
+
+  it("keeps its size round the spine until the cover is well open, so that no hole is left without its wire", () => {
+    for (let k = 0; k <= 0.55; k += 0.05) expect(loopAt(k, shut, 0.03)).toEqual(shut);
+  });
+
+  it("draws in by degrees to lie low across the channel once the book is flat", () => {
+    const flat = loopAt(1, shut, 0.03);
+    expect([flat.x, flat.across]).toEqual([0, 0.03]);
+    expect(flat.deep).toBeLessThan(0.03);
+    const heights = Array.from({ length: 21 }, (_, i) => loopAt(i / 20, shut, 0.03).deep);
+    for (let i = 1; i < heights.length; i++) expect(heights[i - 1] - heights[i]).toBeGreaterThanOrEqual(0);
+    // Not in one jump.
+    for (let i = 1; i < heights.length; i++) expect(heights[i - 1] - heights[i]).toBeLessThan((shut.deep - flat.deep) / 4);
   });
 });
