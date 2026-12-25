@@ -181,3 +181,41 @@ describe("the title", () => {
     }
   });
 });
+
+describe("the figure", () => {
+  const figure = {
+    stars: [
+      { x: 100, y: 100 },
+      { x: 500, y: 300 },
+      { x: 300, y: 700 },
+    ],
+    lines: [
+      [0, 1],
+      [1, 2],
+    ] as [number, number][],
+  };
+
+  it("is put on a book that was never opened, and the change taken back", () => {
+    const start = book();
+    const done = applyCommand(start, { type: "set-constellation", constellation: figure });
+    expect(done.book.constellation).toEqual(figure);
+    expect(applyCommand(done.book, done.undo!).book.constellation).toBeUndefined();
+  });
+
+  it("stays on the cover for good: a second one changes nothing", () => {
+    const first = applyCommand(book(), { type: "set-constellation", constellation: figure }).book;
+    const second = applyCommand(first, { type: "set-constellation", constellation: { ...figure, lines: [[2, 0], [0, 1]] } });
+    expect(second.undo).toBeNull();
+    expect(second.book).toBe(first);
+  });
+
+  it("is refused when it does not fit a book", () => {
+    const start = book();
+    const two = { stars: figure.stars.slice(0, 2), lines: [[0, 1]] as [number, number][] };
+    for (const constellation of [two, null]) {
+      const done = applyCommand(start, { type: "set-constellation", constellation });
+      expect(done.undo).toBeNull();
+      expect(done.book).toBe(start);
+    }
+  });
+});

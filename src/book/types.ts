@@ -2,6 +2,7 @@
  * What a book is (docs/ARCHITECTURE.md, Data Model). Positions and sizes are in page units
  * (GLOSSARY.md, Unit); an item's place is its centre, and it tilts about that centre.
  */
+import type { Constellation } from "./constellation";
 import type { TypefaceId } from "./typefaces";
 
 export const SCHEMA_VERSION = 1;
@@ -64,6 +65,8 @@ export type Page = {
 export type Book = {
   id: string;
   title: string;
+  /** The figure on the cover; absent while the book is unopened. */
+  constellation?: Constellation;
   /** In the order of the book. */
   pages: Page[];
   lastPage: number;

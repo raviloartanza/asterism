@@ -16,4 +16,14 @@ export const CLOSED_BOOK = {
   heightShare: 0.68,
   /** ...and of its width on a phone, where it stands in the upper two thirds. */
   widthShare: 0.82,
+  /**
+   * The square the figure's stars stand in (`SQUARE` units each way): in the upper part of
+   * the board, to the right of the hinge.
+   */
+  figure: { x: 147, y: 100, side: 940 },
+  /**
+   * The title below it, about its middle: its lettering, the room it has across, and the
+   * step from one line to the next as a multiple of the size. Three lines never touch a star.
+   */
+  title: { x: 617, y: 1262, width: 862, size: 84, leading: 1.12 },
 } as const;

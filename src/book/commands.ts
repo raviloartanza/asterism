@@ -2,13 +2,16 @@
  * Every change to a book is one of these. Applying one gives the changed book and the
  * command that takes the change back; a command that does not fit changes nothing.
  */
+import type { Constellation } from "./constellation";
 import { filledPages } from "./filled";
-import { readItem, readPage, readPaper } from "./schema";
+import { readConstellation, readItem, readPage, readPaper } from "./schema";
 import { cleanTitle } from "./title";
 import { MAX_PAGES, type Book, type Item, type Page, type Paper } from "./types";
 
 export type Command =
   | { type: "set-title"; title: string }
+  /** Puts the figure on a book that has none; null takes it off again, as the undo does. */
+  | { type: "set-constellation"; constellation: Constellation | null }
   | { type: "add-item"; pageId: string; item: Item; index?: number }
   | { type: "change-item"; pageId: string; item: Item }
   | { type: "remove-item"; pageId: string; itemId: string }
@@ -19,7 +22,7 @@ export type Command =
 
 export type Applied = { book: Book; undo: Command | null };
 
-type Made = { pages?: Page[]; title?: string; undo: Command } | null;
+type Made = { pages?: Page[]; title?: string; constellation?: Constellation; undo: Command } | null;
 
 export function applyCommand(book: Book, command: Command): Applied {
   const made = change(book, command);
@@ -41,6 +44,16 @@ function change(book: Book, command: Command): Made {
     // Only a title as it is kept: tidied, and no longer than the field allows.
     if (command.title === book.title || command.title !== cleanTitle(command.title)) return null;
     return { title: command.title, undo: { type: "set-title", title: book.title } };
+  }
+
+  if (command.type === "set-constellation") {
+    const figure = command.constellation;
+    // The figure stays on the cover for good: only the undo of its joining takes it off.
+    if (figure ? book.constellation || !readConstellation(figure).ok : !book.constellation) return null;
+    return {
+      constellation: figure ?? undefined,
+      undo: { type: "set-constellation", constellation: book.constellation ?? null },
+    };
   }
 
   if (command.type === "add-page") {

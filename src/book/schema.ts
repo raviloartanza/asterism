@@ -3,6 +3,7 @@
  * every field is listed with its range or its length, an unknown field is dropped, and a
  * wrong one stops the reading.
  */
+import { FIGURE_MAX, FIGURE_MIN, SQUARE, type Constellation, type Line, type Point } from "./constellation";
 import type { BookRecord } from "./record";
 import { TYPEFACES } from "./typefaces";
 import {
@@ -75,10 +76,17 @@ const record =
     const source = value as Record<string, unknown>;
     const out: Record<string, unknown> = {};
     for (const key of Object.keys(fields) as (keyof T & string)[]) {
-      out[key] = fields[key](source[key], join(at, key));
+      const read = fields[key](source[key], join(at, key));
+      // A field that may be left out is left out.
+      if (read !== undefined) out[key] = read;
     }
     return out as T;
   };
+
+const optional =
+  <T>(reader: Reader<T>): Reader<T | undefined> =>
+  (value, at) =>
+    value === undefined ? undefined : reader(value, at);
 
 const join = (at: string, key: string) => (at ? `${at}.${key}` : key);
 
@@ -116,6 +124,26 @@ const textBox = record<TextBox>({
 
 const item: Reader<Item> = textBox;
 
+const star = record<Point>({ x: number(0, SQUARE), y: number(0, SQUARE) });
+const starNumber = number(0, FIGURE_MAX - 1, true);
+const line: Reader<Line> = (value, at) => list(starNumber, 2, 2)(value, at) as Line;
+/** As many lines as twelve stars have between them. */
+const LINES = (FIGURE_MAX * (FIGURE_MAX - 1)) / 2;
+
+/** Stars in their square, each on a line; lines between two of them, none laid twice. */
+const constellation: Reader<Constellation> = (value, at) => {
+  const read = record<Constellation>({
+    stars: list(star, FIGURE_MAX, FIGURE_MIN),
+    lines: list(line, LINES, 1),
+  })(value, at);
+  const { stars, lines } = read;
+  refuseUnless(new Set(stars.map(({ x, y }) => `${x} ${y}`)).size === stars.length, join(at, "stars"));
+  const laid = new Set(lines.map(([a, b]) => `${Math.min(a, b)} ${Math.max(a, b)}`));
+  const fit = lines.every(([a, b]) => a !== b && a < stars.length && b < stars.length);
+  refuseUnless(fit && laid.size === lines.length && new Set(lines.flat()).size === stars.length, join(at, "lines"));
+  return read;
+};
+
 const paper = record<Paper>({ kind: oneOf(...PAPER_KINDS), tone: oneOf(...PAPER_TONES) });
 
 const distinct = (entries: { id: string }[], at: string) => {
@@ -132,6 +160,7 @@ const page: Reader<Page> = (value, at) => {
 const cover = {
   id,
   title: text(120),
+  constellation: optional(constellation),
   lastPage: number(0, MAX_PAGES - 1, true),
   mostFilledPages: number(0, MAX_PAGES, true),
   createdAt: time,
@@ -172,3 +201,4 @@ export const readRecord = reading(bookRecord);
 export const readPage = reading(page);
 export const readItem = reading(item);
 export const readPaper = reading(paper);
+export const readConstellation = reading(constellation);
