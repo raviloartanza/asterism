@@ -23,6 +23,7 @@
 | Paper | The background of a page: its kind and its colour | Background, texture |
 | Filled page | A page that holds at least one item | Used page |
 | Label | The part of a cover that holds the title | Nameplate, tag |
+| Fastening | What holds a closed book shut, a strap or a loop; most models have none | Clasp, lock |
 | Tag | A piece of paper hanging from the shelf that holds a control | Badge, chip |
 | Example book | The finished book that stands on the shelf at the first visit | Demo, sample, tutorial |
 | Foldlore mark | The application's name, small, beside the page on a story, a square post, or a video | Watermark, badge |

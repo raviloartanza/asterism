@@ -183,11 +183,11 @@ Each model has its own material, binding, first paper, label, and flower. The la
 | Patchwork | Scraps of cloth in all card colours, quilted | Gingham | A quilted square, Bagel Fat One | Cosmos, in mixed colours |
 | Board | Plain `black` board, spine held with cloth tape | Plain | A strip of masking tape, Rock Salt | White anemone |
 
-By night the books stand in the light of the lamp. Their colours sink and stay themselves: Board reads black and not blue, Kraft keeps its fibres, the marbling keeps its pale veins, and a spine never outshines its own cover. A label is pale paper under warm light, never a neutral grey, and is dimmed less than the book around it, so that its title keeps a contrast of 4.5:1. Every model stands out from the `aubergine` niche, Board by its raw edges, its cloth tape, and a black lifted a little.
+By night the books stand in the light of the lamp. Their colours sink and stay themselves: Board reads black and not blue, Kraft keeps its fibres, the marbling keeps its pale veins, and a spine never outshines its own cover. A label is pale paper under warm light, never a neutral grey, and is dimmed less than the book around it, so that its title keeps a contrast of 4.5:1. Every model stands out from the `aubergine` niche: Board by its raw edges, its cloth tape, and a black lifted a little; Leather by its pale worn edges, its strap, and an aubergine lifted a little.
 
 ### Papers
 
-Four plain ones: plain, lined, squared, dotted. Eight patterns: gingham, wide stripes, terrazzo, clouds, leaves, map, torn newsprint, kraft. Each comes in up to six card tones, quiet enough that `black` text on it keeps a contrast of 4.5:1. The map and the newsprint are invented: they show no real place and no readable text.
+Four plain ones: plain, lined, squared, dotted. Eight patterns: gingham, wide stripes, terrazzo, clouds, leaves, map, torn newsprint, kraft. Each comes in up to six card tones, quiet enough that `black` text on it keeps a contrast of 4.5:1. The map and the newsprint are invented: they show no real place and no readable text. Dotted has one dot every 55 units, at the pace of the lines of lined paper and inside the same margins.
 
 ### Stickers
 
@@ -249,7 +249,7 @@ Small, dry, and close, like paper on a desk; never a chime. Each has two or thre
 | Idle sway + pointer parallax | Hanging paper sways a little; the view shifts slightly with the pointer | Shelf | Sway under 2°; view shift under 1.5° | Sway only |
 | Shelf hover | A book leans out by a finger's width and its title tag lifts | Shelf | 180 ms; one book at a time | On tap the book leans out and its title shows; a second tap takes it |
 | Book pull | The book slides out, turns its cover to the visitor, and comes close while the room softens behind it. A blank model leaves its place on the shelf filled: the one in hand is a new book | Choosing a book | 1,400 ms; a turn of 90° around its spine; ends filling 60% of the window's height | The same, ending at 80% of the width |
-| Cover open | The cover swings on its hinge, the first pages lift and fall, the camera rises until it looks straight down | Opening a book | 1,100 ms; light evens out as the camera arrives | The same |
+| Cover open | The cover swings on its hinge, the first pages lift and fall, the camera rises until it looks straight down | Opening a book | 1,100 ms; light evens out as the camera arrives. What holds a book shut, Leather's strap or Flannel's loop, is undone before the cover swings and fastened again on the way back, inside the same time; under reduced motion it only fades with the book | The same |
 | Seamless hand-over | Nothing: the 3D page and the flat page being filled are the same to the eye | Whenever a page comes to rest or starts to turn | The page's material goes from lit to its exact colours over 200 ms, then the flat page takes its place at the same position | The same |
 | Page turn | The sheet bends from the corner that is held, shows its back, and falls; the pages under it are shaded by it | Open book | A curved fold that follows the pointer; the sheet has a front and a back with the real content of both pages | One page at a time, the same bend |
 | Sticker peel + press | A corner lifts, the sticker curls off its sheet and follows the pointer with a shadow; let go, it slaps flat | Sticker catalogue to page | Peel 260 ms; tilt follows the speed of the drag up to 8°; press 160 ms with a 3% squash | The same under the finger, held 40 px above it so it stays visible |
