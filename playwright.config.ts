@@ -32,7 +32,7 @@ export default defineConfig({
     command: "node scripts/start.mjs",
     url: `http://127.0.0.1:${PORT}`,
     // The drawing test's own page exists only when asked for.
-    env: { PORT: String(PORT), FOLDLORE_LAB: "1" },
+    env: { PORT: String(PORT), ASTERISM_LAB: "1" },
     reuseExistingServer: false,
   },
 });

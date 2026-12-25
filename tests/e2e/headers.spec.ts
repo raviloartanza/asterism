@@ -70,7 +70,7 @@ async function violations(page: Page): Promise<string[]> {
 for (const mode of ["light", "dark"]) {
   test(`refuses nothing of the application's own, in ${mode}`, async ({ page }) => {
     const found = await violations(page);
-    await page.addInitScript((chosen) => localStorage.setItem("foldlore.themeMode", chosen), mode);
+    await page.addInitScript((chosen) => localStorage.setItem("asterism.themeMode", chosen), mode);
     await page.goto("/", { waitUntil: "networkidle" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
     await expect(page.getByRole("group", { name: "Theme mode" })).toBeVisible();

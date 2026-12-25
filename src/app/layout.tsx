@@ -26,15 +26,15 @@ const bagel = Bagel_Fat_One({
   preload: false,
 });
 
-const title = "Foldlore | Digital Scrapbook";
+const title = "Asterism | Digital Scrapbook";
 const description =
-  "A digital scrapbook in a room made of folded paper. Take a blank book and fill it with writing, stickers, photos, and drawings.";
+  "A digital scrapbook: one book for writing, stickers, photos, and drawings, kept in your own browser.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://foldlore.piloo.site"),
+  metadataBase: new URL("https://asterism.piloo.site"),
   title,
   description,
-  applicationName: "Foldlore",
+  applicationName: "Asterism",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
@@ -43,14 +43,14 @@ export const metadata: Metadata = {
     ],
     apple: "/apple-touch-icon.png",
   },
-  appleWebApp: { title: "Foldlore" },
+  appleWebApp: { title: "Asterism" },
   openGraph: {
     type: "website",
     url: "/",
-    siteName: "Foldlore",
+    siteName: "Asterism",
     title,
     description,
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "The Foldlore logo and name" }],
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "The Asterism logo and name" }],
   },
   twitter: { card: "summary_large_image" },
 };

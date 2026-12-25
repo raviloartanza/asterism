@@ -1,7 +1,7 @@
 /** Theme mode (PRD FR-29): the room by day, by night, or as the device says. */
 export type ThemeMode = "light" | "dark" | "system";
 
-export const THEME_MODE_KEY = "foldlore.themeMode";
+export const THEME_MODE_KEY = "asterism.themeMode";
 
 // Sets `data-theme` (what is shown) and `data-theme-mode` (what was chosen) on <html>.
 // It also runs as source text in <head>, before the first paint (themeModeScript),

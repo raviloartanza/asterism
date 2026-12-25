@@ -1,5 +1,5 @@
 /**
- * The books in the browser's own database (docs/ARCHITECTURE.md, Data Model): `foldlore`,
+ * The books in the browser's own database (docs/ARCHITECTURE.md, Data Model): `asterism`,
  * with five stores and no unique index but the keys, because a Safari lost the old record of a
  * write that failed on one. A write is asked for without a pause where the database is open,
  * so that what is written as the page is hidden goes out with it.
@@ -7,7 +7,7 @@
 import type { Page } from "@/book/types";
 import { done, failed, listed, loaded, type Failure, type Result, type Storage } from "./storage";
 
-const NAME = "foldlore";
+const NAME = "asterism";
 const VERSION = 1;
 
 type Name = "books" | "pages";

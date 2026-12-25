@@ -37,7 +37,7 @@ export function useOpening(
     const end = () => Math.max(0, (track.current?.offsetHeight ?? 0) - window.innerHeight);
     const scrolled = () => (end() > 0 ? clamp(window.scrollY / end()) : 0);
     const mark = (next: View) =>
-      window.history.replaceState({ ...window.history.state, foldlore: next }, "");
+      window.history.replaceState({ ...window.history.state, asterism: next }, "");
 
     const apply = (p: number) => {
       if (frozen.current) return;
@@ -62,7 +62,7 @@ export function useOpening(
     window.history.scrollRestoration = "manual";
     const restore = () => {
       // A book in hand was taken from the shelf; and one who has a book arrives there.
-      if (!arrivedFor() && !["shelf", "book"].includes(window.history.state?.foldlore)) return;
+      if (!arrivedFor() && !["shelf", "book"].includes(window.history.state?.asterism)) return;
       window.scrollTo({ top: end(), behavior: "instant" });
       jump.current();
     };

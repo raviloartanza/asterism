@@ -4,7 +4,7 @@
  * As with the theme mode, localStorage holds what is needed that early: here only that there is
  * a book, never which. The database is the truth where the two differ.
  */
-export const BOOKS_KEY = "foldlore.hasBooks";
+export const BOOKS_KEY = "asterism.hasBooks";
 
 /** `books`: a book is remembered. `view`: the page was reloaded at the shelf or with a book off it. */
 export type Arrival = "books" | "view";
@@ -12,7 +12,7 @@ export type Arrival = "books" | "view";
 // It also runs as source text in <head>, so it uses nothing from this file but what it is given.
 function applyArrival(key: string) {
   let why: string | undefined;
-  const view = window.history.state?.foldlore;
+  const view = window.history.state?.asterism;
   if (view === "shelf" || view === "book") why = "view";
   try {
     if (localStorage.getItem(key)) why = "books";

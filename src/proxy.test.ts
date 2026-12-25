@@ -37,7 +37,7 @@ describe("contentSecurityPolicy", () => {
 
 describe("proxy", () => {
   const nonceOf = () => {
-    const response = proxy(new NextRequest("https://foldlore.piloo.site/"));
+    const response = proxy(new NextRequest("https://asterism.piloo.site/"));
     return response.headers.get("content-security-policy")?.match(/'nonce-([^']+)'/)?.[1];
   };
 
@@ -48,7 +48,7 @@ describe("proxy", () => {
   });
 
   it("hands the same nonce to the page it renders", () => {
-    const response = proxy(new NextRequest("https://foldlore.piloo.site/"));
+    const response = proxy(new NextRequest("https://asterism.piloo.site/"));
     const nonce = response.headers.get("content-security-policy")?.match(/'nonce-([^']+)'/)?.[1];
     expect(response.headers.get("x-middleware-request-x-nonce")).toBe(nonce);
   });

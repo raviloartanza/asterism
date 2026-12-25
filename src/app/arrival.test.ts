@@ -30,13 +30,13 @@ describe("arriving, decided before the first paint", () => {
   });
 
   it.each(["shelf", "book"])("is at the shelf for a reload at the %s, whether or not there is a book", (view) => {
-    window.history.replaceState({ foldlore: view }, "");
+    window.history.replaceState({ asterism: view }, "");
     firstPaint();
     expect(arrivedFor()).toBe("view");
   });
 
   it("is at the folded sheet for a reload during the opening", () => {
-    window.history.replaceState({ foldlore: "opening" }, "");
+    window.history.replaceState({ asterism: "opening" }, "");
     firstPaint();
     expect(arrivedFor()).toBeNull();
   });

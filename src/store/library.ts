@@ -34,7 +34,7 @@ export type Session = {
 
 export type Library = ReturnType<typeof createLibrary>;
 
-const lockOf = (id: string) => `foldlore.book.${id}`;
+const lockOf = (id: string) => `asterism.book.${id}`;
 
 /** What the shelf shows of its books: the list is new only where this is. */
 const shown = (books: readonly BookRecord[]) =>
