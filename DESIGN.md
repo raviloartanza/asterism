@@ -145,13 +145,14 @@ The laptop is designed first. The phone gets the same features in a layout of it
 
 | Region | Laptop, from 1024 px | Tablet, 768 to 1023 px | Phone, below 768 px |
 | --- | --- | --- | --- |
-| The closed book | The book in the middle, 68% of the window's height. Below it one line of text while it is unopened, with "Draw one for me" beside it; the title field once it has gold | The same | The book at 82% of the width in the upper two thirds, its stars at least 44 px apart; text and controls in the lower third |
+| The closed book | The book in the middle, 68% of the window's height. Below it one line of text while it is unopened, with "Draw one for me" beside it; from the first star joined by hand "Take back" stands in its place, and from the third star "Open the book" in the place of the line; the title field once it has gold | The same | The book at 82% of the width in the upper two thirds, its stars at least 44 px apart; text and controls in the lower third |
 | Open book | Two facing pages, centred on the table | Two facing pages held sideways, one upright | One page, as wide as the screen |
 | Tools | A strip at the bottom: Write, Stickers, Photos, Draw, Paper, Pages | The same strip | The same strip, icons with short labels, above the system bar |
 | Sticker, paper, and photo panels | A plate at the left edge, 340 px wide; the book moves aside and stays whole | A plate from the bottom, 45% high | A plate from the bottom, 55% high; the page moves up and stays in view |
 | Text bar | 12 px above the selected text, below it where there is no room | The same | On the keyboard, sliding sideways |
 | Text panel | A plate at the right edge, 320 px wide | From the bottom, 45% high | From the bottom, 55% high |
 | Top | Left: close the book. Centre: the title, which is also its field. Right: saved state, undo, redo, Share | The same | Left: close. Right: undo, redo, Share; the title is in the page overview, the saved state beside it |
+| The application's name | The logo and the name, small and quiet, in the upper left corner of the sky; never over an open book | The same | The same |
 | Theme mode, open a book file, save the book file, empty the book, contact link | A quiet row at the upper edge of the sky, the last three behind one button | The same | All behind one button |
 
 No feature is left out on any device.
@@ -163,7 +164,7 @@ Interface parts are flat, still, and exact, so that they read as tools and not a
 | Component | Variants | States |
 | --- | --- | --- |
 | Button | Primary (`action`), plain (`surface-raised`), danger | Hover brightens the hairline; pressed sits flat; focus shows a 3 px ring; disabled drops to 45% opacity with no shadow; busy shows a line being drawn along its edge and keeps its width |
-| Star | Unlit, near, joined, last joined | It brightens and opens its rays toward a near pointer; joined it is gold; focus shows the ring; its name for a screen reader is its place, "Star, upper left" |
+| Star | Unlit, near, joined, last joined | It brightens and opens its rays toward a near pointer; joined it is gold; focus shows the ring; its name for a screen reader is its number and its place, "Star 3, upper left" |
 | Tool tab | Six tools | The selected one is gold |
 | Panel | Left, right, bottom | Opening, open, closing; one at a time |
 | Text bar | Typeface, size, B, I, U, colour, alignment, "More" | "More" turns gold while the text panel is open |
@@ -203,7 +204,7 @@ There is one, so it gets all the care that several would have shared: boards wit
 
 An **unopened** cover carries 16 stars pressed blind into the leather, faint in `silver`, scattered so that every way of joining them makes a good figure: no two on one line with a third, none closer than 15% of the cover's width to another, none near the edge. Once joined, the figure is gold foil and the stars that were not used sink back until only their pressure can be seen in a slanting light.
 
-The title stands below the figure and again on the spine, in IM Fell Double Pica. Figure and title are stamped: they lie a little under the surface of the leather. A cover without a title keeps the place empty, and does not look as if something were missing.
+The title stands below the figure, never touching it even with three lines, and again on the spine, in IM Fell Double Pica. Figure and title are stamped: they lie a little under the surface of the leather. A cover without a title keeps the place empty, and does not look as if something were missing.
 
 ### Papers
 
@@ -280,7 +281,7 @@ Techniques for realistic scenes that Asterism leaves out: planar reflection, cau
 ## Accessibility
 
 - WCAG 2.2 level AA. Text has a contrast of at least 4.5:1 and controls at least 3:1; every pair in the role table meets it.
-- The stars on the cover are real buttons in reading order. Arrow keys move to the nearest star in that direction, Enter joins it, Backspace takes the last one back, and "Open the book" ends it. "Draw one for me" makes a figure without any of that.
+- The stars on the cover are real buttons in reading order, and one stop for the Tab key. Arrow keys move to the nearest star in that direction, Enter joins it, Backspace takes the last step back, and "Open the book" ends it. How many stars are joined is announced. "Draw one for me" makes a figure without any of that.
 - The closed book is a real button, "Open the book", with its title. The number of filled pages is said in text, so the page stars carry no information of their own.
 - Keyboard in an open book: Tab moves between items on a page in reading order, arrow keys move the selected item by 8 units (1 with Alt), `+` and `-` change its size, `[` and `]` tilt it, Delete removes it, and with nothing selected the arrow keys turn the page.
 - Screen readers read a page as its text boxes in reading order, photos with the description the visitor gave, and stickers by name.
@@ -293,9 +294,10 @@ Short, calm, and concrete. A little wonder is welcome in the sky and never appea
 | Moment | Right | Wrong |
 | --- | --- | --- |
 | An unopened book | "Join the stars to open it." | "Welcome to your creative journey!" |
-| Fewer than 3 stars | "One more star." | "Minimum 3 nodes required" |
+| Fewer than 3 stars | "Two more stars.", "One more star." | "Minimum 3 nodes required" |
 | A figure is ready | "Open the book" | "Submit" |
-| Not wanting to draw | "Draw one for me" | "Skip onboarding" |
+| Not wanting to draw | "Draw one for me", then "Draw another" | "Skip onboarding" |
+| Undoing a step | "Take back" | "Undo last node" |
 | The first page | "Write, stick, draw. It's yours." | "Get started by adding your first element" |
 | The title | "Give it a title" | "Please enter a project name" |
 | Saved | "Saved" | "All changes synced successfully" |

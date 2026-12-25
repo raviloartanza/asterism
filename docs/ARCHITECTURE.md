@@ -37,14 +37,16 @@ The facts behind these choices are in [docs/research/browser-capabilities.md](re
 | `src/stickers` | The sticker catalogue: rendered pictures, names, groups, search words; the tape patterns; the edge and shadow of engravings and cut-outs | `book` |
 | `src/scene` | The book in 3D: closed, opening, open, and its turning sheet; light, camera, quality steps, and the render loop. Entered through one module | `book`, three, gsap |
 | `src/export` | Picture, PDF, video, and book file | `book`, `cover`, `page`, `scene` for the video, `storage` |
-| `src/ui` | Panels, menus, dialogs, the text bar, and the tool strip | `store`, `page`, `stickers`, `export` |
+| `src/ui` | Panels, menus, dialogs, the text bar, and the tool strip | `book`, `store`, `page`, `stickers`, `export` |
 | `src/app` | The one route, its metadata, its first paint, and the wiring of the parts: from the closed book to the open one and back | All |
 
 **Sky, cover, scene: three layers.** The sky is SVG and never enters the 3D scene. The scene is a transparent canvas over it that holds the one book. The cover is a drawing of the same closed book, seen straight from the front, and has two uses: it is what the first paint shows, and it is the book where no graphics can be had. One layout (`src/book/closed-book.ts`) says where the closed book stands on the screen; the drawing is placed by it and the camera is derived from it, so the 3D book takes the place of the drawing without a visible step.
 
 **Joining.** The stars and the lines between them are SVG in both cases: while the visitor joins, they lie over the drawing or over the canvas, on the same coordinates. The book therefore holds still until the figure is finished, and only its light follows the pointer. With the gilding the lines go into the material of the cover and the SVG is taken away in the same frame; from then on the book may tilt.
 
-**The gold of the cover.** The constellation and the title are drawn once on a canvas (`src/cover`) and become two maps of the cover's material: where the surface is metal, and how deep it is pressed. The unlit stars are in the depth map only. A change of title redraws only that canvas. The drawn cover shows the same canvas.
+The rules of a figure are in `src/book` and know nothing of a pointer. A figure is a list of steps, and one star is always its end. A step to another star lays a line from the end to it, whether that star is new or already joined, so a shape can be closed; where that line lies already, only the end moves there. A drag may start at any joined star, which makes that star the end, so a figure can branch. The twelfth star is the last new one; lines between joined stars are still possible. Taking back undoes the last step. A figure made on request has 5 to 8 stars and no two lines that cross, and asking again gives another. The figure becomes part of the book only when the visitor opens it; until then it is lost with the page.
+
+**The gold of the cover.** The constellation and the title are drawn once on a canvas (`src/cover`) and become two maps of the cover's material: where the surface is metal, and how deep it is pressed. The unlit stars are in the depth map only. A change of title redraws only that canvas. The drawn cover shows the same shapes as SVG and the title as text, because both have to be there in the first paint.
 
 **The two forms of a page.** While a page rests it is a *flat page*: real elements, laid exactly over the 3D book: one layout (`src/book/open-book.ts`) places the flat pages, and the camera is derived from the same layout. When it turns it is a *sheet*: a bending mesh whose front and back are textures drawn by `drawPage`. The hand-over goes: draw both pages, upload the textures once, show the sheet with its exact colours, hide the flat page in the same frame, then bring the light in while it bends; and the reverse when it lands. Neighbouring pages are drawn while the browser is idle, so a turn starts without a pause. The two leaves the cover lifts carry their own pages, drawn by `drawPage` before the movement starts (`src/page/leaf-pictures.ts`). While the book waits closed, the pages its cover will show and lift are painted and sent to the graphics card (`paintAhead` in `src/app/use-turning.ts`), so opening waits for none; a click that comes before they are ready paints them then.
 
@@ -77,7 +79,7 @@ Terms follow [GLOSSARY.md](../GLOSSARY.md). IndexedDB database `asterism`, with 
 | `cutouts` | `id` | Photo id, the closed cutting line in the photo's own measure, a name, whether "My stickers" lists it |
 | `settings` | name | The id of the visitor's book, theme mode, the Asterism mark, last ink and typeface, when the reminder was put away |
 
-A **constellation** is 3 to 12 stars, each a point in a square of 1000 by 1000, and the lines between them as pairs in the order they were drawn. The square is the upper part of the cover. The stars an unopened cover offers are one fixed, hand-placed set in `src/book`, the same for everybody.
+A **constellation** is 3 to 12 stars, each a point in a square of 1000 by 1000, and the lines between them as pairs in the order they were drawn. The square stands in the upper part of the cover, clear of its edges and of the place of the title, and `src/book/closed-book.ts` says where. The stars an unopened cover offers are one fixed, hand-placed set in `src/book`, the same for everybody.
 
 Every item has an `id`, a place (`x`, `y`), a size, a tilt, and one of five kinds:
 
