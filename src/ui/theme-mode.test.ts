@@ -190,6 +190,22 @@ describe("night to day", () => {
     await over();
   });
 
+  it("leaves the menu open in which the press was made", async () => {
+    answers([]);
+    browser();
+    document.body.innerHTML = "<div popover><label>Dark</label></div>";
+    const menu = document.querySelector("div")!;
+    // A finger's press stays with the root, so the browser closes the menu as for a press outside.
+    const reopened = vi.fn();
+    Object.assign(menu, { matches: () => false, showPopover: reopened });
+    Object.assign(document, { elementFromPoint: () => menu.firstChild });
+    setThemeMode("light");
+    root.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    root.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+    await over();
+    expect(reopened).toHaveBeenCalledOnce();
+  });
+
   it("leaves a press that reached its target to the browser", async () => {
     answers([]);
     browser();

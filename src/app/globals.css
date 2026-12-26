@@ -231,6 +231,14 @@
   }
 
   @media (min-width: 48rem) {
+    /* It stands on the chart itself: parted from the lines behind it as a chart's lettering is. */
+    .quiet-link {
+      text-shadow:
+        0 0 0.2em var(--color-surface),
+        0 0 0.4em var(--color-surface),
+        0 0 0.6em var(--color-surface);
+    }
+
     .quiet-more {
       display: none;
     }

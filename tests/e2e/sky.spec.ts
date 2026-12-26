@@ -134,6 +134,23 @@ test("is not drawn behind the open book, and is again when it is closed", async 
   await expect(page.locator(".sky")).toHaveCSS("visibility", "visible");
 });
 
+test("passes from night to day, and a press during it still counts", async ({ page }, info) => {
+  test.skip(info.project.name !== "laptop", "the control stands in sight, and the change is at its longest");
+  await page.goto("/");
+  const middle = async (name: string) => {
+    const box = (await page.getByRole("group", { name: "Theme mode" }).getByText(name).boundingBox())!;
+    return [box.x + box.width / 2, box.y + box.height / 2] as const;
+  };
+  const [light, dark] = [await middle("Light"), await middle("Dark")];
+  await page.mouse.click(...light);
+  await expect(page.locator("html")).toHaveAttribute("data-turning", "reveal");
+  // Where the pointer is: nothing waits for the change to end.
+  await page.mouse.click(...dark);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+  await expect(page.locator("html")).not.toHaveAttribute("data-turning");
+});
+
 test("shifts against the pointer, 22 px for its nearest depth, and follows no finger", async ({ page }, info) => {
   await page.goto("/");
   if (info.project.name === "laptop") {

@@ -64,10 +64,12 @@ function turn(change: () => void) {
   const transition = document.startViewTransition(change);
 
   const hand = (up: PointerEvent) => {
-    document
-      .elementFromPoint(up.clientX, up.clientY)
-      ?.closest<HTMLElement>("button, a, label")
-      ?.click();
+    const pressed = document.elementFromPoint(up.clientX, up.clientY)?.closest<HTMLElement>("button, a, label");
+    pressed?.click();
+    // A finger's press stays with the root, so the browser takes it for a press outside an open
+    // menu and closes it. The one pressed in comes back.
+    const menu = pressed?.closest<HTMLElement>("[popover]");
+    if (menu) setTimeout(() => void (menu.matches(":popover-open") || menu.showPopover()));
   };
   const cut = (down: Event) => {
     transition.skipTransition();
