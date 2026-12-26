@@ -200,7 +200,7 @@ How it gets there: study what the real thing looks like, draw it, render it, loo
 
 ### The Book
 
-There is one, so it gets all the care that several would have shared: boards with a real thickness and softly rounded corners, fine goatskin in `leather` that is softer and shinier where hands would hold it, a spine with five raised bands, gilt page edges, a brass clasp on the fore edge, endpapers printed with the chart.
+There is one, so it gets all the care that several would have shared: boards with a real thickness and softly rounded corners, fine goatskin in `leather` that is softer and shinier where hands would hold it, a spine with five raised bands, gilt page edges, head bands of silk in `rubric` and `ivory`, a brass clasp on the fore edge, endpapers printed with the chart.
 
 An **unopened** cover carries 16 stars pressed blind into the leather, faint in `silver`, scattered so that every way of joining them makes a good figure: no two on one line with a third, none closer than 15% of the cover's width to another, none near the edge. Once joined, the figure is gold foil and the stars that were not used sink back until only their pressure can be seen in a slanting light.
 

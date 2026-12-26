@@ -20,8 +20,9 @@ The workspace standard (`STACK.md`, Project conventions). The Tech Lead changes 
 | Build | `npm run build` |
 | Regenerate the icons | `npm run icons` |
 | Redraw the star chart | `node scripts/draw-chart.mts` |
+| Render the pictures of the closed book | `npm run cover` |
 
-`npm run test:e2e` and `npm run test:perf` run the built application, so run `npm run build` first. `test:e2e` needs Playwright's browsers (`npx playwright install chromium firefox webkit`); Firefox and WebKit run the tests under `tests/drawing/` and those tagged `@engines` in `tests/e2e/storage.spec.ts`; the phone size runs only the tagged tests of that file. After replacing a logo file in `public/logo/`, run `npm run icons` and commit what it writes. After changing the chart's generator, or the colour token `brass` or `paper-glint`, redraw the chart and commit what it writes: `src/sky/chart-data.ts`, `chart-box.ts`, `places.ts`, `wordmark.ts`, and `public/sky/paper.svg`.
+`npm run test:e2e` and `npm run test:perf` run the built application, so run `npm run build` first. `test:e2e` needs Playwright's browsers (`npx playwright install chromium firefox webkit`); Firefox and WebKit run the tests under `tests/drawing/` and those tagged `@engines` in `tests/e2e/storage.spec.ts`; the phone size runs only the tagged tests of that file. After replacing a logo file in `public/logo/`, run `npm run icons` and commit what it writes. After changing the chart's generator, or the colour token `brass` or `paper-glint`, redraw the chart and commit what it writes: `src/sky/chart-data.ts`, `chart-box.ts`, `places.ts`, `wordmark.ts`, and `public/sky/paper.svg`. After any change to how the closed book is drawn, run `npm run build`, then `npm run cover`, and commit what it writes in `public/cover/`.
 
 ## Code conventions
 
