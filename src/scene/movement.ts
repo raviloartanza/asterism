@@ -240,6 +240,9 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
     /** The shut book comes over, and its pages wait under its cover. */
     start() {
       closed.lift(stage);
+      // The endpaper lies flat on its board, which throws the only shadow of the two: its own
+      // would be a draw per light for nothing, and the opening has 40 to spend at its peak.
+      inside.castShadow = false;
     },
 
     /** Stands everything at a moment, `time` milliseconds from the first star. */
