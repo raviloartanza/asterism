@@ -397,17 +397,18 @@ function claspPath(): [number, number][] {
 }
 
 /**
- * Brass is never dead flat: the faces that look out lean away from the middle, so that the
- * light runs across them as it does over a polished piece.
+ * Brass is never dead flat: the faces that look out, and their backs, lean away from the
+ * middle, so that the light runs across them as it does over a polished piece.
  */
 function domed(piece: BufferGeometry, x: number, y: number, reach: number) {
   const at = piece.getAttribute("position");
   const normal = piece.getAttribute("normal");
   for (let i = 0; i < at.count; i++) {
-    if (normal.getZ(i) < 0.99) continue;
+    const face = normal.getZ(i);
+    if (Math.abs(face) < 0.99) continue;
     const [across, up] = [((at.getX(i) - x) / reach) * 0.3, ((at.getY(i) - y) / reach) * 0.3];
     const length = Math.hypot(across, up, 1);
-    normal.setXYZ(i, across / length, up / length, 1 / length);
+    normal.setXYZ(i, across / length, up / length, Math.sign(face) / length);
   }
   return piece;
 }
@@ -419,7 +420,21 @@ function stud(x: number, y: number, z: number, radius: number) {
   return dome;
 }
 
-/** The end of the strap, broad and pointed, which holds the engraving. */
+/** A piece's face and its back apart: the triangles that look out or along, and those away. */
+function backed(piece: BufferGeometry): [BufferGeometry, BufferGeometry] {
+  const normal = piece.getAttribute("normal");
+  const [face, back]: number[][] = [[], []];
+  for (let i = 0; i < normal.count; i += 3) {
+    const away = normal.getZ(i) + normal.getZ(i + 1) + normal.getZ(i + 2) < -0.75;
+    (away ? back : face).push(i, i + 1, i + 2);
+  }
+  const taken = (at: number[]) => piece.clone().setIndex(at).toNonIndexed();
+  const apart: [BufferGeometry, BufferGeometry] = [taken(face), taken(back)];
+  piece.dispose();
+  return apart;
+}
+
+/** The end of the strap, broad and pointed, which holds the engraving; its face and its back. */
 function tongue() {
   const { y, half, tip, over } = CLASP;
   const root = WIDE - 0.05;
@@ -436,7 +451,7 @@ function tongue() {
   const at = made.getAttribute("position");
   const uv = made.getAttribute("uv");
   for (let i = 0; i < at.count; i++) uv.setXY(i, (at.getX(i) - tip) / (root - tip), (at.getY(i) - y + half) / (2 * half));
-  return domed(made, (tip + root) / 2, y, half);
+  return backed(domed(made, (tip + root) / 2, y, half));
 }
 
 /** The plate on the board under the tongue, and the pin that comes up through it. */
@@ -499,16 +514,18 @@ export function* closedBookInPieces(materials: ClosedMaterials) {
   const knuckle = new CylinderGeometry(0.0085, 0.0085, 0.082, 12);
   knuckle.translate(CLASP.hinge.x, CLASP.y, CLASP.hinge.z);
   const rivets = [-1, 1].map((side) => stud(WIDE - 0.022, CLASP.y + side * 0.021, CLASP.over + CLASP.thick, 0.0052));
+  const [face, behind] = tongue();
   const clasp = hung(CLASP.hinge.x, CLASP.hinge.z, [
     mesh(
       joined([
         strap(claspPath(), (share) => CLASP.strap + 0.011 * smooth(0.6, 1, share)),
         knuckle,
         ...rivets,
+        behind,
       ]),
       materials.brass,
     ),
-    mesh(tongue(), materials.engraved),
+    mesh(face, materials.engraved),
   ]);
 
   const group = new Group();

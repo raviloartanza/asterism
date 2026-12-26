@@ -83,6 +83,25 @@ describe("the closed book in three dimensions", () => {
     expect(size.y).toBeCloseTo(units(CLOSED_BOOK.clasp.width), 3);
   });
 
+  it("engraves the face of the clasp's tongue alone: its back is plain brass", () => {
+    // Fallen open, the back of the tongue is what is seen, and the engraving does not go through.
+    const engraved = new MeshBasicMaterial();
+    const made = closedBook({ ...materials, engraved });
+    let faces = 0;
+    let backs = 0;
+    made.parts.clasp.traverse((thing) => {
+      if (!(thing instanceof Mesh) || thing.material !== engraved) return;
+      const normal = thing.geometry.getAttribute("normal");
+      for (let i = 0; i < normal.count; i++) {
+        if (normal.getZ(i) > 0.7) faces++;
+        if (normal.getZ(i) < -0.3) backs++;
+      }
+    });
+    made.dispose();
+    expect(faces).toBeGreaterThan(0);
+    expect(backs).toBe(0);
+  });
+
   it("turns every face outward, so that none is left unseen", () => {
     // From the middle of the piece, a face looks away: for the block and the spine's ends.
     const outward = (mesh: Mesh, part: (at: Vector3, normal: Vector3) => boolean) => {
