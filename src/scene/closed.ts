@@ -6,6 +6,7 @@
  * once it has its gold it turns a little toward the pointer, with weight (PRD FR-47).
  */
 import {
+  Color,
   CanvasTexture,
   DirectionalLight,
   Mesh,
@@ -49,17 +50,25 @@ export const CLOSED_Z = BOOK.board + 0.002;
  */
 const HINGE = CLOSED_BOOK.spine.joint[1] / PAGE_WIDTH;
 const OPENED = {
-  hinge: { x: 0, z: -0.0474 },
+  // The joint comes over to the other side of the spine, and the board down to where the open
+  // book's left board lies, endpaper to endpaper.
+  hinge: { x: -HINGE, z: -0.045 - CLOSED_Z },
   back: { scale: 1.1765, z: 0.1202 },
   block: { scale: 0.171, z: -0.0312, across: 0.983, up: 0.977 },
-  spine: { scale: 0.186, z: -0.066, x: -0.09, broad: 1.4 },
+  // Low enough that its bands stay under the two endpapers.
+  spine: { scale: 0.186, z: -0.078, x: -0.09, broad: 1.4 },
   /** The clasp falls this far, goes on round under the board, and draws in beneath it. */
   clasp: { fallen: 2, under: Math.PI, z: -0.09, in: 0.1 },
 };
+/** How far open the cover is while its face is still seen. */
+const SEEN = 0.35;
+/** Where the lamp stands while the cover swings. */
+const SWEEP = { x: -0.6, y: 0.15, z: 0.5 };
 /** The open book's room, as much of it as the leather sees (open.ts). */
-const OPEN_ROOM = 0.42;
-/** The light the wave takes with it. */
-const WAVE_LAMP = 0.55;
+const OPEN_ROOM = 1.4;
+/** The light the wave takes with it, and the one that falls on the clasp after. */
+const WAVE_LAMP = 0.5;
+const CLASP_LAMP = 0.8;
 
 const between = (from: number, to: number, share: number) => from * (1 - share) + to * share;
 const eased = (share: number) => {
@@ -158,7 +167,9 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   key.position.set(BOOK.width / 2 - 0.75, 1.25, 1.55);
   const fill = new DirectionalLight(0xffffff, 0.5);
   // A small lamp that goes where the pointer goes, near the leather.
-  const lamp = new PointLight(colourOf("white").lerp(colourOf("gold"), 0.3), 0, 0, 2);
+  const pointed = colourOf("white").lerp(colourOf("gold"), 0.3);
+  const [molten, warm] = [colourOf("gold").lerp(colourOf("ochre"), 0.4), colourOf("white").lerp(colourOf("ochre"), 0.5)];
+  const lamp = new PointLight(pointed, 0, 0, 2);
   lamp.position.set(BOOK.width / 2, 0, 0.55);
   // By night a low light from behind finds the spine's round and the head, so that the book
   // stands clear of the sky. It is light on the leather, not an outline drawn round it.
@@ -174,6 +185,7 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   for (const material of lit3d) material.lightsNode = own;
   /** How bright each is, in the theme in force, with the book shut. */
   const full = { key: 0, fill: 0, back: 0, room: 0 };
+  const filled = new Color();
 
   const prefilter = new PMREMGenerator(renderer);
   let room: ReturnType<PMREMGenerator["fromEquirectangular"]> | null = null;
@@ -192,7 +204,7 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
     }
     key.color.copy(colourOf("white").lerp(colourOf("gold"), dark ? 0.16 : 0.1));
     key.intensity = full.key = dark ? 9.5 : 9;
-    fill.color.copy(dark ? colourOf("dusk") : colourOf("ivory").lerp(colourOf("ochre"), 0.12));
+    fill.color.copy(filled.copy(dark ? colourOf("dusk") : colourOf("ivory").lerp(colourOf("ochre"), 0.12)));
     fill.intensity = full.fill = dark ? 0.75 : 0.6;
     fill.position.set(...((dark ? [2.2, 0.5, 0.7] : [0.6, -1.8, 1]) as [number, number, number]));
     back.color.copy(colourOf("dusk").lerp(colourOf("white"), 0.35));
@@ -235,6 +247,7 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
     const to = eased(turned);
     cover.position.set(between(HINGE, OPENED.hinge.x, to), 0, between(-BOOK.board / 2, OPENED.hinge.z, to));
     cover.rotation.y = -Math.PI * open;
+    cover.scale.z = between(1, OPENED.back.scale, to);
 
     const flat = eased((turned - 0.1) / 0.8);
     spine.position.set(between(0, OPENED.spine.x, flat), 0, between(0, OPENED.spine.z, flat));
@@ -259,10 +272,14 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
     clasp.position.set(CLASP.hinge.x - tucked * inward, 0, between(CLASP.hinge.z, z, tucked));
   };
 
-  /** Which of its parts are still seen (binding.ts, `Stage`): the rest the open book has now. */
-  const show = (stage: 0 | 1 | 2) => {
-    cover.visible = spine.visible = stage < 1;
-    rear.visible = block.visible = bands.visible = clasp.visible = stage < 2;
+  /**
+   * Which of its parts are still seen, the rest being the open book's by now: the cover and the
+   * spine; the back board and the block; the clasp.
+   */
+  const show = (front: boolean, boards: boolean, buckle: boolean) => {
+    cover.visible = spine.visible = front;
+    rear.visible = block.visible = bands.visible = boards;
+    clasp.visible = buckle;
   };
 
   const movable = [key, lamp];
@@ -281,14 +298,6 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       wave.map.value = next;
       waved.dispose();
       waved = next;
-    },
-
-    /** Lit as the shut book is, wherever it stands: for what comes off its cover. */
-    lighten(material: MeshStandardNodeMaterial) {
-      material.lightsNode = own;
-      lit3d.push(material);
-      material.envMap = room!.texture;
-      material.envMapIntensity = full.room;
     },
 
     /** Every texture the book is drawn with that may be new since the last frame. */
@@ -321,14 +330,33 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       lamp.position.x = between(left.lampX, head.x, settled);
       lamp.position.y = between(left.lampY, head.y, settled);
       lamp.position.z = between(0.55, 0.26, eased(pulse)) + CLOSED_Z;
-      const handed = eased(moment.cover);
-      lamp.intensity = (left.lamp * (1 - settled) + WAVE_LAMP * pulse * pulse) * (1 - handed);
+      // Until the cover is past there, its face is seen and keeps the shut book's light, so
+      // that the gold on it still flashes as it swings.
+      const handed = eased(Math.max(0, moment.cover - SEEN) / (1 - SEEN));
+      // The wave is a light of the gold's own, close over the leather; then the lamp goes to
+      // the clasp, which would else be seen by the room's blue alone as it falls.
+      const clasped = eased(moment.clasp);
+      lamp.color.copy(pointed).lerp(molten, pulse);
+      lamp.distance = pulse > 0 ? 1.1 : 0;
+      lamp.position.x += (BOOK.width + 0.34 - lamp.position.x) * clasped;
+      lamp.position.y += (CLASP.y + 0.24 - lamp.position.y) * clasped;
+      lamp.position.z += (0.52 + CLOSED_Z - lamp.position.z) * clasped;
+      // And on to the other side, where the gold on the swinging cover catches it.
+      const caught = eased(Math.min(1, moment.cover / SEEN));
+      lamp.position.x += (SWEEP.x - lamp.position.x) * caught;
+      lamp.position.y += (SWEEP.y - lamp.position.y) * caught;
+      lamp.position.z += (SWEEP.z + CLOSED_Z - lamp.position.z) * caught;
+      lamp.intensity =
+        (left.lamp * (1 - settled) + WAVE_LAMP * pulse * pulse + CLASP_LAMP * clasped * (1 + caught)) * (1 - handed);
       wave.at.value = gilding && moment.wave < 1.1 ? moment.wave : 2;
+      fill.color.copy(filled).lerp(warm, clasped);
 
       // The room and the lights go over to the open book's as the cover does.
       key.intensity = full.key * (1 - handed);
       fill.intensity = full.fill * (1 - handed);
-      back.intensity = full.back * (1 - handed);
+      // The light from behind goes as the clasp does: on what turns to face it, it would glare
+      // white off the brass and sparkle off the grain of the leather.
+      back.intensity = full.back * (1 - clasped * 0.85) * (1 - handed);
       landing.intensity = 2.6 * handed;
       for (const material of lit3d) material.envMapIntensity = between(full.room, OPEN_ROOM, handed);
       shaded.value = 1 - moment.leave;
@@ -349,10 +377,13 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       cover.traverse((thing) => void (thing.castShadow = false));
       unfold(0, 0, 0);
       fall(0, 0);
-      show(0);
+      show(true, true, true);
       held.rotation.set(0, 0, 0);
       lamp.position.set(BOOK.width / 2, 0, 0.55);
       lamp.intensity = 0;
+      lamp.distance = 0;
+      lamp.color.copy(pointed);
+      fill.color.copy(filled);
       wave.at.value = 2;
       key.intensity = full.key;
       fill.intensity = full.fill;

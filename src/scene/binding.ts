@@ -54,11 +54,10 @@ const LAYERS = 4;
 const SIDES = [-1, 1] as const;
 
 /**
- * What of the binding shows: 0, the right hand side alone, which lies ready under the shut
- * cover; 1, the left and the spine besides, once the cover has landed; 2, the right board too,
- * once the closed book's own back board has come to lie where it does, and the whole at rest.
+ * What of the binding shows: 0, the right hand side alone, which takes the shut book's place
+ * under the cover once that stands open; 1, the whole of it, once the cover has landed.
  */
-export type Stage = 0 | 1 | 2;
+export type Stage = 0 | 1;
 
 /**
  * Where a point of an endpaper lies on its picture: from its left edge to its right, and from
@@ -233,7 +232,7 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
         if (piece !== source) source.dispose();
         piece.rotateZ(turned).translate(x, y, z);
         let of = pieces.get(material);
-        if (!of) pieces.set(material, (of = [[], [], []]));
+        if (!of) pieces.set(material, (of = [[], []]));
         of[at].push(piece);
       },
       /** Makes the meshes of what was put. */
@@ -246,7 +245,7 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
           mesh.castShadow = casts;
           mesh.receiveShadow = true;
           group.add(mesh);
-          meshes.push({ mesh, counts: [corners[0], corners[0] + corners[1], corners[0] + corners[1] + corners[2]] });
+          meshes.push({ mesh, counts: [corners[0], corners[0] + corners[1]] });
         }
         pieces.clear();
       },
@@ -265,7 +264,7 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
   const blocks = drawn(false);
   let builtFor = -1;
   let thick: [number, number] = [0, 0];
-  let showing: Stage = 2;
+  let showing: Stage = 1;
 
   const show = () => {
     for (const { mesh, counts } of [...still.meshes, ...boarded.meshes, ...blocks.meshes]) {
@@ -296,7 +295,7 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
         curveSegments: 6,
         UVGenerator: wrapped(depth),
       });
-      boarded.put(board, boards, 0, 0, BACK + BEVEL, side > 0 ? 2 : 1);
+      boarded.put(board, boards, 0, 0, BACK + BEVEL, at);
       // The line pressed round on what is turned in over the edges.
       for (const [material, shift] of [
         [crease, 0],
@@ -357,7 +356,8 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
     const span = gutter + 0.03;
     for (const end of SIDES) {
       for (let k = 0, x = -span; x <= span; x += 0.0035, k++) {
-        sew(wind, silks[k % 4 < 2 ? 0 : 1], x, end * (HALF + BLOCK * 0.62), -0.006, { flipY: end });
+        // Seen from the first, as the shut book's own are.
+        sew(wind, silks[k % 4 < 2 ? 0 : 1], x, end * (HALF + BLOCK * 0.62), -0.006, { flipY: end, at: 0 });
       }
     }
     const random = seeded(71);
@@ -372,11 +372,18 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
   };
 
   /** A copy of `source`, mirrored or leaning, sewn into the fold. */
-  const sew = (source: BufferGeometry, material: Material, x: number, y: number, z: number, { flipX = 1, flipY = 1, lean = 0 } = {}) => {
+  const sew = (
+    source: BufferGeometry,
+    material: Material,
+    x: number,
+    y: number,
+    z: number,
+    { flipX = 1, flipY = 1, lean = 0, at = 1 as Stage } = {},
+  ) => {
     const piece = source.index ? source.toNonIndexed() : source.clone();
     piece.scale(flipX, flipY, 1);
     if (flipX * flipY < 0) reverse(piece);
-    still.put(piece, material, x, y, z, 1, lean);
+    still.put(piece, material, x, y, z, at, lean);
   };
 
   /** The page blocks: a few sheets under each page, each a little wider than the one above. */

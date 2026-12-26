@@ -23,7 +23,7 @@ describe("the opening", () => {
   });
 
   it("lets the clasp go first, and then the cover", () => {
-    const early = at(start + 200);
+    const early = at(start + 150);
     expect(early.clasp).toBeGreaterThan(0.2);
     expect(early.cover).toBe(0);
     expect(at(start + times.clasp).clasp).toBe(1);

@@ -81,8 +81,8 @@ export function openingScore(times: Times, curves: Curves = { clasp: straight, c
       start / 1000,
     );
 
-  /** The cover starts as the clasp falls, and lands before the camera arrives. */
-  const [opens, lands] = [within(0.17), within(0.91)];
+  /** The cover stirs as the clasp gives way, and lands before the camera arrives. */
+  const [opens, lands] = [within(0.12), within(0.91)];
   const peak = opens + (lands - opens) / 3;
 
   move("wave", 0, PAST, 0, times.gilding, waved);

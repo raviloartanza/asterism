@@ -11,6 +11,8 @@ import { colourOf } from "./tokens";
 
 /** How broad the sheet of light on the pages is, from the channel outward. */
 const SPILL = 0.78;
+/** How far toward the fore edge the light on the sky starts. */
+const GAP = 1;
 /** The lamp's strength at the light's height. */
 const LAMP = 0.9;
 
@@ -18,9 +20,11 @@ const night = () => document.documentElement.dataset.theme !== "light";
 
 /** The lamp in the gap: made with the stage, so that its programs are, and dark until called. */
 export function gapLamp() {
-  const lamp = new SpotLight(0xffffff, 0, 0, 1.25, 0.9, 2);
-  lamp.position.set(0.46, -0.12, 0.09);
-  lamp.target.position.set(-0.25, 0.05, 0.42);
+  // It stands over the right-hand page and looks across to the board as that swings, so that
+  // the page under it gets no bright spot of its own.
+  const lamp = new SpotLight(0xffffff, 0, 0, 0.9, 1, 2);
+  lamp.position.set(0.55, -0.1, 0.36);
+  lamp.target.position.set(-0.4, 0.05, 0.3);
   lamp.castShadow = true;
   lamp.shadow.mapSize.setScalar(512);
   lamp.shadow.camera.near = 0.04;
@@ -74,7 +78,8 @@ export function glowSheets(laptop: boolean) {
     const dark = night();
     day.value = dark ? 0 : 1;
     pages.colour.value.copy(dark ? colourOf("gold").lerp(colourOf("white"), 0.35) : colourOf("gold").lerp(colourOf("white"), 0.1));
-    sky?.colour.value.copy(dark ? colourOf("gold") : colourOf("leather").lerp(colourOf("ochre"), 0.45));
+    // Candle light on the night sky: the warmer of the two golds, or it turns olive on blue.
+    sky?.colour.value.copy(dark ? colourOf("ochre") : colourOf("leather").lerp(colourOf("ochre"), 0.45));
   };
   theme();
 
@@ -82,9 +87,13 @@ export function glowSheets(laptop: boolean) {
 
   return {
     meshes,
-    /** How bright the light is, 0 to 1, and the lamp with it. */
-    set(glow: number, lamp: SpotLight | null) {
+    /**
+     * How bright the light is, 0 to 1, and the lamp with it. It comes out of the gap: while
+     * the cover is still nearly shut, the light on the sky lies toward the fore edge.
+     */
+    set(glow: number, lamp: SpotLight | null, opened = 1) {
       amount.value = glow;
+      if (sky) sky.mesh.position.x = 0.1 + GAP * (1 - opened);
       for (const mesh of meshes) mesh.visible = glow > 0.002;
       if (lamp) {
         lamp.intensity = glow * LAMP;

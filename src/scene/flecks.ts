@@ -27,6 +27,23 @@ export type FleckPose = { x: number; y: number; z: number; ax: number; ay: numbe
 
 export const fleckPose = (): FleckPose => ({ x: 0, y: 0, z: 0, ax: 0, ay: 0, az: 1, angle: 0, scale: 0 });
 
+/** Halfway between the key, high on the left, and the eye: a face turned this way flashes. */
+const HALFWAY = [-0.15, 0.35, 0.92].map((part) => part / Math.hypot(0.15, 0.35, 0.92));
+/** How narrow the flash is. */
+const SHARP = 12;
+
+/** How brightly a fleck stood like this flashes, 0 to 1. */
+export function flashOf({ ax, ay, az, angle }: FleckPose) {
+  const sin = Math.sin(angle);
+  const cos = Math.cos(angle);
+  const turned = 1 - cos;
+  // Its face, the way it looked, turned about its axis.
+  const x = ay * sin + ax * az * turned;
+  const y = -ax * sin + ay * az * turned;
+  const z = cos + az * az * turned;
+  return Math.abs(x * HALFWAY[0] + y * HALFWAY[1] + z * HALFWAY[2]) ** SHARP;
+}
+
 /** How long one is in the air, in milliseconds: the least and the most. */
 const LIFE = [480, 860];
 /** The air holds it back: the higher this, the sooner it slows. */

@@ -85,6 +85,16 @@ export function openFraming(layout: Layout, out: Framing): Framing {
   });
 }
 
+/** `by` times as much seen, about the middle of the window: everything in it smaller. */
+export function widen(of: Framing, by: number): Framing {
+  const [x, y] = [(of.left + of.right) / 2, (of.bottom + of.top) / 2];
+  of.left = x + (of.left - x) * by;
+  of.right = x + (of.right - x) * by;
+  of.bottom = y + (of.bottom - y) * by;
+  of.top = y + (of.top - y) * by;
+  return of;
+}
+
 /** `share` of the way from one framing to another. */
 export function between(from: Framing, to: Framing, share: number, out: Framing): Framing {
   for (let i = 0; i < KEYS.length; i++) {

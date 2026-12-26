@@ -63,6 +63,10 @@ export type Lent = {
   exact: ReturnType<typeof exactness>;
   /** The lamp in the gap, on a screen broad enough to have one. */
   lamp: SpotLight | null;
+  /** The open book's key. */
+  key: DirectionalLight;
+  /** Sets the resting right page `by` scene units further from the spine. */
+  shift(by: number): void;
   pictureOf(picture: HTMLCanvasElement): CanvasTexture;
   /** Lays these pictures on the resting pages. */
   lay(pages: Sides): void;
@@ -449,7 +453,19 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, j
       table.theme();
     },
 
-    lend: (): Lent => ({ stage, camera, binding, table, fibre, exact, lamp, pictureOf, lay }),
+    lend: (): Lent => ({
+      stage,
+      camera,
+      binding,
+      table,
+      fibre,
+      exact,
+      lamp,
+      key,
+      pictureOf,
+      lay,
+      shift: (by) => void (resting[1].position.x = shape.gutter + 0.5 + by),
+    }),
 
     /** The canvas over the window for a movement, at the pixels it can move at. */
     hold(layout: Layout) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CLOSED_BOOK } from "@/book/closed-book";
-import { createFlecks, fleckPose, onCover } from "./flecks";
+import { createFlecks, fleckPose, flashOf, onCover } from "./flecks";
 import { reachedAt } from "./opening";
 
 const figure = {
@@ -86,5 +86,17 @@ describe("the flecks of leaf", () => {
     const at = 500;
     expect(aloft(createFlecks(figure, 60, GILDING), at)).toEqual(aloft(flecks, at));
     expect(aloft(createFlecks(figure, 60, GILDING, 9), at)).not.toEqual(aloft(flecks, at));
+  });
+});
+
+describe("how a fleck catches the light", () => {
+  it("flashes for a moment as it turns through it, and is dull the rest of the turn", () => {
+    const pose = { ...fleckPose(), ax: 1, ay: 0, az: 0 };
+    const flashes = Array.from({ length: 360 }, (_, degree) => flashOf({ ...pose, angle: (degree * Math.PI) / 180 }));
+    expect(Math.max(...flashes)).toBeGreaterThan(0.8);
+    const bright = flashes.filter((flash) => flash > 0.5).length / flashes.length;
+    expect(bright).toBeGreaterThan(0.02);
+    expect(bright).toBeLessThan(0.25);
+    for (const flash of flashes) expect(flash).toBeGreaterThanOrEqual(0);
   });
 });

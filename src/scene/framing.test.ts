@@ -2,7 +2,7 @@ import { PerspectiveCamera, Vector3 } from "three/webgpu";
 import { describe, expect, it } from "vitest";
 import { CLOSED_BOOK } from "@/book/closed-book";
 import { openBookLayout } from "@/book/open-book";
-import { aim, between, closedFraming, framing, openFraming, spread } from "./framing";
+import { aim, between, closedFraming, framing, openFraming, spread, widen } from "./framing";
 
 /** Where a point of the scene is seen, in the pixels of a canvas of this size. */
 function seen(camera: PerspectiveCamera, point: [number, number, number], width: number, height: number) {
@@ -94,5 +94,19 @@ describe("between two framings", () => {
     expect(half.x).toBeCloseTo((closed.x + open.x) / 2, 9);
     expect(half.left).toBeCloseTo((closed.left + open.left) / 2, 9);
     expect(half.plane).toBeCloseTo((closed.plane + open.plane) / 2, 9);
+  });
+});
+
+describe("stepping back from the window", () => {
+  const window_ = () => Object.assign(framing(), { left: -1, right: 3, bottom: -2, top: 0, z: 5 });
+
+  it("sees more about the same middle, from the same eye", () => {
+    const wider = widen(window_(), 1.5);
+    expect([wider.left, wider.right, wider.bottom, wider.top]).toEqual([-2, 4, -2.5, 0.5]);
+    expect(wider.z).toBe(5);
+  });
+
+  it("changes nothing by one", () => {
+    expect(widen(window_(), 1)).toEqual(window_());
   });
 });
