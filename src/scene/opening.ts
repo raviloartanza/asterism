@@ -121,15 +121,42 @@ const EAGER = 3;
 /** The longest a single frame may stand for: a gap longer than this is a tab put aside. */
 const LONGEST = 1000;
 
+/** How long a movement takes to run on to its end once the visitor asks to be there. */
+const HURRY = 440;
+/**
+ * The longest a single frame may stand for while it hurries, a frame at thirty a second: what
+ * a longer gap would pass over is part of what is to be seen.
+ */
+const HURRIED = 34;
+
 /**
  * One playing of the score, by the clock of whoever steps it. Opening goes to the open book;
- * closing comes back a little sooner and ends at the shut book, which keeps its gold.
+ * closing comes back a little sooner and ends at the shut book, which keeps its gold. Asked
+ * to hurry, it runs on to its end quickly and passes through all that lies between.
  */
 export function createRun(score: Score, way: Way, { gilded }: { gilded: boolean }) {
   let going = way;
   let time = way === "close" ? score.total : gilded ? score.clasp : 0;
   const span = score.total - score.clasp;
   const end = () => (going === "open" ? score.total : score.clasp);
+
+  /** The timeline's milliseconds in one of the clock's, as it goes now. */
+  const speed = () => {
+    if (going === "open" || time < score.clasp) return 1;
+    // A closing's pace falls off with the way it has come, and the whole way takes `closing`.
+    const left = EAGER / (EAGER - 1) - (score.total - time) / span;
+    return (Math.log(EAGER) / score.closing) * left * span;
+  };
+
+  /** The hurry: from where, how long, how much of it is gone, and the speed it set off with. */
+  let rush: { from: number; length: number; spent: number; setOff: number } | null = null;
+  const hurry = () => {
+    const far = end() - time;
+    if (rush || !far) return;
+    const length = Math.min(HURRY, Math.abs(far));
+    // No more than three times the way itself, or it would run past its end and come back.
+    rush = { from: time, length, spent: 0, setOff: Math.sign(far) * Math.min(speed() * length, 3 * Math.abs(far)) };
+  };
 
   return {
     get time() {
@@ -142,23 +169,32 @@ export function createRun(score: Score, way: Way, { gilded }: { gilded: boolean 
       return time === end();
     },
     step(since: number) {
-      const passed = Math.min(LONGEST, since);
-      if (going === "open") {
-        time = Math.min(score.total, time + passed);
+      if (rush) {
+        rush.spent = Math.min(rush.length, rush.spent + Math.min(HURRIED, since));
+        const share = rush.spent / rush.length;
+        // A cubic from the speed it had to a standstill at the end.
+        const eased = (end() - rush.from) * soft(share) + rush.setOff * share * (1 - share) ** 2;
+        time = share < 1 ? rush.from + eased : end();
         return;
       }
-      // Its pace falls off with the way it has come, and the whole way takes `closing`.
-      const left = EAGER / (EAGER - 1) - (score.total - time) / span;
-      time = Math.max(score.clasp, time - ((passed * Math.log(EAGER)) / score.closing) * left * span);
+      const passed = Math.min(LONGEST, since);
+      if (going === "open") time = Math.min(score.total, time + passed);
+      else time = Math.max(score.clasp, time - passed * speed());
     },
-    /** Cut short: the same state as the movement run out. */
+    /** The visitor wants to be there: the rest goes by quickly, and nothing of it is left out. */
+    hurry,
+    /** Ends it at once: the same state as the movement run out. */
     finish() {
       time = end();
     },
-    /** Goes the other way from where it stands. The gilding, once begun, is not taken back. */
+    /**
+     * Goes the other way from where it stands, at that way's own pace. The gilding, once
+     * begun, is not taken back: turned round during it, it is run out quickly.
+     */
     turn(next: Way) {
       going = next;
-      if (next === "close") time = Math.max(score.clasp, time);
+      rush = null;
+      if (next === "close" && time < score.clasp) hurry();
     },
   };
 }

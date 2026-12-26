@@ -88,6 +88,20 @@ describe("the opening", () => {
   });
 });
 
+/** Steps a run at sixty frames a second to its end, and says how it went. */
+function frames(run: ReturnType<typeof createRun>) {
+  const times = [run.time];
+  while (!run.done && times.length < 1000) {
+    run.step(1000 / 60);
+    times.push(run.time);
+  }
+  const steps = times.slice(1).map((time, i) => time - times[i]);
+  return { ms: (steps.length * 1000) / 60, steps, biggest: Math.max(...steps.map(Math.abs)) };
+}
+
+/** The fastest an eased run goes over `rest` of the timeline in 440 ms, in one frame. */
+const fastest = (rest: number) => ((1.5 * rest) / 440) * (1000 / 60);
+
 /** So much time gone by, in frames no longer than a run counts. */
 const walk = (run: ReturnType<typeof createRun>, ms: number) => {
   for (let left = ms; left > 0; left -= 100) run.step(Math.min(100, left));
@@ -155,11 +169,14 @@ describe("a run of the opening", () => {
     expect([run.time, run.done, run.way]).toEqual([start, true, "close"]);
   });
 
-  it("is over at once, with all its gold, when turned round during the gilding", () => {
+  it("runs the gilding out quickly when turned round during it, and leaves the book shut", () => {
     const run = createRun(score, "open", { gilded: false });
-    run.step(400);
+    walk(run, 400);
     run.turn("close");
-    expect([run.time, run.done]).toEqual([start, true]);
+    expect([run.time, run.done]).toEqual([400, false]);
+    const taken = frames(run);
+    expect([run.time, run.way]).toEqual([start, "close"]);
+    expect(taken.ms).toBeLessThanOrEqual(450);
   });
 
   it("opens again from where a closing was turned round", () => {
@@ -174,10 +191,96 @@ describe("a run of the opening", () => {
     expect(run.time).toBe(score.total);
   });
 
-  it("jumps to the closed book when a closing is cut short", () => {
+  it("jumps to the closed book when a closing is ended at once", () => {
     const run = createRun(score, "close", { gilded: true });
     run.step(200);
     run.finish();
     expect([run.time, run.done]).toEqual([start, true]);
+  });
+});
+
+describe("a run that is hurried", () => {
+  it.each([0, 400, 1000, 1500, 2000, 2200])("runs on from %i ms to its end in under half a second, through all that lies between", (ms) => {
+    const run = createRun(score, "open", { gilded: false });
+    walk(run, ms);
+    run.hurry();
+    expect([run.time, run.done]).toEqual([ms, false]);
+    const taken = frames(run);
+    expect([run.time, run.done]).toEqual([score.total, true]);
+    expect(taken.ms).toBeGreaterThanOrEqual(350);
+    expect(taken.ms).toBeLessThanOrEqual(450);
+    expect(Math.min(...taken.steps)).toBeGreaterThanOrEqual(0);
+    // Near the end the speed it came with is the faster one, a third over its own at most.
+    expect(taken.biggest).toBeLessThanOrEqual(Math.max(fastest(score.total - ms), (1.34 * 1000) / 60) * 1.02);
+  });
+
+  it("never leaps over part of the movement where a frame comes late", () => {
+    const run = createRun(score, "open", { gilded: false });
+    run.hurry();
+    let before = run.time;
+    for (let frame = 0; frame < 100 && !run.done; frame++) {
+      run.step(500);
+      // A frame counts as one at thirty a second, and no longer.
+      expect(run.time - before).toBeLessThanOrEqual(fastest(score.total) * 2.05);
+      before = run.time;
+    }
+    expect(run.done).toBe(true);
+  });
+
+  it("sets off at the speed it had, and comes to rest as it arrives", () => {
+    const run = createRun(score, "open", { gilded: false });
+    walk(run, 1000);
+    run.hurry();
+    run.step(1);
+    expect(run.time - 1000).toBeGreaterThan(0.9);
+    expect(run.time - 1000).toBeLessThan(1.2 + fastest(score.total) / 100);
+    const taken = frames(run);
+    expect(taken.steps.at(-1)!).toBeLessThan(taken.biggest / 8);
+  });
+
+  it("is not changed by a second press", () => {
+    const [once, twice] = [0, 1].map(() => createRun(score, "open", { gilded: false }));
+    for (const run of [once, twice]) {
+      walk(run, 800);
+      run.hurry();
+      run.step(100);
+      run.step(100);
+    }
+    twice.hurry();
+    for (const run of [once, twice]) run.step(30);
+    expect(twice.time).toBe(once.time);
+  });
+
+  it("takes no longer than it would have where less than that was left", () => {
+    const run = createRun(score, "open", { gilded: false });
+    walk(run, score.total - 100);
+    run.hurry();
+    expect(frames(run).ms).toBeLessThanOrEqual(117);
+    expect(run.time).toBe(score.total);
+  });
+
+  it.each([0, 300, 900])("runs a closing on to the closed book from %i ms into it", (ms) => {
+    const run = createRun(score, "close", { gilded: true });
+    walk(run, ms);
+    const from = run.time;
+    run.hurry();
+    const taken = frames(run);
+    expect(run.time).toBe(start);
+    expect(taken.ms).toBeLessThanOrEqual(450);
+    expect(Math.max(...taken.steps)).toBeLessThanOrEqual(0);
+    // A closing is faster than real time as it sets off, at twice it and a little.
+    expect(taken.biggest).toBeLessThanOrEqual(Math.max(fastest(from - start), (2.2 * 1000) / 60) * 1.25);
+  });
+
+  it("goes the other way at its own pace once it is turned round", () => {
+    const run = createRun(score, "open", { gilded: false });
+    walk(run, 1400);
+    run.hurry();
+    run.step(20);
+    run.turn("close");
+    const from = run.time;
+    run.step(20);
+    expect(from - run.time).toBeGreaterThan(0);
+    expect(from - run.time).toBeLessThan(80);
   });
 });

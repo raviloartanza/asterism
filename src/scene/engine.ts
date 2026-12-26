@@ -23,7 +23,9 @@ export type { Moment, Way } from "./opening";
 
 /** A movement of the book under way. */
 export type Movement = {
-  /** Cut short: it ends at once as the whole movement would have. */
+  /** The rest of it runs by quickly, and ends as the whole movement would have. */
+  hurry(): void;
+  /** Ends it at once, in the same state. */
   finish(): void;
   /** Goes the other way from where it stands. */
   turn(way: Way): void;
@@ -206,6 +208,9 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     render();
     request = requestAnimationFrame(roll);
     return {
+      hurry() {
+        if (playing === own) run.hurry();
+      },
       finish() {
         if (playing !== own) return;
         run.finish();

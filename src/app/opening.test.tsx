@@ -18,7 +18,15 @@ vi.mock("@/page/typefaces", () => ({
 }));
 
 /** A movement the fake scene was asked for, and what was done with it. */
-type Played = { way: Way; going: Way; view: MovementView; told: Told; finish: ReturnType<typeof vi.fn>; turn: ReturnType<typeof vi.fn> };
+type Played = {
+  way: Way;
+  going: Way;
+  view: MovementView;
+  told: Told;
+  finish: ReturnType<typeof vi.fn>;
+  hurry: ReturnType<typeof vi.fn>;
+  turn: ReturnType<typeof vi.fn>;
+};
 let played: Played[] = [];
 
 function play(way: Way, view: MovementView, told: Told) {
@@ -33,6 +41,8 @@ function play(way: Way, view: MovementView, told: Told) {
       over = true;
       told.done(made.going);
     }),
+    // The rest of it then runs by in the scene, which says when it is over.
+    hurry: vi.fn(),
     turn: vi.fn((next: Way) => void (made.going = next)),
   };
   played.push(made);
@@ -172,11 +182,30 @@ describe("the opening", () => {
     ["Enter", () => fireEvent.keyDown(document.body, { key: "Enter" })],
     ["Space", () => fireEvent.keyDown(document.body, { key: " " })],
     ["Escape", () => fireEvent.keyDown(document.body, { key: "Escape" })],
-  ])("is cut short by %s", async (_, act_) => {
+  ])("is hurried to its end by %s, with no jump there", async (_, act_) => {
     await reopen();
     await act(async () => void act_());
-    expect(movement().finish).toHaveBeenCalled();
+    expect(movement().hurry).toHaveBeenCalled();
+    expect(movement().finish).not.toHaveBeenCalled();
+    expect(live()).toBe("false");
+    await done("open");
     await waitFor(() => expect(live()).toBe("true"));
+  });
+
+  it("is hurried as soon as it can begin, where the press came before", async () => {
+    await kept();
+    let go = () => {};
+    fake.ready.mockImplementationOnce(() => new Promise<void>((ready) => (go = ready)));
+    render(<Stage />);
+    await waitFor(() => expect(openButton()).toBeDefined());
+    fireEvent.click(openButton());
+    await waitFor(() => expect(fake.ready).toHaveBeenCalled());
+    await act(async () => void fireEvent.keyDown(document.body, { key: "Escape" }));
+    expect(played).toHaveLength(0);
+    await act(async () => go());
+    await waitFor(() => expect(played).toHaveLength(1));
+    expect(movement().hurry).toHaveBeenCalled();
+    expect(movement().finish).not.toHaveBeenCalled();
   });
 
   it("keeps the click that cut it short from reaching what lies under it, and no later one", async () => {
@@ -196,10 +225,10 @@ describe("the opening", () => {
   it("is not cut short by a key that does nothing else", async () => {
     await reopen();
     fireEvent.keyDown(document.body, { key: "Shift" });
-    expect(movement().finish).not.toHaveBeenCalled();
+    expect(movement().hurry).not.toHaveBeenCalled();
   });
 
-  it("is cut short when the window changes its size", async () => {
+  it("ends at once when the window changes its size, as it was laid out for the old one", async () => {
     await reopen();
     await act(async () => void fireEvent(window, new Event("resize")));
     expect(movement().finish).toHaveBeenCalled();
@@ -254,12 +283,14 @@ describe("the closing", () => {
     expect(document.activeElement).toBe(openButton());
   });
 
-  it("is cut short like the opening", async () => {
+  it("is hurried like the opening", async () => {
     await opened();
     await act(async () => window.history.back());
     await waitFor(() => expect(played).toHaveLength(2));
     await act(async () => void fireEvent.keyDown(document.body, { key: "Escape" }));
-    expect(movement().finish).toHaveBeenCalled();
+    expect(movement().hurry).toHaveBeenCalled();
+    expect(movement().finish).not.toHaveBeenCalled();
+    await done("close");
     await waitFor(() => expect(openBook()).toBeNull());
   });
 

@@ -3,8 +3,8 @@
 /**
  * The opening and the closing as the page lives them (DESIGN.md, Effects: Cover open;
  * docs/ARCHITECTURE.md, "Motion"): what they are played with is made ready, the scene is asked
- * to play, the interface of both books gives way with it, and every way of cutting it short
- * ends it where the full movement would.
+ * to play, and the interface of both books gives way with it. Cut short by a press, it runs
+ * on to its end quickly; it ends where the full movement would in every case.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
@@ -27,12 +27,12 @@ export type ClosedSide = {
   dress: () => void;
 };
 
-/** The keys that end a movement; a click or a tap does too. */
+/** The keys that hurry a movement to its end; a click or a tap does too. */
 const HURRIES = new Set(["Enter", " ", "Escape"]);
 
 const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-/** The click that goes with a press which cut a movement short reaches nothing. */
+/** The click that goes with a press which hurried a movement reaches nothing. */
 function swallowClick() {
   const swallow = (event: Event) => {
     event.stopPropagation();
@@ -86,8 +86,8 @@ export function useMovement({
   const movement = useRef<{ made: Movement; way: Way } | null>(null);
   /** The due movement is not to be made any more, or has been. */
   const spent = useRef(false);
-  /** Cut short before it could begin: it begins at its end. */
-  const hurried = useRef(false);
+  /** Asked to be over before it could begin: how, once it does. */
+  const asked = useRef<"hurry" | "finish" | null>(null);
 
   const latest = useRef({ closed, book, open, ended });
   useLayoutEffect(() => {
@@ -103,7 +103,7 @@ export function useMovement({
   useEffect(() => {
     if (due === null) {
       spent.current = false;
-      hurried.current = false;
+      asked.current = null;
       return;
     }
     if (!layout || spent.current || movement.current) return;
@@ -136,7 +136,7 @@ export function useMovement({
       if (due === "open") latest.current.open();
       const made = due === "open" ? scene!.opening(view, told) : scene!.closing(view, told);
       movement.current = { made, way: due };
-      if (hurried.current) made.finish();
+      if (asked.current) made[asked.current]();
     };
 
     void (async () => {
@@ -169,9 +169,10 @@ export function useMovement({
     [scene, unmark],
   );
 
-  const cut = useCallback(() => {
-    if (movement.current) movement.current.made.finish();
-    else hurried.current = true;
+  /** "hurry": the rest of it runs by quickly. "finish": it is at its end at once. */
+  const cut = useCallback((how: "hurry" | "finish") => {
+    if (movement.current) movement.current.made[how]();
+    else if (asked.current !== "finish") asked.current = how;
   }, []);
 
   const waiting = due !== null || playing;
@@ -181,21 +182,23 @@ export function useMovement({
       event.stopPropagation();
       event.preventDefault();
       swallowClick();
-      cut();
+      cut("hurry");
     };
     const key = (event: KeyboardEvent) => {
       if (!HURRIES.has(event.key) || event.repeat) return;
       event.stopPropagation();
       event.preventDefault();
-      cut();
+      cut("hurry");
     };
+    // It was laid out for the window as it was.
+    const resized = () => cut("finish");
     window.addEventListener("pointerdown", press, true);
     window.addEventListener("keydown", key, true);
-    window.addEventListener("resize", cut);
+    window.addEventListener("resize", resized);
     return () => {
       window.removeEventListener("pointerdown", press, true);
       window.removeEventListener("keydown", key, true);
-      window.removeEventListener("resize", cut);
+      window.removeEventListener("resize", resized);
     };
   }, [waiting, cut]);
 
