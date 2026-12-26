@@ -134,8 +134,10 @@ test("draws a figure on request, and another, and takes a step back", async ({ p
   await draw(page).click();
   await expect.poll(lines).not.toBe(first);
 
-  // Joined by hand from here on: it can be taken back.
+  // Joined by hand from here on: it can be taken back. Two stars are pressed, since the figure
+  // drawn may end on the first, and a press there changes nothing.
   await star(page, 1).click();
+  await star(page, 2).click();
   await take(page).click();
   await expect(draw(page)).toHaveCount(0);
   await expect(take(page)).toBeVisible();
