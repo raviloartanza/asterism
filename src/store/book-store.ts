@@ -16,14 +16,20 @@ export function createBookStore() {
     return true;
   };
 
+  const step = (take: (from: Edited) => Edited, command: Command | undefined) =>
+    state && command && become(take(state)) ? command : null;
+
   return {
     book: (): Book | null => state?.book ?? null,
     open: (book: Book) => void become({ book, history: newHistory() }),
     close: () => void become(null),
     /** False when the command does not fit and nothing changed. */
     apply: (command: Command) => state !== null && become(perform(state, command)),
-    undo: () => void (state && become(undo(state))),
-    redo: () => void (state && become(redo(state))),
+    /** Takes the latest change back; gives the command that did it, or null where there was none. */
+    undo: (): Command | null => step(undo, state?.history.undo.at(-1)),
+    redo: (): Command | null => step(redo, state?.history.redo.at(-1)),
+    canUndo: () => Boolean(state?.history.undo.length),
+    canRedo: () => Boolean(state?.history.redo.length),
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => void listeners.delete(listener);

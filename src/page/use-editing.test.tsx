@@ -12,7 +12,7 @@ const font = vi.hoisted(() => {
   const waiting = new Promise<boolean>((resolve) => (state.arrive = () => resolve((state.there = true))));
   return { state, waiting };
 });
-vi.mock("./typefaces", () => ({ loadTypeface: () => font.waiting }));
+vi.mock("./typefaces", () => ({ fontOf: () => "44px serif", loadTypeface: () => font.waiting }));
 vi.mock("./measure-lines", () => ({
   measureLines: (text: string) => (font.state.there ? text.split(" ") : [text]),
 }));

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newTextBox } from "@/book/new";
+import type { TextBox } from "@/book/types";
 import {
   bounds,
   corners,
@@ -7,11 +8,15 @@ import {
   keptOnPage,
   layoutLines,
   moved,
+  offPaper,
+  onPaper,
   resized,
   tilted,
   topLeft,
   withinBottom,
+  type FontMetrics,
 } from "./geometry";
+import { RULES } from "./rules";
 
 const box = (over: Partial<ReturnType<typeof newTextBox>> = {}) =>
   newTextBox({ id: "a", x: 540, y: 720, width: 400, text: "one", lines: ["one"], ...over });
@@ -99,5 +104,95 @@ describe("the lines of a text box", () => {
   it("anchors the lines where the alignment says", () => {
     expect(layoutLines(box({ align: "centre" }), metrics)[0]).toMatchObject({ x: 200, anchor: "middle" });
     expect(layoutLines(box({ align: "right" }), metrics)[0]).toMatchObject({ x: 400, anchor: "end" });
+  });
+});
+
+describe("writing on the lines of lined and squared paper (PRD FR-16; DESIGN.md, Typography)", () => {
+  /** Typefaces of several shapes: tall risers, deep tails, and a squat one. */
+  const SHAPES: FontMetrics[] = [
+    { ascent: 42, descent: 13 },
+    { ascent: 35, descent: 9 },
+    { ascent: 48, descent: 20 },
+    { ascent: 30, descent: 8 },
+  ];
+  const box = (given: Partial<TextBox> = {}) =>
+    newTextBox({ id: "t", x: 540, y: 600, width: 600, text: "a\nb\nc", lines: ["a", "b", "c"], ...given });
+  const lined = { kind: "lined", tone: "white" } as const;
+  const squared = { kind: "squared", tone: "white" } as const;
+
+  /** Where the letters of each line stand, down the page. */
+  const baselines = (shown: TextBox, metrics: FontMetrics) =>
+    layoutLines(shown, metrics).map((line) => shown.y - shown.height / 2 + line.baseline);
+
+  it.each(SHAPES)("stands every line 6 units above a rule, in a typeface shaped %o", (metrics) => {
+    for (const paper of [lined, squared]) {
+      for (const y of [300, 331, 357.5, 900]) {
+        for (const size of [20, 44, 50, 64, 120]) {
+          const shown = onPaper(box({ y, size }), paper, metrics);
+          for (const baseline of baselines(shown, metrics)) {
+            const lines = (baseline + 6 - RULES.first) / RULES.pitch;
+            expect(lines).toBeCloseTo(Math.round(lines), 9);
+          }
+        }
+      }
+    }
+  });
+
+  it("keeps one pace of the paper, or as many whole paces as its size needs", () => {
+    const pace = (size: number) => onPaper(box({ size }), lined, SHAPES[0]).height / 3;
+    expect([20, 44, 50, 51, 100, 101].map(pace)).toEqual([55, 55, 55, 110, 110, 165]);
+  });
+
+  it("goes to the line nearest to where it is", () => {
+    const [metrics] = SHAPES;
+    const first = baselines(onPaper(box({ y: 600 }), lined, metrics), metrics)[0];
+    const lower = baselines(onPaper(box({ y: 600 + RULES.pitch }), lined, metrics), metrics)[0];
+    expect(lower - first).toBe(RULES.pitch);
+    expect(Math.abs(first - (600 - box().height / 2 + 45))).toBeLessThanOrEqual(RULES.pitch);
+  });
+
+  it("leaves plain, textured, and dotted paper, and tilted text, as they are", () => {
+    for (const kind of ["plain", "textured", "dotted"] as const) {
+      const given = box();
+      expect(onPaper(given, { kind, tone: "white" }, SHAPES[0])).toBe(given);
+    }
+    const tilted = box({ tilt: 5 });
+    expect(onPaper(tilted, lined, SHAPES[0])).toBe(tilted);
+  });
+
+  it("starts no higher than the first line of lined paper, and anywhere on squared", () => {
+    const [metrics] = SHAPES;
+    const high = box({ y: 60 });
+    expect(baselines(onPaper(high, lined, metrics), metrics)[0]).toBe(RULES.first - 6);
+    const top = onPaper(high, squared, metrics);
+    expect(top.y - top.height / 2).toBeGreaterThanOrEqual(0);
+    expect(baselines(top, metrics)[0]).toBeLessThan(RULES.first - 6);
+  });
+
+  it("moves up where the wider pace would pass the bottom, and keeps its own spacing where that is not enough", () => {
+    const [metrics] = SHAPES;
+    const lines = Array.from({ length: 5 }, () => "x");
+    const low = onPaper(box({ y: 1430, lines, text: lines.join("\n") }), lined, metrics);
+    expect(low.y + low.height / 2).toBeLessThanOrEqual(1440);
+    expect(low.height).toBe(5 * 55);
+    expect(onPaper(box({ y: 1430, lines }), lined, metrics, true).y + low.height / 2).toBeGreaterThan(1440);
+
+    const long = Array.from({ length: 30 }, () => "x");
+    const full = box({ y: 720, size: 40, lineSpacing: 1.1, lines: long, text: long.join("\n") });
+    expect(onPaper(full, lined, metrics)).toBe(full);
+  });
+
+  it("is kept with its own spacing, its first line where it was shown, and shows there again", () => {
+    for (const metrics of SHAPES) {
+      const given = box({ y: 611, size: 72 });
+      const shown = onPaper(given, lined, metrics);
+      const kept = offPaper(shown, given.lineSpacing, metrics);
+      expect(kept.lineSpacing).toBe(given.lineSpacing);
+      expect(kept.height).toBe(given.height);
+      expect(baselines(kept, metrics)[0]).toBeCloseTo(baselines(shown, metrics)[0], 9);
+      const again = onPaper(kept, lined, metrics);
+      expect(again.y).toBeCloseTo(shown.y, 9);
+      expect(again.height).toBe(shown.height);
+    }
   });
 });

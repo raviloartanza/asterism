@@ -17,11 +17,12 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import type { Rect } from "@/book/open-book";
-import { PAGE_HEIGHT, PAGE_WIDTH, type Page, type TextBox } from "@/book/types";
+import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Page, type Paper, type TextBox } from "@/book/types";
 import { pageColour } from "./colours";
 import { layoutLines, moved, tilted, topLeft, turned, type Point } from "./geometry";
 import { textStyle } from "./measure-lines";
 import { paintGutterShade, paintPaper } from "./paper";
+import { keptFrom, shownOn } from "./shown";
 import { fontMetrics, underlineOf } from "./text-metrics";
 import { fontOf, loadTypeface } from "./typefaces";
 import type { Editing, Step } from "./use-editing";
@@ -78,9 +79,9 @@ const at = (box: TextBox): CSSProperties => ({
 });
 
 /** The words as the drawn page sets them; with `underlinesOnly`, what lies under the text field. */
-function Writing({ box, underlinesOnly = false }: { box: TextBox; underlinesOnly?: boolean }) {
+function Writing({ box, tone, underlinesOnly = false }: { box: TextBox; tone: Paper["tone"]; underlinesOnly?: boolean }) {
   const font = fontOf(box);
-  const colour = pageColour(box.colour);
+  const colour = pageColour(inkOn(box.colour, tone));
   const lines = layoutLines(box, fontMetrics(font, box.size));
   return (
     <svg width={box.width} height={box.height} overflow="visible" aria-hidden="true" focusable="false">
@@ -141,7 +142,8 @@ export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPag
     if (index < 0) boxes.push(draft);
     else boxes[index] = draft;
   }
-  const shown = boxes.map((box) => (dragged?.id === box.id ? dragged : box));
+  // As they are seen: on this paper's lines, but for one that is being dragged.
+  const shown = boxes.map((box) => (dragged?.id === box.id ? dragged : shownOn(box, page.paper)));
   const chosen = selection && shown.find((box) => box.id === selection.itemId);
 
   useLayoutEffect(() => {
@@ -267,7 +269,10 @@ export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPag
       held.now = editing.reflowed(held.now, across);
     } else {
       const angle = (Math.atan2(now.y - start.y, now.x - start.x) * 180) / Math.PI;
-      held.now = tilted(start, angle + 90);
+      const turnedTo = tilted(start, angle + 90);
+      // Tilted text goes free of the lines at once.
+      const own = boxes.find((box) => box.id === start.id)!;
+      held.now = turnedTo.tilt ? keptFrom(turnedTo, own) : turnedTo;
     }
     setDragged(held.now);
   };
@@ -361,7 +366,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPag
             {draft?.id === box.id ? (
               <>
                 {/* A field draws its underline its own way; the page's is drawn here instead. */}
-                {box.underline && <Writing box={box} underlinesOnly />}
+                {box.underline && <Writing box={box} tone={page.paper.tone} underlinesOnly />}
                 <textarea
                   ref={field}
                   aria-label="Text"
@@ -373,7 +378,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPag
                       "--field-room": `${box.size}px`,
                       // A line to spare below, so that the field never scrolls what it holds.
                       height: box.height + box.size * (box.lineSpacing + 2),
-                      color: pageColour(box.colour),
+                      color: pageColour(inkOn(box.colour, page.paper.tone)),
                       textAlign: box.align === "centre" ? "center" : box.align,
                     } as CSSProperties
                   }
@@ -399,7 +404,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPag
                 />
               </>
             ) : (
-              <Writing box={box} />
+              <Writing box={box} tone={page.paper.tone} />
             )}
           </div>
         ))}

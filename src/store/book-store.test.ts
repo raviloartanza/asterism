@@ -52,6 +52,18 @@ describe("the open book", () => {
     expect(store.book()!.pages[0].items).toHaveLength(1);
   });
 
+  it("says whether there is anything to take back or do again, and what it did", () => {
+    const store = createBookStore();
+    expect([store.canUndo(), store.canRedo(), store.undo(), store.redo()]).toEqual([false, false, null, null]);
+    store.open(make());
+    const pageId = store.book()!.pages[0].id;
+    store.apply(writeOn(pageId));
+    expect([store.canUndo(), store.canRedo()]).toEqual([true, false]);
+    expect(store.undo()).toEqual({ type: "remove-item", pageId, itemId: expect.any(String) });
+    expect([store.canUndo(), store.canRedo()]).toEqual([false, true]);
+    expect(store.redo()).toMatchObject({ type: "add-item", pageId });
+  });
+
   it("forgets the history when a book is closed", () => {
     const store = createBookStore();
     const book = make();

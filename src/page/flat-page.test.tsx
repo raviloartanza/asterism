@@ -166,3 +166,50 @@ describe("a text box by keyboard (DESIGN.md, Accessibility)", () => {
     expect((screen.getByRole("group", { name: "above" }) as HTMLElement).style.zIndex).toBe("2");
   });
 });
+
+/** A page of lined, black paper, with what is given on it. */
+function openRuled(...boxes: TextBox[]) {
+  let next = 0;
+  const book = newBook({ title: "", now: 1, makeId: () => `id${next++}` });
+  book.pages[0] = { ...book.pages[0], paper: { kind: "lined", tone: "black" }, items: boxes };
+  const store = createBookStore();
+  store.open(book);
+  render(<Harness store={store} />);
+  return store;
+}
+
+const onALine = (element: HTMLElement) => {
+  const top = parseFloat(element.style.top);
+  // Without a canvas the usual shape of a font stands in: its baseline lies 0.8 of the size down.
+  const baseline = top + Math.floor((55 - 44) / 2) + 44 * 0.8;
+  const lines = (baseline + 6 - 180) / 55;
+  return Math.abs(lines - Math.round(lines)) < 1e-6;
+};
+
+describe("writing on lined and black paper", () => {
+  it("is white, and stands on the lines while it is typed and at rest", () => {
+    openRuled();
+    fireEvent.click(page(), { clientX: 100, clientY: 200 });
+    const element = field();
+    expect(element.style.color).toBe("white");
+    expect(element.style.lineHeight).toBe("55px");
+    expect(onALine(element.closest<HTMLElement>("[data-item]")!)).toBe(true);
+    fireEvent.change(element, { target: { value: "Low water" } });
+    fireEvent.keyDown(element, { key: "Escape" });
+    const rest = screen.getByRole("group", { name: "Low water" });
+    expect(onALine(rest)).toBe(true);
+    expect(rest.querySelector("g")!.getAttribute("fill")).toBe("white");
+  });
+
+  it("moves a line at a time up and down, and is kept with its own spacing and ink", () => {
+    const store = openRuled(box("tide", 540, 402));
+    const shown = () => parseFloat(screen.getByRole("group", { name: "tide" }).style.top);
+    const first = shown();
+    act(() => screen.getByRole("group", { name: "tide" }).focus());
+    key(screen.getByRole("group", { name: "tide" }), "ArrowDown");
+    expect(shown() - first).toBeCloseTo(55, 6);
+    key(screen.getByRole("group", { name: "tide" }), "ArrowUp", { altKey: true });
+    expect(shown()).toBeCloseTo(first, 6);
+    expect(items(store)[0]).toMatchObject({ lineSpacing: 1.25, colour: "paper-ink", height: 55 });
+  });
+});

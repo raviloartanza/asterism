@@ -14,6 +14,7 @@ import {
   PAGE_WIDTH,
   PAPER_KINDS,
   PAPER_TONES,
+  PAPER_INK,
   SCHEMA_VERSION,
   type Book,
   type Colour,
@@ -96,7 +97,7 @@ const time = number(0, Number.MAX_SAFE_INTEGER);
 const colour: Reader<Colour> = (value, at) => {
   refuseUnless(
     typeof value === "string" &&
-      ((NAMED_COLOURS as readonly string[]).includes(value) || /^#[0-9a-f]{6}$/i.test(value)),
+      ((NAMED_COLOURS as readonly string[]).includes(value) || value === PAPER_INK || /^#[0-9a-f]{6}$/i.test(value)),
     at,
   );
   return value as Colour;

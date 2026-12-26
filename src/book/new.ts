@@ -1,4 +1,4 @@
-import { NEW_BOOK_PAGES, SCHEMA_VERSION, type Book, type Paper, type TextBox } from "./types";
+import { NEW_BOOK_PAGES, PAPER_INK, SCHEMA_VERSION, type Book, type Page, type Paper, type TextBox } from "./types";
 
 const FIRST_PAPER: Paper = { kind: "plain", tone: "white" };
 
@@ -9,7 +9,7 @@ export const TEXT_DEFAULTS = {
   weight: 400,
   italic: false,
   underline: false,
-  colour: "black",
+  colour: PAPER_INK,
   align: "left",
   lineSpacing: 1.25,
 } as const;
@@ -23,6 +23,12 @@ export function newTextBox(
 ): TextBox {
   const box: TextBox = { kind: "text", tilt: 0, height: 0, ...TEXT_DEFAULTS, ...given };
   return { ...box, height: textHeight(box) };
+}
+
+/** A blank page to stand at `index`: it takes the paper of the page before it (PRD FR-16). */
+export function newPage(book: Book, index: number, id: string): Page {
+  const paper = (book.pages[index - 1] ?? book.pages[index])?.paper ?? FIRST_PAPER;
+  return { id, bookId: book.id, paper, items: [] };
 }
 
 export function newBook({ title, now, makeId }: { title: string; now: number; makeId: () => string }): Book {

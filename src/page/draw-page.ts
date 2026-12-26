@@ -2,10 +2,11 @@
  * The only code that draws a page on a canvas (docs/ARCHITECTURE.md, Components). The sheet
  * in the air and every export call it, which is what makes them equal to the page.
  */
-import { PAGE_HEIGHT, PAGE_WIDTH, type Page, type TextBox } from "@/book/types";
+import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Page, type Paper, type TextBox } from "@/book/types";
 import { pageColour } from "./colours";
 import { layoutLines } from "./geometry";
 import { paintPaper } from "./paper";
+import { shownOn } from "./shown";
 import { fontMetrics, underlineOf } from "./text-metrics";
 import { fontOf, loadTypeface } from "./typefaces";
 
@@ -13,14 +14,15 @@ type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 const ALIGN = { start: "left", middle: "center", end: "right" } as const;
 
-function paintText(context: Context, box: TextBox) {
+function paintText(context: Context, item: TextBox, paper: Paper) {
+  const box = shownOn(item, paper);
   const font = fontOf(box);
   context.save();
   context.translate(box.x, box.y);
   context.rotate((box.tilt * Math.PI) / 180);
   context.translate(-box.width / 2, -box.height / 2);
   context.font = font;
-  context.fillStyle = pageColour(box.colour);
+  context.fillStyle = pageColour(inkOn(box.colour, paper.tone));
   context.textBaseline = "alphabetic";
   // Advances as the font gives them, not fitted to this size's pixels: as the page does.
   Object.assign(context, { textRendering: "geometricPrecision", fontKerning: "normal" });
@@ -44,7 +46,7 @@ export async function loadPage(page: Page) {
 export function drawItems(context: Context, page: Page, size: { width: number; height: number }) {
   context.save();
   context.scale(size.width / PAGE_WIDTH, size.height / PAGE_HEIGHT);
-  for (const item of page.items) paintText(context, item);
+  for (const item of page.items) paintText(context, item, page.paper);
   context.restore();
 }
 

@@ -16,6 +16,8 @@ export type Command =
   | { type: "change-item"; pageId: string; item: Item }
   | { type: "remove-item"; pageId: string; itemId: string }
   | { type: "set-paper"; pageId: string; paper: Paper }
+  /** The paper of several pages at once, "Use for all pages": one step for undo. */
+  | { type: "set-papers"; papers: { pageId: string; paper: Paper }[] }
   | { type: "add-page"; page: Page; index: number }
   | { type: "remove-page"; pageId: string }
   | { type: "move-page"; pageId: string; to: number };
@@ -33,6 +35,24 @@ export function applyCommand(book: Book, command: Command): Applied {
     book: { ...next, mostFilledPages: Math.max(book.mostFilledPages, filledPages(next)) },
     undo,
   };
+}
+
+/**
+ * The pages a change is seen on, by where they are once it is made; for a page that is gone,
+ * the place it had. An undo goes to one of them when none of them is in view.
+ */
+export function pagesTouched(command: Command, before: Book, after: Book): number[] {
+  if (command.type === "set-title" || command.type === "set-constellation") return [];
+  const ids =
+    command.type === "set-papers"
+      ? command.papers.map(({ pageId }) => pageId)
+      : [command.type === "add-page" ? command.page.id : command.pageId];
+  return ids.flatMap((id) => {
+    const now = after.pages.findIndex((page) => page.id === id);
+    if (now >= 0) return [now];
+    const was = before.pages.findIndex((page) => page.id === id);
+    return was < 0 ? [] : [Math.min(was, after.pages.length - 1)];
+  });
 }
 
 const inRange = (index: number, last: number) => Number.isInteger(index) && index >= 0 && index <= last;
@@ -66,6 +86,19 @@ function change(book: Book, command: Command): Made {
       readPage(page).ok;
     if (!fits) return null;
     return { pages: pages.toSpliced(index, 0, page), undo: { type: "remove-page", pageId: page.id } };
+  }
+
+  if (command.type === "set-papers") {
+    if (!command.papers.every(({ paper }) => readPaper(paper).ok)) return null;
+    const wanted = new Map(command.papers.map(({ pageId, paper }) => [pageId, paper]));
+    const before: { pageId: string; paper: Paper }[] = [];
+    const next = pages.map((page) => {
+      const paper = wanted.get(page.id);
+      if (!paper || (paper.kind === page.paper.kind && paper.tone === page.paper.tone)) return page;
+      before.push({ pageId: page.id, paper: page.paper });
+      return { ...page, paper };
+    });
+    return before.length ? { pages: next, undo: { type: "set-papers", papers: before } } : null;
   }
 
   const at = pages.findIndex((page) => page.id === command.pageId);

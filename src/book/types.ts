@@ -11,8 +11,9 @@ export const PAGE_HEIGHT = 1440;
 export const NEW_BOOK_PAGES = 12;
 export const MAX_PAGES = 60;
 
-export const PAPER_KINDS = ["plain", "lined", "dotted", "squared"] as const;
-export const PAPER_TONES = ["white"] as const;
+/** The five papers and their four colours (PRD FR-16). */
+export const PAPER_KINDS = ["plain", "textured", "lined", "squared", "dotted"] as const;
+export const PAPER_TONES = ["white", "cream", "grey", "black"] as const;
 export type Paper = {
   kind: (typeof PAPER_KINDS)[number];
   tone: (typeof PAPER_TONES)[number];
@@ -20,7 +21,13 @@ export type Paper = {
 
 /** Black, white, and the map colours by name (DESIGN.md, Color), or any colour from the picker. */
 export const NAMED_COLOURS = ["black", "white", "rubric", "rose", "ochre", "verdigris", "dusk", "midnight"] as const;
-export type Colour = (typeof NAMED_COLOURS)[number] | `#${string}`;
+/** Writing left in the ink of its paper, which follows the paper when that changes (DESIGN.md, Papers). */
+export const PAPER_INK = "paper-ink";
+export type Colour = (typeof NAMED_COLOURS)[number] | typeof PAPER_INK | `#${string}`;
+
+/** The colour writing is shown in on a paper of this colour: its own ink is black, and white on black. */
+export const inkOn = (colour: Colour, tone: Paper["tone"]): Colour =>
+  colour !== PAPER_INK ? colour : tone === "black" ? "white" : "black";
 
 export const ALIGNMENTS = ["left", "centre", "right"] as const;
 export type Alignment = (typeof ALIGNMENTS)[number];

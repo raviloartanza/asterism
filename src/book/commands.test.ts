@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { applyCommand, type Command } from "./commands";
+import { applyCommand, pagesTouched, type Command } from "./commands";
 import { filledPages } from "./filled";
-import { newBook, newTextBox } from "./new";
-import { MAX_PAGES, type Book } from "./types";
+import { newBook, newPage, newTextBox } from "./new";
+import { inkOn, MAX_PAGES, PAPER_TONES, type Book, type Paper } from "./types";
 
 function book(): Book {
   let next = 0;
@@ -40,7 +40,7 @@ describe("text boxes", () => {
       weight: 400,
       italic: false,
       underline: false,
-      colour: "black",
+      colour: "paper-ink",
       align: "left",
       tilt: 0,
     });
@@ -217,5 +217,65 @@ describe("the figure", () => {
       expect(done.undo).toBeNull();
       expect(done.book).toBe(start);
     }
+  });
+});
+
+describe("the paper of a page (FR-16)", () => {
+  const black: Paper = { kind: "lined", tone: "black" };
+
+  it("is set for every page at once, and one undo takes all of it back", () => {
+    let start = book();
+    start = applyCommand(start, { type: "set-paper", pageId: start.pages[3].id, paper: { kind: "dotted", tone: "grey" } }).book;
+    const after = roundTrip(start, { type: "set-papers", papers: start.pages.map((page) => ({ pageId: page.id, paper: black })) });
+    expect(after.pages.every((page) => page.paper === black)).toBe(true);
+  });
+
+  it("changes nothing where every page has it already, or a page is unknown", () => {
+    const start = book();
+    const same = start.pages.map((page) => ({ pageId: page.id, paper: { kind: "plain", tone: "white" } as Paper }));
+    expect(applyCommand(start, { type: "set-papers", papers: same }).undo).toBeNull();
+    expect(applyCommand(start, { type: "set-papers", papers: [{ pageId: "nowhere", paper: black }] }).undo).toBeNull();
+    const bad = [{ pageId: start.pages[0].id, paper: { kind: "kraft", tone: "white" } as unknown as Paper }];
+    expect(applyCommand(start, { type: "set-papers", papers: bad }).undo).toBeNull();
+  });
+
+  it("goes with a page that is added after it", () => {
+    const start = applyCommand(book(), { type: "set-paper", pageId: book().pages[1].id, paper: black }).book;
+    expect(newPage(start, 2, "new")).toEqual({ id: "new", bookId: start.id, paper: black, items: [] });
+    expect(newPage(start, 1, "new").paper).toEqual({ kind: "plain", tone: "white" });
+    // Before the first page there is none before it: it takes the paper of the one it stands before.
+    expect(newPage(start, 0, "new").paper).toBe(start.pages[0].paper);
+  });
+
+  it("gives its own ink to writing that was left in it", () => {
+    expect(PAPER_TONES.map((tone) => inkOn("paper-ink", tone))).toEqual(["black", "black", "black", "white"]);
+    expect(inkOn("rubric", "black")).toBe("rubric");
+    expect(inkOn("black", "black")).toBe("black");
+  });
+});
+
+describe("which pages a change touches, so that an undo can be seen", () => {
+  const touched = (start: Book, command: Command) => pagesTouched(command, start, applyCommand(start, command).book);
+
+  it("names the page of an item, of a paper, and of a page added or moved, where it now is", () => {
+    const start = book();
+    const pageId = start.pages[4].id;
+    expect(touched(start, { type: "add-item", pageId, item: box("a") })).toEqual([4]);
+    expect(touched(start, { type: "set-paper", pageId, paper: { kind: "lined", tone: "cream" } })).toEqual([4]);
+    expect(touched(start, { type: "move-page", pageId, to: 9 })).toEqual([9]);
+    expect(touched(start, { type: "add-page", page: newPage(start, 2, "new"), index: 2 })).toEqual([2]);
+  });
+
+  it("names where a removed page was, and the last one where it was at the end", () => {
+    const start = book();
+    expect(touched(start, { type: "remove-page", pageId: start.pages[4].id })).toEqual([4]);
+    expect(touched(start, { type: "remove-page", pageId: start.pages[11].id })).toEqual([10]);
+  });
+
+  it("names every page whose paper changed, and none for a title", () => {
+    const start = book();
+    const paper: Paper = { kind: "squared", tone: "white" };
+    expect(touched(start, { type: "set-papers", papers: [5, 6].map((i) => ({ pageId: start.pages[i].id, paper })) })).toEqual([5, 6]);
+    expect(touched(start, { type: "set-title", title: "Sea" })).toEqual([]);
   });
 });

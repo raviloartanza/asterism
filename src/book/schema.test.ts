@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { newBook, newTextBox } from "./new";
 import { recordOf } from "./record";
 import { readBook, readItem, readPage, readRecord } from "./schema";
+import { PAPER_KINDS, PAPER_TONES } from "./types";
 import { TYPEFACES } from "./typefaces";
 
 const make = () => {
@@ -78,6 +79,13 @@ describe("the schema of a stored or imported book", () => {
       expect(readBook(changed("pages.0.items.0.colour", colour)).ok).toBe(true);
     },
   );
+
+  it("accepts writing left in its paper's own ink, and every paper there is", () => {
+    expect(readBook(changed("pages.0.items.0.colour", "paper-ink")).ok).toBe(true);
+    for (const kind of PAPER_KINDS) {
+      for (const tone of PAPER_TONES) expect(readBook(changed("pages.0.paper", { kind, tone })).ok).toBe(true);
+    }
+  });
 
   it("accepts a free colour from the picker", () => {
     expect(readBook(changed("pages.0.items.0.colour", "#a1B2c3")).ok).toBe(true);

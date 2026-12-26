@@ -38,10 +38,24 @@
   /* The cover's leather is dark in either mode, so a ring on it keeps the night value. */
   --color-focus-on-leather: oklch(0.86 0.09 220);
 
-  /* Printed on a page's paper. A page looks the same in either mode. */
-  --color-paper-rule: oklch(0.63 0.085 232);
+  /* The papers, their fibre in shade and light, and what is printed on them (DESIGN.md,
+     Papers). A page looks the same in either mode. */
+  --color-paper-white: var(--color-white);
+  --color-paper-cream: oklch(0.88 0.04 85);
+  --color-paper-grey: oklch(0.78 0.006 85);
+  --color-paper-black: oklch(0.23 0.008 50);
   --color-paper-fibre: oklch(0.45 0.045 70);
   --color-paper-glint: oklch(0.99 0.004 85);
+  --color-paper-cream-fibre: oklch(0.42 0.065 65);
+  --color-paper-cream-glint: oklch(0.975 0.028 90);
+  --color-paper-grey-fibre: oklch(0.36 0.012 75);
+  --color-paper-grey-glint: oklch(0.93 0.004 85);
+  --color-paper-black-fibre: oklch(0.06 0.004 50);
+  --color-paper-black-glint: oklch(0.66 0.018 65);
+  --color-paper-rule: oklch(0.63 0.085 232);
+  --color-paper-rule-cream: oklch(0.6 0.065 210);
+  --color-paper-rule-grey: oklch(0.47 0.055 238);
+  --color-paper-rule-black: oklch(0.76 0.03 235);
 
   /* Typography. The families are loaded by next/font in layout.tsx. */
   --font-*: initial;

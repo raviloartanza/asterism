@@ -1,5 +1,7 @@
 /** Where a box is on the page, in page units, and where its lines lie inside it. */
-import { PAGE_HEIGHT, PAGE_WIDTH, type TextBox } from "@/book/types";
+import { textHeight } from "@/book/new";
+import { PAGE_HEIGHT, PAGE_WIDTH, type Paper, type TextBox } from "@/book/types";
+import { RULES } from "./rules";
 
 export type Point = { x: number; y: number };
 type Box = { x: number; y: number; width: number; height: number; tilt: number };
@@ -81,6 +83,58 @@ export function tilted<T extends Box>(box: T, degrees: number): T {
 export type FontMetrics = { ascent: number; descent: number };
 export type Line = { text: string; x: number; baseline: number; anchor: "start" | "middle" | "end" };
 
+/**
+ * How far below the top of its line a baseline lies. The browser gives the half above the
+ * words whole units only; the field follows it, so this does too.
+ */
+const baselineIn = (height: number, { ascent, descent }: FontMetrics) =>
+  Math.floor((height - (ascent + descent)) / 2) + ascent;
+
+/** On lined and squared paper the letters stand this far above the line (DESIGN.md, Typography). */
+const ABOVE = 6;
+/** The largest letters one line of the paper holds; larger ones take two lines each, or more. */
+const PER_LINE = 50;
+
+/** Whether a box stands on lines here: on lined and squared paper, while it is not tilted. */
+export const ruledUnder = (box: TextBox, paper: Paper) =>
+  box.tilt === 0 && (paper.kind === "lined" || paper.kind === "squared");
+
+/**
+ * A box as it lies on a paper. On lined and squared paper its lines keep the paper's pace,
+ * its letters standing above the lines and never on them: this is derived whenever a page is
+ * drawn and never stored, so the box keeps its own spacing for the day it lies elsewhere.
+ * Tilted text goes free. Where the wider pace would pass the page's bottom the box moves
+ * up, or, with `stay`, is left to pass it; one too long for that keeps its own spacing.
+ */
+export function onPaper(box: TextBox, paper: Paper, metrics: FontMetrics, stay = false): TextBox {
+  if (!ruledUnder(box, paper)) return box;
+  const pace = RULES.pitch * Math.max(1, Math.ceil(box.size / PER_LINE));
+  const height = pace * Math.max(1, box.lines.length);
+  const down = baselineIn(pace, metrics);
+  const topAt = (line: number) => RULES.first + line * RULES.pitch - ABOVE - down;
+  // Lined paper has no line above its first; squared paper is ruled up to the page's top.
+  const lowest = paper.kind === "lined" ? 0 : Math.ceil((down + ABOVE - RULES.first) / RULES.pitch);
+  const highest = Math.floor((PAGE_HEIGHT - height - topAt(0)) / RULES.pitch);
+  if (!stay && highest < lowest) return box;
+  // The line its first letters are nearest to.
+  const own = box.y - box.height / 2 + baselineIn(box.size * box.lineSpacing, metrics);
+  const nearest = Math.max(lowest, Math.round((own + ABOVE - RULES.first) / RULES.pitch));
+  const line = stay ? nearest : Math.min(highest, nearest);
+  return { ...box, lineSpacing: pace / box.size, height, y: topAt(line) + height / 2 };
+}
+
+/**
+ * A box as it is kept, from how it was shown: its own spacing again, its first line where
+ * it stood.
+ */
+export function offPaper(shown: TextBox, lineSpacing: number, metrics: FontMetrics): TextBox {
+  if (shown.lineSpacing === lineSpacing) return shown;
+  const height = textHeight({ ...shown, lineSpacing });
+  const lower = baselineIn(shown.size * shown.lineSpacing, metrics) - baselineIn(shown.size * lineSpacing, metrics);
+  const y = shown.y - shown.height / 2 + lower + height / 2;
+  return { ...shown, lineSpacing, height, y: Math.min(PAGE_HEIGHT, Math.max(0, y)) };
+}
+
 const ANCHORS = { left: "start", centre: "middle", right: "end" } as const;
 const ACROSS = { left: 0, centre: 0.5, right: 1 } as const;
 
@@ -91,8 +145,7 @@ const ACROSS = { left: 0, centre: 0.5, right: 1 } as const;
  */
 export function layoutLines(box: TextBox, { ascent, descent }: FontMetrics): Line[] {
   const height = box.size * box.lineSpacing;
-  // The browser gives the half above the words whole units only; the field follows it, so this does too.
-  const baseline = Math.floor((height - (ascent + descent)) / 2) + ascent;
+  const baseline = baselineIn(height, { ascent, descent });
   return box.lines.map((text, index) => ({
     text,
     x: box.width * ACROSS[box.align],
