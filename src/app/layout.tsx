@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IM_Fell_Double_Pica, IM_Fell_English, Instrument_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { headers } from "next/headers";
 import { themeModeScript } from "@/ui/theme-mode";
 import "./globals.css";
@@ -13,6 +14,13 @@ const fellField = IM_Fell_English({
   style: "italic",
   subsets: ["latin"],
   variable: "--font-fell-field",
+});
+
+/** The application's name (DESIGN.md, Typography). */
+const antonio = localFont({
+  src: "../../assets/fonts/antonio-latin-700.woff2",
+  weight: "700",
+  variable: "--font-antonio",
 });
 
 const title = "Asterism | Digital Scrapbook";
@@ -54,7 +62,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       data-theme="dark"
-      className={`${instrument.variable} ${fellTitle.variable} ${fellField.variable}`}
+      className={`${instrument.variable} ${fellTitle.variable} ${fellField.variable} ${antonio.variable}`}
       suppressHydrationWarning
     >
       <head>

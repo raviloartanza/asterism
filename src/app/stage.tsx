@@ -6,7 +6,8 @@
  * book comes over them when it is opened.
  */
 import Ellipsis from "lucide-react/icons/ellipsis";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { CLOSED_BOOK } from "@/book/closed-book";
 import type { Constellation } from "@/book/constellation";
 import { ClosedBook, type ClosedBookHandle } from "@/cover/closed-book";
 import { rememberFigure } from "@/cover/first-paint";
@@ -40,10 +41,24 @@ function QuietRow() {
   );
 }
 
+/** The closed book's measure, for the styles: the book and the sky are both placed by it. */
+const MEASURE = {
+  "--cover-ratio": CLOSED_BOOK.width / CLOSED_BOOK.height,
+  "--height-share": CLOSED_BOOK.heightShare,
+  "--width-share": CLOSED_BOOK.widthShare,
+} as CSSProperties;
+
 /** The open book is asked for while the figure is still being joined, so that it is there. */
 const fetchAhead = () => void import("./book-view").catch(() => {});
 
-export function Stage({ nonce }: { nonce?: string }) {
+export function Stage({
+  nonce,
+  sky,
+}: {
+  nonce?: string;
+  /** The chart of the first paint, drawn on the server (src/sky/plate.tsx). */
+  sky?: ReactNode;
+}) {
   const [visitor] = useState(() => createVisitorBook({ storage: createIndexedStorage(), locks: createLocks() }));
   const title = useSyncExternalStore(visitor.subscribe, () => visitor.book()?.title ?? "", () => "");
   const damaged = useSyncExternalStore(visitor.subscribe, visitor.damaged, () => false);
@@ -119,13 +134,23 @@ export function Stage({ nonce }: { nonce?: string }) {
     <>
       <main
         className="closed-stage"
+        style={MEASURE}
         inert={at === "open" || at === "closing"}
         onKeyDown={(event) => {
           // In the title field Backspace takes a letter away, not a star.
           if (event.key === "Backspace" && !(event.target instanceof HTMLInputElement)) cover.current?.take();
         }}
       >
-        <h1 className="sr-only">Asterism</h1>
+        <div className="sky" aria-hidden="true">
+          {sky}
+        </div>
+        <h1 className="sky-name">
+          <span className="sky-mark" aria-hidden="true">
+            <span className="sky-logo" />
+            <span className="sky-logo" />
+          </span>
+          Asterism
+        </h1>
         <QuietRow />
         <ClosedBook
           ref={cover}

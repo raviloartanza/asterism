@@ -1,0 +1,324 @@
+/*
+ * The sky behind the closed book (DESIGN.md, Theme and Art Direction): one plate of a star
+ * atlas, engraved in gold by night and printed on ivory by day. The drawing is in chart-data.ts,
+ * placed by the book: its middle at 0 0, 1000 units to its height (`--book-h`, `--book-y`).
+ */
+
+@layer components {
+  .sky {
+    /* The colours of the plate, all from the tokens: by night thin gold and pale stars. */
+    --sky-line: color-mix(in oklab, var(--color-gold) 22%, transparent);
+    --sky-engraved: color-mix(in oklab, var(--color-gold) 28%, transparent);
+    --sky-dotted: color-mix(in oklab, var(--color-gold) 36%, transparent);
+    --sky-figure: color-mix(in oklab, var(--color-silver) 30%, transparent);
+    --sky-star: color-mix(in oklab, var(--color-white) 58%, var(--color-surface));
+    --sky-faint: color-mix(in oklab, var(--color-silver) 40%, transparent);
+    --sky-shade: var(--color-surface-dim);
+
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: radial-gradient(
+      farthest-corner at 50% var(--book-y),
+      var(--color-surface) 30%,
+      var(--sky-shade) 96%
+    );
+  }
+
+  /* By day a printed sheet: brass lines, black ink, the edges browned a little by age. */
+  :root[data-theme="light"] .sky {
+    --sky-line: color-mix(in oklab, var(--color-brass) 45%, transparent);
+    --sky-engraved: color-mix(in oklab, var(--color-brass) 62%, transparent);
+    --sky-dotted: color-mix(in oklab, var(--color-black) 50%, transparent);
+    --sky-figure: color-mix(in oklab, var(--color-black) 42%, transparent);
+    --sky-star: color-mix(in oklab, var(--color-black) 82%, transparent);
+    --sky-faint: color-mix(in oklab, var(--color-black) 56%, transparent);
+    --sky-shade: color-mix(in oklab, var(--color-surface-dim) 84%, var(--color-brass));
+  }
+
+  /* The sheet's fibre (scripts/draw-chart.mts), and the faint mark the plate pressed into it. */
+  :root[data-theme="light"] .sky::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: url("/sky/paper.svg");
+  }
+
+  :root[data-theme="light"] .sky::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    box-shadow:
+      inset 1px 1px 2px color-mix(in oklab, var(--color-brass) 34%, transparent),
+      inset -1px -1px 1px var(--color-paper-glint),
+      -1px -1px 1px var(--color-paper-glint),
+      1px 1px 2px color-mix(in oklab, var(--color-brass) 24%, transparent);
+  }
+
+  /* A depth is painted once and then only moved; the margin is what it may move by. */
+  .sky-depth {
+    position: absolute;
+    inset: -12px;
+    overflow: hidden;
+  }
+
+  .sky-chart {
+    position: absolute;
+    top: calc(var(--book-y) + 12px - var(--book-h));
+    left: calc(50% - var(--book-h) * 2);
+    width: calc(var(--book-h) * 4);
+    height: calc(var(--book-h) * 2.5);
+  }
+
+  /* ——— Lines: 1 px at every size and on every screen ——— */
+
+  .sky-chart :is(.l, .r) > :is(circle, path):not(.k),
+  .sky-chart .f {
+    fill: none;
+    stroke: var(--sky-line);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+  }
+
+  /* The engravings. Named without the chart before it, so that it holds for a copy made by
+     `use` too: a selector does not reach into one from outside. */
+  .sky-cut {
+    fill: none;
+    stroke: var(--sky-engraved);
+    stroke-width: 1px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .sky-chart .f {
+    stroke: var(--sky-figure);
+  }
+
+  /* Ticks and the scale: dashes of a circle, their widths the chart's own. */
+  .sky-chart .k {
+    fill: none;
+    stroke: var(--sky-line);
+  }
+
+  .sky-chart .b {
+    fill: none;
+    stroke: var(--sky-dotted);
+    stroke-dasharray: 0.1 11;
+    stroke-linecap: round;
+    stroke-width: 3.2;
+  }
+
+  /* Tints are laid by hand on the printed sheet; the night plate has none. */
+  .sky-chart .t {
+    fill: none;
+    stroke: transparent;
+    stroke-linecap: round;
+  }
+
+  :root[data-theme="light"] .sky-chart .t-rose {
+    stroke: color-mix(in oklab, var(--color-rose) 30%, transparent);
+  }
+
+  :root[data-theme="light"] .sky-chart .t-verdigris {
+    stroke: color-mix(in oklab, var(--color-verdigris) 25%, transparent);
+  }
+
+  :root[data-theme="light"] .sky-chart .t-ochre {
+    stroke: color-mix(in oklab, var(--color-ochre) 24%, transparent);
+  }
+
+  :root[data-theme="light"] .sky-chart .t-dusk {
+    stroke: color-mix(in oklab, var(--color-dusk) 20%, transparent);
+  }
+
+  /* A window nearer to square has less beside the book: the engravings come in, and are not
+     cut by its edge. */
+  @media (min-aspect-ratio: 1 / 1) and (max-aspect-ratio: 8 / 5) {
+    .sky-chart .quill {
+      transform: translate(95px, 30px) scale(0.85);
+    }
+
+    .sky-chart .fish {
+      transform: translate(235px, 170px) scale(0.66);
+    }
+  }
+
+  /* What one size of screen alone has room for: a phone held upright, below its book. */
+  .sky-chart .ph {
+    display: none;
+  }
+
+  @media (max-width: 47.999rem) and (min-height: 40rem) {
+    .sky-chart .ph {
+      display: inline;
+    }
+  }
+
+  /* ——— Stars ——— */
+
+  .sky-chart .s {
+    fill: var(--sky-star);
+  }
+
+  .sky-chart .d {
+    fill: none;
+    stroke: var(--sky-faint);
+    stroke-linecap: round;
+    stroke-width: 4.4;
+  }
+
+  .sky-chart .d2 {
+    stroke-width: 6.4;
+  }
+
+  /* The density falls off round the book and under what is written below it. */
+  .sky-quiet {
+    position: absolute;
+    top: calc(var(--book-y) - var(--book-h) * 0.82);
+    left: calc(50% - var(--book-w) * 1.15);
+    width: calc(var(--book-w) * 2.3);
+    height: calc(var(--book-h) * 1.82);
+    background: radial-gradient(
+      closest-side,
+      color-mix(in oklab, var(--color-surface) 72%, transparent) 34%,
+      color-mix(in oklab, var(--color-surface) 40%, transparent) 62%,
+      transparent
+    );
+  }
+
+  /* The plate's neatline at the window's edge, with its graduation between two rules. */
+  .sky-frame {
+    --frame: 0.5rem;
+    --band: 5px;
+
+    position: absolute;
+    inset: var(--frame);
+    border: 1px solid var(--sky-engraved);
+    outline: 1px solid var(--sky-line);
+    outline-offset: calc(-1 * var(--band) - 1px);
+  }
+
+  .sky-frame::before,
+  .sky-frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-repeat: no-repeat;
+  }
+
+  /* A tick every 10 px, along all four sides. */
+  .sky-frame::before {
+    --across: repeating-linear-gradient(90deg, var(--sky-line) 0 1px, transparent 1px 10px);
+    --down: repeating-linear-gradient(0deg, var(--sky-line) 0 1px, transparent 1px 10px);
+    background-image: var(--across), var(--across), var(--down), var(--down);
+    background-position: top, bottom, left, right;
+    background-size:
+      100% var(--band),
+      100% var(--band),
+      var(--band) 100%,
+      var(--band) 100%;
+  }
+
+  /* Every other stretch of fifty filled, as a map's scale is. */
+  .sky-frame::after {
+    --across: repeating-linear-gradient(90deg, var(--sky-line) 0 50px, transparent 50px 100px);
+    --down: repeating-linear-gradient(0deg, var(--sky-line) 0 50px, transparent 50px 100px);
+    background-image: var(--across), var(--across), var(--down), var(--down);
+    background-position:
+      0 2px,
+      0 calc(100% - 2px),
+      2px 0,
+      calc(100% - 2px) 0;
+    background-size:
+      100% 1px,
+      100% 1px,
+      1px 100%,
+      1px 100%;
+  }
+
+  /* ——— The name, in the upper left corner of the sky ——— */
+
+  .sky-name {
+    position: absolute;
+    top: max(1rem, env(safe-area-inset-top));
+    left: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    height: 2.5rem;
+    padding-right: 0.5rem;
+    color: var(--color-text);
+    font-family: var(--font-name);
+    font-size: min(1.0625rem, 6.5vw);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  /* The two logo files, one over the other, so that the change of mode has both. */
+  .sky-mark {
+    position: relative;
+    display: block;
+    width: 1.2em;
+    height: 1.2em;
+  }
+
+  .sky-logo {
+    position: absolute;
+    inset: 0;
+    background: url("/logo/asterism_white.svg") center / contain no-repeat;
+  }
+
+  .sky-logo + .sky-logo {
+    background-image: url("/logo/asterism_black.svg");
+    opacity: 0;
+  }
+
+  :root[data-theme="light"] .sky-logo {
+    opacity: 0;
+  }
+
+  :root[data-theme="light"] .sky-logo + .sky-logo {
+    opacity: 1;
+  }
+
+  /* With forced colours the chart gives way to the system's own ground: it says nothing that
+     is not said in words. The logo follows that ground. */
+  @media (forced-colors: active) {
+    .sky::before,
+    .sky::after,
+    .sky-depth:not(.sky-pages),
+    .sky-quiet,
+    .sky-frame {
+      display: none;
+    }
+
+    .sky {
+      background: none;
+    }
+
+    .sky-logo,
+    :root[data-theme="light"] .sky-logo + .sky-logo {
+      opacity: 0;
+    }
+
+    :root[data-theme] .sky-logo + .sky-logo {
+      opacity: 1;
+    }
+  }
+
+  @media (forced-colors: active) and (prefers-color-scheme: dark) {
+    :root[data-theme] .sky-logo {
+      opacity: 1;
+    }
+
+    :root[data-theme] .sky-logo + .sky-logo {
+      opacity: 0;
+    }
+  }
+}

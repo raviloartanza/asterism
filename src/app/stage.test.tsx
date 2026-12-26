@@ -79,7 +79,10 @@ describe("whoever arrives", () => {
     expect(screen.getByText("Join the stars to open it.")).toBeDefined();
     expect(button("Draw one for me")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Open the book" })).toBeNull();
-    expect(screen.getByRole("heading", { level: 1, name: "Asterism" })).toBeDefined();
+    // The name is what the page is headed by, and it is in sight: not for a screen reader alone.
+    const heading = screen.getByRole("heading", { level: 1, name: "Asterism" });
+    expect(heading.classList.contains("sr-only")).toBe(false);
+    expect(heading.querySelectorAll(".sky-logo")).toHaveLength(2);
     // Behind one button on a phone, and in sight on wider screens: the styles say which.
     expect(screen.getByRole("button", { name: "More" })).toBeDefined();
     expect(screen.getByRole("group", { name: "Theme mode", hidden: true })).toBeDefined();

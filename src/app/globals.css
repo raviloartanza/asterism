@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./tokens.css";
 @import "../cover/cover.css";
+@import "../sky/sky.css";
 
 /* What the browser draws by itself takes the plate's colours too. */
 @layer base {
@@ -20,8 +21,14 @@
 
   /* The book in the middle of the window; below it the line and its controls while it is
      unopened, and its title once it has gold. */
+  /* Where the closed book stands, said once for the book and for the sky round it: its width,
+     its height, and how far down its middle is. */
   .closed-stage {
+    --book-w: min(calc(var(--height-share) * var(--cover-ratio) * 100dvh), calc(100vw - 2rem));
+    --book-h: calc(var(--book-w) / var(--cover-ratio));
+    --book-y: 50dvh;
     position: relative;
+    isolation: isolate;
     display: grid;
     grid-template-rows: minmax(4rem, 1fr) auto minmax(4rem, 1fr);
     justify-items: center;
@@ -128,19 +135,23 @@
 
   /* A phone held upright: the book in the upper two thirds, the rest in the lower third. */
   @media (max-width: 47.999rem) and (orientation: portrait) {
+    /* Centred in its two thirds, and never under what stands at the upper edge: where the
+       window is too low for both, as with doubled text, the book is drawn smaller. */
     .closed-stage {
+      --clear: calc(max(0.75rem, env(safe-area-inset-top)) + 3rem);
+      --book-w: min(
+        calc(var(--width-share) * 100vw),
+        calc((66.67dvh - var(--clear)) * var(--cover-ratio))
+      );
+      --book-top: max(var(--clear), calc((66.67dvh - var(--book-h)) / 2));
+      --book-y: calc(var(--book-top) + var(--book-h) / 2);
       grid-template-rows: minmax(66.67dvh, auto) 1fr;
     }
 
-    /* Centred in its two thirds, and never under the button at the upper edge: where the
-       window is too low for both, as with doubled text, the book is drawn smaller. */
     .closed-stage > .closed-book {
-      --clear: calc(max(0.75rem, env(safe-area-inset-top)) + 3rem);
-      --across: min(var(--width-share) * 100vw, (66.67dvh - var(--clear)) * var(--cover-ratio));
       grid-row: 1;
       align-self: start;
-      width: var(--across);
-      margin-top: max(var(--clear), (66.67dvh - var(--across) / var(--cover-ratio)) / 2);
+      margin-top: var(--book-top);
     }
 
     .closed-stage > .joining {
