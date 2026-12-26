@@ -45,6 +45,28 @@ export function lettingGo(renderer: object) {
   };
 }
 
+/** From this many device pixels to one of the page's, an edge's step is too fine to be seen. */
+const FINE = 2.5;
+
+/**
+ * Smooths the edges of the frames drawn from now on, unless they are drawn that finely: at a
+ * phone's own pixels the smoothing doubled what is held, and changed nothing that could be
+ * told. Three reads the number as it makes what it draws into, so what it keeps is let go.
+ */
+export function smoothFor(renderer: object, ratio: number) {
+  const drawer = renderer as {
+    _samples?: number;
+    _frameBufferTargets?: Map<unknown, { samples?: number; dispose(): void }>;
+  };
+  const samples = ratio < FINE ? 4 : 0;
+  if (drawer._samples === samples) return;
+  drawer._samples = samples;
+  drawer._frameBufferTargets?.forEach((target) => {
+    target.samples = samples;
+    target.dispose();
+  });
+}
+
 /** Draws on a canvas of its own. */
 export async function createRenderer(onLost: () => void) {
   if (!(await graphicsAvailable())) throw new NoGraphics();

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { lettingGo, QUIET } from "./graphics";
+import { lettingGo, QUIET, smoothFor } from "./graphics";
 
 /** A renderer as far as its buffers go: what it draws into is made as it draws. */
 function renderer() {
@@ -46,5 +46,21 @@ describe("a renderer that has nothing to draw", () => {
     expect(vi.getTimerCount()).toBe(0);
     vi.advanceTimersByTime(QUIET);
     expect(target.dispose).not.toHaveBeenCalled();
+  });
+});
+
+describe("the smoothing of edges", () => {
+  it("is left out only where the frame's pixels are too fine to show a step", () => {
+    const target = { samples: 4, dispose: vi.fn() };
+    const fake = { _samples: 4, _frameBufferTargets: new Map([[{}, target]]) };
+    smoothFor(fake, 2);
+    expect([fake._samples, target.dispose.mock.calls.length]).toEqual([4, 0]);
+    // A phone's own pixels, at rest: what is kept is let go of, to be made again without.
+    smoothFor(fake, 3);
+    expect([fake._samples, target.samples, target.dispose.mock.calls.length]).toEqual([0, 0, 1]);
+    smoothFor(fake, 3);
+    expect(target.dispose).toHaveBeenCalledOnce();
+    smoothFor(fake, 1.5);
+    expect([fake._samples, target.samples, target.dispose.mock.calls.length]).toEqual([4, 4, 2]);
   });
 });

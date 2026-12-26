@@ -20,6 +20,7 @@ import {
 import type { Layout } from "@/book/open-book";
 import { HEIGHT, openBinding } from "./binding";
 import { foldFor, follow, newFold, pathAt, progressAt, type Sheet, type Target } from "./curl";
+import { smoothFor } from "./graphics";
 import type { Skin } from "./leather";
 import { gapLamp } from "./light";
 import { exactness, paperPage } from "./materials";
@@ -183,6 +184,7 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, j
   const resolution = (ratio: number) => {
     if (!size.width || size.resolution === ratio) return;
     size.resolution = ratio;
+    smoothFor(renderer, ratio);
     const share = ratio / deviceRatio();
     renderer.setSize(Math.round(size.width * share), Math.round(size.height * share), false);
   };

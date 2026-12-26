@@ -8,7 +8,7 @@ import { createCanvas, stagingReadout } from "./canvas";
 import { token } from "./css";
 import { durationOf, easeOf } from "./ease";
 import type { Tiles } from "./grain.worker";
-import { createRenderer } from "./graphics";
+import { createRenderer, smoothFor } from "./graphics";
 import type { Mesh, Object3D } from "three/webgpu";
 import { skinOf } from "./leather";
 import type { Toward } from "./motion";
@@ -246,6 +246,9 @@ export async function createScene(onLost: () => void): Promise<Scene> {
       const was = mesh.visible;
       mesh.visible = true;
       if (mesh === table.mesh) table.fade(0.5);
+      // WebGPU builds a program for a number of samples: the movement's, whatever a frame at
+      // rest may have left. WebGL's programs do without it.
+      if (backend === "webgpu") smoothFor(renderer, ratioAt(step, window.devicePixelRatio));
       const built = renderer.compileAsync(mesh, camera, stage);
       mesh.visible = was;
       if (mesh === table.mesh) table.fade(1);
@@ -265,6 +268,7 @@ export async function createScene(onLost: () => void): Promise<Scene> {
 
   /** The drawing buffer for the frame's size, at so many device pixels to one of the page's. */
   const fit = (ratio: number) => {
+    smoothFor(renderer, ratio);
     const width = Math.round(frame!.clientWidth * ratio);
     const height = Math.round(frame!.clientHeight * ratio);
     if (width && height && (canvas.width !== width || canvas.height !== height)) renderer.setSize(width, height, false);
@@ -342,8 +346,9 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     Object.assign(canvas.style, { width: "100%", height: "100%" });
     if (readout) Object.assign(readout.style, { top: "", bottom: "6px" });
     closed.still();
-    fit(window.devicePixelRatio);
-    // The programs are built before the first frame, a few at a time.
+    // The programs are built before the first frame, a few at a time, at the pixels of a
+    // movement, so that nothing larger is held for them.
+    fit(ratioAt(step, window.devicePixelRatio));
     built ??= breathe().then(closed.compile);
     await built;
     if (gone || mode !== "closed") return;
