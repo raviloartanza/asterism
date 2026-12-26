@@ -181,7 +181,7 @@ export function engraved(colour: Colour, mottle: Texture) {
  * and wide toward the lower right, away from the light. `half` is the book's half size, and the
  * plane's own middle is the book's.
  */
-export function shade(colour: Colour, [halfWide, halfTall]: [number, number]) {
+export function shade(colour: Colour, [halfWide, halfTall]: [number, number], strength: Node<"float"> = float(1)) {
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   const soft = (right: number, down: number, blur: number, strength: number) => {
     const off = abs(positionLocal.xy.sub(vec2(right, -down))).sub(vec2(halfWide - 0.03, halfTall - 0.03));
@@ -194,6 +194,6 @@ export function shade(colour: Colour, [halfWide, halfTall]: [number, number]) {
   const near = soft(0, 0.004, 0.022, 0.34);
   const far = soft(0.002, 0.014, 0.076, 0.3);
   material.colorNode = rgb(warm);
-  material.opacityNode = near.add(far.mul(float(1).sub(near)));
+  material.opacityNode = near.add(far.mul(float(1).sub(near))).mul(strength);
   return material;
 }

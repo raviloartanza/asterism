@@ -5,14 +5,32 @@
  */
 import { breathe, closedStage } from "./closed";
 import { createCanvas, stagingReadout } from "./canvas";
+import { token } from "./css";
+import { durationOf, easeOf } from "./ease";
 import type { Tiles } from "./grain.worker";
 import { createRenderer } from "./graphics";
+import type { Mesh, Object3D } from "three/webgpu";
 import { skinOf } from "./leather";
 import type { Toward } from "./motion";
+import { createMovement, type MovementView } from "./movement";
 import { openBook, type SheetSpec, type TurnHandle, type View } from "./open";
+import { createRun, openingScore, type Moment, type Way } from "./opening";
 import { budgetFor, ratioAt, stepFor } from "./quality";
 
 export type { SheetSpec, Sides, TurnHandle, View } from "./open";
+export type { Lifted, MovementView } from "./movement";
+export type { Moment, Way } from "./opening";
+
+/** A movement of the book under way. */
+export type Movement = {
+  /** Cut short: it ends at once as the whole movement would have. */
+  finish(): void;
+  /** Goes the other way from where it stands. */
+  turn(way: Way): void;
+};
+
+/** Told each moment as it is drawn, and at the end which way it went. */
+export type Told = { moment(moment: Moment): void; done(way: Way): void };
 
 export type Scene = {
   readonly backend: "webgpu" | "webgl2";
@@ -28,6 +46,16 @@ export type Scene = {
   sway(): void;
   /** From now on the open book is drawn, in `host`. */
   open(host: HTMLElement): void;
+  /** Gets everything a movement of this view shows built and sent, ahead of it. */
+  ready(view: MovementView): Promise<void>;
+  /**
+   * The shut book in the open book's host opens: the whole movement from the first star where
+   * the figure is still to be gilded, from the clasp where it is not. The first frame is drawn
+   * at once, where the shut book stood.
+   */
+  opening(view: MovementView, told: Told): Movement;
+  /** The open book shuts, and stands closed in `view.frame` again. */
+  closing(view: MovementView, told: Told): Movement;
   /** Draws the open book at rest. */
   show(view: View): void;
   /** Hands pictures to the graphics card ahead of a turn. */
@@ -103,6 +131,136 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     report(Math.round(1000 / each));
   };
 
+  // ——— The movement from the one to the other ———
+
+  let movement: ReturnType<typeof createMovement> | null = null;
+  let playing: { run: ReturnType<typeof createRun>; view: MovementView; told: Told } | null = null;
+  let score: ReturnType<typeof openingScore> | null = null;
+
+  const scored = () => {
+    const ms = (name: string) => durationOf(token(`--duration-${name}`));
+    const curve = (name: string) => easeOf(token(`--ease-${name}`));
+    score ??= openingScore(
+      { gilding: ms("gilding"), clasp: ms("clasp"), cover: ms("cover"), handover: ms("handover"), closing: ms("closing") },
+      { clasp: curve("clasp"), cover: curve("cover"), camera: curve("camera") },
+    );
+    return score;
+  };
+
+  const openStage = () => (opened ??= openBook(renderer, skin, { canvas, step: () => step, judge, rest }));
+  const moves = () =>
+    (movement ??= createMovement(closed, openStage().lend(), durationOf(token("--duration-gilding"))));
+
+  const render = () => {
+    const { run, told } = playing!;
+    const moment = scored().at(run.time);
+    movement!.pose(moment, run.time);
+    opened!.draw();
+    told.moment(moment);
+  };
+
+  /** The movement is over: the book it ends at stands where it belongs, and at rest. */
+  const end = () => {
+    const ended = playing;
+    if (!ended) return;
+    playing = null;
+    stop();
+    movement!.end();
+    const { run, view, told } = ended;
+    if (run.way === "open") {
+      opened!.show(view);
+      judge(times, timed);
+      told.done("open");
+    } else {
+      void stand(view.frame).then(() => told.done("close"));
+    }
+  };
+
+  const roll = (now: number) => {
+    request = 0;
+    if (!playing) return;
+    const elapsed = last ? now - last : 0;
+    if (elapsed) times[timed++ % times.length] = elapsed;
+    last = now;
+    // A slow device keeps the movement's length and loses frames, not the other way about.
+    playing.run.step(elapsed ? Math.min(100, elapsed) : 16);
+    if (playing.run.done) return end();
+    render();
+    request = requestAnimationFrame(roll);
+  };
+
+  const begin = (way: Way, view: MovementView, told: Told): Movement => {
+    stop();
+    mode = "open";
+    const open = openStage();
+    open.hold(view.layout);
+    const moving = moves();
+    moving.set(view);
+    for (const texture of moving.textures()) renderer.initTexture(texture);
+    const run = createRun(scored(), way, { gilded: !view.gilding });
+    playing = { run, view, told };
+    const own = playing;
+    moving.start();
+    last = 0;
+    timed = 0;
+    render();
+    request = requestAnimationFrame(roll);
+    return {
+      finish() {
+        if (playing !== own) return;
+        run.finish();
+        render();
+        end();
+      },
+      turn(next) {
+        if (playing !== own) return;
+        run.turn(next);
+        if (run.done) {
+          render();
+          end();
+        }
+      },
+    };
+  };
+
+  /**
+   * Every program of the movement built, a mesh at a time, and then one frame of it drawn and at
+   * once drawn over, so that shadows and pictures are ready too and nothing of it is seen.
+   */
+  const ready = async (view: MovementView) => {
+    const open = openStage();
+    const moving = moves();
+    const { stage, camera, table, binding } = open.lend();
+    const busy = () => gone || playing !== null || mode !== "closed" || !drawable;
+    if (busy()) return;
+    moving.set(view);
+    for (const texture of moving.textures()) renderer.initTexture(texture);
+    await breathe();
+    binding.shape((view.layout.gutter * view.layout.viewport.dpr) / view.layout.page.width, view.read);
+    const meshes: Object3D[] = [...moving.meshes(), table.mesh];
+    binding.group.traverse((thing) => void ((thing as Mesh).isMesh && meshes.push(thing)));
+    closed.stage.traverse((thing) => void ((thing as Mesh).isMesh && meshes.push(thing)));
+    for (const mesh of meshes) {
+      if (busy()) return;
+      // Seen for as long as it takes to be listed, which is at once.
+      const was = mesh.visible;
+      mesh.visible = true;
+      if (mesh === table.mesh) table.fade(0.5);
+      const built = renderer.compileAsync(mesh, camera, stage);
+      mesh.visible = was;
+      if (mesh === table.mesh) table.fade(1);
+      await built;
+      await breathe();
+    }
+    if (busy()) return;
+    const middle = scored().clasp + 700;
+    moving.start();
+    moving.pose(scored().at(middle), middle);
+    open.draw();
+    moving.end();
+    redraw();
+  };
+
   // ——— The closed book ———
 
   /** The drawing buffer for the frame's size, at so many device pixels to one of the page's. */
@@ -174,27 +332,35 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     }
   };
 
+  async function stand(element: HTMLElement) {
+    opened?.leave();
+    place(element);
+    mode = "closed";
+    frame = element;
+    sized.disconnect();
+    sized.observe(element);
+    Object.assign(canvas.style, { width: "100%", height: "100%" });
+    if (readout) Object.assign(readout.style, { top: "", bottom: "6px" });
+    closed.still();
+    fit(window.devicePixelRatio);
+    // The programs are built before the first frame, a few at a time.
+    built ??= breathe().then(closed.compile);
+    await built;
+    if (gone || mode !== "closed") return;
+    drawable = true;
+    redraw();
+  }
+
   return {
     backend,
 
-    async stand(element) {
-      opened?.leave();
-      place(element);
-      mode = "closed";
-      frame = element;
-      sized.disconnect();
-      sized.observe(element);
-      Object.assign(canvas.style, { width: "100%", height: "100%" });
-      if (readout) Object.assign(readout.style, { top: "", bottom: "6px" });
-      closed.still();
-      fit(window.devicePixelRatio);
-      // The programs are built before the first frame, a few at a time.
-      built ??= breathe().then(closed.compile);
-      await built;
-      if (gone || mode !== "closed") return;
-      drawable = true;
-      redraw();
-    },
+    stand,
+
+    ready,
+
+    opening: (view, told) => begin("open", view, told),
+
+    closing: (view, told) => begin("close", view, told),
 
     dress(gold) {
       closed.dress(gold);
@@ -221,9 +387,9 @@ export async function createScene(onLost: () => void): Promise<Scene> {
       sized.disconnect();
       place(host);
       mode = "open";
-      opened ??= openBook(renderer, skin, { canvas, step: () => step, judge, rest });
-      opened.settle(step);
-      opened.enter();
+      const open = openStage();
+      open.settle(step);
+      open.enter();
       if (readout) Object.assign(readout.style, { top: "6px", bottom: "auto" });
     },
 
@@ -242,15 +408,19 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     theme() {
       closed.theme();
       opened?.theme();
-      if (!request) redraw();
+      movement?.theme();
+      if (playing) render();
+      else if (!request) redraw();
     },
 
     dispose() {
       gone = true;
+      playing = null;
       stop();
       sized.disconnect();
       rest();
       unlisten();
+      movement?.dispose();
       closed.dispose();
       opened?.dispose();
       skin.dispose();

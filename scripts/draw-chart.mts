@@ -728,3 +728,60 @@ export const CHART = {
 writeFileSync(new URL("../src/sky/chart-data.ts", import.meta.url), out);
 for (const [name, layer] of Object.entries({ far, middle, near })) console.log(name, layer.length);
 console.log("dots", larger.length + smaller.length, "stars", third.length + second.length);
+
+/* ——— The endpapers ——— */
+
+/*
+ * The book's endpapers are printed with the chart (DESIGN.md, The Book): a leaf of it about the
+ * pole, in the day's colours on ivory in either theme, as a printed thing keeps its colours. It
+ * is drawn here as one picture with its own styles, for the scene to take as a texture. Where
+ * the plate leaves the sheet clear for the book, the leaf has stars of its own.
+ */
+function endpaper() {
+  /** As broad as it is high as the endpaper itself is (src/scene/binding.ts). */
+  const [wide, tall] = [1560, 2088];
+  const [left, top] = [-445, -990];
+  const clear = (apart: number, tries: number) => {
+    const made: Point[] = [];
+    for (let i = 0; i < tries; i++) {
+      const [x, y] = [between(-BOOK.x, BOOK.x), between(-BOOK.y, BOOK.y)];
+      if (made.some(([mx, my]) => Math.hypot(x - mx, y - my) < apart)) continue;
+      made.push([x, y]);
+    }
+    return made;
+  };
+  const filled = [dots(clear(120, 400), "d d2"), dots(clear(62, 1400), "d"), stars(3, clear(230, 90))].join("");
+
+  const colour = (name: string) => token(name);
+  const stroke = (name: string, opacity: number, width: number) =>
+    `fill:none;stroke:${colour(name)};stroke-opacity:${opacity};stroke-width:${width}`;
+  const hair = "vector-effect:non-scaling-stroke";
+  const style = [
+    `.l>circle,.l>path:not(.k),.r>circle,.r>path:not(.k){${stroke("brass", 0.55, 1.3)};${hair}}`,
+    `.f{${stroke("black", 0.45, 1.3)};${hair}}`,
+    `.sky-cut{${stroke("brass", 0.75, 1.3)};stroke-linecap:round;stroke-linejoin:round;${hair}}`,
+    `.k{fill:none;stroke:${colour("brass")};stroke-opacity:.55}`,
+    `.b{${stroke("black", 0.5, 3.4)};stroke-dasharray:.1 11;stroke-linecap:round}`,
+    `.t{fill:none;stroke:transparent;stroke-linecap:round}`,
+    ...(["rose", "verdigris", "ochre", "dusk"] as const).map(
+      (name, i) => `.t-${name}{stroke:${colour(name)};stroke-opacity:${[0.34, 0.3, 0.3, 0.24][i]}}`,
+    ),
+    `.s{fill:${colour("black")};fill-opacity:.82}`,
+    `.d{${stroke("black", 0.56, 4.4)};stroke-linecap:round}`,
+    `.d2{stroke-width:6.4}`,
+    `.ph{display:none}`,
+  ].join("");
+
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${wide} ${tall}" width="${wide}" height="${tall}">` +
+    `<style>${style}</style>` +
+    `<rect x="${left}" y="${top}" width="${wide}" height="${tall}" fill="${colour("ivory")}"/>` +
+    far +
+    middle +
+    near +
+    filled +
+    `</svg>`
+  );
+}
+
+writeFileSync(new URL("../public/sky/endpaper.svg", import.meta.url), `${endpaper()}\n`);

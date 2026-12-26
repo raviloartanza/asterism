@@ -5,21 +5,22 @@ import { bendPoint, newBent, type Fold, type Sheet } from "./curl";
 const ACROSS = 72;
 const UP = 56;
 
-export function sheetMesh(front: Material, back: Material) {
-  const points = (ACROSS + 1) * (UP + 1);
+/** `ACROSS` and `UP` are fine enough for a turn held in the hand; a passing leaf needs fewer. */
+export function sheetMesh(front: Material, back: Material, [across, up]: readonly [number, number] = [ACROSS, UP]) {
+  const points = (across + 1) * (up + 1);
   const geometry = new BufferGeometry();
   const position = new BufferAttribute(new Float32Array(points * 3), 3).setUsage(DynamicDrawUsage);
   const normal = new BufferAttribute(new Float32Array(points * 3), 3).setUsage(DynamicDrawUsage);
   const curl = new BufferAttribute(new Float32Array(points * 2), 2).setUsage(DynamicDrawUsage);
   const uv = new BufferAttribute(new Float32Array(points * 2), 2);
   const index: number[] = [];
-  for (let j = 0; j <= UP; j++) {
-    for (let i = 0; i <= ACROSS; i++) uv.setXY(j * (ACROSS + 1) + i, i / ACROSS, j / UP);
+  for (let j = 0; j <= up; j++) {
+    for (let i = 0; i <= across; i++) uv.setXY(j * (across + 1) + i, i / across, j / up);
   }
-  for (let j = 0; j < UP; j++) {
-    for (let i = 0; i < ACROSS; i++) {
-      const a = j * (ACROSS + 1) + i;
-      const b = a + ACROSS + 1;
+  for (let j = 0; j < up; j++) {
+    for (let i = 0; i < across; i++) {
+      const a = j * (across + 1) + i;
+      const b = a + across + 1;
       index.push(a, a + 1, b + 1, a, b + 1, b);
     }
   }
@@ -49,11 +50,11 @@ export function sheetMesh(front: Material, back: Material) {
 
   /** Puts every point where the fold has it. Allocates nothing. */
   const bend = (sheet: Sheet, fold: Fold) => {
-    for (let j = 0; j <= UP; j++) {
-      const y = (sheet.height * j) / UP;
-      for (let i = 0; i <= ACROSS; i++) {
-        const at = j * (ACROSS + 1) + i;
-        bendPoint(fold, sheet.gutter + (sheet.width * i) / ACROSS, y, bent);
+    for (let j = 0; j <= up; j++) {
+      const y = (sheet.height * j) / up;
+      for (let i = 0; i <= across; i++) {
+        const at = j * (across + 1) + i;
+        bendPoint(fold, sheet.gutter + (sheet.width * i) / across, y, bent);
         // Rolled right over, the paper lies on itself: a hair above, so they do not mix.
         const lift = bent.round === 1 ? 0.0015 * fold.strength : 0;
         position.setXYZ(at, bent.x, bent.y, bent.z + lift);

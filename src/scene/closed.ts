@@ -10,6 +10,7 @@ import {
   DirectionalLight,
   Mesh,
   MeshStandardNodeMaterial,
+  NoColorSpace,
   type Object3D,
   PerspectiveCamera,
   PlaneGeometry,
@@ -18,14 +19,15 @@ import {
   Scene as Stage,
   type WebGPURenderer,
 } from "three/webgpu";
-import { color, float, fract, mix, step, texture, uv } from "three/tsl";
+import { color, float, fract, lights, mix, step, texture, uniform, uv } from "three/tsl";
 import { CLOSED_BOOK } from "@/book/closed-book";
 import { PAGE_WIDTH } from "@/book/types";
-import { BANDS, closedBookInPieces, SPINE_MIDDLE, UNDER_CLASP } from "./closed-model";
+import { BANDS, CLASP, closedBookInPieces, SPINE_MIDDLE, UNDER_CLASP } from "./closed-model";
 import { studio } from "./environment";
 import { leather, type Skin } from "./leather";
 import { brass, engraved, gilt, shade } from "./metals";
 import { createFollower, sway, tiltFor, type Toward } from "./motion";
+import type { Moment } from "./opening";
 import { colourOf } from "./tokens";
 import { aim, closedFraming, framing } from "./framing";
 import { BOOK } from "./view";
@@ -37,9 +39,46 @@ const SWAY = 2400;
 
 const night = () => document.documentElement.dataset.theme !== "light";
 
+/** In the open book's stage, the shut book's face stands this far over the pages. */
+export const CLOSED_Z = BOOK.board + 0.002;
+
+/**
+ * Where its parts come to lie when it has been opened, so that each stands where the open
+ * book has its like (binding.ts): the hinge of the cover, which leaves the joint for the fold;
+ * and the back board, the block, and the spine, each by its depth's scale and shift.
+ */
+const HINGE = CLOSED_BOOK.spine.joint[1] / PAGE_WIDTH;
+const OPENED = {
+  hinge: { x: 0, z: -0.0474 },
+  back: { scale: 1.1765, z: 0.1202 },
+  block: { scale: 0.171, z: -0.0312, across: 0.983, up: 0.977 },
+  spine: { scale: 0.186, z: -0.066, x: -0.09, broad: 1.4 },
+  /** The clasp falls this far, goes on round under the board, and draws in beneath it. */
+  clasp: { fallen: 2, under: Math.PI, z: -0.09, in: 0.1 },
+};
+/** The open book's room, as much of it as the leather sees (open.ts). */
+const OPEN_ROOM = 0.42;
+/** The light the wave takes with it. */
+const WAVE_LAMP = 0.55;
+
+const between = (from: number, to: number, share: number) => from * (1 - share) + to * share;
+const eased = (share: number) => {
+  const at = Math.min(1, Math.max(0, share));
+  return at * at * (3 - 2 * at);
+};
+
 const goldTexture = (canvas: HTMLCanvasElement) => {
   const made = new CanvasTexture(canvas);
   made.anisotropy = 8;
+  return made;
+};
+
+/** The wave's map holds moments and no picture: it is read as it is, and never shrunk. */
+const waveTexture = (canvas: HTMLCanvasElement) => {
+  const made = new CanvasTexture(canvas);
+  made.colorSpace = NoColorSpace;
+  made.generateMipmaps = false;
+  made.minFilter = made.magFilter;
   return made;
 };
 
@@ -56,6 +95,8 @@ function silk() {
 /** Lets the page answer between two pieces of the building, so that none of them holds it long. */
 export const breathe = () => new Promise<void>((resolve) => setTimeout(resolve));
 
+export type ClosedStage = Awaited<ReturnType<typeof closedStage>>;
+
 export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   const stage = new Stage();
   const camera = new PerspectiveCamera();
@@ -68,9 +109,11 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   context.fillRect(0, 0, 4, 4);
   let sheet = goldTexture(none);
   const gold = texture(sheet);
+  let waved = waveTexture(none);
+  const wave = { map: texture(waved), at: uniform(2) };
   const fore = BOOK.width;
   const half = BOOK.height / 2;
-  const gilded = leather(colourOf, skin, { fore, half }, { sheet: gold, spine: SPINE_MIDDLE, bands: BANDS, clasp: UNDER_CLASP });
+  const gilded = leather(colourOf, skin, { fore, half }, { sheet: gold, spine: SPINE_MIDDLE, bands: BANDS, clasp: UNDER_CLASP, wave });
   // Turned in over the head band, where little light reaches.
   const cap = leather(colourOf, skin, { fore, half });
   cap.aoNode = float(0.85);
@@ -104,7 +147,8 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   const across = (CLOSED_BOOK.width + margin.left + margin.right) / PAGE_WIDTH;
   const tall = (CLOSED_BOOK.height + margin.top + margin.bottom) / PAGE_WIDTH;
   const plane = new PlaneGeometry(across, tall);
-  const shadeOf = shade(colourOf, [BOOK.width / 2, BOOK.height / 2]);
+  const shaded = uniform(1);
+  const shadeOf = shade(colourOf, [BOOK.width / 2, BOOK.height / 2], shaded);
   const under = new Mesh(plane, shadeOf);
   under.position.set(BOOK.width / 2, 0, -BOOK.thickness - 0.002);
   stage.add(under);
@@ -120,10 +164,19 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   // stands clear of the sky. It is light on the leather, not an outline drawn round it.
   const back = new DirectionalLight(0xffffff, 0);
   back.position.set(-2, 0.7, -1.8);
-  stage.add(key, fill, lamp, back);
+  // The open book's key (open.ts), which takes over as the book opens: dark while it is shut.
+  const landing = new DirectionalLight(colourOf("white").lerp(colourOf("gold"), 0.12), 0);
+  landing.position.set(-1.5, 1.9, 2.3);
+  stage.add(key, fill, lamp, back, landing);
+  // The book is lit by these wherever it stands, and by no light of a stage it is lent to.
+  const own = lights([key, fill, lamp, back, landing]);
+  const lit3d = [gilded, cap, materials.leather, materials.gilt, materials.brass, materials.engraved, materials.silk, materials.hollow];
+  for (const material of lit3d) material.lightsNode = own;
+  /** How bright each is, in the theme in force, with the book shut. */
+  const full = { key: 0, fill: 0, back: 0, room: 0 };
 
   const prefilter = new PMREMGenerator(renderer);
-  let room: { dispose(): void } | null = null;
+  let room: ReturnType<PMREMGenerator["fromEquirectangular"]> | null = null;
 
   /** `picture` is the room of the theme in force, where it was painted beforehand. */
   const theme = (picture = studio(colourOf, night())) => {
@@ -132,15 +185,18 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
     const made = prefilter.fromEquirectangular(picture);
     picture.dispose();
     room = made;
-    stage.environment = made.texture;
-    stage.environmentIntensity = dark ? 0.85 : 0.8;
+    full.room = dark ? 0.85 : 0.8;
+    for (const material of lit3d) {
+      material.envMap = made.texture;
+      material.envMapIntensity = full.room;
+    }
     key.color.copy(colourOf("white").lerp(colourOf("gold"), dark ? 0.16 : 0.1));
-    key.intensity = dark ? 9.5 : 9;
+    key.intensity = full.key = dark ? 9.5 : 9;
     fill.color.copy(dark ? colourOf("dusk") : colourOf("ivory").lerp(colourOf("ochre"), 0.12));
-    fill.intensity = dark ? 0.75 : 0.6;
+    fill.intensity = full.fill = dark ? 0.75 : 0.6;
     fill.position.set(...((dark ? [2.2, 0.5, 0.7] : [0.6, -1.8, 1]) as [number, number, number]));
     back.color.copy(colourOf("dusk").lerp(colourOf("white"), 0.35));
-    back.intensity = dark ? 4.5 : 0.5;
+    back.intensity = full.back = dark ? 4.5 : 0.5;
     under.visible = !dark;
   };
 
@@ -163,9 +219,150 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
     lamp.intensity = lit.x * 0.42;
   };
 
+  // ——— Lent to the open book's stage, to be opened or shut there ———
+
+  const { cover, spine, back: rear, block, bands, clasp } = book.parts;
+  /** What moves with the back board's depth, or the block's. */
+  const boarded = [rear];
+  const leafed = [block, bands];
+  const lifted: Object3D[] = [held, under];
+  /** The pose it was left in, which it leaves gently. */
+  const left = { x: 0, y: 0, lampX: 0, lampY: 0, lamp: 0 };
+  let lent = false;
+
+  /** Its parts as far opened as these say, the camera's way counted in `arrived`. */
+  const unfold = (open: number, turned: number, arrived: number) => {
+    const to = eased(turned);
+    cover.position.set(between(HINGE, OPENED.hinge.x, to), 0, between(-BOOK.board / 2, OPENED.hinge.z, to));
+    cover.rotation.y = -Math.PI * open;
+
+    const flat = eased((turned - 0.1) / 0.8);
+    spine.position.set(between(0, OPENED.spine.x, flat), 0, between(0, OPENED.spine.z, flat));
+    spine.scale.set(between(1, 1 + OPENED.spine.broad, flat), 1, between(1, OPENED.spine.scale, flat));
+
+    const settled = eased(arrived);
+    for (const part of boarded) {
+      part.position.z = between(0, OPENED.back.z, settled);
+      part.scale.z = between(1, OPENED.back.scale, settled);
+    }
+    for (const part of leafed) {
+      part.position.z = between(0, OPENED.block.z, settled);
+      part.scale.set(between(1, OPENED.block.across, settled), between(1, OPENED.block.up, settled), between(1, OPENED.block.scale, settled));
+    }
+  };
+
+  /** The clasp falls, and then goes on round, under the board. */
+  const fall = (fallen: number, arrived: number) => {
+    const tucked = eased(arrived);
+    const { fallen: most, under: round, z, in: inward } = OPENED.clasp;
+    clasp.rotation.y = fallen * most + tucked * (round - most);
+    clasp.position.set(CLASP.hinge.x - tucked * inward, 0, between(CLASP.hinge.z, z, tucked));
+  };
+
+  /** Which of its parts are still seen (binding.ts, `Stage`): the rest the open book has now. */
+  const show = (stage: 0 | 1 | 2) => {
+    cover.visible = spine.visible = stage < 1;
+    rear.visible = block.visible = bands.visible = clasp.visible = stage < 2;
+  };
+
+  const movable = [key, lamp];
+
   return {
     stage,
     camera,
+    /** The front board, which what is printed inside the cover moves with. */
+    cover,
+    /** Where the cover's hinge stands while the book is shut: its parts are placed from it. */
+    hinge: { x: HINGE, z: -BOOK.board / 2 },
+
+    /** The gilding's map (src/cover/gold.ts), or none. */
+    waveMap(canvas: HTMLCanvasElement | null) {
+      const next = waveTexture(canvas ?? none);
+      wave.map.value = next;
+      waved.dispose();
+      waved = next;
+    },
+
+    /** Lit as the shut book is, wherever it stands: for what comes off its cover. */
+    lighten(material: MeshStandardNodeMaterial) {
+      material.lightsNode = own;
+      lit3d.push(material);
+      material.envMap = room!.texture;
+      material.envMapIntensity = full.room;
+    },
+
+    /** Every texture the book is drawn with that may be new since the last frame. */
+    textures: () => [sheet, waved],
+
+    /** The book goes into the open book's stage, its pose as it was left. */
+    lift(into: Stage) {
+      if (lent) return;
+      lent = true;
+      into.add(...lifted);
+      for (const thing of [...lifted, ...movable]) thing.position.z += CLOSED_Z;
+      cover.traverse((thing) => void (thing.castShadow = true));
+      left.x = held.rotation.x;
+      left.y = held.rotation.y;
+      left.lampX = lamp.position.x;
+      left.lampY = lamp.position.y;
+      left.lamp = lamp.intensity;
+    },
+
+    /**
+     * The shut book at a moment of the movement, `time` milliseconds from its start, the
+     * wave's head at `head` on the cover.
+     */
+    pose(moment: Moment, time: number, head: { x: number; y: number }, gilding: boolean) {
+      const settled = eased(time / 450);
+      held.rotation.set(left.x * (1 - settled), left.y * (1 - settled), 0);
+      // A light goes with the wave's head, and is out again once the wave has passed.
+      const share = gilding ? Math.min(1, moment.wave / 1.1) : 0;
+      const pulse = share > 0 && share < 1 ? Math.sin(Math.PI * share) ** 0.5 : 0;
+      lamp.position.x = between(left.lampX, head.x, settled);
+      lamp.position.y = between(left.lampY, head.y, settled);
+      lamp.position.z = between(0.55, 0.26, eased(pulse)) + CLOSED_Z;
+      const handed = eased(moment.cover);
+      lamp.intensity = (left.lamp * (1 - settled) + WAVE_LAMP * pulse * pulse) * (1 - handed);
+      wave.at.value = gilding && moment.wave < 1.1 ? moment.wave : 2;
+
+      // The room and the lights go over to the open book's as the cover does.
+      key.intensity = full.key * (1 - handed);
+      fill.intensity = full.fill * (1 - handed);
+      back.intensity = full.back * (1 - handed);
+      landing.intensity = 2.6 * handed;
+      for (const material of lit3d) material.envMapIntensity = between(full.room, OPEN_ROOM, handed);
+      shaded.value = 1 - moment.leave;
+      under.visible = !night() && moment.leave < 1;
+      unfold(moment.cover, moment.cover, moment.camera);
+      fall(moment.clasp, moment.camera);
+      for (const light of [key, lamp, landing]) light.updateMatrixWorld();
+    },
+
+    show,
+
+    /** Back in its own stage, shut, and as it was before it was lent. */
+    settle() {
+      if (!lent) return;
+      lent = false;
+      stage.add(...lifted);
+      for (const thing of [...lifted, ...movable]) thing.position.z -= CLOSED_Z;
+      cover.traverse((thing) => void (thing.castShadow = false));
+      unfold(0, 0, 0);
+      fall(0, 0);
+      show(0);
+      held.rotation.set(0, 0, 0);
+      lamp.position.set(BOOK.width / 2, 0, 0.55);
+      lamp.intensity = 0;
+      wave.at.value = 2;
+      key.intensity = full.key;
+      fill.intensity = full.fill;
+      back.intensity = full.back;
+      landing.intensity = 0;
+      for (const material of lit3d) material.envMapIntensity = full.room;
+      shaded.value = 1;
+      under.visible = !night();
+      for (const light of [key, lamp, landing]) light.updateMatrixWorld();
+    },
 
     dress(canvas: HTMLCanvasElement) {
       const next = goldTexture(canvas);
@@ -263,6 +460,7 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       shadeOf.dispose();
       Object.values(materials).forEach((material) => material.dispose());
       sheet.dispose();
+      waved.dispose();
       room?.dispose();
       prefilter.dispose();
     },

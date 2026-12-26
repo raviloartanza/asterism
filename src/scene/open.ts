@@ -14,12 +14,14 @@ import {
   PMREMGenerator,
   Scene as Stage,
   SRGBColorSpace,
+  type SpotLight,
   type WebGPURenderer,
 } from "three/webgpu";
 import type { Layout } from "@/book/open-book";
 import { HEIGHT, openBinding } from "./binding";
 import { foldFor, follow, newFold, pathAt, progressAt, type Sheet, type Target } from "./curl";
 import type { Skin } from "./leather";
+import { gapLamp } from "./light";
 import { exactness, paperPage } from "./materials";
 import { QUALITY, ratioAt } from "./quality";
 import { sheetMesh } from "./sheet";
@@ -49,6 +51,21 @@ export type SheetSpec = {
   after: Sides;
   /** How far through the book once the sheet has landed, turned or fallen back. */
   read: { before: number; after: number };
+};
+
+/** What a movement of the book borrows of the open book (movement.ts). */
+export type Lent = {
+  stage: Stage;
+  camera: PerspectiveCamera;
+  binding: ReturnType<typeof openBinding>;
+  table: ReturnType<typeof tableSheet>;
+  fibre: ReturnType<typeof fibreNormals>;
+  exact: ReturnType<typeof exactness>;
+  /** The lamp in the gap, on a screen broad enough to have one. */
+  lamp: SpotLight | null;
+  pictureOf(picture: HTMLCanvasElement): CanvasTexture;
+  /** Lays these pictures on the resting pages. */
+  lay(pages: Sides): void;
 };
 
 export type TurnHandle = {
@@ -93,6 +110,8 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, j
   shadow.bias = -0.0002;
   shadow.normalBias = 0.004;
   stage.add(key);
+  const lamp = window.innerWidth >= 1024 ? gapLamp() : null;
+  if (lamp) stage.add(lamp, lamp.target);
 
   const prefilter = new PMREMGenerator(renderer);
   const room = new RoomEnvironment();
@@ -190,6 +209,10 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, j
     camera.position.set((across / 2 - spine) / unit, (middle - up / 2) / unit, distance);
     camera.near = distance / 2;
     camera.far = distance + 2;
+    // A movement looks through a window of its own (framing.ts).
+    camera.clearViewOffset();
+    camera.fov = FOV;
+    camera.rotation.set(0, 0, 0);
     camera.updateProjectionMatrix();
 
     shape.gutter = (next.gutter * dpr) / unit;
@@ -426,6 +449,18 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, j
       table.theme();
     },
 
+    lend: (): Lent => ({ stage, camera, binding, table, fibre, exact, lamp, pictureOf, lay }),
+
+    /** The canvas over the window for a movement, at the pixels it can move at. */
+    hold(layout: Layout) {
+      if (turning) land();
+      size.resolution = 0;
+      place(layout);
+      resolution(moving());
+    },
+
+    draw,
+
     /** The canvas goes elsewhere: a page in the air lands at once. */
     leave() {
       if (turning) land();
@@ -468,6 +503,7 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, j
       fibre.dispose();
       environment.dispose();
       shadow.map?.dispose();
+      lamp?.dispose();
     },
   };
 }

@@ -16,6 +16,7 @@ import {
   type Node,
   type Texture,
   type TextureNode,
+  type UniformNode,
 } from "three/webgpu";
 import {
   abs,
@@ -81,6 +82,12 @@ export type Tooled = {
   bands: readonly number[];
   /** Where the clasp's brass lies on the front board, out to the fore edge. */
   clasp: { from: number; y: number; half: number };
+  /**
+   * The gilding (src/cover/gold.ts, `drawWave`): in red when the wave comes to each part of the
+   * figure, in green the thread that lies there until it does; and how far the wave has come,
+   * past 1 once every part is foil.
+   */
+  wave: { map: TextureNode; at: UniformNode<"float", number> };
 };
 
 const units = (length_: number) => length_ / PAGE_WIDTH;
@@ -114,6 +121,8 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
 
   let shade: Node<"float"> = float(1);
   let lines: Node<"float"> = float(0);
+  /** What the gilding's wave adds over the lit surface. */
+  let lit: { thread: Node<"float">; head: Node<"float"> } | null = null;
   if (tooled) {
     const joint = units(CLOSED_BOOK.spine.joint[0] + CLOSED_BOOK.spine.joint[1]) / 2;
     shade = shade.sub(ramp(0.026, 0.002, abs(at.x.sub(joint))).mul(0.42));
@@ -189,14 +198,24 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
     // What has gone round an edge of the board is past the sheet's part for it.
     const onBoard = select(spine, float(1), ramp(fore + 0.001, fore - 0.001, at.x)).mul(ramp(-0.001, 0.001, up));
     const drawn = tooled.sheet.sample(where);
-    const metal = drawn.r.mul(onBoard);
+    // Where the figure lies the foil and its pressure wait for the wave.
+    const waved = tooled.wave.map.sample(where);
+    const part = smoothstep(0.004, 0.012, waved.r);
+    const passed = tooled.wave.at.sub(waved.r);
+    const laidDown = mix(float(1), smoothstep(-0.03, 0.015, passed), part);
+    const thread = waved.g.mul(float(1).sub(laidDown)).mul(onBoard);
+    // The head of the wave: a band of light where it stands.
+    const head = part.mul(smoothstep(0.075, 0, abs(passed.sub(0.005)))).mul(onBoard);
+    const metal = drawn.r.mul(onBoard).mul(laidDown);
+    lit = { thread, head: head.mul(drawn.r.add(0.35).clamp(0, 1)) };
 
     // The stamp's walls: the slope of its depth, a few page units either way.
     const near = 2.2;
     const depth = (dx: number, dy: number) => drawn.sample(where.add(vec2(dx / sheet.width, dy / sheet.height))).g;
     const slope = vec2(depth(near, 0).sub(depth(-near, 0)), depth(0, near).sub(depth(0, -near)))
       .mul(0.0034 / (2 * units(near)))
-      .mul(onBoard);
+      .mul(onBoard)
+      .mul(laidDown);
 
     // Small gaps where the leaf did not take, and has since worn.
     const gap = ramp(0.66, 0.86, grain.a.mul(0.55).add(mottle.b.mul(0.55)));
@@ -206,7 +225,7 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
       .mul(height.mul(0.12).add(0.95))
       .mul(broad.r.sub(0.5).mul(0.16).add(1));
 
-    material.colorNode = vec4(mix(hide.mul(float(1).sub(drawn.g.mul(onBoard).mul(0.3))), laid, foil), 1);
+    material.colorNode = vec4(mix(hide.mul(float(1).sub(drawn.g.mul(onBoard).mul(laidDown).mul(0.3))), laid, foil), 1);
     material.metalnessNode = foil;
     material.roughnessNode = mix(
       // In the joint no light comes clean enough to shine, and a sharp line there would crawl.
@@ -219,6 +238,16 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
     material.normalNode = normalMap(vec3(bent.mul(0.5).add(0.5), 1));
   }
   material.aoNode = max(shade, 0.3);
-  material.outputNode = vec4(neutralToneMapping(output.rgb, float(1)) as unknown as Node<"vec3">, 1);
+  const seen = neutralToneMapping(output.rgb, float(1)) as unknown as Node<"vec3">;
+  if (lit) {
+    // The thread as the drawing lays it, in its own colour whatever the light; and the wave's
+    // own light on the leather and the gold under its head.
+    const lay = colour("brass").clone().lerp(colour("silver"), 0.38);
+    const blaze = colour("gold").clone().lerp(colour("white"), 0.55);
+    const strung = mix(seen, vec3(lay.r, lay.g, lay.b), lit.thread);
+    material.outputNode = vec4(strung.add(vec3(blaze.r, blaze.g, blaze.b).mul(lit.head.mul(lit.head).mul(0.75))), 1);
+  } else {
+    material.outputNode = vec4(seen, 1);
+  }
   return material;
 }

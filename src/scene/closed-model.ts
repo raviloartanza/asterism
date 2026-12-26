@@ -62,7 +62,7 @@ const LIP: [number, number][] = [
 /** The head band's silk: how thick it lies, how far down, and how many times it is wound. */
 const BAND_SILK = { radius: 0.0038, down: 0.008, turns: 34 };
 
-const CLASP = {
+export const CLASP = {
   y: HALF - units(CLOSED_BOOK.clasp.y),
   half: units(CLOSED_BOOK.clasp.width) / 2,
   tip: WIDE - units(CLOSED_BOOK.clasp.reach),
@@ -515,7 +515,7 @@ export function* closedBookInPieces(materials: ClosedMaterials) {
   group.add(cover, round, back, leaves, bands, clasp);
   return {
     group,
-    parts: { cover, board: front, spine: round, back, block: leaves, clasp },
+    parts: { cover, board: front, spine: round, back, block: leaves, bands, clasp },
     dispose: () => geometries.forEach((geometry) => geometry.dispose()),
   };
 }
