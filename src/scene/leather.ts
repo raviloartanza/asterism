@@ -87,6 +87,8 @@ export type Tooled = {
   bands: readonly number[];
   /** Where the clasp's brass lies on the front board, out to the fore edge. */
   clasp: { from: number; y: number; half: number };
+  /** How much of the shade under that brass is there: none once the strap has left the board. */
+  strap: UniformNode<"float", number>;
   /**
    * The gilding (src/cover/gold.ts, `drawWave`): in red when the wave comes to each part of the
    * figure, in green the thread that lies there until it does; and how far the wave has come,
@@ -153,7 +155,7 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
     const { from, y, half: across } = tooled.clasp;
     const under = vec2(at.x.sub(0.006), at.y.add(0.008));
     const off = vec2(max(float(from).sub(under.x), 0), max(abs(under.y.sub(y)).sub(across * 0.72), 0));
-    shade = shade.sub(ramp(0.026, 0, length(off)).mul(0.6));
+    shade = shade.sub(ramp(0.026, 0, length(off)).mul(0.6).mul(tooled.strap));
   }
   // A few long faint scuffs, from shelves and sleeves.
   const scuff = texture(skin.mottle, vec2(at.x.add(at.y.mul(0.6)).mul(0.9), at.y.sub(at.x.mul(0.6)).mul(9)));

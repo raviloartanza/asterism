@@ -2,7 +2,7 @@ import { Box3, BufferAttribute, Mesh, MeshBasicMaterial, Raycaster, Vector3 } fr
 import { describe, expect, it } from "vitest";
 import { CLOSED_BOOK } from "@/book/closed-book";
 import { PAGE_WIDTH } from "@/book/types";
-import { closedBook, closedBookInPieces } from "./closed-model";
+import { closedBook, closedBookInPieces, strapShade } from "./closed-model";
 import { BOOK, closedWindow } from "./view";
 
 const material = new MeshBasicMaterial();
@@ -250,5 +250,18 @@ describe("the closed book in three dimensions", () => {
     });
     expect(meshes).toBeLessThanOrEqual(10);
     expect(triangles).toBeLessThan(30000);
+  });
+});
+
+describe("the shade the strap leaves on the board", () => {
+  it("is there while the clasp is shut", () => {
+    expect(strapShade(0)).toBe(1);
+  });
+
+  it("goes with the strap as it lifts, and is gone long before it has fallen", () => {
+    expect(strapShade(0.1)).toBeLessThan(1);
+    expect(strapShade(0.1)).toBeGreaterThan(strapShade(0.2));
+    expect(strapShade(0.4)).toBe(0);
+    expect(strapShade(1)).toBe(0);
   });
 });

@@ -24,7 +24,7 @@ import {
 import { color, float, fract, lights, mix, step, texture, uniform, uv } from "three/tsl";
 import { CLOSED_BOOK } from "@/book/closed-book";
 import { PAGE_WIDTH } from "@/book/types";
-import { BANDS, CLASP, closedBookInPieces, SPINE_MIDDLE, UNDER_CLASP } from "./closed-model";
+import { BANDS, CLASP, closedBookInPieces, SPINE_MIDDLE, strapShade, UNDER_CLASP } from "./closed-model";
 import { studio } from "./environment";
 import { leather, type Skin } from "./leather";
 import { brass, engraved, gilt, shade } from "./metals";
@@ -121,9 +121,10 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   const gold = texture(sheet);
   let waved = waveTexture(none);
   const wave = { map: texture(waved), at: uniform(2) };
+  const strap = uniform(1);
   const fore = BOOK.width;
   const half = BOOK.height / 2;
-  const gilded = leather(colourOf, skin, { fore, half }, { sheet: gold, spine: SPINE_MIDDLE, bands: BANDS, clasp: UNDER_CLASP, wave });
+  const gilded = leather(colourOf, skin, { fore, half }, { sheet: gold, spine: SPINE_MIDDLE, bands: BANDS, clasp: UNDER_CLASP, strap, wave });
   // Turned in over the head band, where little light reaches.
   const cap = leather(colourOf, skin, { fore, half });
   cap.aoNode = float(0.85);
@@ -351,6 +352,7 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       lamp.intensity =
         (left.lamp * (1 - settled) + WAVE_LAMP * pulse * pulse + CLASP_LAMP * clasped * (1 + caught)) * (1 - handed);
       wave.at.value = gilding && moment.wave < 1.1 ? moment.wave : 2;
+      strap.value = strapShade(clasped);
       fill.color.copy(filled).lerp(warm, clasped);
 
       // The room and the lights go over to the open book's as the cover does.
@@ -387,6 +389,7 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       lamp.color.copy(pointed);
       fill.color.copy(filled);
       wave.at.value = 2;
+      strap.value = 1;
       key.intensity = full.key;
       fill.intensity = full.fill;
       back.intensity = full.back;

@@ -256,6 +256,11 @@ export const UNDER_CLASP = {
   y: CLASP.y,
   half: CLASP.half,
 };
+/**
+ * How much of that shade is left with the clasp this far open, 0 to 1: the strap takes it with
+ * it as it lifts off the board.
+ */
+export const strapShade = (clasped: number) => Math.max(0, 1 - clasped * 3);
 /** The bands' places up the book. */
 export const BANDS = CLOSED_BOOK.spine.bands.map((from) => HALF - units(from));
 
