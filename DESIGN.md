@@ -32,7 +32,7 @@
 The book is the whole application: it is there when the visitor arrives, it is what they touch first, and everything they make goes into it. Everything follows from one act: what is drawn becomes gold, what is written lights a star.
 
 - **Pushed:** the fineness of the engraved line, the depth between the layers of the chart, the weight and grain of the leather, the way foil goes from dull to blazing as it turns, the moment light comes out of the pages.
-- **Softened:** the astronomy. There are no labels of real stars, no degrees to read, no lesson. Circles and hours are there because they are beautiful.
+- **Softened:** the astronomy. There are no labels of real stars, no degrees to read, no lesson. Circles and hours are there because they are beautiful. Its three engraved figures are invented and belong to a diary: a quill, a lantern, and a fish.
 - **Left out:** nebulae, galaxies, purple and turquoise gradients, photographs of space, lens flares, zodiac signs and fortune telling, runes, steampunk gears, and gold on everything. Gold is only what the visitor touched or can press.
 - **References:** Johann Bode's [Uranographia](https://artsandculture.google.com/asset/bode-s-uranographia/jgEI3FxnmJMeBQ) of 1801 for the line, the stars, and the tints; [Shining](https://www.awwwards.com/sites/shining) for a book made of pages and light on the web. They are looked to for line, material, and light, never copied; no scan of an old chart is used anywhere, every drawing is made for Asterism.
 - **It is not** a journal in which every entry becomes a star of a yearly sky; [Constellation Journal](https://www.producthunt.com/products/constellation-journal) is one. Here the visitor draws the figure, and it opens the book.
