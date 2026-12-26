@@ -46,6 +46,11 @@ type Colour = (name: string) => Color;
 
 /** How broad one repeat of the grain lies on the skin, in scene units. */
 const TILE = 0.3;
+/**
+ * The least of its own colour that foil is seen in. Foil shows the room, and tilted to a dark
+ * part of it would be lost against the skin; the title keeps 3:1 against it in every light.
+ */
+const KEPT = 0.38;
 /** How far from a band's middle the line tooled beside it runs, in scene units. */
 const FILLET = 0.031;
 
@@ -121,6 +126,8 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
 
   let shade: Node<"float"> = float(1);
   let lines: Node<"float"> = float(0);
+  /** The foil's own colour, under which it is never seen (`KEPT`). */
+  let kept: Node<"vec3"> | null = null;
   /** What the gilding's wave adds over the lit surface. */
   let lit: { thread: Node<"float">; head: Node<"float"> } | null = null;
   if (tooled) {
@@ -195,8 +202,12 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
     )
       .mul(PAGE_WIDTH / sheet.width);
     const where = vec2(x, at.y.add(half).mul(PAGE_WIDTH / sheet.height));
-    // What has gone round an edge of the board is past the sheet's part for it.
-    const onBoard = select(spine, float(1), ramp(fore + 0.001, fore - 0.001, at.x)).mul(ramp(-0.001, 0.001, up));
+    // What has gone round an edge of the board is past the sheet's part for it. Nothing is
+    // pressed where the reading jumps from the spine's part to the front's: a pixel astride
+    // the jump reads the whole sheet's mean, a thin dashed line of dull gold.
+    const onBoard = select(spine, float(1), ramp(fore + 0.001, fore - 0.001, at.x))
+      .mul(ramp(-0.001, 0.001, up))
+      .mul(ramp(0.002, 0.005, abs(at.x.sub(joint))));
     const drawn = tooled.sheet.sample(where);
     // Where the figure lies the foil and its pressure wait for the wave.
     const waved = tooled.wave.map.sample(where);
@@ -227,6 +238,7 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
 
     material.colorNode = vec4(mix(hide.mul(float(1).sub(drawn.g.mul(onBoard).mul(laidDown).mul(0.3))), laid, foil), 1);
     material.metalnessNode = foil;
+    kept = laid.mul(foil).mul(KEPT);
     material.roughnessNode = mix(
       // In the joint no light comes clean enough to shine, and a sharp line there would crawl.
       soft.add(ramp(0.9, 0.6, shade).mul(0.4)),
@@ -238,7 +250,8 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
     material.normalNode = normalMap(vec3(bent.mul(0.5).add(0.5), 1));
   }
   material.aoNode = max(shade, 0.3);
-  const seen = neutralToneMapping(output.rgb, float(1)) as unknown as Node<"vec3">;
+  const mapped = neutralToneMapping(output.rgb, float(1)) as unknown as Node<"vec3">;
+  const seen = kept ? max(mapped, kept) : mapped;
   if (lit) {
     // The thread as the drawing lays it, in its own colour whatever the light; and the wave's
     // own light on the leather and the gold under its head.
