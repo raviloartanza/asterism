@@ -18,6 +18,7 @@ import {
   type Sides,
 } from "@/book/open-book";
 import type { Book } from "@/book/types";
+import { leafPictures } from "@/page/leaf-pictures";
 import { createPictures, type Pictures } from "@/page/pictures";
 import type { Scene, SheetSpec, TurnHandle } from "@/scene";
 
@@ -69,6 +70,17 @@ async function sheetOf(
   };
 }
 
+/**
+ * The pages a movement of the cover shows and lifts, painted ahead of it: those that rest
+ * under it, and the two leaves it takes with it.
+ */
+export async function paintAhead(picture: Pictures, book: Book, layout: Layout, at: number) {
+  const { first } = viewOf(at, layout.shown, book.pages.length);
+  const pages = await pair(picture, book, layout, restingSides(first, layout.shown, book.pages.length));
+  const leaves = await leafPictures(picture, book.pages, layout, first, pages);
+  return { pages, read: readAt(first, book, layout), leaves };
+}
+
 const whenIdle = (run: () => void) => {
   if (window.requestIdleCallback) {
     const request = window.requestIdleCallback(run, { timeout: 600 });
@@ -84,6 +96,8 @@ export function useTurning({
   layout,
   finishWriting,
   start,
+  pictures,
+  held = false,
 }: {
   scene: Scene | null;
   book: Book;
@@ -91,6 +105,10 @@ export function useTurning({
   finishWriting: () => void;
   /** The page the book was left at. */
   start: number;
+  /** Where painted pages are kept, if others paint them too. */
+  pictures?: Pictures;
+  /** A movement of the cover has the scene: nothing is shown or prepared meanwhile. */
+  held?: boolean;
 }) {
   const [index, setIndex] = useState(start);
   /** The way the sheet in the air is going; the flat pages are out of sight meanwhile. */
@@ -99,7 +117,7 @@ export function useTurning({
   const [leaving, setLeaving] = useState<number | null>(null);
   /** True once the 3D book has been drawn, and the flat one can go. */
   const [drawn, setDrawn] = useState(false);
-  const [picture] = useState(() => createPictures(12));
+  const [picture] = useState(() => pictures ?? createPictures(16));
 
   const job = useRef<Job | null>(null);
   const latest = useRef({ scene, book, layout, index, finishWriting });
@@ -234,7 +252,7 @@ export function useTurning({
   // The scene shows what is on view; then, while nothing happens, the pages either side of
   // it are drawn and handed to the graphics card.
   useEffect(() => {
-    if (!layout || !scene || turning) return;
+    if (!layout || !scene || turning || held) return;
     let gone = false;
     let cancel = () => {};
     void (async () => {
@@ -260,8 +278,11 @@ export function useTurning({
       gone = true;
       cancel();
     };
-  }, [scene, layout, book, first, turning, picture]);
+  }, [scene, layout, book, first, turning, held, picture]);
+
+  /** The book in the scene is on view already, as a movement left it. */
+  const shown = useCallback(() => setDrawn(true), []);
 
   // Without the scene there is no sheet in the air, and the flat pages are in sight.
-  return { first, turning: scene ? turning : null, leaving, drawn: drawn && scene !== null, begin, drag, release, finish, rest };
+  return { first, turning: scene ? turning : null, leaving, drawn: drawn && scene !== null, picture, shown, begin, drag, release, finish, rest };
 }

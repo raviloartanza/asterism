@@ -22,7 +22,7 @@ import {
   type Line,
 } from "@/book/constellation";
 import { encodeFigure, paintGold } from "./first-paint";
-import { drawGold } from "./gold";
+import { drawGold, drawWave } from "./gold";
 
 /** What is said of the figure after each change. */
 export type Joining = {
@@ -58,10 +58,13 @@ export function createCover(
   {
     onStar,
     onFinish,
+    inScene,
   }: {
     onStar: (joining: Joining) => void;
     /** The figure is finished: it is to be kept. `gilded` ends with the wave of light. */
-    onFinish: (constellation: Constellation, gilded: Promise<void>) => void;
+    onFinish: (constellation: Constellation, gilded: Promise<void>, byScene: boolean) => void;
+    /** Whether the wave is to run in the leather of the 3D book, and not over the drawing. */
+    inScene?: () => boolean;
   },
 ) {
   const root = document.documentElement;
@@ -116,6 +119,11 @@ export function createCover(
   };
 
   const coloured = () => root.dataset.figure !== undefined;
+  /** Pixels of the sheet of gold to a page unit: as fine as the screen shows the cover, and no finer than a phone can hold. */
+  const fineness = () => {
+    const finest = window.innerWidth < 768 ? 0.6 : 1;
+    return Math.min(finest, Math.max(0.55, (host.clientWidth * window.devicePixelRatio) / WIDTH));
+  };
   /** The typeface the title is set in. */
   const family = () => getComputedStyle(find(".closed-book-title")).fontFamily;
   const tell = () => onStar({ joined: figure.joined, end: figure.end, hand, drawn });
@@ -500,6 +508,20 @@ export function createCover(
     wave?.done();
   }
 
+  /**
+   * The wave is the 3D book's to run (the opening): the thread stays as it was laid, and a light
+   * keeps running along it until the book in the scene takes it over.
+   */
+  function awaitScene(constellation: Constellation) {
+    const { stars: points, lines } = constellation;
+    paintGold(host, null);
+    gilt = constellation;
+    root.dataset.figure = "gilding";
+    const lengths = lines.map(([a, b]) => Math.hypot(points[b].x - points[a].x, points[b].y - points[a].y));
+    shine(constellation, lengths, lengths.reduce((sum, length) => sum + length, 0), Math.max(0, duration("gilding") - duration("spark")));
+    return Promise.resolve();
+  }
+
   /** The head of the wave: a light that travels the lines, and keeps on until it is stopped. */
   function shine({ stars: points, lines }: Constellation, lengths: number[], total: number, run: number) {
     if (!glint.animate) return;
@@ -583,13 +605,17 @@ export function createCover(
       const constellation = constellationOf(figure);
       answer(-1);
       slacken();
-      onFinish(constellation, gild(constellation));
+      const byScene = inScene?.() ?? false;
+      onFinish(constellation, byScene ? awaitScene(constellation) : gild(constellation), byScene);
     },
 
     /** The open book is there: the light on the cover stops. */
     settle() {
       still();
-      if (root.dataset.figure === "gilding") root.dataset.figure = "gold";
+      if (root.dataset.figure !== "gilding") return;
+      // Where the scene ran the wave, the drawing has its gold laid only now.
+      if (gilt && !host.querySelector("[data-gold] > *")) paintGold(host, encodeFigure(gilt));
+      root.dataset.figure = "gold";
     },
 
     /** The figure could not be kept: it is as it was before it was finished. */
@@ -631,11 +657,16 @@ export function createCover(
     /** The sheet of the cover's gold: the figure it holds and the title (gold.ts). */
     gold(title: string) {
       const sheet = document.createElement("canvas");
-      // As fine as the screen shows the cover, and no finer than a phone can hold.
-      const finest = window.innerWidth < 768 ? 0.75 : 1;
-      const k = Math.min(finest, Math.max(0.55, (host.clientWidth * window.devicePixelRatio) / WIDTH));
-      drawGold(sheet, gilt, title, family(), k);
+      drawGold(sheet, gilt, title, family(), fineness());
       return sheet;
+    },
+
+    /** The map of the gilding's wave over the figure the cover holds (gold.ts), for the scene. */
+    wave() {
+      if (!gilt) return null;
+      const map = document.createElement("canvas");
+      drawWave(map, gilt, Math.min(0.7, fineness()));
+      return map;
     },
 
     /** Resolves once the title can be drawn in its own typeface, or cannot be had. */

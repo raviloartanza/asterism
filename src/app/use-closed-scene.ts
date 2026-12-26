@@ -135,5 +135,11 @@ export function useClosedScene(
     [coverRef, dress],
   );
 
-  return { gilded };
+  /** Before a movement: the gold as it is to be seen, and the drawing out of the way. */
+  const take = useCallback(() => {
+    dress();
+    coverRef.current!.stands(true);
+  }, [coverRef, dress]);
+
+  return { gilded, take };
 }

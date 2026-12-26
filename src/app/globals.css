@@ -647,3 +647,29 @@
     }
   }
 }
+
+/*
+ * While the cover moves (use-movement.ts): the closed book is the scene's, and the interface of
+ * both books gives way with the movement. Outside the layers, so that it holds over the
+ * utilities of the two views.
+ */
+.closed-stage[data-moving] > .closed-book {
+  visibility: hidden;
+}
+
+.closed-stage[data-moving] > :is(.sky-name, .quiet-row, .title-field, .joining) {
+  opacity: calc(1 - var(--leave, 0));
+}
+
+.open-book:is([data-moving="true"], [data-held="true"]) {
+  opacity: 1;
+  transition: none;
+}
+
+.open-book[data-moving="true"] {
+  background-color: color-mix(in oklab, var(--color-surface-dim) calc(var(--arrive, 0) * 100%), transparent);
+}
+
+.open-book[data-moving="true"] > :not([data-scene-host]) {
+  opacity: var(--arrive, 0);
+}

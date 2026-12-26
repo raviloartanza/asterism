@@ -14,8 +14,10 @@ import { rememberFigure } from "@/cover/first-paint";
 import { UNJOINED, type Joining } from "@/cover/joining";
 import { readStars, rememberStars, starsScript } from "@/sky/page-stars";
 import { SkyPlate } from "@/sky/plate";
+import { createPictures } from "@/page/pictures";
 import { createSky, type Sky } from "@/sky/sky";
 import { WORDMARK } from "@/sky/wordmark";
+import { newBook } from "@/book/new";
 import { createIndexedStorage } from "@/storage/indexed-db";
 import { createLocks } from "@/store/locks";
 import { createVisitorBook } from "@/store/visitor-book";
@@ -25,6 +27,7 @@ import { JoiningControls } from "./joining-controls";
 import { Notices } from "./notices";
 import { useBookPath } from "./use-book-path";
 import { useClosedScene } from "./use-closed-scene";
+import { useWarmUp } from "./use-movement";
 import { useScene } from "./use-scene";
 
 /** The contact section of the main application, where a problem is reported. */
@@ -47,12 +50,20 @@ function QuietRow() {
   );
 }
 
+const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
 /** The closed book's measure, for the styles: the book and the sky are both placed by it. */
 const MEASURE = {
   "--cover-ratio": CLOSED_BOOK.width / CLOSED_BOOK.height,
   "--height-share": CLOSED_BOOK.heightShare,
   "--width-share": CLOSED_BOOK.widthShare,
 } as CSSProperties;
+
+/** The pages of a book that has none yet: what is made ready from it serves any book. */
+function blankBook() {
+  let next = 0;
+  return newBook({ title: "", now: 0, makeId: () => `blank${next++}` });
+}
 
 /** The open book is asked for while the figure is still being joined, so that it is there. */
 const fetchAhead = () => void import("./book-view").catch(() => {});
@@ -75,12 +86,20 @@ export function Stage({ nonce }: { nonce?: string }) {
   // One scene for the closed book and the open one: made when the page is idle, or at the
   // first star, so that it is there when the figure is finished.
   const { scene, graphics } = useScene(joining.joined.length > 0 || at !== "closed");
-  const { gilded: intoLeather } = useClosedScene(scene, cover, {
-    here: at === "closed" || at === "closing",
+  /** Whether the cover's movement leads between the two books, or a cross-fade does. */
+  const moves = scene !== null && !calm();
+  const { gilded: intoLeather, take: dress } = useClosedScene(scene, cover, {
+    here: at === "closed" || (at === "closing" && !moves),
     figured: gold === true,
     title,
     figure: constellation,
   });
+  const stage = useRef<HTMLElement>(null);
+  /** Painted pages, for the movement made ready ahead and for the open book alike. */
+  const [pictures] = useState(() => createPictures(16));
+  useWarmUp(scene, at === "closed", { cover, book: () => visitor.book() ?? blankBook(), pictures });
+  /** The gilding runs in the leather of the 3D book, where there is, or may yet be, one. */
+  const inScene = useCallback(() => graphics !== "none" && !calm(), [graphics]);
   /** The filled pages of the most filled the book ever was; null until it is known. */
   const filled = useSyncExternalStore(
     visitor.subscribe,
@@ -154,11 +173,12 @@ export function Stage({ nonce }: { nonce?: string }) {
   }, []);
 
   const onFinish = useCallback(
-    (made: Constellation, gilded: Promise<void>) => {
-      intoLeather(gilded);
+    (made: Constellation, gilded: Promise<void>, byScene: boolean) => {
+      if (!byScene) intoLeather(gilded);
       void open({
         constellation: made,
         gilded,
+        byScene,
         lost: () => {
           cover.current?.unfinish();
           setLost((times) => times + 1);
@@ -179,6 +199,7 @@ export function Stage({ nonce }: { nonce?: string }) {
   return (
     <>
       <main
+        ref={stage}
         className="closed-stage"
         style={MEASURE}
         data-at={at}
@@ -217,6 +238,7 @@ export function Stage({ nonce }: { nonce?: string }) {
           onOpen={() => void open()}
           onStar={onStar}
           onFinish={onFinish}
+          inScene={inScene}
         />
         {filled ? <p className="sr-only">{filled === 1 ? "1 filled page." : `${filled} filled pages.`}</p> : null}
         <JoiningControls
@@ -246,6 +268,8 @@ export function Stage({ nonce }: { nonce?: string }) {
           ref={openBook}
           session={opened.session}
           live={at === "open"}
+          closed={{ cover, stage, gilding: opened.gilding, dress }}
+          pictures={pictures}
           onReady={ready}
           onClose={close}
           onGone={gone}

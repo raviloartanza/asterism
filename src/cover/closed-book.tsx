@@ -63,7 +63,7 @@ const noChanges = () => () => {};
 
 export type ClosedBookHandle = Pick<
   Cover,
-  "draw" | "take" | "finish" | "settle" | "unfinish" | "show" | "frame" | "holds" | "gold" | "lettering" | "stands"
+  "draw" | "take" | "finish" | "settle" | "unfinish" | "show" | "frame" | "holds" | "gold" | "wave" | "lettering" | "stands"
 > & {
   /** Puts the keyboard on the book's button. */
   focus(): void;
@@ -77,6 +77,7 @@ export function ClosedBook({
   onOpen,
   onStar,
   onFinish,
+  inScene,
   ref,
 }: {
   title: string;
@@ -88,7 +89,9 @@ export function ClosedBook({
   nonce?: string;
   onOpen: () => void;
   onStar: (joining: Joining) => void;
-  onFinish: (constellation: Constellation, gilded: Promise<void>) => void;
+  onFinish: (constellation: Constellation, gilded: Promise<void>, byScene: boolean) => void;
+  /** Whether the gilding is to run in the leather of the 3D book (joining.ts). */
+  inScene?: () => boolean;
   ref?: Ref<ClosedBookHandle>;
 }) {
   const id = useId();
@@ -104,9 +107,9 @@ export function ClosedBook({
   // The script is in the server's markup, and has run by the time React is here.
   const serverMarkup = useSyncExternalStore(noChanges, () => false, () => true);
 
-  const told = useRef({ onStar, onFinish });
+  const told = useRef({ onStar, onFinish, inScene });
   useEffect(() => {
-    told.current = { onStar, onFinish };
+    told.current = { onStar, onFinish, inScene };
   });
 
   useEffect(() => {
@@ -115,7 +118,8 @@ export function ClosedBook({
         setJoined(joining.joined);
         told.current.onStar(joining);
       },
-      onFinish: (constellation, gilded) => told.current.onFinish(constellation, gilded),
+      onFinish: (constellation, gilded, byScene) => told.current.onFinish(constellation, gilded, byScene),
+      inScene: () => told.current.inScene?.() ?? false,
     });
     cover.current = made;
     return () => made.dispose();
@@ -133,6 +137,7 @@ export function ClosedBook({
       frame: () => cover.current!.frame(),
       holds: () => cover.current!.holds(),
       gold: (title) => cover.current!.gold(title),
+      wave: () => cover.current!.wave(),
       lettering: (title) => cover.current!.lettering(title),
       stands: (on, fade) => cover.current!.stands(on, fade),
       focus: () => opener.current?.focus({ preventScroll: true }),

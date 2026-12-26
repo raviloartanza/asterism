@@ -23,13 +23,13 @@ afterEach(() => {
   delete document.documentElement.dataset.figure;
 });
 
-function show({ title = "", gold = false, busy = false } = {}) {
+function show({ title = "", gold = false, busy = false, inScene = undefined as (() => boolean) | undefined } = {}) {
   const onOpen = vi.fn();
   const onStar = vi.fn<(joining: Joining) => void>();
   const onFinish = vi.fn();
   const ref = createRef<ClosedBookHandle>();
   const view = render(
-    <ClosedBook ref={ref} title={title} gold={gold} busy={busy} onOpen={onOpen} onStar={onStar} onFinish={onFinish} />,
+    <ClosedBook ref={ref} title={title} gold={gold} busy={busy} inScene={inScene} onOpen={onOpen} onStar={onStar} onFinish={onFinish} />,
   );
   const host = view.container.querySelector<HTMLElement>(".closed-book")!;
   const said = () => onStar.mock.calls.at(-1)?.[0];
@@ -319,7 +319,7 @@ describe("the figure finished", () => {
     expect(onFinish).not.toHaveBeenCalled();
     tap(host, 7);
     act(() => ref.current!.finish());
-    expect(onFinish).toHaveBeenCalledWith(constellationOf([0, 4, 7].reduce(step, NO_FIGURE)), expect.any(Promise));
+    expect(onFinish).toHaveBeenCalledWith(constellationOf([0, 4, 7].reduce(step, NO_FIGURE)), expect.any(Promise), false);
     expect(document.documentElement.dataset.figure).toBe("gilding");
     await act(async () => onFinish.mock.calls[0][1] as Promise<void>);
     expect(host.querySelectorAll("[data-gold] .gold-star")).toHaveLength(3);
@@ -327,6 +327,20 @@ describe("the figure finished", () => {
     tap(host, 8);
     expect(onFinish).toHaveBeenCalledOnce();
     act(() => ref.current!.settle());
+    expect(document.documentElement.dataset.figure).toBe("gold");
+  });
+
+  it("leaves the wave to the 3D book where that opens: the thread stays, and the gold is laid after", async () => {
+    const { host, ref, onFinish } = show({ inScene: () => true });
+    for (const index of [0, 4, 7]) tap(host, index);
+    await act(async () => ref.current!.finish());
+    expect(onFinish.mock.calls[0][2]).toBe(true);
+    await act(async () => onFinish.mock.calls[0][1] as Promise<void>);
+    expect(document.documentElement.dataset.figure).toBe("gilding");
+    expect(host.querySelector("[data-gold]")!.childElementCount).toBe(0);
+    expect(laid(host)).toHaveLength(2);
+    act(() => ref.current!.settle());
+    expect(host.querySelectorAll("[data-gold] .gold-star")).toHaveLength(3);
     expect(document.documentElement.dataset.figure).toBe("gold");
   });
 
