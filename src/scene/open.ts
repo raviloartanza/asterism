@@ -9,6 +9,7 @@ import {
   DirectionalLight,
   LinearMipmapLinearFilter,
   Mesh,
+  type Object3D,
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
@@ -71,6 +72,8 @@ export type Lent = {
   pictureOf(picture: HTMLCanvasElement): CanvasTexture;
   /** Lays these pictures on the resting pages. */
   lay(pages: Sides): void;
+  /** The faces of the sheet that turns: built with the movement, though nothing lifts them yet. */
+  turned: Object3D[];
 };
 
 export type TurnHandle = {
@@ -459,6 +462,7 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, j
       stage,
       camera,
       binding,
+      turned: sheet.faces,
       table,
       fibre,
       exact,

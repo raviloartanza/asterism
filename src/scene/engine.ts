@@ -230,14 +230,15 @@ export async function createScene(onLost: () => void): Promise<Scene> {
   const ready = async (view: MovementView) => {
     const open = openStage();
     const moving = moves();
-    const { stage, camera, table, binding } = open.lend();
+    const { stage, camera, table, binding, turned } = open.lend();
     const busy = () => gone || playing !== null || mode !== "closed" || !drawable;
     if (busy()) return;
     moving.set(view);
     for (const texture of moving.textures()) renderer.initTexture(texture);
     await breathe();
     binding.shape((view.layout.gutter * view.layout.viewport.dpr) / view.layout.page.width, view.read);
-    const meshes: Object3D[] = [...moving.meshes(), table.mesh];
+    // The sheet that turns too: the open book shows itself at the movement's end.
+    const meshes: Object3D[] = [...moving.meshes(), table.mesh, ...turned];
     binding.group.traverse((thing) => void ((thing as Mesh).isMesh && meshes.push(thing)));
     closed.stage.traverse((thing) => void ((thing as Mesh).isMesh && meshes.push(thing)));
     for (const mesh of meshes) {
