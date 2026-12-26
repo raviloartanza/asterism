@@ -1,26 +1,52 @@
+"use client";
+
 /**
  * The chart of the first paint (DESIGN.md, Theme and Art Direction): three depths of it, the
- * light round the book, the plate's neatline, and the empty layer the page stars are put in. A
- * server component: the drawing is in the server's HTML, and none of it in the scripts.
+ * light round the book, the plate's neatline, and the empty layer the page stars are put in.
+ * The drawing is in the server's HTML and nowhere else: not in the scripts, and not a second
+ * time in the data React takes over the page with.
  */
-import { CHART, CHART_BOX } from "./chart-data";
+import { useEffect, useRef } from "react";
+import { CHART } from "@/sky/drawing";
+import { CHART_BOX } from "./chart-box";
 
 const VIEW = `${CHART_BOX.left} ${CHART_BOX.top} ${CHART_BOX.width} ${CHART_BOX.height}`;
 
 /** How far each depth moves as the pointer crosses the window, in CSS pixels (Effects). */
 const DEPTHS = [
-  { depth: 4, drawing: CHART.far },
-  { depth: 10, drawing: CHART.middle },
-  { depth: 22, drawing: CHART.near },
+  { depth: 4, name: "far" },
+  { depth: 10, name: "middle" },
+  { depth: 22, name: "near" },
 ] as const;
 
 export function SkyPlate() {
+  const plate = useRef<(SVGSVGElement | null)[]>([]);
+
+  // Where React had to draw the page again from nothing, the chart is not in it: fetched then.
+  useEffect(() => {
+    if (plate.current.every((chart) => chart?.firstChild)) return;
+    void import("./chart-data").then((all) =>
+      DEPTHS.forEach(({ name }, at) => {
+        const chart = plate.current[at];
+        // A constant of ours, written by scripts/draw-chart.mts.
+        if (chart && !chart.firstChild) chart.innerHTML = all.CHART[name];
+      }),
+    );
+  }, []);
+
   return (
     <>
-      {DEPTHS.map(({ depth, drawing }) => (
+      {DEPTHS.map(({ depth, name }, at) => (
         <div key={depth} className="sky-depth" data-depth={depth}>
           {/* A constant of ours, written by scripts/draw-chart.mts. */}
-          <svg className="sky-chart" viewBox={VIEW} focusable="false" dangerouslySetInnerHTML={{ __html: drawing }} />
+          <svg
+            ref={(chart) => void (plate.current[at] = chart)}
+            className="sky-chart"
+            viewBox={VIEW}
+            focusable="false"
+            suppressHydrationWarning
+            dangerouslySetInnerHTML={{ __html: CHART[name] }}
+          />
         </div>
       ))}
       <div className="sky-quiet" />

@@ -115,6 +115,19 @@ describe("paintStars", () => {
 
   const stars = (sky: Element) => [...sky.querySelectorAll<SVGElement>(".page-star")];
 
+  it("lays them where they will rest, though their layer is still on its way there", () => {
+    const sky = stage();
+    const [x, y] = [720 + PLACES.wide[0] * 0.6, 450 + PLACES.wide[1] * 0.6];
+    // Something kept clear 300 px under the first place, and the layer on its way from there.
+    const kept = sky.parentElement!.appendChild(document.createElement("p"));
+    kept.dataset.keepClear = "";
+    kept.getBoundingClientRect = rect(x - 5, y + 295, 10, 10);
+    sky.querySelector<HTMLElement>(".sky-pages")!.getBoundingClientRect = rect(0, 300, 1440, 900);
+    sky.querySelector("svg")!.getBoundingClientRect = rect(720 - 1200, 450 - 600 + 300, 2400, 1500);
+    paintStars(sky, 1, PLACES, 1, chooseStars);
+    expect(stars(sky)[0].getAttribute("transform")).toContain(`translate(${PLACES.wide[0].toFixed(1)} ${PLACES.wide[1].toFixed(1)})`);
+  });
+
   it("puts one gold star for each page, and takes them away again", () => {
     const sky = stage();
     expect(paintStars(sky, 14, PLACES, 14, chooseStars)).toBe(14);

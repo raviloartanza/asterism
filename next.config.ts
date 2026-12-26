@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   // Three.js ships ES modules that the bundler reads from source (workspace TOOLKIT.md).
   transpilePackages: ["three"],
   turbopack: {
+    // The chart is in the server's HTML; the browser's scripts do without it (src/sky/drawing.ts).
+    resolveAlias: { "@/sky/drawing": { browser: "./src/sky/drawing.browser.ts" } },
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

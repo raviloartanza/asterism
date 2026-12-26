@@ -69,17 +69,21 @@ export function paintStars(
   was: number,
   choose: typeof chooseStars,
 ): number {
-  const chart = sky.querySelector(".sky-pages > svg");
-  if (!chart) return 0;
+  const layer = sky.querySelector<HTMLElement>(".sky-pages");
+  const chart = layer?.querySelector("svg");
+  if (!layer || !chart) return 0;
   chart.replaceChildren();
   const window_ = sky.getBoundingClientRect();
   const plate = chart.getBoundingClientRect();
+  // The layer may be on its way (it follows the pointer, or settles for a finger): the stars are
+  // placed by where it rests, which is where its styles lay it.
+  const moved = layer.getBoundingClientRect();
   // The chart is 4000 units wide, from 2000 left of the book's middle and 1000 above it.
   const scale = plate.width / 4000;
   if (!scale) return 0;
   const view = {
-    x: plate.left - window_.left + 2000 * scale,
-    y: plate.top - window_.top + 1000 * scale,
+    x: layer.offsetLeft + plate.left - moved.left + 2000 * scale,
+    y: layer.offsetTop + plate.top - moved.top + 1000 * scale,
     scale,
     width: sky.clientWidth,
     height: sky.clientHeight,

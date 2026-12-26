@@ -5,6 +5,7 @@
 // The measure: the book stands at the middle and is 1000 units high, so it covers x -370..370,
 // y -500..500. A laptop shows about 2350 by 1470 of it, a phone about 900 by 1950.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 
 type Point = [number, number];
 
@@ -158,15 +159,19 @@ const BOUNDARIES: { d: string; tint: string; off: Point }[] = [
   { d: sweep([[-760, 700], [-480, 790], [-190, 780], [50, 870], [180, 1090], [480, 1190], [800, 1140], [1160, 760]]), tint: "verdigris", off: [0, -12] },
 ];
 
+/** Each boundary is drawn once, and laid three times: twice in its tint, once dotted. */
 function tints() {
-  return BOUNDARIES.map(
-    ({ d, tint, off }) =>
-      `<path class="t t-${tint}" stroke-width="19" transform="translate(${off.join(" ")})" d="${d}"/>` +
-      `<path class="t t-${tint}" stroke-width="5" transform="translate(${off.map((n) => tenth(n * 0.45)).join(" ")})" d="${d}"/>`,
-  ).join("");
+  return (
+    `<defs>${BOUNDARIES.map(({ d }, at) => `<path id="sky-b${at}" d="${d}"/>`).join("")}</defs>` +
+    BOUNDARIES.map(
+      ({ tint, off }, at) =>
+        `<use href="#sky-b${at}" class="t t-${tint}" stroke-width="19" transform="translate(${off.join(" ")})"/>` +
+        `<use href="#sky-b${at}" class="t t-${tint}" stroke-width="5" transform="translate(${off.map((n) => tenth(n * 0.45)).join(" ")})"/>`,
+    ).join("")
+  );
 }
 
-const boundaries = () => `<path class="b" d="${BOUNDARIES.map(({ d }) => d).join("")}"/>`;
+const boundaries = () => BOUNDARIES.map((_, at) => `<use href="#sky-b${at}" class="b"/>`).join("");
 
 /* ——— Stars, cut as a printer cuts them ——— */
 
@@ -588,16 +593,131 @@ export const PLACES = ${JSON.stringify(places)};
 );
 for (const [shape, list] of Object.entries(places)) console.log(shape, list.length / 2, "places");
 
-const out = `// Written by scripts/draw-chart.mts: change the script, not this file.
+/* ——— The same lines in fewer words ——— */
+
+/** How many numbers a command takes, and which of them are a point of the drawing. */
+const TAKES: Record<string, number> = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
+
+/**
+ * A path's data as steps from where it stands, with no word said twice: every first load
+ * carries the chart. The lines it gives are the ones it was given.
+ */
+function shorter(d: string) {
+  const number = (n: number) => String(Math.round(n * 10) / 10 || 0).replace(/^(-?)0\./, "$1.");
+  let [x, y, startX, startY] = [0, 0, 0, 0];
+  let out = "";
+  let said = "";
+  const say = (command: string, numbers: number[]) => {
+    // A move's further pairs are lines, so a line after it needs no word.
+    let text = command === said || (said === "m" && command === "l") ? "" : command;
+    for (const value of numbers.map(number)) text += (text === command || value.startsWith("-") ? "" : " ") + value;
+    out += text;
+    said = command;
+  };
+  for (const [, command, rest] of d.matchAll(/([a-zA-Z])([^a-zA-Z]*)/g)) {
+    const upper = command.toUpperCase();
+    const relative = command !== upper;
+    const numbers = (rest.match(/-?(?:\d+\.?\d*|\.\d+)/g) ?? []).map(Number);
+    if (upper === "Z") {
+      out += "z";
+      said = "z";
+      [x, y] = [startX, startY];
+      continue;
+    }
+    const size = TAKES[upper];
+    if (!size || numbers.length % size) throw new Error(`cannot shorten ${command}${rest}`);
+    for (let at = 0; at < numbers.length; at += size) {
+      const step = numbers.slice(at, at + size);
+      // The pairs after a move's first are lines.
+      const act = upper === "M" && at > 0 ? "L" : upper;
+      const ends = act === "H" ? [0] : act === "V" ? [] : act === "A" ? [5] : act === "C" ? [0, 2, 4] : act === "Q" || act === "S" ? [0, 2] : [0];
+      const to = [...step];
+      if (act === "V") {
+        if (!relative) to[0] -= y;
+      } else if (!relative) {
+        for (const i of ends) {
+          to[i] -= x;
+          if (act !== "H") to[i + 1] -= y;
+        }
+      }
+      // Kept as they will be read, so that no rounding builds up along a path.
+      to.forEach((value, i) => (to[i] = Math.round(value * 10) / 10));
+      if (act === "H") x += to[0];
+      else if (act === "V") y += to[0];
+      else {
+        x = Math.round((x + to[to.length - 2]) * 10) / 10;
+        y = Math.round((y + to[to.length - 1]) * 10) / 10;
+      }
+      if (act === "M") [startX, startY] = [x, y];
+      say(act.toLowerCase(), to);
+    }
+  }
+  return out;
+}
+
+const compact = (drawing: string) => drawing.replace(/ d="([^"]*)"/g, (_, d: string) => ` d="${shorter(d)}"`);
+
+/* ——— The name ——— */
+
+/**
+ * "ASTERISM" in Antonio 700, spaced as capitals are, as the outlines of the font: its eight
+ * letters weigh a tenth of the file that holds every one.
+ */
+/** A glyph's outline, as the reader gives it. */
+type Outline = { scale(x: number, y: number): Outline; translate(x: number, y: number): Outline; toSVG(): string };
+
+function wordmark() {
+  // The reader of font files that Next.js brings for its own use.
+  const open = createRequire(import.meta.url)("next/dist/compiled/@next/font/dist/fontkit").default;
+  const font = open(readFileSync(new URL("../assets/fonts/antonio-latin-700.woff2", import.meta.url)));
+  const run = font.layout("ASTERISM");
+  const spacing = 0.14 * font.unitsPerEm;
+  // Round letters reach a little over the capital's height and under its foot.
+  const over = 24;
+  // A tenth of the font's own units is finer than a screen can show.
+  const small = 0.1;
+  let x = 0;
+  let d = "";
+  run.glyphs.forEach((glyph: { path: Outline }, at: number) => {
+    d += glyph.path.scale(small, -small).translate(x * small, 0).toSVG();
+    x += run.positions[at].xAdvance + spacing;
+  });
+  const width = Math.round((x - spacing) * small);
+  const top = Math.round((font.capHeight + over) * small);
+  const bottom = Math.round(over * small);
+  return {
+    d: shorter(d.replace(/\d+\.\d+/g, (n) => String(Math.round(Number(n))))),
+    viewBox: `0 ${-top} ${width} ${top + bottom}`,
+    /** In ems of the name's size. */
+    width: +(width / small / font.unitsPerEm).toFixed(3),
+    height: +((top + bottom) / small / font.unitsPerEm).toFixed(3),
+  };
+}
+
+writeFileSync(
+  new URL("../src/sky/wordmark.ts", import.meta.url),
+  `// Written by scripts/draw-chart.mts from assets/fonts/antonio-latin-700.woff2 (OFL).
+
+export const WORDMARK = ${JSON.stringify(wordmark())};
+`,
+);
+
+writeFileSync(
+  new URL("../src/sky/chart-box.ts", import.meta.url),
+  `// Written by scripts/draw-chart.mts: change the script, not this file.
 
 /** The measure of the chart: the book's middle at 0 0, and 1000 units to its height. */
-export const CHART_BOX = { left: ${EXTENT.left}, top: ${EXTENT.top}, width: ${EXTENT.right - EXTENT.left}, height: ${EXTENT.bottom - EXTENT.top} } as const;
+export const CHART_BOX = ${JSON.stringify({ left: EXTENT.left, top: EXTENT.top, width: EXTENT.right - EXTENT.left, height: EXTENT.bottom - EXTENT.top })} as const;
+`,
+);
+
+const out = `// Written by scripts/draw-chart.mts: change the script, not this file.
 
 /** The plate in its three depths: each a layer of the sky, far to near. */
 export const CHART = {
-  far: '${far}',
-  middle: '${middle}',
-  near: '${near}',
+  far: '${compact(far)}',
+  middle: '${compact(middle)}',
+  near: '${compact(near)}',
 } as const;
 `;
 

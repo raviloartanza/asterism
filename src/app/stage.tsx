@@ -6,14 +6,16 @@
  * book comes over them when it is opened.
  */
 import Ellipsis from "lucide-react/icons/ellipsis";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { CLOSED_BOOK } from "@/book/closed-book";
 import type { Constellation } from "@/book/constellation";
 import { ClosedBook, type ClosedBookHandle } from "@/cover/closed-book";
 import { rememberFigure } from "@/cover/first-paint";
 import { UNJOINED, type Joining } from "@/cover/joining";
 import { readStars, rememberStars, starsScript } from "@/sky/page-stars";
+import { SkyPlate } from "@/sky/plate";
 import { createSky, type Sky } from "@/sky/sky";
+import { WORDMARK } from "@/sky/wordmark";
 import { createIndexedStorage } from "@/storage/indexed-db";
 import { createLocks } from "@/store/locks";
 import { createVisitorBook } from "@/store/visitor-book";
@@ -53,14 +55,7 @@ const MEASURE = {
 /** The open book is asked for while the figure is still being joined, so that it is there. */
 const fetchAhead = () => void import("./book-view").catch(() => {});
 
-export function Stage({
-  nonce,
-  sky,
-}: {
-  nonce?: string;
-  /** The chart of the first paint, drawn on the server (src/sky/plate.tsx). */
-  sky?: ReactNode;
-}) {
+export function Stage({ nonce }: { nonce?: string }) {
   const [visitor] = useState(() => createVisitorBook({ storage: createIndexedStorage(), locks: createLocks() }));
   const title = useSyncExternalStore(visitor.subscribe, () => visitor.book()?.title ?? "", () => "");
   const damaged = useSyncExternalStore(visitor.subscribe, visitor.damaged, () => false);
@@ -181,14 +176,23 @@ export function Stage({
         }}
       >
         <div ref={skyHost} className="sky" aria-hidden="true">
-          {sky}
+          <SkyPlate />
         </div>
         <h1 className="sky-name" data-keep-clear>
           <span className="sky-mark" aria-hidden="true">
             <span className="sky-logo" />
             <span className="sky-logo" />
           </span>
-          Asterism
+          <svg
+            className="sky-word"
+            viewBox={WORDMARK.viewBox}
+            style={{ width: `${WORDMARK.width}em`, height: `${WORDMARK.height}em` }}
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d={WORDMARK.d} />
+          </svg>
+          <span className="sr-only">Asterism</span>
         </h1>
         <QuietRow />
         <ClosedBook

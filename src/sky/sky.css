@@ -402,13 +402,14 @@
     height: 2.5rem;
     padding-right: 0.5rem;
     color: var(--color-text);
-    font-family: var(--font-name);
     font-size: min(1.0625rem, 6.5vw);
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    line-height: 1;
-    text-transform: uppercase;
-    white-space: nowrap;
+  }
+
+  /* The name in Antonio 700, as the outlines of its letters (wordmark.ts). */
+  .sky-word {
+    display: block;
+    flex: none;
+    fill: currentColor;
   }
 
   /* The two logo files, one over the other, so that the change of mode has both. */
