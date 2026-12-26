@@ -109,10 +109,13 @@ test("has the stars of the last visit before the application's scripts run", asy
 test("lights a star for each page gained, one after another, as the book is closed", async ({ page }, info) => {
   await page.goto("/");
   await open(page);
+  // Each is let go after it is written: what stays chosen has its own controls in place of these.
   await write(page, "Sea air", 1);
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Next page" }).click();
-  // A phone shows one page, a wider window two.
-  await write(page, "Salt", info.project.name === "phone" ? 2 : 3);
+  // A window held upright shows one page, a laptop two.
+  await write(page, "Salt", info.project.name === "laptop" ? 3 : 2);
+  await page.keyboard.press("Escape");
   // So slow that the first is still lighting and the second still waiting when looked at.
   await page.addStyleTag({ content: ":root { --duration-page-star: 60s; --stagger-page-star: 60s }" });
   await close(page);
