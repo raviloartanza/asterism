@@ -118,6 +118,9 @@ export function openingScore(times: Times, curves: Curves = { clasp: straight, c
  */
 const EAGER = 3;
 
+/** The longest a single frame may stand for: a gap longer than this is a tab put aside. */
+const LONGEST = 1000;
+
 /**
  * One playing of the score, by the clock of whoever steps it. Opening goes to the open book;
  * closing comes back a little sooner and ends at the shut book, which keeps its gold.
@@ -138,7 +141,8 @@ export function createRun(score: Score, way: Way, { gilded }: { gilded: boolean 
     get done() {
       return time === end();
     },
-    step(passed: number) {
+    step(since: number) {
+      const passed = Math.min(LONGEST, since);
       if (going === "open") {
         time = Math.min(score.total, time + passed);
         return;

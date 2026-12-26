@@ -88,6 +88,11 @@ describe("the opening", () => {
   });
 });
 
+/** So much time gone by, in frames no longer than a run counts. */
+const walk = (run: ReturnType<typeof createRun>, ms: number) => {
+  for (let left = ms; left > 0; left -= 100) run.step(Math.min(100, left));
+};
+
 describe("a run of the opening", () => {
   it("starts at the first star for a new figure, and at the clasp for a book that has its gold", () => {
     expect(createRun(score, "open", { gilded: false }).time).toBe(0);
@@ -99,14 +104,20 @@ describe("a run of the opening", () => {
     run.step(1000);
     expect(run.time).toBe(1000);
     expect(run.done).toBe(false);
-    run.step(10_000);
+    for (let frame = 0; frame < 3; frame++) run.step(1000);
     expect(run.time).toBe(score.total);
     expect(run.done).toBe(true);
   });
 
+  it("counts a longer gap than a second as one, so a tab put aside does not skip the movement", () => {
+    const run = createRun(score, "open", { gilded: false });
+    run.step(60_000);
+    expect(run.time).toBe(1000);
+  });
+
   it.each([0, 400, 1000, 1500, 2000, 2600])("jumps to its end when cut short at %i ms", (ms) => {
     const run = createRun(score, "open", { gilded: false });
-    run.step(ms);
+    walk(run, ms);
     run.finish();
     expect([run.time, run.done]).toEqual([score.total, true]);
   });
@@ -135,12 +146,12 @@ describe("a run of the opening", () => {
 
   it.each([1000, 1400, 1900, 2600])("turns round at %i ms and closes from there", (ms) => {
     const run = createRun(score, "open", { gilded: false });
-    run.step(ms);
+    walk(run, ms);
     run.turn("close");
     expect(run.time).toBe(ms);
     run.step(100);
     expect(run.time).toBeLessThan(ms);
-    run.step(10_000);
+    walk(run, 10_000);
     expect([run.time, run.done, run.way]).toEqual([start, true, "close"]);
   });
 

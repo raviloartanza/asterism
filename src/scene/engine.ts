@@ -183,7 +183,7 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     if (elapsed) times[timed++ % times.length] = elapsed;
     last = now;
     // A slow device keeps the movement's length and loses frames, not the other way about.
-    playing.run.step(elapsed ? Math.min(100, elapsed) : 16);
+    playing.run.step(elapsed || 16);
     if (playing.run.done) return end();
     render();
     request = requestAnimationFrame(roll);
