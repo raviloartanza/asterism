@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { constellationOf, COVER_STARS, NO_FIGURE, step } from "@/book/constellation";
 import { encodeFigure, paintGold, startFigure } from "./first-paint";
 
@@ -104,6 +104,19 @@ describe("the script of the first paint", () => {
     startFigure(host, "asterism.figure", paintGold);
     expect(document.documentElement.dataset.figure).toBe("gold");
     expect(gold.querySelectorAll(".gold-star")).toHaveLength(3);
+  });
+
+  it("asks for the title's face at once where the figure is kept, as its book may be named", () => {
+    const { host } = cover();
+    host.style.setProperty("--font-title", "'Fell'");
+    const load = vi.fn(() => Promise.resolve([]));
+    Object.defineProperty(document, "fonts", { configurable: true, value: { load } });
+    startFigure(host, "asterism.figure", paintGold);
+    expect(load).not.toHaveBeenCalled();
+    localStorage.setItem("asterism.figure", encodeFigure(figure));
+    startFigure(host, "asterism.figure", paintGold);
+    expect(load).toHaveBeenCalledWith("1em 'Fell'");
+    delete (document as { fonts?: unknown }).fonts;
   });
 
   it("leaves the unlit stars where nothing, or nothing fit, is kept", () => {

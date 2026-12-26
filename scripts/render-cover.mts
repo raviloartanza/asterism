@@ -22,7 +22,7 @@ const WIDTHS = [720, 1080, 1440];
 const THEMES = { night: "dark", day: "light" } as const;
 // The picture is the largest thing of the first paint, so it is as small as it can be without
 // the grain of the leather going soft. The denser a screen, the less a flaw shows on it.
-const QUALITY: Record<number, number> = { 720: 54, 1080: 50, 1440: 48 };
+const QUALITY: Record<number, number> = { 720: 46, 1080: 50, 1440: 48 };
 
 const server = spawn(process.execPath, [fileURLToPath(new URL("scripts/start.mjs", root))], {
   env: { ...process.env, ASTERISM_LAB: "1", PORT: String(PORT) },

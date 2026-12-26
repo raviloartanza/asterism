@@ -85,7 +85,11 @@ export function paintGold(cover: Element, stored: string | null): boolean {
 /** What the inline script does: the figure that is kept, painted before the first paint. */
 export function startFigure(cover: Element, key: string, paint: typeof paintGold) {
   try {
-    if (paint(cover, localStorage.getItem(key))) document.documentElement.dataset.figure = "gold";
+    if (!paint(cover, localStorage.getItem(key))) return;
+    document.documentElement.dataset.figure = "gold";
+    // A book with a figure may be named: its title's face, which is not preloaded for the
+    // many who have no book yet, is asked for before the title is read from storage.
+    document.fonts?.load(`1em ${getComputedStyle(cover).getPropertyValue("--font-title")}`).catch(() => {});
   } catch {
     // The browser refuses storage: the figure comes with the book, once it is read.
   }
