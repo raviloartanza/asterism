@@ -19,6 +19,10 @@ const REACH = 0.62;
 const GAP = 1;
 /** The lamp's strength at the light's height. */
 const LAMP = 0.9;
+/** The sheet of light on the sky: far past the window, so that no edge of it is ever seen. */
+const SKY = { width: 16, height: 10 };
+/** Half the breadth and height of the oval round the book in which the sky is lit. */
+const OVAL = { x: 2.3, y: 1.48 };
 
 const night = () => document.documentElement.dataset.theme !== "light";
 
@@ -72,16 +76,18 @@ export function glowSheets(laptop: boolean) {
   const along = at.x.mul(SPILL);
   const out = float(1).sub(smoothstep(0, REACH, along.sub(edge).abs()));
   const wash = float(1).sub(smoothstep(0, SPILL, along)).mul(0.32);
-  const middle = float(1).sub(smoothstep(0.36, 0.52, at.y.sub(0.5).abs()));
+  // It ends in nothing on every side but the channel, or the sheet itself would be seen.
+  const rim = float(1).sub(smoothstep(0.98, SPILL, along));
+  const within = float(1).sub(smoothstep(0.36, 0.5, at.y.sub(0.5).abs())).mul(rim);
   pages.material.colorNode = pages.colour;
-  pages.material.opacityNode = out.mul(out).mul(0.68).add(wash).mul(middle).mul(amount).mul(mix(float(0.74), float(0.62), day));
+  pages.material.opacityNode = out.mul(out).mul(0.68).add(wash).mul(within).mul(amount).mul(mix(float(0.74), float(0.62), day));
   pages.mesh.position.set(SPILL / 2, 0, 0.0022);
 
   // Round the book, on the sky: by night a warm breath of light; by day, the other way about,
   // the surround sinks a little so that the light on ivory still reads.
-  const sky = laptop ? sheet(4.6, 3.4, () => {}) : null;
+  const sky = laptop ? sheet(SKY.width, SKY.height, () => {}) : null;
   if (sky) {
-    const far = length(at.sub(vec2(0.5, 0.5)).mul(vec2(2, 2.3)));
+    const far = length(at.sub(vec2(0.5, 0.5)).mul(vec2(SKY.width / OVAL.x, SKY.height / OVAL.y)));
     const breath = float(1).sub(smoothstep(0, 1, far));
     const sunk = smoothstep(0.28, 1.05, far);
     sky.material.colorNode = sky.colour;
