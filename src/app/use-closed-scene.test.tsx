@@ -169,6 +169,23 @@ describe("what answers the pointer", () => {
     expect(log).toEqual([]);
   });
 
+  it("follows a finger dragged beside it by its touches, and leaves the drag to the page", async () => {
+    touch = true;
+    gold = true;
+    await mount({ scene: fakeScene(), figured: true });
+    await settle();
+    log = [];
+    const drag = new Event("touchmove", { cancelable: true });
+    Object.defineProperty(drag, "touches", { value: [{ clientX: 40, clientY: 60 }] });
+    window.dispatchEvent(drag);
+    // The pointer events of the same finger say nothing more, and a tap is not spent on it.
+    const same = new MouseEvent("pointermove", { clientX: 40, clientY: 60 });
+    Object.defineProperty(same, "pointerType", { value: "touch" });
+    window.dispatchEvent(same);
+    expect(log).toEqual(["tilt"]);
+    expect(drag.defaultPrevented).toBe(false);
+  });
+
   it("sways the book once on arriving where there is only touch", async () => {
     touch = true;
     gold = true;
