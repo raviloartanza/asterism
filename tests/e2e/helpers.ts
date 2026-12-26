@@ -51,10 +51,10 @@ export async function open(page: Page) {
   await expect(openBook(page)).toHaveAttribute("data-live", "true", { timeout: 120_000 });
 }
 
-/** Closes the open book, and waits until it is gone. */
+/** Closes the open book, and waits until it is gone: the movement is drawn in software too. */
 export async function close(page: Page) {
   await closeButton(page).click();
-  await expect(openBook(page)).toHaveCount(0);
+  await expect(openBook(page)).toHaveCount(0, { timeout: 60_000 });
 }
 
 /** Taps a little below a page's head, writes, and ends. */

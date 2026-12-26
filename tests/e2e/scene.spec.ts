@@ -69,6 +69,8 @@ test("takes the picture's place without a step", async ({ page, context }) => {
 });
 
 test("holds the figure in gold, and opens by it as before", async ({ page }) => {
+  // It opens the book and closes it, and drawn in software each movement takes a while.
+  test.slow();
   await page.goto("/");
   await stands(page, "blind");
   await open(page);
