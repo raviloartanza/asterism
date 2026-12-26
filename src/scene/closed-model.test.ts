@@ -6,14 +6,18 @@ import { closedBook, closedBookInPieces } from "./closed-model";
 import { BOOK } from "./view";
 
 const material = new MeshBasicMaterial();
-const book = closedBook({
+const silk = new MeshBasicMaterial();
+const materials = {
   gilded: material,
   leather: material,
   cap: material,
+  hollow: material,
   gilt: material,
   brass: material,
   engraved: material,
-});
+  silk,
+};
+const book = closedBook(materials);
 book.group.updateMatrixWorld(true);
 
 const boxOf = (part: Parameters<Box3["setFromObject"]>[0]) => new Box3().setFromObject(part, true);
@@ -108,7 +112,8 @@ describe("the closed book in three dimensions", () => {
     // What closes the spine's ends looks out of the head or the tail, or toward the fore edge.
     const { geometry } = book.parts.spine;
     const ends = new Mesh(geometry.clone(), material);
-    const { start, count } = geometry.groups[1];
+    const { start } = geometry.groups[1];
+    const count = geometry.groups[1].count + geometry.groups[2].count;
     for (const name of ["position", "normal", "uv"]) {
       const all = geometry.getAttribute(name);
       ends.geometry.setAttribute(name, new BufferAttribute(all.array.slice(start * all.itemSize, (start + count) * all.itemSize), all.itemSize));
@@ -145,15 +150,22 @@ describe("the closed book in three dimensions", () => {
     expect(through).toEqual([]);
   });
 
+  it("has a head band of silk at each end of the spine, inside the leather turned over it", () => {
+    const seen = (x: number, end: number) => {
+      const from = new Vector3(x, end * (half + 0.1), -BOOK.thickness / 2);
+      const look = new Raycaster(from, new Vector3(0, -end, 0));
+      return (look.intersectObject(book.group, true)[0]?.object as Mesh | undefined)?.material;
+    };
+    // Looked at end on, the round of the spine shows a rim of leather, and within it the silk.
+    for (const end of [-1, 1]) {
+      expect(seen(units(CLOSED_BOOK.spine.round) - 0.025, end)).toBe(silk);
+      expect(seen(0.004, end)).not.toBe(silk);
+      expect(seen(0.004, end)).toBeDefined();
+    }
+  });
+
   it("is made a part at a time, so that the page may answer between the parts", () => {
-    const making = closedBookInPieces({
-      gilded: material,
-      leather: material,
-      cap: material,
-      gilt: material,
-      brass: material,
-      engraved: material,
-    });
+    const making = closedBookInPieces(materials);
     let pauses = 0;
     let made = making.next();
     while (!made.done) {

@@ -9,6 +9,7 @@ import {
   CanvasTexture,
   DirectionalLight,
   Mesh,
+  MeshStandardNodeMaterial,
   type Object3D,
   PerspectiveCamera,
   PlaneGeometry,
@@ -17,7 +18,7 @@ import {
   Scene as Stage,
   type WebGPURenderer,
 } from "three/webgpu";
-import { float, texture } from "three/tsl";
+import { color, float, fract, mix, step, texture, uv } from "three/tsl";
 import { CLOSED_BOOK } from "@/book/closed-book";
 import { PAGE_WIDTH } from "@/book/types";
 import { BANDS, closedBookInPieces, SPINE_MIDDLE, UNDER_CLASP } from "./closed-model";
@@ -41,6 +42,16 @@ const goldTexture = (canvas: HTMLCanvasElement) => {
   return made;
 };
 
+/** The silk of the head bands, as in the open book: two turns of one colour, two of the other. */
+function silk() {
+  const made = new MeshStandardNodeMaterial({ roughness: 0.42 });
+  const pale = color(colourOf("ivory").multiplyScalar(0.9));
+  // The cord carries 34 turns (closed-model.ts), eight and a half pairs of pairs.
+  made.colorNode = mix(color(colourOf("rubric")), pale, step(0.5, fract(uv().x.mul(8.5))));
+  made.aoNode = float(0.7);
+  return made;
+}
+
 /** Lets the page answer between two pieces of the building, so that none of them holds it long. */
 export const breathe = () => new Promise<void>((resolve) => setTimeout(resolve));
 
@@ -61,7 +72,7 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   const gilded = leather(colourOf, skin, { fore, half }, { sheet: gold, spine: SPINE_MIDDLE, bands: BANDS, clasp: UNDER_CLASP });
   // Turned in over the head band, where little light reaches.
   const cap = leather(colourOf, skin, { fore, half });
-  cap.aoNode = float(0.55);
+  cap.aoNode = float(0.85);
   const materials = {
     gilded,
     cap,
@@ -69,6 +80,8 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
     gilt: gilt(colourOf, skin.mottle, [-BOOK.board, -BOOK.board - BOOK.block]),
     brass: brass(colourOf, skin.mottle),
     engraved: engraved(colourOf, skin.mottle),
+    silk: silk(),
+    hollow: new MeshStandardNodeMaterial({ color: colourOf("leather").multiplyScalar(0.3), roughness: 1, envMapIntensity: 0.3 }),
   };
   const making = closedBookInPieces(materials);
   let made = making.next();

@@ -8,6 +8,7 @@
  */
 import {
   BufferGeometry,
+  CatmullRomCurve3,
   CylinderGeometry,
   ExtrudeGeometry,
   Float32BufferAttribute,
@@ -15,7 +16,9 @@ import {
   Mesh,
   Shape,
   SphereGeometry,
+  TubeGeometry,
   Vector2,
+  Vector3,
   type Material,
 } from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -44,14 +47,20 @@ export const GATHERINGS = 7;
 const SWELL = 0.0009;
 /** The head cap's swelling where the leather is turned over the head band. */
 const CAP = 0.0045;
-/** How the leather turns in over each end of the spine: the share of its round, and how far down. */
+/**
+ * How the leather turns in over each end of the spine: the share of its round, and how far down.
+ * A soft rim, and within it a floor as low as the block's edge, on which the head band lies.
+ */
 const LIP: [number, number][] = [
   [1, 0],
-  [0.92, 0.0008],
-  [0.8, 0.0036],
-  [0.55, 0.0075],
-  [0, 0.009],
+  [0.94, 0.0004],
+  [0.87, 0.0018],
+  [0.81, 0.005],
+  [0.78, SQUARES + 0.002],
+  [0, SQUARES + 0.002],
 ];
+/** The head band's silk: how thick it lies, how far down, and how many times it is wound. */
+const BAND_SILK = { radius: 0.0038, down: 0.008, turns: 34 };
 
 const CLASP = {
   y: HALF - units(CLOSED_BOOK.clasp.y),
@@ -267,10 +276,46 @@ function spine() {
       const x = column ? ROUND : BOARD_FROM + 0.014;
       return [x, slot(row), BOARD - THICK - 0.0004, x, slot(row)];
     });
-    return [lip, wall, floor];
+    return { turned: joined([lip, floor]), wall };
   });
-  // Two groups: the round, which takes the gold, and its ends, which take none.
-  return joined([round, joined(ends)], true);
+  // Three groups: the round, which takes the gold; the leather turned in at its ends and
+  // under them, which takes none; and behind that the dark of the hollow.
+  return joined([round, joined(ends.map(({ turned }) => turned)), joined(ends.map(({ wall }) => wall))], true);
+}
+
+/**
+ * The head bands: silk wound close about a cord that lies across the block's back at head and
+ * tail, as in the open book (binding.ts). Each turn stands round from the next.
+ */
+function headBands() {
+  const { radius, down, turns } = BAND_SILK;
+  const ALONG = 2 * turns;
+  const SIDES = 8;
+  const reach = BLOCK / 2 - 0.004;
+  return joined(
+    [-1, 1].map((end) => {
+      const path = new CatmullRomCurve3(
+        Array.from({ length: 9 }, (_, i) => {
+          const across = i / 4 - 1;
+          return new Vector3(ROUND - 0.006 - 0.022 * (1 - across * across), end * (HALF - down), -THICK / 2 + reach * across);
+        }),
+      );
+      const cord = new TubeGeometry(path, ALONG, radius, SIDES);
+      const at = cord.getAttribute("position");
+      const spot = new Vector3();
+      for (let i = 0; i <= ALONG; i++) {
+        const middle = path.getPointAt(i / ALONG);
+        for (let j = 0; j <= SIDES; j++) {
+          const corner = i * (SIDES + 1) + j;
+          spot.fromBufferAttribute(at, corner).sub(middle);
+          spot.multiplyScalar(i % 2 ? 1 : 0.76).add(middle);
+          at.setXYZ(corner, spot.x, spot.y, spot.z);
+        }
+      }
+      cord.computeVertexNormals();
+      return cord;
+    }),
+  );
 }
 
 /**
@@ -413,9 +458,13 @@ export type ClosedMaterials = {
   leather: Material;
   /** The leather turned in at the head and tail of the spine, which lies in the dark. */
   cap: Material;
+  /** What is seen into between the boards at head and tail. */
+  hollow: Material;
   gilt: Material;
   brass: Material;
   engraved: Material;
+  /** The silk of the head bands. */
+  silk: Material;
 };
 
 /** The book, made a part at a time: it stops after each, so that the page may answer. */
@@ -441,9 +490,10 @@ export function* closedBookInPieces(materials: ClosedMaterials) {
   yield;
   const back = mesh(joined([board(-THICK + BOARD), groove(true)]), materials.leather);
   yield;
-  const round = mesh(spine(), [materials.gilded, materials.cap]);
+  const round = mesh(spine(), [materials.gilded, materials.cap, materials.hollow]);
   yield;
   const leaves = mesh(block(), materials.gilt);
+  const bands = mesh(headBands(), materials.silk);
   yield;
 
   const knuckle = new CylinderGeometry(0.0085, 0.0085, 0.082, 12);
@@ -462,7 +512,7 @@ export function* closedBookInPieces(materials: ClosedMaterials) {
   ]);
 
   const group = new Group();
-  group.add(cover, round, back, leaves, clasp);
+  group.add(cover, round, back, leaves, bands, clasp);
   return {
     group,
     parts: { cover, board: front, spine: round, back, block: leaves, clasp },
