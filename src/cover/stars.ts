@@ -69,7 +69,7 @@ function cut({ radius, rays, waist, pull }: Shape) {
     wall(light, `M0 0L${write(tips[ray])}${side(tips[ray], waists[ray])}Z`);
     outline += side(tips[ray], waists[ray]) + side(waists[ray], tips[(ray + 1) % rays.length]);
   }
-  return { outline: `${outline}Z`, ...walls };
+  return { outline: `${outline}Z`, tips, ...walls };
 }
 
 export const GLYPHS = { 1: cut(SHAPES[1]), 2: cut(SHAPES[2]), 3: cut(SHAPES[3]) };

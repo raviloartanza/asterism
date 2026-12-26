@@ -74,6 +74,8 @@ for (const mode of ["light", "dark"]) {
     await page.goto("/", { waitUntil: "networkidle" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
     await expect(page.getByRole("group", { name: "Theme mode", includeHidden: true })).toBeAttached();
+    // The 3D book, with the worker that draws its grain, is part of what must pass.
+    await expect(page.locator(".closed-book")).toHaveAttribute("data-scene", "blind", { timeout: 60_000 });
     expect(found).toEqual([]);
   });
 }

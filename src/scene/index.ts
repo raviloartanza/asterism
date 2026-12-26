@@ -4,8 +4,13 @@
  */
 import type { Scene } from "./engine";
 
+export { toward } from "./motion";
 export type { Scene, SheetSpec, Sides, TurnHandle, View } from "./engine";
 
-/** The open book's scene. */
-export const createScene = async (host: HTMLElement, onLost: () => void): Promise<Scene> =>
-  (await import("./engine")).createScene(host, onLost);
+/** The book's one scene, closed and open. `onLost` is told when the graphics are taken away. */
+export async function createScene(onLost: () => void): Promise<Scene> {
+  const engine = await import("./engine");
+  // The engine's own start stands apart from the building, so that the page answers between.
+  await new Promise((resolve) => setTimeout(resolve));
+  return engine.createScene(onLost);
+}

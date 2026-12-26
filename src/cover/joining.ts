@@ -3,7 +3,8 @@
  * Contracts, `createCover`): the near star answers, a taut thread follows the pointer, meets a
  * star and lies down as a line of gold, and at the end the figure turns to foil. It works on
  * the elements of the first paint and keeps the figure itself; React is told of each step and
- * never of a pointer's move. The rules of a figure are in `src/book`.
+ * never of a pointer's move. The rules of a figure are in `src/book`. It also speaks to the 3D
+ * book that may stand behind the drawing: what figure it holds, and the sheet of its gold.
  */
 import { CLOSED_BOOK } from "@/book/closed-book";
 import {
@@ -21,6 +22,7 @@ import {
   type Line,
 } from "@/book/constellation";
 import { encodeFigure, paintGold } from "./first-paint";
+import { drawGold } from "./gold";
 
 /** What is said of the figure after each change. */
 export type Joining = {
@@ -42,7 +44,7 @@ const SLOP = 8;
 /** How far above a finger the star that answers it is shown. */
 const ABOVE = 72;
 
-const { width: WIDTH, figure: PLACE } = CLOSED_BOOK;
+const { width: WIDTH, figure: PLACE, title: LETTERING } = CLOSED_BOOK;
 /** The drawing of each size of star (closed-book.tsx). */
 const CUTS = { 1: "#as-cut-1", 2: "#as-cut-2", 3: "#as-cut-3" };
 
@@ -77,6 +79,8 @@ export function createCover(
   const shown = loupe.querySelector("use")!;
 
   let figure: Figure = NO_FIGURE;
+  /** The figure the cover holds in gold: not until the wave has run over it. */
+  let gilt: Constellation | null = null;
   let hand = false;
   let drawn = false;
   /** The steps of a figure on request that are still to be drawn. */
@@ -112,6 +116,8 @@ export function createCover(
   };
 
   const coloured = () => root.dataset.figure !== undefined;
+  /** The typeface the title is set in. */
+  const family = () => getComputedStyle(find(".closed-book-title")).fontFamily;
   const tell = () => onStar({ joined: figure.joined, end: figure.end, hand, drawn });
 
   /** The star nearest the point within `reach` of it, or none. */
@@ -439,7 +445,14 @@ export function createCover(
     const { stars: points, lines } = constellation;
     paintGold(host, encodeFigure(constellation));
     root.dataset.figure = "gilding";
-    if (quiet()) return new Promise<void>((resolve) => setTimeout(resolve, duration("reduced")));
+    if (quiet()) {
+      return new Promise<void>((resolve) =>
+        setTimeout(() => {
+          gilt = constellation;
+          resolve();
+        }, duration("reduced")),
+      );
+    }
 
     const whole = duration("gilding");
     const arrive = duration("spark");
@@ -467,6 +480,7 @@ export function createCover(
         if (!wave) return;
         clearTimeout(wave.timer);
         wave = null;
+        gilt = constellation;
         window.removeEventListener("pointerdown", hurry, true);
         window.removeEventListener("keydown", hurry, true);
         resolve();
@@ -582,6 +596,7 @@ export function createCover(
     unfinish() {
       wave?.done();
       still();
+      gilt = null;
       delete root.dataset.figure;
       paintGold(host, null);
     },
@@ -591,6 +606,7 @@ export function createCover(
       // The wave has its own way to the gold.
       if (root.dataset.figure === "gilding") return;
       if (constellation) {
+        gilt = constellation;
         paintGold(host, encodeFigure(constellation));
         root.dataset.figure = "gold";
         answer(-1);
@@ -600,10 +616,43 @@ export function createCover(
       if (root.dataset.figure !== "gold") return;
       delete root.dataset.figure;
       paintGold(host, null);
+      gilt = null;
       figure = NO_FIGURE;
       hand = drawn = false;
       redraw();
       tell();
+    },
+
+    /** The element round the cover that the 3D book fills. */
+    frame: () => find<HTMLElement>(".closed-book-frame"),
+
+    holds: () => gilt,
+
+    /** The sheet of the cover's gold: the figure it holds and the title (gold.ts). */
+    gold(title: string) {
+      const sheet = document.createElement("canvas");
+      // As fine as the screen shows the cover, and no finer than a phone can hold.
+      const finest = window.innerWidth < 768 ? 0.75 : 1;
+      const k = Math.min(finest, Math.max(0.55, (host.clientWidth * window.devicePixelRatio) / WIDTH));
+      drawGold(sheet, gilt, title, family(), k);
+      return sheet;
+    },
+
+    /** Resolves once the title can be drawn in its own typeface, or cannot be had. */
+    lettering(title: string): Promise<unknown> {
+      if (!title || !document.fonts) return Promise.resolve();
+      return document.fonts.load(`${LETTERING.size}px ${family()}`, title).catch(() => {});
+    },
+
+    /**
+     * The 3D book stands behind the drawing, or no longer does: the drawing says what its
+     * material has, and the styles take away what would be drawn twice. `fade` crosses the one
+     * into the other, as at its arrival.
+     */
+    stands(on: boolean, fade = false) {
+      if (!on) return void delete host.dataset.scene;
+      host.style.setProperty("--swap", fade ? "var(--duration-handover)" : "0s");
+      host.dataset.scene = gilt ? "gold" : "blind";
     },
 
     dispose() {

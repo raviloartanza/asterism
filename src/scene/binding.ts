@@ -9,12 +9,10 @@ import {
   BufferGeometry,
   CatmullRomCurve3,
   CircleGeometry,
-  Color,
   ExtrudeGeometry,
   Group,
   Mesh,
   MeshBasicNodeMaterial,
-  MirroredRepeatWrapping,
   Object3D,
   PlaneGeometry,
   ShapeGeometry,
@@ -27,8 +25,10 @@ import {
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { BINDING } from "@/book/open-book";
 import { PAGE_HEIGHT, PAGE_WIDTH } from "@/book/types";
+import { leather, type Skin } from "./leather";
 import { card } from "./materials";
-import { contactPicture, cut, gutterPicture, hide, seeded, sheetPicture, type Colour } from "./textures";
+import { gilt as giltEdge } from "./metals";
+import { contactPicture, cut, gutterPicture, seeded, sheetPicture, type Colour } from "./textures";
 
 export const HEIGHT = PAGE_HEIGHT / PAGE_WIDTH;
 const HALF = HEIGHT / 2;
@@ -50,11 +50,6 @@ const DEPTH = { gutter: -0.0022, layer: 0.0052, endpaper: -0.0245 };
 const TURN_IN = 0.019;
 const LAYERS = 4;
 const SIDES = [-1, 1] as const;
-
-const bytes = (colour: Color): [number, number, number] => {
-  const { r, g, b } = colour.clone().convertLinearToSRGB();
-  return [r * 255, g * 255, b * 255];
-};
 
 const placeOf = (vertices: number[], i: number) => new Vector2(vertices[3 * i], vertices[3 * i + 1]);
 
@@ -104,7 +99,7 @@ export type Binding = {
   dispose(): void;
 };
 
-export function openBinding(colour: Colour, fibre: Texture): Binding {
+export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding {
   const owned: { dispose(): void }[] = [];
   const own = <T extends { dispose(): void }>(thing: T) => {
     owned.push(thing);
@@ -115,21 +110,13 @@ export function openBinding(colour: Colour, fibre: Texture): Binding {
 
   // ——— What it is made of ———
 
-  const leather = tint("leather");
+  const dyed = tint("leather");
   // Where a hand has worn it the dye is gone and the hide shows paler.
-  const worn = leather.clone().lerp(colour("silver"), 0.2);
-  const skin = hide(bytes(leather), bytes(worn), REACH, TOP);
-  for (const map of [skin.map, skin.normals]) {
-    own(map);
-    // Once over a board, from the spine to its fore edge and from foot to head; the other
-    // board is its mirror.
-    map.wrapS = map.wrapT = MirroredRepeatWrapping;
-    map.repeat.set(1 / REACH, 1 / (2 * TOP));
-    map.offset.set(0, 0.5);
-  }
-  const boards = stuff({ map: skin.map, normals: skin.normals, relief: 0.5, roughness: 0.58 });
-  const crease = stuff({ colour: leather.clone().multiplyScalar(0.45) });
-  const lip = stuff({ colour: leather.clone().lerp(worn, 0.6) });
+  const worn = dyed.clone().lerp(colour("silver"), 0.2);
+  // The very leather of the closed book, told the open boards' own edges.
+  const boards = own(leather(colour, skin, { fore: REACH, half: TOP }));
+  const crease = stuff({ colour: dyed.clone().multiplyScalar(0.45) });
+  const lip = stuff({ colour: dyed.clone().lerp(worn, 0.6) });
   // Shape geometry takes its coordinates for its picture's, so the fibre is tiled by them.
   const fibres = own(fibre.clone());
   fibres.repeat.set(2.4, 2.4);
@@ -141,7 +128,7 @@ export function openBinding(colour: Colour, fibre: Texture): Binding {
     stuff({ colour: tint("white", 0.985 - layer * 0.035), normals: fibres, relief: 0.35 }),
   );
   // The leaves are gilt: a hair of gold shows where one lies beyond the next.
-  const gilt = stuff({ colour: tint("gold", 0.8), roughness: 0.45 });
+  const gilt = own(giltEdge(colour, skin.mottle));
   const fold = stuff({ map: own(gutterPicture(colour)), normals: fibres, relief: 0.25 });
   const thread = stuff({ colour: tint("ivory", 0.8).lerp(colour("ochre"), 0.3), roughness: 0.55 });
   const hollow = stuff({ colour: tint("black"), roughness: 1 });

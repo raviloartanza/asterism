@@ -23,7 +23,7 @@ import {
 import { CLOSED_BOOK } from "@/book/closed-book";
 import { COVER_STARS, SQUARE, type Constellation } from "@/book/constellation";
 import { titleLines } from "@/book/title";
-import { figureScript } from "./first-paint";
+import { coverScript } from "./first-paint";
 import { createCover, type Cover, type Joining } from "./joining";
 import { ARROWS, GLYPHS, placeOf, starToward } from "./stars";
 
@@ -61,7 +61,10 @@ function useTitleLines(title: string, lettering: RefObject<HTMLElement | null>) 
 
 const noChanges = () => () => {};
 
-export type ClosedBookHandle = Pick<Cover, "draw" | "take" | "finish" | "settle" | "unfinish" | "show"> & {
+export type ClosedBookHandle = Pick<
+  Cover,
+  "draw" | "take" | "finish" | "settle" | "unfinish" | "show" | "frame" | "holds" | "gold" | "lettering" | "stands"
+> & {
   /** Puts the keyboard on the book's button. */
   focus(): void;
 };
@@ -127,6 +130,11 @@ export function ClosedBook({
       settle: () => cover.current!.settle(),
       unfinish: () => cover.current!.unfinish(),
       show: (constellation) => cover.current!.show(constellation),
+      frame: () => cover.current!.frame(),
+      holds: () => cover.current!.holds(),
+      gold: (title) => cover.current!.gold(title),
+      lettering: (title) => cover.current!.lettering(title),
+      stands: (on, fade) => cover.current!.stands(on, fade),
       focus: () => opener.current?.focus({ preventScroll: true }),
     }),
     [],
@@ -156,11 +164,17 @@ export function ClosedBook({
           "--title-size": LETTERING.size / WIDTH,
           "--title-leading": LETTERING.leading,
           "--title-scale": scale,
+          "--frame-left": CLOSED_BOOK.frame.left / WIDTH,
+          "--frame-right": CLOSED_BOOK.frame.right / WIDTH,
+          "--frame-top": CLOSED_BOOK.frame.top / HEIGHT,
+          "--frame-bottom": CLOSED_BOOK.frame.bottom / HEIGHT,
         } as CSSProperties
       }
     >
+      {/* The book's picture, and over it the 3D book once that has drawn itself. */}
+      <span className="closed-book-frame" aria-hidden="true" suppressHydrationWarning />
       <span className="closed-book-cover" aria-hidden="true">
-        {/* Under the grain of the hide: the stars are pressed into this leather. */}
+        {/* The stars are pressed into the leather of the picture; here they catch the light. */}
         <svg className="cover-pressed" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} focusable="false">
           <defs>
             {Object.entries(GLYPHS).map(([magnitude, { outline, lit, half, shade }]) => (
@@ -200,8 +214,6 @@ export function ClosedBook({
                 transform={`translate(${x} ${y})`}
               >
                 <g className="cover-star-open">
-                  <use href={`#as-star-${magnitude}`} className="lip-light" x="1.6" y="2" />
-                  <use href={`#as-star-${magnitude}`} className="lip-dark" x="-1.6" y="-2" />
                   <use href={`#as-cut-${magnitude}`} />
                   <use href={`#as-cut-${magnitude}`} className="answer" />
                 </g>
@@ -281,7 +293,7 @@ export function ClosedBook({
       </button>
       {serverMarkup && (
         // A constant of ours, never a visitor's text. It reads numbers alone (first-paint.ts).
-        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: figureScript() }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: coverScript() }} />
       )}
     </div>
   );

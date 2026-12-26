@@ -19,7 +19,8 @@ import { FlatBookFrame } from "@/ui/flat-book-frame";
 import { SaveStatus } from "@/ui/save-status";
 import { TitleField } from "@/ui/title-field";
 import { TurnControls } from "@/ui/turn-controls";
-import { useScene } from "./use-scene";
+import type { Scene } from "@/scene";
+import type { Graphics } from "./use-scene";
 import { useTurnInput } from "./use-turn-input";
 import { useTurning } from "./use-turning";
 
@@ -29,6 +30,8 @@ export type BookHandle = {
 };
 
 export function BookView({
+  scene,
+  graphics,
   session,
   live,
   onReady,
@@ -36,6 +39,9 @@ export function BookView({
   onGone,
   ref,
 }: {
+  /** The one scene, closed book and open, once it is there; and what it draws with. */
+  scene: Scene | null;
+  graphics: Graphics;
   /** The book, taken to be changed. */
   session: Session;
   /** Whether it is the view: shown, and within reach. */
@@ -55,7 +61,8 @@ export function BookView({
   const editing = useEditing(store);
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
-  const { scene, graphics } = useScene(host);
+  // The scene's canvas comes over from the closed book: before anything asks it to show.
+  useLayoutEffect(() => scene?.open(host.current!), [scene]);
   const [viewport, setViewport] = useState<Viewport | null>(null);
   const layout = useMemo(() => viewport && openBookLayout(viewport), [viewport]);
 

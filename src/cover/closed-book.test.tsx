@@ -352,6 +352,46 @@ describe("the figure finished", () => {
   });
 });
 
+describe("what the 3D book is told of the cover", () => {
+  const kept = constellationOf([1, 2, 3].reduce(step, NO_FIGURE));
+
+  it("holds no figure until the wave of light has run over it", async () => {
+    const { ref } = show();
+    for (const index of [0, 4, 7]) tap(document.querySelector(".closed-book")!, index);
+    act(() => ref.current!.finish());
+    expect(ref.current!.holds()).toBeNull();
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(ref.current!.holds()).toEqual(constellationOf([0, 4, 7].reduce(step, NO_FIGURE)));
+    act(() => ref.current!.unfinish());
+    expect(ref.current!.holds()).toBeNull();
+  });
+
+  it("holds the figure of the book as it is kept, and none once it is gone", () => {
+    const { ref } = show();
+    act(() => ref.current!.show(kept));
+    expect(ref.current!.holds()).toEqual(kept);
+    act(() => ref.current!.show(null));
+    expect(ref.current!.holds()).toBeNull();
+  });
+
+  it("says on the drawing what the scene behind it has in its material, and nothing without a scene", () => {
+    const { ref, host } = show();
+    act(() => ref.current!.stands(true, true));
+    expect(host.dataset.scene).toBe("blind");
+    act(() => ref.current!.show(kept));
+    act(() => ref.current!.stands(true));
+    expect(host.dataset.scene).toBe("gold");
+    act(() => ref.current!.stands(false));
+    expect(host.dataset.scene).toBeUndefined();
+  });
+
+  it("has a frame round the cover for the 3D book, not read aloud", () => {
+    const { ref, host } = show();
+    expect(host.contains(ref.current!.frame())).toBe(true);
+    expect(ref.current!.frame().getAttribute("aria-hidden")).toBe("true");
+  });
+});
+
 /** Every letter as wide as the next: `each` units of the cover. */
 const letters = (each: number) =>
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({

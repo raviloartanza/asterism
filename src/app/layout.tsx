@@ -8,11 +8,13 @@ import themeColor from "./theme-color.json";
 const instrument = Instrument_Sans({ subsets: ["latin"], variable: "--font-instrument" });
 /** Titles; the cover's is the one on the first page. */
 const fellTitle = IM_Fell_Double_Pica({ weight: "400", subsets: ["latin"], variable: "--font-fell-title" });
+// The title's field comes only with the gold, so its face is not fetched ahead of the picture.
 const fellField = IM_Fell_English({
   weight: "400",
   style: "italic",
   subsets: ["latin"],
   variable: "--font-fell-field",
+  preload: false,
 });
 
 const title = "Asterism | Digital Scrapbook";

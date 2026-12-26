@@ -15,7 +15,6 @@ vi.mock("@/page/typefaces", () => ({
 
 /** A device that cannot draw the book (PRD NFR-09), unless a test says it is still finding out. */
 let graphics: "none" | "loading" = "none";
-vi.mock("./use-scene", () => ({ useScene: () => ({ scene: null, graphics }) }));
 
 beforeAll(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1440);
@@ -42,9 +41,9 @@ function open({ live = true, ...book }: Partial<Book> & { live?: boolean } = {})
   const [onReady, onClose] = [vi.fn(), vi.fn()];
   const ref = createRef<BookHandle>();
   const onGone = vi.fn();
-  const view = render(<BookView session={session} live={live} onReady={onReady} onClose={onClose} onGone={onGone} ref={ref} />);
+  const view = render(<BookView scene={null} graphics={graphics} session={session} live={live} onReady={onReady} onClose={onClose} onGone={onGone} ref={ref} />);
   const hide = () =>
-    view.rerender(<BookView session={session} live={false} onReady={onReady} onClose={onClose} onGone={onGone} ref={ref} />);
+    view.rerender(<BookView scene={null} graphics={graphics} session={session} live={false} onReady={onReady} onClose={onClose} onGone={onGone} ref={ref} />);
   return { ...view, store, session, onReady, onClose, onGone, ref, hide };
 }
 

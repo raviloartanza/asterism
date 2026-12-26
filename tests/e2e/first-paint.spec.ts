@@ -1,6 +1,6 @@
 // What whoever arrives sees (PRD FR-01): the closed book, at once.
 import { expect, test, type Locator } from "@playwright/test";
-import { cover, joinStars, openButton, showControls, titleField } from "./helpers";
+import { cover, joinStars, openButton, showControls, titleField, withoutGraphics } from "./helpers";
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
@@ -32,6 +32,7 @@ test("the first paint shows the closed book, and says what this is", async ({ pa
 });
 
 test("the contact link leads to the main application and can be tapped", async ({ page }) => {
+  await page.addInitScript(withoutGraphics);
   await page.goto("/");
   await showControls(page);
   const link = page.getByRole("link", { name: "Report a problem" });
@@ -41,6 +42,7 @@ test("the contact link leads to the main application and can be tapped", async (
 });
 
 test("stays whole with text at twice the size on the narrowest phone", async ({ page }) => {
+  await page.addInitScript(withoutGraphics);
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/");
   await page.addStyleTag({ content: "html { font-size: 200% }" });
@@ -64,6 +66,7 @@ test("stays whole with text at twice the size on the narrowest phone", async ({ 
 });
 
 test("every control of theme mode is at least 44 by 44 px", async ({ page }) => {
+  await page.addInitScript(withoutGraphics);
   await page.goto("/");
   await showControls(page);
   const controls = page.getByRole("group", { name: "Theme mode" }).locator("label");
@@ -76,19 +79,40 @@ test("every control of theme mode is at least 44 by 44 px", async ({ page }) => 
 
 test("nothing of the 3D engine is in the first load", async ({ page }) => {
   const scripts: Promise<string>[] = [];
+  // The first load is what was asked for before the page had loaded.
+  let early = 0;
+  let loaded = false;
+  page.on("load", () => (loaded = true));
   page.on("response", (response) => {
-    if (response.request().resourceType() === "script") scripts.push(response.text());
+    if (response.request().resourceType() !== "script") return;
+    // One that is still arriving as the test ends counts for nothing.
+    scripts.push(response.text().catch(() => ""));
+    if (!loaded) early = scripts.length;
   });
-  await page.goto("/", { waitUntil: "networkidle" });
-  const first = (await Promise.all(scripts)).join("");
-  expect(first).not.toContain("isWebGPUBackend");
-  // And it is what the open book fetches, so that the word is a fair witness.
-  await joinStars(page);
-  await openButton(page).click();
+  await page.goto("/");
+  // And it is what is fetched once the page is idle, so that the word is a fair witness.
   await expect
     .poll(async () => (await Promise.all(scripts)).join("").includes("isWebGPUBackend"), { timeout: 30_000 })
     .toBe(true);
+  expect(early).toBeGreaterThan(0);
+  expect((await Promise.all(scripts.slice(0, early))).join("")).not.toContain("isWebGPUBackend");
 });
+
+for (const [mode, name] of [["dark", "night"], ["light", "day"]]) {
+  // The picture is the largest thing of the first paint: it is asked for ahead of the rest.
+  test(`asks for the one picture of the closed book it shows, and first: by ${name}`, async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname.startsWith("/cover/")) asked.push(pathname);
+    });
+    await page.addInitScript((chosen) => localStorage.setItem("asterism.themeMode", chosen), mode);
+    await page.goto("/");
+    const ahead = page.locator('link[rel="preload"][as="image"][fetchpriority="high"]');
+    await expect(ahead).toHaveAttribute("href", new RegExp(`^/cover/${name}-\\d+\\.avif$`));
+    expect(asked).toEqual([await ahead.getAttribute("href")]);
+  });
+}
 
 test("the icons, the manifest, and the link preview the page names are served", async ({
   page,

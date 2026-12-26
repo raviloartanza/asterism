@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { cover, showControls } from "./helpers";
+import { cover, showControls, withoutGraphics } from "./helpers";
 
 test.use({ colorScheme: "light" });
+// The theme mode is the same with or without the 3D book, which would only slow this down.
+test.beforeEach(({ page }) => page.addInitScript(withoutGraphics));
 
 test("is dark at a first visit, even on a device that prefers light (FR-29)", async ({ page }) => {
   await page.goto("/");

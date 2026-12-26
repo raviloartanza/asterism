@@ -1,8 +1,10 @@
 /*
- * The closed book as it is drawn (DESIGN.md, "The Book" and Effects): its leather, the stars
- * pressed into it, the line of gold, the foil, and the title. Seen straight from the front, so
- * that it is there with the first paint. The state of the figure stands on <html>:
- * no `data-figure` while unopened, "gilding" while the wave runs, "gold" after.
+ * The closed book as it is drawn (DESIGN.md, "The Book" and Effects): a picture of it rendered
+ * from the 3D scene, and over that the stars, the line of gold, the foil, and the title. Seen
+ * straight from the front, so that it is there with the first paint. The state of the figure
+ * stands on <html>: no `data-figure` while unopened, "gilding" while the wave runs, "gold"
+ * after. Once the 3D book stands behind, `data-scene` on the cover says what its leather has:
+ * "blind" or "gold".
  */
 
 @layer components {
@@ -11,8 +13,69 @@
     display: block;
     width: var(--book-w);
     aspect-ratio: var(--cover-ratio);
-    border-radius: 1% 3.5% 3.5% 1% / 0.75% 2.6% 2.6% 0.75%;
+    border-radius: 0.6% 2.8% 2.8% 0.6% / 0.45% 2.1% 2.1% 0.45%;
     container-type: inline-size;
+    isolation: isolate;
+    --cover-picture: url("/cover/night-720.avif");
+  }
+
+  /* ——— The book itself: its picture, and the 3D book that takes its place ——— */
+
+  /* Round the cover, for what stands out of it: the bands, the edges, the clasp, the shade. */
+  .closed-book-frame {
+    position: absolute;
+    top: calc(-100% * var(--frame-top));
+    right: calc(-100% * var(--frame-right));
+    bottom: calc(-100% * var(--frame-bottom));
+    left: calc(-100% * var(--frame-left));
+    pointer-events: none;
+  }
+
+  .closed-book-frame::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--cover-picture) center / 100% 100% no-repeat;
+  }
+
+  [data-theme="light"] .closed-book {
+    --cover-picture: url("/cover/day-720.avif");
+  }
+
+  @media (min-resolution: 2.5dppx), (min-height: 62.5rem) {
+    .closed-book {
+      --cover-picture: url("/cover/night-1080.avif");
+    }
+
+    [data-theme="light"] .closed-book {
+      --cover-picture: url("/cover/day-1080.avif");
+    }
+  }
+
+  @media (min-resolution: 1.5dppx) and (min-width: 48rem) {
+    .closed-book {
+      --cover-picture: url("/cover/night-1440.avif");
+    }
+
+    [data-theme="light"] .closed-book {
+      --cover-picture: url("/cover/day-1440.avif");
+    }
+  }
+
+  /* The 3D book has drawn itself in the very place: it shows, and the picture goes. */
+  .closed-book-frame canvas {
+    opacity: 0;
+  }
+
+  .closed-book[data-scene] .closed-book-frame canvas {
+    opacity: 1;
+    transition: opacity var(--swap, 0s) linear;
+  }
+
+  .closed-book[data-scene] .closed-book-frame::before {
+    opacity: 0;
+    /* It goes once the other has covered it, so that nothing shows through between. */
+    transition: opacity 0s linear var(--swap, 0s);
   }
 
   /* While stars are joined a finger draws: it neither scrolls nor zooms the page, and a long
@@ -29,45 +92,7 @@
     inset: 0;
     overflow: hidden;
     border-radius: inherit;
-    background-color: var(--color-leather);
-    background-image:
-      radial-gradient(120% 85% at 18% 6%, color-mix(in oklab, var(--color-silver) 15%, transparent), transparent 62%),
-      radial-gradient(130% 100% at 100% 104%, color-mix(in oklab, var(--color-black) 55%, transparent), transparent 66%);
-    box-shadow:
-      inset 1px 1px 0 color-mix(in oklab, var(--color-silver) 30%, transparent),
-      inset -1px -1px 2px color-mix(in oklab, var(--color-black) 70%, transparent),
-      0 2px 3px color-mix(in oklab, var(--color-black) 45%, transparent),
-      0 24px 48px -8px color-mix(in oklab, var(--color-black) 50%, transparent);
     isolation: isolate;
-  }
-
-  /* The pebble of the hide, lit from the upper left. It lies over what is pressed into it. */
-  .closed-book-cover::before {
-    content: "";
-    position: absolute;
-    z-index: 1;
-    inset: 0;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='l' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.28' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='1.1' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='235' elevation='30'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='320' height='320' filter='url%28%23l%29'/%3E%3C/svg%3E");
-    mix-blend-mode: soft-light;
-    opacity: 0.85;
-  }
-
-  /* The groove of the hinge, where the board turns. */
-  .closed-book-cover::after {
-    content: "";
-    position: absolute;
-    z-index: 1;
-    top: 0;
-    bottom: 0;
-    left: 6.5%;
-    width: 2.2%;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      color-mix(in oklab, var(--color-black) 46%, transparent) 42%,
-      color-mix(in oklab, var(--color-silver) 16%, transparent) 76%,
-      transparent
-    );
   }
 
   .cover-pressed,
@@ -108,14 +133,6 @@
     --wall-lit: color-mix(in oklab, var(--color-silver) 82%, var(--color-leather));
     --wall-half: color-mix(in oklab, var(--color-silver) 52%, var(--color-leather));
     --wall-shade: color-mix(in oklab, var(--color-silver) 22%, var(--color-black));
-  }
-
-  .cover-star .lip-dark {
-    fill: color-mix(in oklab, var(--color-black) 82%, transparent);
-  }
-
-  .cover-star .lip-light {
-    fill: color-mix(in oklab, var(--color-silver) 42%, transparent);
   }
 
   /* The brighter star that answers lies over the other, and fades in: nothing but transform
@@ -171,25 +188,9 @@
     opacity: 0;
   }
 
-  html[data-figure] .cover-star:not([data-lit]) .lip-dark {
-    opacity: 0.34;
-  }
-
-  html[data-figure] .cover-star:not([data-lit]) .lip-light {
-    opacity: 0.55;
-  }
-
   /* The figure's own stars are in the gold layer, over the places they were joined at. */
   html[data-figure="gold"] .cover-star use[href^="#as-cut"] {
     opacity: 0;
-  }
-
-  html[data-figure="gold"] .cover-star .lip-dark {
-    opacity: 0.34;
-  }
-
-  html[data-figure="gold"] .cover-star .lip-light {
-    opacity: 0.55;
   }
 
   /* ——— The thread, and the line of gold it lies down as ——— */
@@ -460,12 +461,11 @@
     mix-blend-mode: screen;
   }
 
-  /* The light on the leather and its gold goes with the pointer. */
+  /* The light on the leather and its gold goes with the pointer; the 3D book has its own. */
   .cover-light {
     z-index: 2;
     opacity: 0;
     transition: opacity var(--duration-panel-open) var(--ease-panel-open);
-    mix-blend-mode: soft-light;
   }
 
   .cover-light::before {
@@ -475,7 +475,7 @@
     left: -55cqw;
     width: 110cqw;
     height: 110cqw;
-    background: radial-gradient(closest-side, color-mix(in oklab, var(--color-white) 62%, transparent), transparent);
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--color-white) 11%, transparent), transparent);
   }
 
   .closed-book[data-lit] .cover-light {
@@ -558,7 +558,8 @@
 
   .cover-open:focus-visible {
     outline: 3px solid var(--color-focus);
-    outline-offset: 6px;
+    /* Clear of the clasp and the bands. */
+    outline-offset: 10px;
   }
 
   .cover-open .busy-line {
@@ -606,6 +607,18 @@
       drop-shadow(0 1px 0 color-mix(in oklab, var(--color-silver) 24%, transparent));
   }
 
+  /* What the leather of the 3D book has is not drawn over it a second time. */
+  @media not (forced-colors: active) {
+    .closed-book[data-scene] .cover-light {
+      display: none;
+    }
+
+    .closed-book[data-scene="gold"] :is(.cover-pressed, .closed-book-title) {
+      opacity: 0;
+      transition: opacity var(--swap, 0s) linear;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .cover-star-open,
     .cover-over line {
@@ -636,8 +649,10 @@
       border: 2px solid;
     }
 
-    .closed-book-cover::before,
-    .closed-book-cover::after,
+    .closed-book-frame {
+      display: none;
+    }
+
     .cover-glint::before,
     .cover-light::before {
       content: none;
@@ -649,7 +664,6 @@
       forced-color-adjust: none;
     }
 
-    .cover-star :is(.lip-dark, .lip-light),
     .gold-star :is(.gold-lip, .gold-shine, .foil-sheen),
     .gold-line :is(.gold-lip, .line-shine),
     .line-shine,

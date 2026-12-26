@@ -24,6 +24,8 @@ import { TitleField } from "@/ui/title-field";
 import { JoiningControls } from "./joining-controls";
 import { Notices } from "./notices";
 import { useBookPath } from "./use-book-path";
+import { useClosedScene } from "./use-closed-scene";
+import { useScene } from "./use-scene";
 
 /** The contact section of the main application, where a problem is reported. */
 const CONTACT = "https://piloo.site/#contacts";
@@ -70,6 +72,15 @@ export function Stage({ nonce }: { nonce?: string }) {
   /** A figure could not be kept: the keyboard goes back to the button that ends it. */
   const [lost, setLost] = useState(0);
   const wasOpen = useRef(false);
+  // One scene for the closed book and the open one: made when the page is idle, or at the
+  // first star, so that it is there when the figure is finished.
+  const { scene, graphics } = useScene(joining.joined.length > 0 || at !== "closed");
+  const { gilded: intoLeather } = useClosedScene(scene, cover, {
+    here: at === "closed" || at === "closing",
+    figured: gold === true,
+    title,
+    figure: constellation,
+  });
   /** The filled pages of the most filled the book ever was; null until it is known. */
   const filled = useSyncExternalStore(
     visitor.subscribe,
@@ -143,7 +154,8 @@ export function Stage({ nonce }: { nonce?: string }) {
   }, []);
 
   const onFinish = useCallback(
-    (made: Constellation, gilded: Promise<void>) =>
+    (made: Constellation, gilded: Promise<void>) => {
+      intoLeather(gilded);
       void open({
         constellation: made,
         gilded,
@@ -151,8 +163,9 @@ export function Stage({ nonce }: { nonce?: string }) {
           cover.current?.unfinish();
           setLost((times) => times + 1);
         },
-      }),
-    [open],
+      });
+    },
+    [open, intoLeather],
   );
 
   // Back at the closed book, the keyboard is on it.
@@ -228,6 +241,8 @@ export function Stage({ nonce }: { nonce?: string }) {
       </main>
       {opened && (
         <opened.View
+          scene={scene}
+          graphics={graphics}
           ref={openBook}
           session={opened.session}
           live={at === "open"}

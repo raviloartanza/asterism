@@ -1,7 +1,7 @@
 // The joining of the stars on the cover (PRD FR-38, FR-47): by mouse, touch, and keyboard, on
-// request, taken back, and found again in gold. Nothing is drawn in 3D.
+// request, taken back, and found again in gold. Nothing is drawn in 3D (scene.spec.ts is).
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { close, cover, joinStars, open, openBook, openButton, star, titleField, withoutGraphics } from "./helpers";
+import { close, joinStars, open, openBook, openButton, star, titleField, withoutGraphics } from "./helpers";
 
 test.describe.configure({ timeout: 120_000 });
 test.beforeEach(({ page }) => page.addInitScript(withoutGraphics));
@@ -203,19 +203,6 @@ for (const hostile of ['<img src=x onerror="window.injected=1">', '[[1,2,3,4,5,6
   });
 }
 
-test("needs nothing of the 3D engine to answer the first star", async ({ page }) => {
-  const scripts: Promise<string>[] = [];
-  page.on("response", (response) => {
-    if (response.request().resourceType() === "script") scripts.push(response.text());
-  });
-  await arrive(page);
-  await star(page, 1).click();
-  await expect(count(page)).toHaveText("1 star joined.");
-  await expect(cover(page).locator("[data-star='0'][data-lit]")).toBeAttached();
-  await page.waitForLoadState("networkidle");
-  expect((await Promise.all(scripts)).join("")).not.toContain("isWebGPUBackend");
-});
-
 test("only cross-fades the stars when less motion is asked for", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await arrive(page);
@@ -244,7 +231,7 @@ for (const mode of ["light", "dark"]) {
           .reduce((sum, v, at) => sum + v * [0.2126, 0.7152, 0.0722][at], 0);
       };
       const ring = luminance(getComputedStyle(button).outlineColor);
-      const leather = luminance(getComputedStyle(document.querySelector(".closed-book-cover")!).backgroundColor);
+      const leather = luminance(getComputedStyle(document.documentElement).getPropertyValue("--color-leather"));
       return (Math.max(ring, leather) + 0.05) / (Math.min(ring, leather) + 0.05);
     });
     expect(contrast).toBeGreaterThanOrEqual(3);

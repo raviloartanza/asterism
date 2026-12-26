@@ -24,6 +24,8 @@
   /* Where the closed book stands, said once for the book and for the sky round it: its width,
      its height, and how far down its middle is. */
   .closed-stage {
+    /* The frame round the book may reach past a narrow window: nothing is scrolled for it. */
+    overflow-x: clip;
     --book-w: min(calc(var(--height-share) * var(--cover-ratio) * 100dvh), calc(100vw - 2rem));
     --book-h: calc(var(--book-w) / var(--cover-ratio));
     --book-y: 50dvh;
@@ -41,6 +43,8 @@
   }
 
   .closed-stage > .joining {
+    /* Over the reach of the book's frame. */
+    position: relative;
     display: flex;
     grid-row: 3;
     align-self: start;
@@ -49,7 +53,8 @@
     justify-content: center;
     gap: 0.75rem 1.5rem;
     max-width: 100%;
-    margin-top: 1rem;
+    /* Under the book's tail and back board, which show below its cover. */
+    margin-top: calc(1rem + var(--book-w) * 0.045);
     padding: 0 1rem max(1rem, env(safe-area-inset-bottom));
     text-align: center;
   }
@@ -93,10 +98,11 @@
   }
 
   .closed-stage > .title-field {
+    position: relative;
     grid-row: 3;
     align-self: start;
     width: min(28rem, 100vw - 2rem);
-    margin-top: 1rem;
+    margin-top: calc(1rem + var(--book-w) * 0.045);
   }
 
   /* Which of the two is there is known before the first paint (src/cover/first-paint.ts). */

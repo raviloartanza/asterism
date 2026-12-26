@@ -5,8 +5,8 @@
  * the same function once the book has been read. Whatever stands there is not trusted: it is
  * parsed as numbers alone, and every element is made by its attributes.
  *
- * `paintGold` and `startFigure` also run as source text in the page (figureScript), so they use
- * nothing from outside themselves.
+ * `paintGold`, `startFigure`, and `askForPicture` also run as source text in the page
+ * (coverScript), so they use nothing from outside themselves.
  */
 import type { Constellation } from "@/book/constellation";
 
@@ -91,7 +91,23 @@ export function startFigure(cover: Element, key: string, paint: typeof paintGold
   }
 }
 
+/**
+ * What else the inline script does: the picture of the closed book is the largest thing of the
+ * first paint, so it is asked for at once and ahead of the rest, as the styles name it for this
+ * theme and window.
+ */
+export function askForPicture(cover: Element) {
+  const href = /url\(["']?([^"')]+)/.exec(getComputedStyle(cover).getPropertyValue("--cover-picture"))?.[1];
+  if (!href) return;
+  const link = document.createElement("link");
+  link.rel = "preload";
+  link.as = "image";
+  link.fetchPriority = "high";
+  link.href = href;
+  document.head.append(link);
+}
+
 /** The inline script that stands right after the cover's drawing and paints into it. */
-export function figureScript(): string {
-  return `(${startFigure})(document.currentScript.parentElement, ${JSON.stringify(FIGURE_KEY)}, ${paintGold})`;
+export function coverScript(): string {
+  return `{const cover = document.currentScript.parentElement;(${startFigure})(cover, ${JSON.stringify(FIGURE_KEY)}, ${paintGold});(${askForPicture})(cover)}`;
 }
