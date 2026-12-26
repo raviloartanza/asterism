@@ -190,6 +190,23 @@ describe("night to day", () => {
     await over();
   });
 
+  it("counts a press that comes before the change before it has been made", () => {
+    answers([]);
+    // The browser first takes the old picture, and only then asks for the change.
+    let change = () => {};
+    Object.assign(document, {
+      startViewTransition: (asked: () => void) => {
+        change = asked;
+        return { finished: new Promise<void>(() => {}), skipTransition: () => {} };
+      },
+    });
+    setThemeMode("light");
+    setThemeMode("dark");
+    change();
+    expect(root.dataset.theme).toBe("dark");
+    expect(root.dataset.themeMode).toBe("dark");
+  });
+
   it("leaves the menu open in which the press was made", async () => {
     answers([]);
     browser();

@@ -84,14 +84,21 @@ function turn(change: () => void) {
   });
 }
 
+/**
+ * The mode last asked for. The browser makes a change some moments after it is asked for, and
+ * a press can come in between: the change then applies what was chosen last.
+ */
+let wanted: ThemeMode = "dark";
+
 export function setThemeMode(mode: ThemeMode) {
+  wanted = mode;
   try {
     localStorage.setItem(THEME_MODE_KEY, mode);
   } catch {
     // Not remembered, but shown for this visit.
   }
   const dark = mode === "dark" || (mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-  const apply = () => applyThemeMode(THEME_MODE_KEY, mode);
+  const apply = () => applyThemeMode(THEME_MODE_KEY, wanted);
   if ((document.documentElement.dataset.theme === "dark") === dark) apply();
   else turn(apply);
 }
