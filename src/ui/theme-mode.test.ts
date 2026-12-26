@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setThemeMode, THEME_MODE_KEY, themeModeScript } from "./theme-mode";
 
 const root = document.documentElement;
@@ -106,5 +106,101 @@ describe("choosing a theme mode", () => {
     setThemeMode("light");
     expect(root.dataset.theme).toBe("light");
     expect(root.dataset.themeMode).toBe("light");
+  });
+});
+
+describe("night to day", () => {
+  /** What the device answers, by a part of the question. */
+  const answers = (yes: string[]) =>
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: yes.some((part) => query.includes(part)),
+      addEventListener: () => {},
+    }));
+
+  /** A browser with view transitions: the change is made as it is asked for; it ends when told. */
+  function browser() {
+    const made: { skip: () => void; end: () => void }[] = [];
+    Object.assign(document, {
+      startViewTransition: (change: () => void) => {
+        change();
+        let end = () => {};
+        const finished = new Promise<void>((done) => (end = done));
+        const skip = vi.fn(() => end());
+        made.push({ skip, end });
+        return { finished, skipTransition: skip };
+      },
+    });
+    return made;
+  }
+
+  beforeEach(() => {
+    delete root.dataset.turning;
+    document.body.innerHTML = "";
+    root.dataset.theme = "dark";
+  });
+  afterEach(() => void Reflect.deleteProperty(document, "startViewTransition"));
+
+  const over = () => new Promise((done) => setTimeout(done));
+
+  it.each([
+    ["a laptop, from the middle outward", ["min-width"], "reveal"],
+    ["a tablet or a phone, by a cross-fade", [], "fade"],
+    ["a device that asks for less motion, shortly", ["min-width", "reduced-motion"], "calm"],
+  ])("is seen on %s", async (_, yes, way) => {
+    answers(yes);
+    const made = browser();
+    setThemeMode("light");
+    expect(made).toHaveLength(1);
+    expect(root.dataset.theme).toBe("light");
+    expect(root.dataset.turning).toBe(way);
+    made[0].end();
+    await over();
+    expect(root.dataset.turning).toBeUndefined();
+  });
+
+  it("is quick in an open book", () => {
+    answers(["min-width"]);
+    browser();
+    document.body.innerHTML = '<div class="open-book"></div>';
+    setThemeMode("light");
+    expect(root.dataset.turning).toBe("quick");
+  });
+
+  it("is not acted when what is shown stays", () => {
+    answers(["color-scheme: dark"]);
+    const made = browser();
+    setThemeMode("system");
+    expect(made).toHaveLength(0);
+    expect(root.dataset.themeMode).toBe("system");
+  });
+
+  it("is cut short by a press, which still reaches what was pressed", async () => {
+    answers([]);
+    const made = browser();
+    document.body.innerHTML = "<label><span>Dark</span></label>";
+    const label = document.querySelector("label")!;
+    const click = vi.spyOn(label, "click");
+    Object.assign(document, { elementFromPoint: () => label.firstChild });
+    setThemeMode("light");
+    // While it runs the browser gives every press to the page's root.
+    root.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    expect(made[0].skip).toHaveBeenCalled();
+    root.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+    expect(click).toHaveBeenCalledOnce();
+    await over();
+  });
+
+  it("leaves a press that reached its target to the browser", async () => {
+    answers([]);
+    browser();
+    document.body.innerHTML = "<button>Dark</button>";
+    const button = document.querySelector("button")!;
+    const click = vi.spyOn(button, "click");
+    Object.assign(document, { elementFromPoint: () => button });
+    setThemeMode("light");
+    button.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    button.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+    expect(click).not.toHaveBeenCalled();
+    await over();
   });
 });

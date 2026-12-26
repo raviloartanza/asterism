@@ -27,6 +27,7 @@ export function TitleField({
     <input
       type="text"
       className="title-field"
+      data-keep-clear
       aria-label="Title"
       placeholder="Give it a title"
       autoComplete="off"

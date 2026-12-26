@@ -529,6 +529,65 @@ function paper() {
 mkdirSync(new URL("../public/sky/", import.meta.url), { recursive: true });
 writeFileSync(new URL("../public/sky/paper.svg", import.meta.url), `${paper()}\n`);
 
+/* ——— Where the page stars stand ——— */
+
+/**
+ * Places for one shape of window, nearest to the book first: in turn from its left and its
+ * right, none on it, none where the line and its button stand, none crowding another. More
+ * than sixty, for the windows that have no room for some of them.
+ */
+function placesFor(
+  { left, top, right, bottom }: Record<"left" | "top" | "right" | "bottom", number>,
+  apart: number,
+  /** Where the line and its button stand on such a window. */
+  written = underText,
+) {
+  const found: Point[] = [];
+  for (let i = 0; i < 9000; i++) {
+    const [x, y] = [between(left, right), between(top, bottom)];
+    if ((Math.abs(x) < BOOK.x + 36 && Math.abs(y) < BOOK.y + 36) || written(x, y)) continue;
+    if (found.some(([fx, fy]) => Math.hypot(x - fx, y - fy) < apart)) continue;
+    found.push([whole(x), whole(y)]);
+  }
+  // Near first, loosely: by a ring alone they would stand round the book like a frame.
+  const reach = found.map(
+    ([x, y]): [Point, number] => [
+      [x, y],
+      Math.hypot(Math.max(0, Math.abs(x) - BOOK.x), Math.max(0, Math.abs(y) - BOOK.y)) + between(0, 190),
+    ],
+  );
+  reach.sort((a, b) => a[1] - b[1]);
+  const sides = [reach.filter(([[x]]) => x < 0), reach.filter(([[x]]) => x >= 0)];
+  const turns: Point[] = [];
+  while (turns.length < 84 && (sides[0].length || sides[1].length)) {
+    const side = sides[turns.length % 2].length ? sides[turns.length % 2] : sides[(turns.length + 1) % 2];
+    turns.push(side.shift()![0]);
+  }
+  return turns.flat();
+}
+
+const places = {
+  wide: placesFor({ left: -950, top: -640, right: 950, bottom: 690 }, 118),
+  upright: placesFor({ left: -495, top: -700, right: 495, bottom: 700 }, 72),
+  // A phone has nothing to spare beside its book: above it, and below.
+  phone: placesFor(
+    { left: -420, top: -625, right: 420, bottom: 1270 },
+    66,
+    (x, y) => Math.abs(y) < BOOK.y + 36 || (Math.abs(x) < 420 && y > 850 && y < 1110),
+  ),
+};
+
+writeFileSync(
+  new URL("../src/sky/places.ts", import.meta.url),
+  `// Written by scripts/draw-chart.mts. Places for the page stars in the chart's units, x and y
+// in turn, nearest to the book first, for a window wider than high, one higher than wide, and
+// a phone held upright.
+
+export const PLACES = ${JSON.stringify(places)};
+`,
+);
+for (const [shape, list] of Object.entries(places)) console.log(shape, list.length / 2, "places");
+
 const out = `// Written by scripts/draw-chart.mts: change the script, not this file.
 
 /** The measure of the chart: the book's middle at 0 0, and 1000 units to its height. */

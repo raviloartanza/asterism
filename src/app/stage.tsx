@@ -12,6 +12,8 @@ import type { Constellation } from "@/book/constellation";
 import { ClosedBook, type ClosedBookHandle } from "@/cover/closed-book";
 import { rememberFigure } from "@/cover/first-paint";
 import { UNJOINED, type Joining } from "@/cover/joining";
+import { readStars, rememberStars, starsScript } from "@/sky/page-stars";
+import { createSky, type Sky } from "@/sky/sky";
 import { createIndexedStorage } from "@/storage/indexed-db";
 import { createLocks } from "@/store/locks";
 import { createVisitorBook } from "@/store/visitor-book";
@@ -28,10 +30,10 @@ const CONTACT = "https://piloo.site/#contacts";
 function QuietRow() {
   return (
     <div className="quiet-row">
-      <button type="button" className="quiet-more" popoverTarget="more" aria-label="More">
+      <button type="button" className="quiet-more" popoverTarget="more" aria-label="More" data-keep-clear>
         <Ellipsis size={20} strokeWidth={1.75} aria-hidden="true" />
       </button>
-      <div id="more" popover="auto" className="quiet-menu">
+      <div id="more" popover="auto" className="quiet-menu" data-keep-clear>
         <a href={CONTACT} className="quiet-link">
           Report a problem
         </a>
@@ -73,6 +75,17 @@ export function Stage({
   /** A figure could not be kept: the keyboard goes back to the button that ends it. */
   const [lost, setLost] = useState(0);
   const wasOpen = useRef(false);
+  /** The filled pages of the most filled the book ever was; null until it is known. */
+  const filled = useSyncExternalStore(
+    visitor.subscribe,
+    () => visitor.book()?.mostFilledPages ?? (visitor.answered() ? 0 : null),
+    () => null,
+  );
+  const skyHost = useRef<HTMLDivElement>(null);
+  const alive = useRef<Sky | null>(null);
+  /** How many stars the sky was last told of, and whether the book was open since. */
+  const burning = useRef<number | null>(null);
+  const wentIn = useRef(false);
 
   // The book is read once the page is here, and again whenever it comes back into view, another
   // tab having had its say; what is not written yet goes out as the page is hidden.
@@ -87,6 +100,31 @@ export function Stage({
       window.removeEventListener("pagehide", leaving);
     };
   }, [visitor]);
+
+  useEffect(() => {
+    const made = createSky(skyHost.current!);
+    alive.current = made;
+    return () => {
+      made.dispose();
+      alive.current = null;
+    };
+  }, []);
+
+  // The sky does not move while a figure is being joined, nor behind the open book.
+  const held = at !== "closed" || (gold !== true && joining.joined.length > 0);
+  useEffect(() => alive.current?.hold(held), [held]);
+
+  // A star for each filled page, the new ones lit as the book is closed on them (PRD FR-41).
+  useEffect(() => {
+    if (at === "open") wentIn.current = true;
+    if (at !== "closed" || filled === null) return;
+    const before = burning.current ?? readStars();
+    if (wentIn.current && before !== null && filled > before) alive.current?.light(before, filled);
+    else alive.current?.show(filled);
+    wentIn.current = false;
+    burning.current = filled;
+    rememberStars(filled);
+  }, [at, filled]);
 
   // The book's figure on the cover, and beside the book for the next first paint.
   useEffect(() => {
@@ -135,16 +173,17 @@ export function Stage({
       <main
         className="closed-stage"
         style={MEASURE}
+        data-at={at}
         inert={at === "open" || at === "closing"}
         onKeyDown={(event) => {
           // In the title field Backspace takes a letter away, not a star.
           if (event.key === "Backspace" && !(event.target instanceof HTMLInputElement)) cover.current?.take();
         }}
       >
-        <div className="sky" aria-hidden="true">
+        <div ref={skyHost} className="sky" aria-hidden="true">
           {sky}
         </div>
-        <h1 className="sky-name">
+        <h1 className="sky-name" data-keep-clear>
           <span className="sky-mark" aria-hidden="true">
             <span className="sky-logo" />
             <span className="sky-logo" />
@@ -162,6 +201,7 @@ export function Stage({
           onStar={onStar}
           onFinish={onFinish}
         />
+        {filled ? <p className="sr-only">{filled === 1 ? "1 filled page." : `${filled} filled pages.`}</p> : null}
         <JoiningControls
           joining={joining}
           hidden={gold === true}
@@ -179,6 +219,8 @@ export function Stage({
             onDone={() => void visitor.settle()}
           />
         )}
+        {/* The stars of the last visit, placed round what is laid out above. */}
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: starsScript() }} />
       </main>
       {opened && (
         <opened.View

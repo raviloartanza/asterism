@@ -20,6 +20,9 @@ let storage = createMemoryStorage();
 let locks = createMemoryLocks();
 vi.mock("@/storage/indexed-db", () => ({ createIndexedStorage: () => storage }));
 vi.mock("@/store/locks", () => ({ createLocks: () => locks }));
+/** What the sky was asked to do. */
+const sky = { show: vi.fn(), light: vi.fn(), hold: vi.fn(), dispose: vi.fn() };
+vi.mock("@/sky/sky", () => ({ createSky: () => sky }));
 
 beforeAll(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1440);
@@ -32,6 +35,7 @@ beforeEach(() => {
   locks = createMemoryLocks();
   window.history.replaceState(null, "");
   localStorage.clear();
+  Object.values(sky).forEach((asked) => asked.mockClear());
   delete document.documentElement.dataset.figure;
 });
 afterEach(cleanup);
@@ -43,6 +47,7 @@ async function kept(title: string, lastPage = 4) {
   let next = 0;
   const book = newBook({ title, now: 1, makeId: () => `id${next++}` });
   book.constellation = figure;
+  book.mostFilledPages = 1;
   book.pages[4].items.push(newTextBox({ id: "t", x: 500, y: 300, width: 400, text: "Sea air", lines: ["Sea air"] }));
   await storage.saveBook({ ...recordOf(book), lastPage }, book.pages);
   storage.written.length = 0;
@@ -264,6 +269,49 @@ describe("the closed book", () => {
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Your book is open in another tab. Fill it there."));
     expect(openBook()).toBeNull();
     await waitFor(() => expect(window.history.state?.asterism).not.toBe("book"));
+  });
+});
+
+describe("the sky round the closed book", () => {
+  it("has a star for each filled page, says how many, and keeps the number for the first paint", async () => {
+    await kept("");
+    render(<Stage />);
+    await waitFor(() => expect(screen.getByText("1 filled page.")).toBeDefined());
+    expect(sky.show).toHaveBeenLastCalledWith(1);
+    expect(sky.light).not.toHaveBeenCalled();
+    expect(localStorage.getItem("asterism.stars")).toBe("1");
+  });
+
+  it("says nothing of pages, and has no star, for a book with none", async () => {
+    render(<Stage />);
+    await read();
+    await waitFor(() => expect(sky.show).toHaveBeenLastCalledWith(0));
+    expect(screen.queryByText(/filled page/)).toBeNull();
+  });
+
+  it("holds still while stars are joined, and goes on when they are taken back", async () => {
+    render(<Stage />);
+    await read();
+    expect(sky.hold).toHaveBeenLastCalledWith(false);
+    join(1);
+    expect(sky.hold).toHaveBeenLastCalledWith(true);
+    fireEvent.click(button("Take back"));
+    expect(sky.hold).toHaveBeenLastCalledWith(false);
+  });
+
+  it("lights the stars of the pages gained, when the book is closed again", async () => {
+    await kept("", 0);
+    render(<Stage />);
+    await open();
+    expect(sky.hold).toHaveBeenLastCalledWith(true);
+    fireEvent.keyDown(screen.getByRole("group", { name: "Page 1. Press Enter to write." }), { key: "Enter" });
+    fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "Sea air" } });
+    expect(sky.light).not.toHaveBeenCalled();
+    await act(async () => window.history.back());
+    await faded();
+    await waitFor(() => expect(sky.light).toHaveBeenLastCalledWith(1, 2));
+    expect(screen.getByText("2 filled pages.")).toBeDefined();
+    expect(localStorage.getItem("asterism.stars")).toBe("2");
   });
 });
 

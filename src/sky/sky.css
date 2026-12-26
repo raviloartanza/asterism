@@ -174,6 +174,157 @@
     stroke-width: 6.4;
   }
 
+  /* ——— The page stars: gold, told apart at once from the chart's own ——— */
+
+  /* Their walls take the gold of the cover's (cover.css). The edge parts them from the lines
+     they lie on; on ivory it is the brass that gold needs there. */
+  .page-star-edge {
+    fill: none;
+    stroke: var(--color-surface);
+    stroke-width: 18;
+    stroke-linejoin: round;
+  }
+
+  :root[data-theme="light"] .page-star-edge {
+    stroke: var(--color-brass);
+    stroke-width: 9;
+  }
+
+  .page-star-body,
+  .page-star-pale {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  /* A star like the chart's own until its turn comes; then it gives way to the gold. */
+  .page-star-pale {
+    fill: var(--sky-star);
+    opacity: 0;
+  }
+
+  .page-star-ring {
+    fill: none;
+    stroke: var(--color-gold);
+    stroke-width: 1.5px;
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    vector-effect: non-scaling-stroke;
+  }
+
+  :root[data-theme="light"] .page-star-ring {
+    stroke: var(--color-brass);
+  }
+
+  /* One after another: each turns gold, and one ring widens from it and fades. */
+  /* A star waiting its turn is not there yet (`backwards`), nor is its ring, which has no fill
+     at all: outside its own half second it is as it rests, unseen. */
+  .page-star[data-new] .page-star-body {
+    animation: page-lit var(--duration-page-star) var(--ease-star) calc(var(--nth) * var(--stagger-page-star)) backwards;
+  }
+
+  .page-star[data-new] .page-star-ring {
+    animation: page-ring var(--duration-page-star) var(--ease-star) calc(var(--nth) * var(--stagger-page-star));
+  }
+
+  .page-star[data-new] .page-star-pale {
+    animation: page-pale var(--duration-page-star) var(--ease-star) calc(var(--nth) * var(--stagger-page-star)) backwards;
+  }
+
+  @keyframes page-pale {
+    from {
+      opacity: 1;
+    }
+
+    55% {
+      opacity: 0;
+      transform: scale(1.4);
+    }
+
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes page-lit {
+    from {
+      opacity: 0;
+    }
+
+    55% {
+      opacity: 1;
+      transform: scale(1.4);
+    }
+  }
+
+  @keyframes page-ring {
+    from {
+      opacity: 0.95;
+      transform: scale(0.8);
+    }
+
+    to {
+      opacity: 0;
+      transform: scale(3.2);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .page-star[data-new] .page-star-body {
+      animation: page-shown var(--duration-reduced) linear backwards;
+    }
+
+    .page-star[data-new] :is(.page-star-ring, .page-star-pale) {
+      animation: none;
+    }
+  }
+
+  @keyframes page-shown {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* ——— Depth ——— */
+
+  /* The pointer moves them (sky.ts): each is painted once, and only moved after. */
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .sky-depth {
+      will-change: transform;
+    }
+  }
+
+  /* A finger moves nothing: they shift once, slowly, as the book arrives. */
+  @media (hover: none) and (prefers-reduced-motion: no-preference) {
+    .sky-depth {
+      animation: sky-settle var(--duration-settle) var(--ease-settle) backwards;
+    }
+
+    .sky-depth[data-depth="4"] {
+      --depth: 4px;
+    }
+
+    .sky-depth[data-depth="10"] {
+      --depth: 10px;
+    }
+
+    .sky-depth[data-depth="22"] {
+      --depth: 22px;
+    }
+  }
+
+  @keyframes sky-settle {
+    from {
+      transform: translate3d(0, var(--depth), 0);
+    }
+  }
+
+  /* Behind the open book it is not drawn at all, once the book has come over it. */
+  .closed-stage[data-at="open"] .sky {
+    visibility: hidden;
+    transition: visibility 0s var(--duration-panel-open);
+  }
+
   /* The density falls off round the book and under what is written below it. */
   .sky-quiet {
     position: absolute;
@@ -302,6 +453,10 @@
       background: none;
     }
 
+    .page-star-edge {
+      stroke: CanvasText;
+    }
+
     .sky-logo,
     :root[data-theme="light"] .sky-logo + .sky-logo {
       opacity: 0;
@@ -319,6 +474,54 @@
 
     :root[data-theme] .sky-logo + .sky-logo {
       opacity: 0;
+    }
+  }
+}
+
+/* ——— Night to day (src/ui/theme-mode.ts) ——— */
+
+/* How far the new plate has come from the middle. */
+@property --reveal {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@layer components {
+  :root[data-turning="fade"]::view-transition-old(root),
+  :root[data-turning="fade"]::view-transition-new(root) {
+    animation-duration: var(--duration-night-fade);
+  }
+
+  :root[data-turning="quick"]::view-transition-old(root),
+  :root[data-turning="quick"]::view-transition-new(root) {
+    animation-duration: var(--duration-handover);
+  }
+
+  :root[data-turning="calm"]::view-transition-old(root),
+  :root[data-turning="calm"]::view-transition-new(root) {
+    animation-duration: var(--duration-reduced);
+  }
+
+  /* The old plate stays whole under the new one, which comes over it from the book outward. */
+  :root[data-turning="reveal"]::view-transition-old(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  :root[data-turning="reveal"]::view-transition-new(root) {
+    animation: night-reveal var(--duration-night) var(--ease-night) both;
+    mask-image: radial-gradient(circle at 50% 50%, black calc(var(--reveal) - 12vmax), transparent var(--reveal));
+    mix-blend-mode: normal;
+  }
+
+  @keyframes night-reveal {
+    from {
+      --reveal: 8vmax;
+    }
+
+    to {
+      --reveal: 90vmax;
     }
   }
 }

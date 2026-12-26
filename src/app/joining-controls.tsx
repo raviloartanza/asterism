@@ -32,7 +32,12 @@ export function JoiningControls({
   // While a figure is drawn for the visitor nothing is asked of them.
   const asked = joining.drawn && !joining.hand ? 0 : count;
   return (
-    <div className="joining" hidden={hidden} data-started={count > 0 || joining.drawn || undefined}>
+    <div
+      className="joining"
+      hidden={hidden}
+      data-started={count > 0 || joining.drawn || undefined}
+      data-keep-clear
+    >
       <span className="joining-place">
         {count >= FIGURE_MIN ? (
           <Button ref={openRef} variant="primary" className="joining-open px-6" onClick={onOpen}>

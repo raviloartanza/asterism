@@ -26,7 +26,9 @@ export function SkyPlate() {
       <div className="sky-quiet" />
       <div className="sky-frame" />
       {/* Filled by the script of the first paint and by the sky: React leaves it be. */}
-      <div className="sky-depth sky-pages" data-depth="10" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: "" }} />
+      <div className="sky-depth sky-pages" data-depth="10">
+        <svg className="sky-chart" viewBox={VIEW} focusable="false" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: "" }} />
+      </div>
     </>
   );
 }
