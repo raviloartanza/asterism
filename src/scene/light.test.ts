@@ -2,6 +2,7 @@ import { Color, PerspectiveCamera, Plane, Raycaster, Vector2, Vector3, type Plan
 import { describe, expect, it, vi } from "vitest";
 import { CLOSED_BOOK } from "@/book/closed-book";
 import { openBookLayout } from "@/book/open-book";
+import { CLASP } from "./closed-model";
 import { aim, closedFraming, framing, openFraming, spread, type Framing } from "./framing";
 import { gapAt, glowSheets } from "./light";
 
@@ -75,6 +76,14 @@ describe("the light on the sky round the book", () => {
         }
       }
     }
+    sheets.dispose();
+  });
+
+  // The sheet is a plane of colour: whatever hangs behind it is painted over.
+  it("lies behind the whole of the book, the clasp's strap as far back as it can swing", () => {
+    const sheets = glowSheets(true);
+    const reach = Math.hypot(CLASP.hinge.x - CLASP.tip, CLASP.over + CLASP.thick - CLASP.hinge.z);
+    expect(sheets.meshes[1].position.z).toBeLessThan(CLASP.hinge.z - reach);
     sheets.dispose();
   });
 });

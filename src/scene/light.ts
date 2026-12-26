@@ -23,6 +23,8 @@ const LAMP = 0.9;
 const SKY = { width: 16, height: 10 };
 /** Half the breadth and height of the oval round the book in which the sky is lit. */
 const OVAL = { x: 2.3, y: 1.48 };
+/** How far behind the pages that sheet lies: beyond the clasp's strap, which swings well back. */
+const BEHIND = 0.6;
 
 const night = () => document.documentElement.dataset.theme !== "light";
 
@@ -83,16 +85,18 @@ export function glowSheets(laptop: boolean) {
   pages.material.opacityNode = out.mul(out).mul(0.68).add(wash).mul(within).mul(amount).mul(mix(float(0.74), float(0.62), day));
   pages.mesh.position.set(SPILL / 2, 0, 0.0022);
 
-  // Round the book, on the sky: by night a warm breath of light; by day, the other way about,
-  // the surround sinks a little so that the light on ivory still reads.
+  // Round the book, on the sky: a warm breath of light. Ivory cannot be made much lighter, so by
+  // day the surround sinks as well, and the breath is seen against it.
   const sky = laptop ? sheet(SKY.width, SKY.height, () => {}) : null;
+  const dusk = uniform(colourOf("leather"));
   if (sky) {
     const far = length(at.sub(vec2(0.5, 0.5)).mul(vec2(SKY.width / OVAL.x, SKY.height / OVAL.y)));
     const breath = float(1).sub(smoothstep(0, 1, far));
-    const sunk = smoothstep(0.28, 1.05, far);
-    sky.material.colorNode = sky.colour;
-    sky.material.opacityNode = mix(breath.mul(breath).mul(0.5), sunk.mul(0.3), day).mul(amount);
-    sky.mesh.position.set(0.1, 0, -0.16);
+    const sunk = smoothstep(0.34, 1.05, far);
+    const lit = breath.mul(breath).mul(mix(float(0.5), float(0.85), day));
+    sky.material.colorNode = mix(sky.colour, dusk, sunk.mul(day));
+    sky.material.opacityNode = lit.add(sunk.mul(0.46).mul(day)).mul(amount);
+    sky.mesh.position.set(0.1, 0, -BEHIND);
   }
 
   const theme = () => {
@@ -100,8 +104,10 @@ export function glowSheets(laptop: boolean) {
     day.value = dark ? 0 : 1;
     // Warm enough to be seen on ivory, which a pale gold is not; by day warmer still.
     pages.colour.value.copy(dark ? colourOf("gold").lerp(colourOf("ochre"), 0.35) : colourOf("gold").lerp(colourOf("ochre"), 0.75));
-    // Candle light on the night sky: the warmer of the two golds, or it turns olive on blue.
-    sky?.colour.value.copy(dark ? colourOf("ochre") : colourOf("leather").lerp(colourOf("ochre"), 0.45));
+    // Candle light on the night sky: the warmer of the two golds, or it turns olive on blue. On
+    // the day's ivory it has to be paler than the paper to read as light and not as a stain.
+    sky?.colour.value.copy(dark ? colourOf("ochre") : colourOf("gold").lerp(colourOf("white"), 0.55));
+    dusk.value.copy(colourOf("leather").lerp(colourOf("ochre"), 0.4));
   };
   theme();
 
