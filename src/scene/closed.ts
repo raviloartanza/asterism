@@ -10,6 +10,7 @@ import {
   CanvasTexture,
   DirectionalLight,
   Mesh,
+  MeshBasicNodeMaterial,
   MeshStandardNodeMaterial,
   NoColorSpace,
   type Object3D,
@@ -134,7 +135,8 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
     brass: brass(colourOf, skin.mottle),
     engraved: engraved(colourOf, skin.mottle),
     silk: silk(),
-    hollow: new MeshStandardNodeMaterial({ color: colourOf("leather").multiplyScalar(0.3), roughness: 1, envMapIntensity: 0.3 }),
+    // A shadow, not a surface: whatever light it took, it would show as a flat grey piece.
+    hollow: new MeshBasicNodeMaterial({ color: colourOf("leather").multiplyScalar(0.35) }),
   };
   const making = closedBookInPieces(materials);
   let made = making.next();
@@ -181,7 +183,7 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   stage.add(key, fill, lamp, back, landing);
   // The book is lit by these wherever it stands, and by no light of a stage it is lent to.
   const own = lights([key, fill, lamp, back, landing]);
-  const lit3d = [gilded, cap, materials.leather, materials.gilt, materials.brass, materials.engraved, materials.silk, materials.hollow];
+  const lit3d = [gilded, cap, materials.leather, materials.gilt, materials.brass, materials.engraved, materials.silk];
   for (const material of lit3d) material.lightsNode = own;
   /** How bright each is, in the theme in force, with the book shut. */
   const full = { key: 0, fill: 0, back: 0, room: 0 };

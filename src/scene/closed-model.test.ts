@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CLOSED_BOOK } from "@/book/closed-book";
 import { PAGE_WIDTH } from "@/book/types";
 import { closedBook, closedBookInPieces } from "./closed-model";
-import { BOOK } from "./view";
+import { BOOK, closedWindow } from "./view";
 
 const material = new MeshBasicMaterial();
 const silk = new MeshBasicMaterial();
@@ -33,6 +33,26 @@ describe("the closed book in three dimensions", () => {
     expect(box.min.y).toBeCloseTo(-half, 4);
     expect(box.max.z).toBeCloseTo(0, 4);
     expect(box.min.z).toBeCloseTo(-BOOK.board, 4);
+  });
+
+  it("turns no soft edge of the front board into the joint, where the light behind would glint on it", () => {
+    // Shaded as the face is: the spine stands between that edge and the light.
+    const front = (book.parts.board as Mesh).geometry;
+    const at = front.getAttribute("position");
+    const normal = front.getAttribute("normal");
+    const joint = units(CLOSED_BOOK.spine.joint[1]);
+    let into = 0;
+    let seen = 0;
+    const spot = new Vector3();
+    for (let i = 0; i < at.count; i++) {
+      spot.fromBufferAttribute(at, i).applyMatrix4(book.parts.board.matrixWorld);
+      // The front half of the board's own soft edge, clear of its round corners.
+      if (spot.x > joint + 0.009 || spot.x < joint - 0.0025 || spot.z < -0.008 || Math.abs(spot.y) > half - 0.012) continue;
+      seen++;
+      if (normal.getX(i) < -0.5) into++;
+    }
+    expect(seen).toBeGreaterThan(0);
+    expect(into).toBe(0);
   });
 
   it("has a spine that rounds from the front board to the back, with raised bands that stand out", () => {
@@ -165,6 +185,29 @@ describe("the closed book in three dimensions", () => {
         const look = new Raycaster(from, at.clone().sub(from).normalize());
         if (!look.intersectObject(book.group, true).length) through.push(`${end} ${x.toFixed(3)} back`);
       }
+    }
+    expect(through).toEqual([]);
+  });
+
+  it("carries the back board's soft edge unbroken from the fore edge into the spine", () => {
+    // Looked at from below, near the outer face, where the edge is well rounded off: a joint
+    // cut into the board, or a flat piece laid over one, would show as a step.
+    const reached = [0.075, 0.085, 0.095, 0.105, 0.115, 0.3, 0.9].map((x) => {
+      const look = new Raycaster(new Vector3(x, -1, -BOOK.thickness + 0.002), new Vector3(0, 1, 0));
+      return look.intersectObject(book.group, true)[0]?.point.y ?? Infinity;
+    });
+    expect(Math.max(...reached) - Math.min(...reached)).toBeLessThan(0.0005);
+  });
+
+  it("shows no sky past the tail's edge, up into the back joint, from where the reader sits", () => {
+    const eye = closedWindow();
+    const from = new Vector3(eye.x, eye.y, eye.z);
+    // Points on the face's plane, just under the tail: the eye's rays through them pass below
+    // the floor of the squares and climb into the groove behind.
+    const through: number[] = [];
+    for (const x of [0.153, 0.158, 0.163, 0.168]) {
+      const look = new Raycaster(from, new Vector3(x, -half - 0.0392, 0).sub(from).normalize());
+      if (!look.intersectObject(book.group, true).length) through.push(x);
     }
     expect(through).toEqual([]);
   });

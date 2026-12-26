@@ -166,14 +166,28 @@ function slab(shape: Shape, front: number, thick: number, bevel: number, middle:
   return geometry;
 }
 
-const board = (front: number) =>
+const frontBoard = () =>
   slab(
     rounded(BOARD_FROM, -HALF, WIDE, HALF, [HEEL, CORNER, CORNER, HEEL]),
-    front,
+    0,
     BOARD,
     BEVEL,
     [(BOARD_FROM + WIDE) / 2, 0],
   );
+
+/**
+ * The soft edge that goes down into the joint is shaded as the face it leaves. The spine
+ * stands between it and the light behind, which nothing here casts a shadow of: left as it
+ * is, it glints, a line too thin to be drawn whole.
+ */
+function shadedInJoint(piece: BufferGeometry) {
+  const at = piece.getAttribute("position");
+  const normal = piece.getAttribute("normal");
+  for (let i = 0; i < at.count; i++) {
+    if (at.getX(i) < BOARD_FROM + BEVEL && normal.getX(i) < 0 && normal.getZ(i) >= 0) normal.setXYZ(i, 0, 0, 1);
+  }
+  return piece;
+}
 
 /** The valley of the joint: across it from the spine's round to under a board's soft edge. */
 const VALLEY: [number, number][] = [
@@ -185,27 +199,39 @@ const VALLEY: [number, number][] = [
   [BOARD_FROM + 0.008, -0.0104],
 ];
 
-/** A joint, in front or behind, its leather closed over the board's thickness at head and tail. */
-function groove(behind: boolean) {
-  const depth = (z: number) => (behind ? -THICK - z : z);
-  const inner = behind ? -THICK + BOARD : -BOARD;
+/** The front joint, its leather closed over the board's thickness at head and tail. */
+function groove() {
   const face = grid(2, VALLEY.length, (row, column) => {
     const [x, z] = VALLEY[column];
-    const y = row !== (behind ? 1 : 0) ? -HALF : HALF;
-    return [x, y, depth(z), x, y];
+    const y = row ? -HALF : HALF;
+    return [x, y, z, x, y];
   });
   const ends = [-1, 1].map((end) => {
-    const points = VALLEY.flatMap(([x, z]) => [x, end * HALF, depth(z), x, end * HALF, inner]);
+    const points = VALLEY.flatMap(([x, z]) => [x, end * HALF, z, x, end * HALF, -BOARD]);
     const uvs = VALLEY.flatMap(([x]) => [x, end * HALF, x, end * HALF]);
     const faces = VALLEY.slice(1).flatMap((_, at) => {
       const [a, b, c, d] = [2 * at, 2 * at + 1, 2 * at + 2, 2 * at + 3];
       // Wound to look out of the head, or out of the tail.
-      return end > 0 !== behind ? [a, c, b, b, c, d] : [a, b, c, b, d, c];
+      return end > 0 ? [a, c, b, b, c, d] : [a, b, c, b, d, c];
     });
     return shaped(points, uvs, faces);
   });
   return joined([face, ...ends]);
 }
+
+/**
+ * The back board has no joint of its own: it lies against whatever the book lies on, and a
+ * joint would show only at the tail, as a step. It runs on into the spine instead, so that
+ * one soft edge goes from the fore edge to the round.
+ */
+const backBoard = () =>
+  slab(
+    rounded(ROUND - 0.009, -HALF, WIDE, HALF, [HEEL, CORNER, CORNER, HEEL]),
+    -THICK + BOARD,
+    BOARD,
+    BEVEL,
+    [(BOARD_FROM + WIDE) / 2, 0],
+  );
 
 /** How far along the round from the front joint each step of it lies, in scene units. */
 function arcs(steps: number) {
@@ -257,8 +283,7 @@ function spine() {
   const round = grid(rows.length, STEPS + 1, (row, step) => surface(rows[row], step));
   // Head and tail are closed, so that nothing is seen into. Each end is its own small piece
   // of skin, turned in as a soft lip, with neither the gold nor the bands of the spine; behind
-  // it a wall shuts the hollow off where the boards stand out past the block, and a floor
-  // carries the back board's inside into its joint, so that no look gets out there.
+  // it a wall shuts the hollow off where the boards stand out past the block.
   const ends = [-1, 1].flatMap((end) => {
     const lip = grid(LIP.length, STEPS + 1, (row, column) => {
       const [share, down] = LIP[end > 0 ? row : LIP.length - 1 - row];
@@ -272,15 +297,11 @@ function spine() {
       const z = column ? -BOARD : BOARD - THICK;
       return [ROUND, slot(row), z, slot(row), z + THICK / 2];
     });
-    const floor = grid(2, 2, (row, column) => {
-      const x = column ? ROUND : BOARD_FROM + 0.014;
-      return [x, slot(row), BOARD - THICK - 0.0004, x, slot(row)];
-    });
-    return { turned: joined([lip, floor]), wall };
+    return { lip, wall };
   });
-  // Three groups: the round, which takes the gold; the leather turned in at its ends and
-  // under them, which takes none; and behind that the dark of the hollow.
-  return joined([round, joined(ends.map(({ turned }) => turned)), joined(ends.map(({ wall }) => wall))], true);
+  // Three groups: the round, which takes the gold; the leather turned in at its ends, which
+  // takes none; and behind that the dark of the hollow.
+  return joined([round, joined(ends.map(({ lip }) => lip)), joined(ends.map(({ wall }) => wall))], true);
 }
 
 /**
@@ -500,10 +521,10 @@ export function* closedBookInPieces(materials: ClosedMaterials) {
     return group;
   };
 
-  const front = mesh(joined([board(0), groove(false)]), materials.gilded);
+  const front = mesh(joined([shadedInJoint(frontBoard()), groove()]), materials.gilded);
   const cover = hung(units(CLOSED_BOOK.spine.joint[1]), -BOARD / 2, [front, mesh(catchPlate(), materials.brass)]);
   yield;
-  const back = mesh(joined([board(-THICK + BOARD), groove(true)]), materials.leather);
+  const back = mesh(backBoard(), materials.leather);
   yield;
   const round = mesh(spine(), [materials.gilded, materials.cap, materials.hollow]);
   yield;
