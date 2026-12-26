@@ -84,7 +84,7 @@ The interface uses these through role tokens:
 | `action` | `gold` with `black` text | `gold` with `black` text and a `brass` edge | The one primary action of a view |
 | `danger` | `oklch(0.75 0.14 28)` | `oklch(0.50 0.17 28)` | Removing, errors |
 | `success` | `oklch(0.79 0.10 165)` | `oklch(0.44 0.08 165)` | Saved, done |
-| `focus` | `oklch(0.86 0.09 220)` | `oklch(0.45 0.10 250)` | The focus ring |
+| `focus` | `oklch(0.86 0.09 220)` | `oklch(0.45 0.10 250)` | The focus ring; on the cover's leather the dark value in both modes |
 
 On `ivory`, `gold` has too little contrast to carry a line or an icon by itself (1.6:1): there it is always a filled surface with a `brass` edge.
 
@@ -145,7 +145,7 @@ The laptop is designed first. The phone gets the same features in a layout of it
 
 | Region | Laptop, from 1024 px | Tablet, 768 to 1023 px | Phone, below 768 px |
 | --- | --- | --- | --- |
-| The closed book | The book in the middle, 68% of the window's height. Below it one line of text while it is unopened, with "Draw one for me" beside it; from the first star joined by hand "Take back" stands in its place, and from the third star "Open the book" in the place of the line; the title field once it has gold | The same | The book at 82% of the width in the upper two thirds, its stars at least 44 px apart; text and controls in the lower third |
+| The closed book | The book in the middle, 68% of the window's height. Below it one line of text while it is unopened, with "Draw one for me" beside it; from the first star joined by hand "Take back" stands in its place, and from the third star "Open the book" in the place of the line; the title field once it has gold | The same | The book at 82% of the width in the upper two thirds, its stars at least 44 px apart on a window of 360 by 800 or larger; text and controls in the lower third |
 | Open book | Two facing pages, centred on the table | Two facing pages held sideways, one upright | One page, as wide as the screen |
 | Tools | A strip at the bottom: Write, Stickers, Photos, Draw, Paper, Pages | The same strip | The same strip, icons with short labels, above the system bar |
 | Sticker, paper, and photo panels | A plate at the left edge, 340 px wide; the book moves aside and stays whole | A plate from the bottom, 45% high | A plate from the bottom, 55% high; the page moves up and stays in view |
@@ -269,7 +269,7 @@ The name in Antonio 700, upper case, in `black` or `white`, whichever the backgr
 | Cover open | The cover swings, the first leaves lift and fall, the camera rises until it looks straight down | Opening | Part of the 1,500 ms; light evens out as the camera arrives | The same |
 | Seamless hand-over | Nothing: the 3D page and the flat page being filled are the same to the eye | Whenever a page comes to rest or starts to turn | The page's material goes from lit to its exact colours over 200 ms, then the flat page takes its place at the same position | The same |
 | Page turn | The sheet bends from the corner that is held, shows its back, and falls; the pages under it are shaded by it | Open book | A curved fold that follows the pointer; the sheet has a front and a back with the real content of both pages | One page at a time, the same bend |
-| Page star | A star in the sky near the book turns gold, with one ring that widens and fades | On closing the book after it gained filled pages | 500 ms each, 80 ms apart, at most 8 one by one and the rest together; 60 places in the sky, nearest to the book first | The same |
+| Page star | A star in the sky near the book turns gold, with one ring that widens and fades | On closing the book after it gained filled pages | 500 ms each, 80 ms apart, at most 8 one by one and the rest together; 60 places in the sky, nearest to the book first, none under the book, a text, or a control | The same |
 | Night to day | The plate pales from the middle outward, gold lines turn to ink, the book's shadow appears | Changing the theme mode in the sky | 900 ms; in an open book the interface changes in 200 ms and the sky follows unseen | A cross-fade of 400 ms |
 | Sticker peel + press | A corner lifts, the sticker curls off its sheet and follows the pointer with a shadow; let go, it lies flat | Sticker catalogue to page | Peel 260 ms; tilt follows the speed of the drag up to 8°; press 160 ms with a 3% squash. An object sticker lifts whole instead of curling | The same under the finger, held 40 px above it so it stays visible |
 | Cut-out | A dashed line follows the finger around the subject; when it closes, the piece lifts out of the photo, its pale edge appears, and it falls onto the page | Cutting a photo into a sticker | The line snaps shut within 40 units of its start; lift 320 ms, landing 160 ms | The same; a loupe beside the finger shows the line under it |
