@@ -1,0 +1,40 @@
+/**
+ * What the page's first load brings with it: everything its modules import as they stand, and
+ * nothing that is imported when it is asked for.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const source = resolve(__dirname, "..");
+/** An `import` or `export ... from` that is not of types alone, or one for its effect. */
+const STANDING = /^(?:import|export)\s+(?!type\b)(?:[^"';]*?\sfrom\s+)?"([^"]+)"/gm;
+
+function reached(entry: string, seen = new Map<string, string[]>()) {
+  if (seen.has(entry)) return seen;
+  const names = [...readFileSync(entry, "utf8").matchAll(STANDING)].map(([, name]) => name);
+  seen.set(entry, names);
+  for (const name of names) {
+    const path = name.startsWith("@/") ? resolve(source, name.slice(2)) : name.startsWith(".") ? resolve(dirname(entry), name) : null;
+    if (!path) continue;
+    const file = [path, `${path}.ts`, `${path}.tsx`].find((file) => /\.tsx?$/.test(file) && existsSync(file));
+    if (file) reached(file, seen);
+  }
+  return seen;
+}
+
+const first = reached(resolve(source, "app/page.tsx"));
+
+describe("the first load", () => {
+  it("brings the closed book", () => {
+    expect([...first.keys()]).toContain(resolve(source, "cover/closed-book.tsx"));
+  });
+
+  it("brings nothing of Three.js", () => {
+    expect([...first].filter(([, names]) => names.some((name) => /^three(\/|$)/.test(name)))).toEqual([]);
+  });
+
+  it("brings none of the typefaces a page is written in, whose styles would hold up the first paint", () => {
+    expect([...first.keys()]).not.toContain(resolve(source, "page/typefaces.ts"));
+  });
+});

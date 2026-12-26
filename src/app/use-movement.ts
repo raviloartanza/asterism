@@ -14,7 +14,6 @@ import type { Book } from "@/book/types";
 import type { ClosedBookHandle } from "@/cover/closed-book";
 import type { Pictures } from "@/page/pictures";
 import type { Movement, MovementView, Scene, Told, Way } from "@/scene";
-import { movementView } from "./movement-view";
 
 /** The closed book, as a movement needs it. */
 export type ClosedSide = {
@@ -31,6 +30,9 @@ export type ClosedSide = {
 const HURRIES = new Set(["Enter", " ", "Escape"]);
 
 const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+/** What a movement is painted with, fetched when it is first needed, and not with the page. */
+const painting = () => import("./movement-view");
 
 /** The click that goes with a press which hurried a movement reaches nothing. */
 function swallowClick() {
@@ -144,6 +146,7 @@ export function useMovement({
         const { closed, book } = latest.current;
         const figure = due === "open" ? closed!.gilding : null;
         const cover = closed!.cover.current!;
+        const { movementView } = await painting();
         const view = await movementView(pictures, { book, layout, first: first.current, cover, figure });
         await scene!.ready(view);
         if (!gone) begin(view);
@@ -256,6 +259,7 @@ export function useWarmUp(
           dpr: window.devicePixelRatio || 1,
         };
         const layout = openBookLayout(viewport);
+        const { movementView } = await painting();
         const view = await movementView(pictures, { book, layout, first: book.lastPage, cover: cover.current!, figure: null });
         if (!gone) await scene.ready(view);
       };

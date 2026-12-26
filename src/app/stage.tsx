@@ -14,7 +14,6 @@ import { rememberFigure } from "@/cover/first-paint";
 import { UNJOINED, type Joining } from "@/cover/joining";
 import { readStars, rememberStars, starsScript } from "@/sky/page-stars";
 import { SkyPlate } from "@/sky/plate";
-import { createPictures } from "@/page/pictures";
 import { createSky, type Sky } from "@/sky/sky";
 import { WORDMARK } from "@/sky/wordmark";
 import { newBook } from "@/book/new";
@@ -24,6 +23,7 @@ import { createVisitorBook } from "@/store/visitor-book";
 import { ThemeModeControl } from "@/ui/theme-mode-control";
 import { TitleField } from "@/ui/title-field";
 import { JoiningControls } from "./joining-controls";
+import { lazyPictures } from "./lazy-pictures";
 import { Notices } from "./notices";
 import { useBookPath } from "./use-book-path";
 import { useClosedScene } from "./use-closed-scene";
@@ -96,7 +96,7 @@ export function Stage({ nonce }: { nonce?: string }) {
   });
   const stage = useRef<HTMLElement>(null);
   /** Painted pages, for the movement made ready ahead and for the open book alike. */
-  const [pictures] = useState(() => createPictures(16));
+  const [pictures] = useState(() => lazyPictures(16));
   useWarmUp(scene, at === "closed", { cover, book: () => visitor.book() ?? blankBook(), pictures });
   /** The gilding runs in the leather of the 3D book, where there is, or may yet be, one. */
   const inScene = useCallback(() => graphics !== "none" && !calm(), [graphics]);
