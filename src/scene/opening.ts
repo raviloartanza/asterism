@@ -113,13 +113,19 @@ export function openingScore(times: Times, curves: Curves = { clasp: straight, c
 }
 
 /**
+ * How much faster a closing sets off than it lands. Run backwards, the opening begins with its
+ * own long, still tail: at an even pace a closing would seem not to have begun.
+ */
+const EAGER = 3;
+
+/**
  * One playing of the score, by the clock of whoever steps it. Opening goes to the open book;
  * closing comes back a little sooner and ends at the shut book, which keeps its gold.
  */
 export function createRun(score: Score, way: Way, { gilded }: { gilded: boolean }) {
   let going = way;
   let time = way === "close" ? score.total : gilded ? score.clasp : 0;
-  const rate = (score.total - score.clasp) / score.closing;
+  const span = score.total - score.clasp;
   const end = () => (going === "open" ? score.total : score.clasp);
 
   return {
@@ -133,7 +139,13 @@ export function createRun(score: Score, way: Way, { gilded }: { gilded: boolean 
       return time === end();
     },
     step(passed: number) {
-      time = going === "open" ? Math.min(score.total, time + passed) : Math.max(score.clasp, time - passed * rate);
+      if (going === "open") {
+        time = Math.min(score.total, time + passed);
+        return;
+      }
+      // Its pace falls off with the way it has come, and the whole way takes `closing`.
+      const left = EAGER / (EAGER - 1) - (score.total - time) / span;
+      time = Math.max(score.clasp, time - ((passed * Math.log(EAGER)) / score.closing) * left * span);
     },
     /** Cut short: the same state as the movement run out. */
     finish() {

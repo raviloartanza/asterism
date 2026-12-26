@@ -124,6 +124,15 @@ describe("a run of the opening", () => {
     expect(Math.abs(taken - times.closing)).toBeLessThanOrEqual(10);
   });
 
+  it("sets off at once when closing, past the still tail of the opening, and settles", () => {
+    const run = createRun(score, "close", { gilded: true });
+    const gone = () => (score.total - run.time) / (score.total - start);
+    for (let t = 0; t < times.closing / 4; t += 5) run.step(5);
+    expect(gone()).toBeGreaterThan(0.33);
+    for (let t = 0; t < times.closing / 2; t += 5) run.step(5);
+    expect(gone()).toBeLessThan(0.89);
+  });
+
   it.each([1000, 1400, 1900, 2600])("turns round at %i ms and closes from there", (ms) => {
     const run = createRun(score, "open", { gilded: false });
     run.step(ms);
