@@ -2,21 +2,32 @@
  * The light that comes from between the pages as the book opens (DESIGN.md, Effects: Light
  * from the pages): on a laptop a lamp in the gap, whose shadow the lifting leaves throw, a
  * sheet of its light on the pages, and another on the sky round the book; on a tablet and a
- * phone the one sheet on the pages. No fog and no bloom: the sheets are flat gradients.
+ * phone the one sheet on the pages, which reaches past the fore edge onto the sky. No fog and
+ * no bloom: the sheets are flat gradients.
  */
 import { Mesh, MeshBasicNodeMaterial, PlaneGeometry, SpotLight, type Color } from "three/webgpu";
 import { float, length, mix, smoothstep, uniform, uv, vec2 } from "three/tsl";
 import { HEIGHT } from "./binding";
 import { colourOf } from "./tokens";
+import { BOOK } from "./view";
 
-/** How broad the sheet of light on the pages is, from the channel outward. */
-const SPILL = 0.78;
+/** How broad the sheet of light on the pages is, from the channel outward: a little past the fore edge. */
+const SPILL = 1.16;
+/** How far its light reaches to either side of where it is brightest. */
+const REACH = 0.62;
 /** How far toward the fore edge the light on the sky starts. */
 const GAP = 1;
 /** The lamp's strength at the light's height. */
 const LAMP = 0.9;
 
 const night = () => document.documentElement.dataset.theme !== "light";
+
+/**
+ * Where the light on the pages is brightest, in page widths from the channel, with the cover
+ * `opened` this far (0 to 1): just past the cover's edge, where the page under it can be seen,
+ * and along the channel once the cover is past upright.
+ */
+export const gapAt = (opened: number) => Math.min(1, Math.max(0, BOOK.width * Math.cos(Math.PI * opened)));
 
 /** The lamp in the gap: made with the stage, so that its programs are, and dark until called. */
 export function gapLamp() {
@@ -53,13 +64,17 @@ export function glowSheets(laptop: boolean) {
   const amount = uniform(0);
   const day = uniform(0);
 
-  // On the pages: brightest along the channel, fading outward and toward head and foot.
+  // On the pages: the whole of them warmed, and brightest where the light comes out, all down
+  // the page, as light from a binding lies and no spot does.
   const pages = sheet(SPILL, HEIGHT * 1.06, () => {});
+  const edge = uniform(1);
   const at = uv();
-  const out = float(1).sub(smoothstep(0, 1, at.x));
-  const middle = float(1).sub(smoothstep(0.18, 0.52, at.y.sub(0.5).abs()));
+  const along = at.x.mul(SPILL);
+  const out = float(1).sub(smoothstep(0, REACH, along.sub(edge).abs()));
+  const wash = float(1).sub(smoothstep(0, SPILL, along)).mul(0.32);
+  const middle = float(1).sub(smoothstep(0.36, 0.52, at.y.sub(0.5).abs()));
   pages.material.colorNode = pages.colour;
-  pages.material.opacityNode = out.mul(out).mul(middle).mul(amount).mul(mix(float(0.62), float(0.5), day));
+  pages.material.opacityNode = out.mul(out).mul(0.68).add(wash).mul(middle).mul(amount).mul(mix(float(0.74), float(0.62), day));
   pages.mesh.position.set(SPILL / 2, 0, 0.0022);
 
   // Round the book, on the sky: by night a warm breath of light; by day, the other way about,
@@ -77,7 +92,8 @@ export function glowSheets(laptop: boolean) {
   const theme = () => {
     const dark = night();
     day.value = dark ? 0 : 1;
-    pages.colour.value.copy(dark ? colourOf("gold").lerp(colourOf("white"), 0.35) : colourOf("gold").lerp(colourOf("white"), 0.1));
+    // Warm enough to be seen on ivory, which a pale gold is not; by day warmer still.
+    pages.colour.value.copy(dark ? colourOf("gold").lerp(colourOf("ochre"), 0.35) : colourOf("gold").lerp(colourOf("ochre"), 0.75));
     // Candle light on the night sky: the warmer of the two golds, or it turns olive on blue.
     sky?.colour.value.copy(dark ? colourOf("ochre") : colourOf("leather").lerp(colourOf("ochre"), 0.45));
   };
@@ -89,10 +105,11 @@ export function glowSheets(laptop: boolean) {
     meshes,
     /**
      * How bright the light is, 0 to 1, and the lamp with it. It comes out of the gap: while
-     * the cover is still nearly shut, the light on the sky lies toward the fore edge.
+     * the cover is still nearly shut, the light lies toward the fore edge.
      */
     set(glow: number, lamp: SpotLight | null, opened = 1) {
       amount.value = glow;
+      edge.value = gapAt(opened);
       if (sky) sky.mesh.position.x = 0.1 + GAP * (1 - opened);
       for (const mesh of meshes) mesh.visible = glow > 0.002;
       if (lamp) {

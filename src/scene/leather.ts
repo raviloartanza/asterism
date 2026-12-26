@@ -218,7 +218,9 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
     // The head of the wave: a band of light where it stands.
     const head = part.mul(smoothstep(0.075, 0, abs(passed.sub(0.005)))).mul(onBoard);
     const metal = drawn.r.mul(onBoard).mul(laidDown);
-    lit = { thread, head: head.mul(drawn.r.add(0.35).clamp(0, 1)) };
+    // On the gold and the thread only: on the skin the lamp that follows the wave shines, and
+    // a light of its own there would show the edge of the wave's map round every star.
+    lit = { thread, head: head.mul(drawn.r.add(waved.g.mul(0.35)).clamp(0, 1)) };
 
     // The stamp's walls: the slope of its depth, a few page units either way.
     const near = 2.2;
@@ -254,7 +256,7 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
   const seen = kept ? max(mapped, kept) : mapped;
   if (lit) {
     // The thread as the drawing lays it, in its own colour whatever the light; and the wave's
-    // own light on the leather and the gold under its head.
+    // own light on the thread and the gold under its head.
     const lay = colour("brass").clone().lerp(colour("silver"), 0.38);
     const blaze = colour("gold").clone().lerp(colour("white"), 0.55);
     const strung = mix(seen, vec3(lay.r, lay.g, lay.b), lit.thread);

@@ -162,7 +162,8 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
   const flying = new InstancedMesh(scrap, leafGold, count);
   flying.frustumCulled = false;
   flying.visible = false;
-  const [dull, glint, shade] = [colourOf("brass").lerp(colourOf("gold"), 0.5), colourOf("white").multiplyScalar(1.9), new Color()];
+  // Leaf flashes as gold does, not as paper would.
+  const [dull, glint, shade] = [colourOf("brass").lerp(colourOf("gold"), 0.5), colourOf("gold").lerp(colourOf("white"), 0.45).multiplyScalar(1.7), new Color()];
   for (let i = 0; i < count; i++) flying.setColorAt(i, dull);
   stage.add(flying);
   const pose = fleckPose();
