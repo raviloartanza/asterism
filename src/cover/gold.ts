@@ -7,6 +7,7 @@
  */
 import { CLOSED_BOOK } from "@/book/closed-book";
 import { COVER_STARS, SQUARE, type Constellation, type CoverStar } from "@/book/constellation";
+import { gildingPath } from "@/book/gilding";
 import { titleLines } from "@/book/title";
 import { GLYPHS } from "./stars";
 
@@ -82,6 +83,102 @@ export function pressedInto(figure: Constellation | null, front: Set, down: Set)
   }));
 
   return [...lines, ...blind, ...gold, ...stamped, ...along];
+}
+
+/** The thread of the joining as it lies on the cover before the wave (cover.css, "gilding"). */
+const THREAD = 3.4;
+/** How far round a line or a star its foil and its pressure reach: the wave is told that far. */
+const REACH = 40;
+/** The first and the last moment of the wave, as the material reads it; 0 is no figure at all. */
+const SOONEST = 0.02;
+const LATEST = 0.98;
+
+export type Waved =
+  | { kind: "line"; from: Spot; to: Spot; start: number; end: number }
+  | ({ kind: "star"; magnitude: CoverStar["magnitude"]; at: number } & Spot);
+
+const arrival = (share: number) => SOONEST + share * (LATEST - SOONEST);
+
+/**
+ * When the wave comes to each line and star of the figure, to be painted in that order: what
+ * comes later lies first, and what the wave reaches first is painted over it.
+ */
+export function waveOf(figure: Constellation): Waved[] {
+  const path = gildingPath(figure);
+  const lines: Waved[] = path.lines.map(({ from, to, start, end }) => ({
+    kind: "line",
+    from: onSheet(from),
+    to: onSheet(to),
+    start: arrival(start),
+    end: arrival(end),
+  }));
+  const stars: Extract<Waved, { kind: "star" }>[] = figure.stars.map((star, i) => ({
+    kind: "star",
+    ...onSheet(star),
+    magnitude: COVER_STARS.find(({ x, y }) => x === star.x && y === star.y)?.magnitude ?? 2,
+    at: arrival(path.stars[i]),
+  }));
+  return [...lines.reverse(), ...stars.sort((a, b) => b.at - a.at)];
+}
+
+/**
+ * The gilding's map on `canvas`, over the whole sheet at `k` pixels a page unit: in red when
+ * the wave comes, round the figure, and in green the thread that lies there until it does.
+ */
+export function drawWave(canvas: HTMLCanvasElement, figure: Constellation, k: number) {
+  canvas.width = Math.round(sheet.width * k);
+  canvas.height = Math.round(sheet.height * k);
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = "#000";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.setTransform(k, 0, 0, k, 0, 0);
+  context.lineCap = "round";
+  const red = (value: number) => `rgb(${Math.round(255 * value)}, 0, 0)`;
+  const outline = (shape: Extract<Waved, { kind: "star" }>) => {
+    context.translate(shape.x, shape.y);
+    context.scale(UNIT * GOLD_STAR, UNIT * GOLD_STAR);
+    return new Path2D(GLYPHS[shape.magnitude].outline);
+  };
+  const shapes = waveOf(figure);
+  for (const shape of shapes) {
+    context.save();
+    if (shape.kind === "line") {
+      const gradient = context.createLinearGradient(shape.from.x, shape.from.y, shape.to.x, shape.to.y);
+      gradient.addColorStop(0, red(shape.start));
+      gradient.addColorStop(1, red(shape.end));
+      context.strokeStyle = gradient;
+      context.lineWidth = REACH;
+      context.beginPath();
+      context.moveTo(shape.from.x, shape.from.y);
+      context.lineTo(shape.to.x, shape.to.y);
+      context.stroke();
+    } else {
+      const path = outline(shape);
+      context.fillStyle = context.strokeStyle = red(shape.at);
+      context.lineWidth = REACH / (UNIT * GOLD_STAR);
+      context.lineJoin = "round";
+      context.stroke(path);
+      context.fill(path);
+    }
+    context.restore();
+  }
+  // The thread, added to what is there: it keeps the red under it.
+  context.globalCompositeOperation = "lighter";
+  context.fillStyle = context.strokeStyle = "rgb(0, 255, 0)";
+  context.lineWidth = THREAD;
+  for (const shape of shapes) {
+    context.save();
+    if (shape.kind === "line") {
+      context.beginPath();
+      context.moveTo(shape.from.x, shape.from.y);
+      context.lineTo(shape.to.x, shape.to.y);
+      context.stroke();
+    } else {
+      context.fill(outline(shape));
+    }
+    context.restore();
+  }
+  context.globalCompositeOperation = "source-over";
 }
 
 const RED = "rgb(255, 0, 0)";

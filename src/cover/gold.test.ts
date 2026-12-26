@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CLOSED_BOOK } from "@/book/closed-book";
 import { constellationOf, COVER_STARS, NO_FIGURE, SQUARE, step } from "@/book/constellation";
-import { pressedInto, type Pressed } from "./gold";
+import { pressedInto, waveOf, type Pressed } from "./gold";
 
 const { figure: place, sheet, spine, title } = CLOSED_BOOK;
 const none = { lines: [], scale: 1 };
@@ -59,5 +59,29 @@ describe("what is pressed into the leather", () => {
     // Of two lines the first reads first: to the reader's right, across the spine.
     const [one, two] = words(pressedInto(figure, none, { lines: ["A", "B"], scale: 1 }));
     expect(one.x).toBeGreaterThan(two.x);
+  });
+});
+
+describe("what the gilding's wave is told", () => {
+  const waved = waveOf(figure);
+
+  it("lays each line where the gold lies, from the share the wave sets out at to the one it leaves at", () => {
+    const drawn = waved.filter((shape) => shape.kind === "line");
+    const pressed = lines(pressedInto(figure, none, none));
+    expect(drawn.map(({ from, to }) => [from, to])).toEqual(pressed.map(({ from, to }) => [from, to]).reverse());
+    const [last, first] = drawn;
+    expect(first.start).toBeCloseTo(0.02, 6);
+    expect(last.end).toBeCloseTo(0.98, 6);
+    expect(first.end).toBeCloseTo(last.start, 6);
+  });
+
+  it("reaches each star when the wave first does", () => {
+    const stars = waved.filter((shape) => shape.kind === "star");
+    expect(stars).toHaveLength(3);
+    expect(Math.min(...stars.map((star) => star.at))).toBeCloseTo(0.02, 6);
+    expect(Math.max(...stars.map((star) => star.at))).toBeCloseTo(0.98, 6);
+    // Stars over lines, and each the later the sooner drawn: what the wave comes to first wins.
+    expect(waved.findIndex((shape) => shape.kind === "star")).toBeGreaterThan(waved.findLastIndex((shape) => shape.kind === "line"));
+    expect(stars.map((star) => star.at)).toEqual([...stars.map((star) => star.at)].sort((a, b) => b - a));
   });
 });

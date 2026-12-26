@@ -27,7 +27,8 @@ import { leather, type Skin } from "./leather";
 import { brass, engraved, gilt, shade } from "./metals";
 import { createFollower, sway, tiltFor, type Toward } from "./motion";
 import { colourOf } from "./tokens";
-import { BOOK, frameCamera } from "./view";
+import { aim, closedFraming, framing } from "./framing";
+import { BOOK } from "./view";
 
 /** How long the weight of the book, and of the lamp's light, take to answer. */
 const WEIGHT = 130;
@@ -58,7 +59,7 @@ export const breathe = () => new Promise<void>((resolve) => setTimeout(resolve))
 export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   const stage = new Stage();
   const camera = new PerspectiveCamera();
-  frameCamera(camera);
+  aim(camera, closedFraming(framing()));
 
   // The sheet of gold: none yet. Its size never changes, so another takes its place.
   const none = document.createElement("canvas");

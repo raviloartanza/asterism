@@ -7,7 +7,6 @@
  * below the tail, its picture shifted as a view camera shifts its lens: the board stays the very
  * rectangle the drawing has (src/book/closed-book.ts), and the gilt of the edges shows.
  */
-import type { PerspectiveCamera } from "three/webgpu";
 import { CLOSED_BOOK } from "@/book/closed-book";
 import { PAGE_WIDTH } from "@/book/types";
 
@@ -34,23 +33,15 @@ const EYE = { distance: 4.5, right: 11, below: 13 };
 
 const past = (degrees: number) => EYE.distance * Math.tan((degrees * Math.PI) / 180);
 
-/** Places the camera so that the picture it takes is the frame round the closed book. */
-export function frameCamera(camera: PerspectiveCamera) {
-  const left = -frame.left / PAGE_WIDTH;
-  const right = (width + frame.right) / PAGE_WIDTH;
-  const top = (height / 2 + frame.top) / PAGE_WIDTH;
-  const bottom = -(height / 2 + frame.bottom) / PAGE_WIDTH;
-  const x = BOOK.width + past(EYE.right);
-  const y = -BOOK.height / 2 - past(EYE.below);
-  // The narrowest window about the eye's own axis that holds the frame: it is a part of it.
-  const across = Math.max(x - left, right - x);
-  const up = Math.max(top - y, y - bottom);
-
-  camera.position.set(x, y, EYE.distance);
-  camera.rotation.set(0, 0, 0);
-  camera.fov = (2 * Math.atan(up / EYE.distance) * 180) / Math.PI;
-  camera.aspect = across / up;
-  camera.near = EYE.distance / 2;
-  camera.far = EYE.distance + 2;
-  camera.setViewOffset(2 * across, 2 * up, left - (x - across), y + up - top, right - left, top - bottom);
+/** The eye of the closed book, and the frame round it that its picture shows, at the face. */
+export function closedWindow() {
+  return {
+    x: BOOK.width + past(EYE.right),
+    y: -BOOK.height / 2 - past(EYE.below),
+    z: EYE.distance,
+    left: -frame.left / PAGE_WIDTH,
+    right: (width + frame.right) / PAGE_WIDTH,
+    top: (height / 2 + frame.top) / PAGE_WIDTH,
+    bottom: -(height / 2 + frame.bottom) / PAGE_WIDTH,
+  };
 }

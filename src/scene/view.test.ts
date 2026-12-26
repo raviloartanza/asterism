@@ -2,7 +2,8 @@ import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { CLOSED_BOOK } from "@/book/closed-book";
 import { PAGE_WIDTH } from "@/book/types";
-import { BOOK, frameCamera } from "./view";
+import { aim, closedFraming, framing } from "./framing";
+import { BOOK } from "./view";
 
 const { width, height, frame } = CLOSED_BOOK;
 
@@ -20,7 +21,7 @@ const drawn = (x: number, y: number) => [
 
 describe("the camera of the closed book", () => {
   const camera = new PerspectiveCamera();
-  frameCamera(camera);
+  aim(camera, closedFraming(framing()));
   camera.updateMatrixWorld();
 
   it("shows the front board where the drawing of it stands, to the unit", () => {
