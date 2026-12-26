@@ -405,8 +405,9 @@ function fish() {
       scales += `M${x} ${whole(y)}q19 13 0 27`;
     }
   }
-  // Drawn large, then set down at its own size below the lantern.
-  return `<g class="fish"><path class="sky-cut" transform="translate(268 100) scale(0.78)" d="${d.join("")}${scales}"/></g>`;
+  // Drawn large, then set down at its own size below the lantern, clear of the plate's foot on
+  // the widest windows.
+  return `<g class="fish"><path class="sky-cut" transform="translate(268 20) scale(0.78)" d="${d.join("")}${scales}"/></g>`;
 }
 
 /* ——— Where stars may stand ——— */
@@ -458,9 +459,11 @@ const smaller = scatter(90, 24, 5200, 0.2);
 const figureStars = (size: 1 | 2 | 3, figures: Figure[]) =>
   figures.flatMap((figure) => figure.stars.filter(([, , s]) => s === size).map(([x, y]): Point => [x, y]));
 
-/** The first figure is the quill's: its stars move with its engraving where that is moved. */
-const [quillFigure, ...rest] = FIGURES;
-const quillStars = `<g class="quill">${joins([quillFigure])}${([1, 2, 3] as const).map((size) => stars(size, figureStars(size, [quillFigure]))).join("")}</g>`;
+/** A figure an engraving is drawn inside: its stars move with it where that is moved. */
+const [quillFigure, kite, lanternFigure, ...others] = FIGURES;
+const rest = [kite, ...others];
+const carried = (name: string, figure: Figure) =>
+  `<g class="${name}">${joins([figure])}${([1, 2, 3] as const).map((size) => stars(size, figureStars(size, [figure]))).join("")}</g>`;
 
 const far = [
   tints(),
@@ -469,16 +472,17 @@ const far = [
   `<g class="r">${ecliptic()}</g>`,
   boundaries(),
   `<g class="quill">${quill()}</g>`,
-  lantern(),
+  `<g class="lantern">${lantern()}</g>`,
   fish(),
-  // On a phone the quill lies under the book, as a pen is laid by a diary.
-  `<g class="ph"><use href="#sky-quill" transform="translate(-4 748) rotate(38) scale(0.4) translate(855 -88)"/></g>`,
+  // On a tall phone the quill lies at the foot, below every word, as a pen is laid by a diary.
+  `<g class="ph"><use href="#sky-quill" transform="translate(-4 1190) rotate(38) scale(0.4) translate(855 -88)"/></g>`,
   dots(larger, "d d2"),
   dots(smaller, "d"),
 ].join("");
 
 const middle = [
-  quillStars,
+  carried("quill", quillFigure),
+  carried("lantern", lanternFigure),
   joins(rest),
   stars(1, figureStars(1, rest)),
   stars(2, [...figureStars(2, rest), ...second]),

@@ -134,6 +134,27 @@ test("is not drawn behind the open book, and is again when it is closed", async 
   await expect(page.locator(".sky")).toHaveCSS("visibility", "visible");
 });
 
+test("cuts no engraving at the window's edge, and lays none under the words", async ({ page }, info) => {
+  test.skip(info.project.name !== "laptop", "the sizes are set here");
+  await page.goto("/");
+  const sizes = [[1440, 900], [1920, 1080], [1366, 768], [1280, 1024], [1024, 768], [390, 664], [360, 740], [390, 844], [430, 932]];
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    const at = await page.evaluate(() => {
+      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const pen = box(".sky-chart .ph");
+      // In sight at all: then whole, clear of the plate's frame.
+      const cut = [".sky-chart .fish", ".sky-chart .lantern"].filter((selector) => {
+        const b = box(selector);
+        return b.width > 0 && b.left < innerWidth && (b.right > innerWidth - 8 || b.bottom > innerHeight - 8);
+      });
+      // A pen laid aslant: its middle says where it lies.
+      return { cut, penUnder: pen.width > 0 && pen.top + pen.height / 2 < box(".joining").bottom };
+    });
+    expect(at, `${width}x${height}`).toEqual({ cut: [], penUnder: false });
+  }
+});
+
 test("passes from night to day, and a press during it still counts", async ({ page }, info) => {
   test.skip(info.project.name !== "laptop", "the control stands in sight, and the change is at its longest");
   await page.goto("/");

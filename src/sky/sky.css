@@ -146,12 +146,23 @@
     }
   }
 
-  /* What one size of screen alone has room for: a phone held upright, below its book. */
+  /* Squarer still: the lantern and the fish as well, which stand furthest out to the right. */
+  @media (min-aspect-ratio: 1 / 1) and (max-aspect-ratio: 4 / 3) {
+    .sky-chart .lantern {
+      transform: scale(0.91);
+    }
+
+    .sky-chart .fish {
+      transform: translate(170px, 165px) scale(0.66);
+    }
+  }
+
+  /* What one size of screen alone has room for: a tall phone, below its book and its words. */
   .sky-chart .ph {
     display: none;
   }
 
-  @media (max-width: 47.999rem) and (min-height: 40rem) {
+  @media (max-width: 47.999rem) and (min-height: 50rem) {
     .sky-chart .ph {
       display: inline;
     }
