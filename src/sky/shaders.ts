@@ -113,7 +113,7 @@ void main() {
   float dark = 1.0;
   vec2 push = vec2(0.0);
   if (u_awake > 0.5) {
-    float weight = 0.0;
+    float weight = 0.0, most = 0.0;
     for (int i = 0; i < ${WAKE}; i++) {
       if (u_glow[i] <= 0.0) continue;
       vec2 from = at - u_wake[i].xy;
@@ -122,10 +122,14 @@ void main() {
       dark *= 1.0 - near * sqrt(near) * u_glow[i];
       near *= near;
       if (i == 0) continue;
-      push += u_wake[i].zw * near;
-      weight += near;
+      float firm = near * length(u_wake[i].zw);
+      push += u_wake[i].zw * firm;
+      weight += firm;
+      most = max(most, near);
     }
-    push /= max(1.0, weight);
+    // The way the hand went, the fresh of it counting most, on a bell round its path: many
+    // places added up leave no crease.
+    push *= most * (2.0 - most) / max(weight, 0.001);
     for (int i = 0; i < ${RINGS}; i++) {
       float strength = u_ring[i].w;
       if (strength <= 0.0) continue;
