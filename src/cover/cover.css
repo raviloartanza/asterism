@@ -264,12 +264,14 @@
     stroke-width: 1.7;
   }
 
+  /* Each ends as the line is styled, so nothing is held after it: an animation that holds its
+     last frame here has the whole layer of the stars painted dim until something repaints it. */
   .laid.drawing path {
-    animation: drawn-on var(--duration-line) var(--ease-star) both;
+    animation: drawn-on var(--duration-line) var(--ease-star) backwards;
   }
 
   .laid.landing path {
-    animation: lie-down var(--duration-line) var(--ease-star) both;
+    animation: lie-down var(--duration-line) var(--ease-star) backwards;
   }
 
   .laid.leaving {
@@ -489,9 +491,18 @@
     transition: none !important;
   }
 
-  /* As it stood before the figure was taken up: the stars not used are still there to sink. */
+  /* As it stood before the figure was taken up: the stars not used are still there to sink, the
+     ring round the last one is still drawn, and none of the foil has been struck. */
   html[data-figure] .cover-drawing-out .cover-star:not([data-lit]) use[href^="#as-cut"]:not(.answer) {
     opacity: 1;
+  }
+
+  html[data-figure] .cover-drawing-out [data-ring] {
+    display: inline;
+  }
+
+  .cover-drawing-out [data-gold] {
+    display: none;
   }
 
   /* The light on the leather and its gold goes with the pointer; the 3D book has its own. */

@@ -154,6 +154,10 @@ test.describe("under a finger", () => {
     });
     // The 3D book stands behind the drawing.
     await page.locator(".closed-book[data-scene]").waitFor({ timeout: 180_000 });
+    // The pointer is on the button at the press: the ring and the light that go with it over a
+    // star are gone by then. The styles' own transitions take real time to do it.
+    await openButton(page).hover();
+    await page.waitForTimeout(1000);
     // Far enough ahead to be still ahead when it arrives, on a machine drawing in software.
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 5000);
     const shut = await page.screenshot();

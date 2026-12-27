@@ -143,6 +143,19 @@ test("draws a figure on request, and another, and takes a step back", async ({ p
   await expect(take(page)).toBeVisible();
 });
 
+test("leaves nothing holding the lines once they lie", async ({ page }) => {
+  await arrive(page);
+  for (const n of [1, 5, 8]) await star(page, n).click();
+  await expect(laid(page)).toHaveCount(2);
+  // An animation that holds its last frame on a line has the whole layer of the stars painted
+  // dim, until something else paints it again: and then the figure flashes brighter.
+  const held = () =>
+    page.evaluate(
+      () => document.getAnimations().filter((one) => (one.effect as KeyframeEffect | null)?.target?.closest("[data-laid]")).length,
+    );
+  await expect.poll(held).toBe(0);
+});
+
 test("holds its controls still while stars are joined and taken back", async ({ page }) => {
   await arrive(page);
   await star(page, 1).click();
