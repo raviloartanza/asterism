@@ -21,6 +21,8 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   delete document.documentElement.dataset.figure;
+  delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+  delete (window as Partial<Window>).matchMedia;
 });
 
 function show({ title = "", gold = false, busy = false, inScene = undefined as (() => boolean) | undefined } = {}) {
@@ -480,6 +482,56 @@ describe("the cover in gold", () => {
     expect(book().getAttribute("aria-busy")).toBe("true");
     fireEvent.click(book());
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  /** A light's animation, as far as the cover asks of it; jsdom has none. */
+  const lights = () => {
+    const animate = vi.fn(() => ({ cancel: vi.fn(), finished: Promise.resolve() }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true });
+    return animate;
+  };
+  const kept = constellationOf([0, 4, 7].reduce(step, NO_FIGURE));
+  /** A book with its figure, pressed and waited for. */
+  const waited = () => {
+    const made = show({ gold: true });
+    act(() => made.ref.current!.show(kept));
+    made.rerender(<ClosedBook ref={made.ref} title="" gold busy onOpen={made.onOpen} onStar={made.onStar} onFinish={made.onFinish} />);
+    return made;
+  };
+
+  it("is waited for with a light that runs along its figure, from 150 ms after the press, and no straight line", () => {
+    const animate = lights();
+    const { host } = waited();
+    expect(host.querySelector(".busy-line")).toBeNull();
+    expect(animate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ delay: 150, iterations: Infinity }));
+  });
+
+  it("brightens its figure instead where motion is to be reduced", () => {
+    const animate = lights();
+    window.matchMedia = ((query: string) => ({ matches: query.includes("reduced-motion") })) as never;
+    const { host } = waited();
+    expect(host.hasAttribute("data-waiting")).toBe(true);
+    expect(animate).not.toHaveBeenCalled();
+  });
+
+  it("brightens the figure of a first opening too, waited for before it has turned gold", () => {
+    lights();
+    window.matchMedia = ((query: string) => ({ matches: query.includes("reduced-motion") })) as never;
+    const made = show();
+    for (const index of [0, 4, 7]) tap(made.host, index);
+    act(() => made.ref.current!.finish());
+    made.rerender(<ClosedBook ref={made.ref} title="" gold busy onOpen={made.onOpen} onStar={made.onStar} onFinish={made.onFinish} />);
+    expect(made.host.hasAttribute("data-waiting")).toBe(true);
+  });
+
+  it("hands the light over to the movement: it goes out where it stood, not at a stroke", async () => {
+    lights();
+    const { host, ref } = waited();
+    host.querySelector<HTMLElement>(".cover-glint")!.style.opacity = "1";
+    act(() => ref.current!.passOn());
+    expect(host.hasAttribute("data-waiting")).toBe(false);
+    expect(document.querySelectorAll(".cover-glint-out > .cover-glint")).toHaveLength(1);
+    await waitFor(() => expect(document.querySelector(".cover-glint-out")).toBeNull());
   });
 
   it("is described by its title", () => {

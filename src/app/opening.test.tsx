@@ -190,6 +190,30 @@ describe("the opening", () => {
     expect(closedStage().hasAttribute("data-moving")).toBe(false);
   });
 
+  it("is made ready unasked once the closed book has waited a while, so that a first tap need not wait", async () => {
+    vi.useFakeTimers();
+    await kept();
+    render(<Stage />);
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(fake.ready).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(fake.ready).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it("waits for an idle moment to be made ready, but not for ever: a page that keeps drawing has none", async () => {
+    vi.useFakeTimers();
+    await kept();
+    const asked = vi.fn<(run: () => void, options?: { timeout: number }) => number>(() => 1);
+    Object.assign(window, { requestIdleCallback: asked, cancelIdleCallback: () => {} });
+    render(<Stage />);
+    await act(() => vi.advanceTimersByTimeAsync(7000));
+    expect(asked).toHaveBeenCalledWith(expect.any(Function), { timeout: 2000 });
+    Reflect.deleteProperty(window, "requestIdleCallback");
+    Reflect.deleteProperty(window, "cancelIdleCallback");
+    vi.useRealTimers();
+  });
+
   it("has no gilding for a book that has its gold", async () => {
     await reopen();
     expect(movement().view.gilding).toBeNull();

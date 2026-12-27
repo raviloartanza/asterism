@@ -44,6 +44,9 @@ const FINGER = { reach: 56, snap: 26, hit: 30 };
 const SLOP = 8;
 /** How far above a finger the star that answers it is shown. */
 const ABOVE = 72;
+/** How long a press may be waited on before the light says so, and the least one lap of it takes, ms. */
+const WAIT = 150;
+const LAP = 1600;
 
 const { width: WIDTH, figure: PLACE, title: LETTERING } = CLOSED_BOOK;
 /** The drawing of each size of star (closed-book.tsx). */
@@ -460,7 +463,7 @@ export function createCover(
    * foil. The light then goes on along the line until it is stopped (`settle`).
    */
   function gild(constellation: Constellation) {
-    const { stars: points, lines } = constellation;
+    const { lines } = constellation;
     paintGold(host, encodeFigure(constellation));
     root.dataset.figure = "gilding";
     if (quiet()) {
@@ -475,7 +478,7 @@ export function createCover(
     const whole = duration("gilding");
     const arrive = duration("spark");
     const run = Math.max(0, whole - arrive);
-    const lengths = lines.map(([a, b]) => Math.hypot(points[b].x - points[a].x, points[b].y - points[a].y));
+    const lengths = lengthsOf(constellation);
     const total = lengths.reduce((sum, length) => sum + length, 0);
     const reached = new Map<number, number>();
     const golden = host.querySelectorAll<SVGGElement>("[data-gold] .gold-line");
@@ -519,35 +522,41 @@ export function createCover(
   }
 
   /**
-   * The wave is the 3D book's to run (the opening): the thread stays as it was laid, and a light
-   * keeps running along it until the book in the scene takes it over.
+   * The wave is the 3D book's to run (the opening): the thread stays as it was laid until the
+   * book in the scene takes it over, and `wait` says that it is coming.
    */
   function awaitScene(constellation: Constellation) {
-    const { stars: points, lines } = constellation;
     paintGold(host, null);
     gilt = constellation;
     root.dataset.figure = "gilding";
-    const lengths = lines.map(([a, b]) => Math.hypot(points[b].x - points[a].x, points[b].y - points[a].y));
-    shine(constellation, lengths, lengths.reduce((sum, length) => sum + length, 0), Math.max(0, duration("gilding") - duration("spark")));
     return Promise.resolve();
   }
 
-  /** The head of the wave: a light that travels the lines, and keeps on until it is stopped. */
-  function shine({ stars: points, lines }: Constellation, lengths: number[], total: number, run: number) {
-    if (!glint.animate) return;
+  /** The length of a figure's lines, in its square. */
+  const lengthsOf = ({ stars: points, lines }: Constellation) =>
+    lines.map(([a, b]) => Math.hypot(points[b].x - points[a].x, points[b].y - points[a].y));
+
+  /** The light's way along the lines, each star met when `when` of that share of the way has it. */
+  function way({ stars: points, lines }: Constellation, lengths: number[], total: number, when: (share: number) => number) {
     const perPixel = scale();
     const x = (point: number) => (PLACE.x / UNIT + points[point].x) / perPixel;
     const y = (point: number) => (PLACE.y / UNIT + points[point].y) / perPixel;
     let gone = 0;
-    const frames = lines.flatMap(([a, b], index) => {
-      // In step with the foil: at each star when the wave reaches it.
-      const from = at(gone / total);
-      const to = at(Math.min(1, (gone += lengths[index]) / total));
+    return lines.flatMap(([a, b], index) => {
+      const from = when(gone / total);
+      const to = when(Math.min(1, (gone += lengths[index]) / total));
       return [
         { transform: `translate3d(${x(a)}px, ${y(a)}px, 0)`, offset: from, opacity: 1 },
         { transform: `translate3d(${x(b)}px, ${y(b)}px, 0)`, offset: to, opacity: 1 },
       ];
     });
+  }
+
+  /** The head of the wave: a light that travels the lines, and keeps on until it is stopped. */
+  function shine(constellation: Constellation, lengths: number[], total: number, run: number) {
+    if (!glint.animate) return;
+    // In step with the foil: at each star when the wave reaches it.
+    const frames = way(constellation, lengths, total, at);
     const first = glint.animate(frames, { duration: run, fill: "forwards" });
     void first.finished.then(
       () => {
@@ -559,6 +568,7 @@ export function createCover(
   }
 
   function still() {
+    delete host.dataset.waiting;
     running = null;
     glint.getAnimations?.().forEach((animation) => animation.cancel());
   }
@@ -605,6 +615,46 @@ export function createCover(
       redraw();
       if (quiet()) cut();
       else drawNext();
+    },
+
+    /**
+     * The book is being got ready. Where that takes more than a moment, a light runs from star
+     * to star along the gold figure, again and again; with reduced motion the figure brightens
+     * (cover.css). Both are the compositor's, and go on while the page is busy.
+     */
+    wait() {
+      // With motion reduced the figure may still be turning to gold: it brightens all the same.
+      if (quiet()) return void (host.dataset.waiting = "");
+      if (!gilt || !glint.animate) return;
+      still();
+      host.dataset.waiting = "";
+      const lengths = lengthsOf(gilt);
+      const total = lengths.reduce((sum, length) => sum + length, 0);
+      const lap = { duration: Math.max(LAP, (total / SQUARE) * duration("gilding")), delay: WAIT, iterations: Infinity };
+      glint.animate(way(gilt, lengths, total, (share) => share), lap);
+      // Each lap rises at the first star and sets at the last: nothing leaps back.
+      glint.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }], lap);
+    },
+
+    /**
+     * The movement of the book begins: the waiting light goes out over its first moments, where
+     * it stood, above what takes the cover's place.
+     */
+    passOn() {
+      const { opacity, transform } = getComputedStyle(glint);
+      // Lit at all, it is there to be seen out.
+      if (!glint.animate || !(parseFloat(opacity) > 0.01)) return still();
+      const out = document.createElement("div");
+      out.className = "cover-glint-out";
+      const { left, top, width, height } = host.getBoundingClientRect();
+      Object.assign(out.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+      const light = glint.cloneNode() as HTMLElement;
+      light.style.transform = transform;
+      out.append(light);
+      document.body.append(out);
+      const gone = () => out.remove();
+      void out.animate([{ opacity }, { opacity: 0 }], { duration: duration("panel-open"), fill: "forwards" }).finished.then(gone, gone);
+      still();
     },
 
     /** Ends the figure: it turns to gold, and is handed on to be kept. */

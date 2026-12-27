@@ -135,6 +135,8 @@ export function useMovement({
         },
       };
       spent.current = true;
+      // The light that was waited by goes out over what comes.
+      closed!.cover.current!.passOn();
       // All in one task: what the eye gets next is the movement's first frame.
       flushSync(() => setPlaying(true));
       stage.setAttribute("data-moving", "");
@@ -241,11 +243,16 @@ export function useMovement({
 
 /** What the visitor does first: from then on the next opening may be made ready. */
 const TOUCHES = ["pointermove", "pointerdown", "keydown"] as const;
+/** And this long into the closed book's first wait it is made ready unasked, past the first load. */
+const QUIET = 6000;
+/** The longest an idle moment is waited for: a page that keeps drawing may never have one. */
+const IDLE = 2000;
 
 /**
- * While the book waits closed and the visitor is there, the pages its cover will show and lift
- * are painted, and the scene gets everything built and sent, so that one click opens it at
- * once. Not before the visitor does anything: the first load owes that nothing.
+ * While the book waits closed, the pages its cover will show are painted, and the scene gets
+ * everything built and sent, so that one click opens it at once. The first time, not before
+ * the visitor does something or has been quiet a while: the first load owes that nothing, and
+ * on a touch screen the first thing done may be the tap that opens. After a closing, at once.
  */
 export function useWarmUp(
   scene: Scene | null,
@@ -256,11 +263,14 @@ export function useWarmUp(
   useLayoutEffect(() => {
     latest.current = { book };
   });
+  /** It has been made ready once. */
+  const warmed = useRef(false);
 
   useEffect(() => {
     if (!scene || !waiting || calm()) return;
     let gone = false;
     let idle = 0;
+    let quiet = 0;
     const warm = () => {
       stop();
       const run = async () => {
@@ -274,14 +284,23 @@ export function useWarmUp(
         const layout = openBookLayout(viewport);
         const { movementView } = await painting();
         const view = await movementView(pictures, { book, layout, first: book.lastPage, cover: cover.current!, figure: null });
-        if (!gone) await scene.ready(view);
+        if (gone) return;
+        warmed.current = true;
+        await scene.ready(view);
       };
       // Readiness is a gain only: what fails here is tried again as the book is opened.
       const start = () => void run().catch(() => {});
-      idle = window.requestIdleCallback?.(start) ?? window.setTimeout(start, 200);
+      idle = window.requestIdleCallback?.(start, { timeout: IDLE }) ?? window.setTimeout(start, 200);
     };
-    const stop = () => TOUCHES.forEach((type) => window.removeEventListener(type, warm, true));
-    TOUCHES.forEach((type) => window.addEventListener(type, warm, true));
+    const stop = () => {
+      window.clearTimeout(quiet);
+      TOUCHES.forEach((type) => window.removeEventListener(type, warm, true));
+    };
+    if (warmed.current) warm();
+    else {
+      quiet = window.setTimeout(warm, QUIET);
+      TOUCHES.forEach((type) => window.addEventListener(type, warm, true));
+    }
     return () => {
       gone = true;
       stop();

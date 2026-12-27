@@ -462,6 +462,18 @@
     mix-blend-mode: screen;
   }
 
+  /* The waiting light on its way out, over the movement it passes into (joining.ts). */
+  .cover-glint-out {
+    position: fixed;
+    z-index: 11;
+    container-type: inline-size;
+    pointer-events: none;
+  }
+
+  .cover-glint-out > .cover-glint {
+    opacity: 1;
+  }
+
   /* The light on the leather and its gold goes with the pointer; the 3D book has its own. */
   .cover-light {
     z-index: 2;
@@ -563,16 +575,6 @@
     outline-offset: 10px;
   }
 
-  .cover-open .busy-line {
-    bottom: -0.75rem;
-    background: var(--color-gold);
-  }
-
-  /* While the figure gilds, the light on it says that the book is coming. */
-  html[data-figure="gilding"] .cover-open .busy-line {
-    display: none;
-  }
-
   /* ——— The title, stamped in foil a little under the surface ——— */
 
   .closed-book-title {
@@ -631,6 +633,18 @@
     html[data-figure="gilding"] .gilt,
     html[data-figure="gilding"] .gold-star-pressed {
       animation: none;
+    }
+
+    /* Waited for, the figure brightens and stays bright: in the drawing, over the 3D book too. */
+    .closed-book[data-waiting] .cover-pressed {
+      opacity: 1;
+      mix-blend-mode: screen;
+      transition: opacity var(--duration-reduced) linear 150ms;
+    }
+
+    .closed-book[data-waiting] [data-gold] {
+      filter: brightness(1.35);
+      transition: filter var(--duration-reduced) linear 150ms;
     }
 
     /* The gilding is a cross-fade. */

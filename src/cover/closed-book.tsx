@@ -63,7 +63,7 @@ const noChanges = () => () => {};
 
 export type ClosedBookHandle = Pick<
   Cover,
-  "draw" | "take" | "finish" | "settle" | "unfinish" | "show" | "frame" | "holds" | "gold" | "leaving" | "wave" | "lettering" | "stands"
+  "draw" | "take" | "finish" | "settle" | "unfinish" | "show" | "frame" | "holds" | "gold" | "leaving" | "wave" | "lettering" | "stands" | "passOn"
 > & {
   /** Puts the keyboard on the book's button. */
   focus(): void;
@@ -143,11 +143,19 @@ export function ClosedBook({
       wave: () => cover.current!.wave(),
       lettering: (title) => cover.current!.lettering(title),
       stands: (on, fade) => cover.current!.stands(on, fade),
+      passOn: () => cover.current!.passOn(),
       focus: () => opener.current?.focus({ preventScroll: true }),
       focusStar: () => host.current?.querySelector<HTMLElement>('.cover-button[tabindex="0"]')?.focus({ preventScroll: true }),
     }),
     [],
   );
+
+  // Waited for, the cover says so (joining.ts).
+  useEffect(() => {
+    if (!busy) return;
+    cover.current?.wait();
+    return () => cover.current?.passOn();
+  }, [busy]);
 
   const arrow = (from: number) => (event: KeyboardEvent) => {
     const way = ARROWS[event.key];
@@ -297,9 +305,7 @@ export function ClosedBook({
         onClick={() => {
           if (!busy) onOpen();
         }}
-      >
-        {busy && <span aria-hidden="true" className="busy-line" />}
-      </button>
+      />
       {serverMarkup && (
         // A constant of ours, never a visitor's text. It reads numbers alone (first-paint.ts).
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: coverScript() }} />
