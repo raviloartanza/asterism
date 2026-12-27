@@ -4,11 +4,14 @@
 
 | Term | Meaning | Avoid |
 | --- | --- | --- |
-| Sky | The place around the book: the trails of stars, silver and gold by night and printed on ivory by day | World, room, background, home, dashboard |
+| Sky | The place around the book: running stars, their trails, and star dust, in the colours of stars by night and in ink and gold on ivory by day | World, room, background, home, dashboard |
 | Star | A point on an unopened cover a line can be drawn to | Node, dot, point |
 | Constellation | The figure of 3 to 12 stars the visitor joined on the cover; it stays there in gold | Asterism (only the application's name), pattern, logo, icon |
 | Joining | Drawing the line from star to star | Tracing, connecting, onboarding |
-| Trail | The arc a star of the sky has drawn round the pole; the star stands at its leading end | Rail, orbit, ring, streak |
+| Trail | The arc a star of the sky draws behind itself round the pole; the star stands at its leading end | Rail, orbit, ring, streak |
+| Star dust | The thousands of fine points that whirl behind the trails | Mist, particles, noise |
+| Race | The lap that the stars round a click run, each at its own pace | Ripple, wave, burst |
+| Comet | A star of the sky that runs one lap brighter and faster than its own pace | Falling star, meteor, shooting star |
 | Pole | The point the sky turns round, behind the middle of the book | Centre, origin |
 | Page star | A star in the sky that stands for one filled page | Reward, progress, level |
 | Gilding | The movement in which the finished figure becomes foil and light runs over it | Stamping animation, morph |
@@ -48,4 +51,4 @@
 | Book file | One `.asterism` file that holds a book with its photos: what a friend opens, and the backup | Export, save file, backup file |
 | Export | A picture, a PDF, or a video made to be shared | Backup, download |
 | Asterism mark | The application's name, small, beside the page on a story, a square post, or a video | Watermark, badge |
-| Theme mode | Dark, light, or system: the night sky, the ivory chart, or as the device says | Skin |
+| Theme mode | Dark, light, or system: the night sky, the sky in ink on ivory, or as the device says | Skin |
