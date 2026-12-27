@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { createRef } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { newBook } from "@/book/new";
+import { coverRect, openBookLayout } from "@/book/open-book";
 import type { Book } from "@/book/types";
 import { createBookStore } from "@/store/book-store";
 import type { Session } from "@/store/visitor-book";
@@ -151,6 +152,18 @@ describe("the open book without graphics", () => {
     expect(store.book()!.title).toBe("Winter");
     await press("Close the book");
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  // The book is drawn in the scene, with no element of its own: the sky asks this one whether
+  // the pointer is over it (src/sky/sky.ts).
+  it("says where it lies, so that the sky under it is left alone", () => {
+    const { container } = open();
+    const book = container.querySelector<HTMLElement>("[data-book]")!;
+    const { x, y, width, height } = coverRect(openBookLayout({ width: 1440, height: 900, dpr: 1 }));
+    expect(book).not.toBeNull();
+    const said = [book.style.left, book.style.top, book.style.width, book.style.height].map((n) => Number.parseFloat(n));
+    [x, y, width, height].forEach((n, at) => expect(said[at]).toBeCloseTo(n, 1));
+    expect(book.className).toContain("pointer-events-none");
   });
 
   it("says whether the last change is saved", () => {

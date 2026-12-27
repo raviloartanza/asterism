@@ -6,6 +6,7 @@ import {
   panelPlace,
   turnOf,
   BINDING,
+  coverRect,
   viewOf,
   type Viewport,
   restingSides,
@@ -84,6 +85,17 @@ describe("where the open book lies", () => {
     expect(left).toBeCloseTo(viewport.width - left - across(layout), 0);
     expect(layout.right.y).toBeGreaterThan(40);
     expect(viewport.height - layout.right.y - layout.right.height).toBeGreaterThan(40);
+  });
+
+  it.each([laptop, tablet, phone])("says what its boards cover, from their far edge to their far edge, %o", (viewport) => {
+    const layout = openBookLayout(viewport);
+    const { x, y, width, height } = coverRect(layout);
+    const rim = (BINDING.block + BINDING.cover) * layout.scale;
+    const left = layout.left ? layout.left.x - rim : layout.spine - BINDING.sliver * layout.scale;
+    expect(x).toBeCloseTo(left, 0);
+    expect(x + width).toBeCloseTo(layout.right.x + layout.right.width + rim, 0);
+    expect(y).toBeCloseTo(layout.right.y - rim, 6);
+    expect(height).toBeCloseTo(layout.right.height + rim * 2, 6);
   });
 
   it("leaves room for the controls below the book", () => {

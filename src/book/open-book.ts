@@ -104,6 +104,13 @@ export function openBookLayout(viewport: Viewport, panel = false): Layout {
   };
 }
 
+/** What the open book covers of the window, board to board. */
+export function coverRect({ shown, spine, scale, right }: Layout): Rect {
+  const rim = (BINDING.block + BINDING.cover) * scale;
+  const x = spine - (shown === 2 ? (BINDING.gutter + PAGE_WIDTH) * scale + rim : BINDING.sliver * scale);
+  return { x, y: right.y - rim, width: right.x + right.width + rim - x, height: right.height + rim * 2 };
+}
+
 /** The pages seen when `index` is on view: a pair, or one page on a small screen. */
 export function viewOf(index: number, shown: PagesShown, count = Infinity) {
   if (shown === 1) return { first: index, left: null, right: index };

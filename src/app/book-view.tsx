@@ -12,7 +12,7 @@ import LayoutGrid from "lucide-react/icons/layout-grid";
 import SquarePen from "lucide-react/icons/square-pen";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type Ref } from "react";
 import { flushSync } from "react-dom";
-import { footShape, panelPlace, viewOf, type Viewport } from "@/book/open-book";
+import { coverRect, footShape, panelPlace, viewOf, type Layout, type Viewport } from "@/book/open-book";
 import { createPictures, type Pictures } from "@/page/pictures";
 import { cleanTitle } from "@/book/title";
 import { MAX_PAGES } from "@/book/types";
@@ -331,6 +331,7 @@ export function BookView({
       </div>
       {/* The flat book and its pages, which travel with the canvas when a panel moves it. */}
       <div ref={flat} className="absolute inset-0">
+        {layout && <BookPlace layout={layout} />}
         {layout && !turns.drawn && !playing && <FlatBookFrame layout={layout} />}
         {layout && (
           <div className={turns.turning === null && !playing ? undefined : "invisible"}>
@@ -502,4 +503,11 @@ export function BookView({
       )}
     </div>
   );
+}
+
+/** Where the open book lies, said for the sky: the book itself is drawn in the scene, with no
+    element of its own to be over (src/sky/sky.ts). */
+function BookPlace({ layout }: { layout: Layout }) {
+  const { x, y, width, height } = coverRect(layout);
+  return <div data-book aria-hidden="true" className="pointer-events-none absolute" style={{ left: x, top: y, width, height }} />;
 }
