@@ -8,7 +8,13 @@ export default defineConfig({
   // Both draw in software there, and are slow at it.
   expect: { timeout: 30_000 },
   projects: [
-    { name: "firefox", testMatch: "**/walk.spec.ts", use: devices["Desktop Firefox"] },
+    // Headless and with no graphics card, Firefox gives no WebGL unless told to: asked, so that
+    // the walk may see the 3D book there too. What it got is in the job's log.
+    {
+      name: "firefox",
+      testMatch: "**/walk.spec.ts",
+      use: { ...devices["Desktop Firefox"], launchOptions: { firefoxUserPrefs: { "webgl.force-enabled": true } } },
+    },
     { name: "webkit", testMatch: "**/walk.spec.ts", use: devices["Desktop Safari"] },
   ],
 });
