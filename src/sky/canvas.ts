@@ -25,7 +25,7 @@ const STEPS = [
 /** The most pixels the canvas is drawn at, for its memory's sake: a laptop, and a touch screen. */
 const MOST = { fine: 2.9e6, touch: 1.7e6 };
 /** Grains of dust for each number of stars a screen draws (trails.ts). */
-const GRAINS: Record<number, number> = { 900: 6000, 500: 3500, 350: 2000 };
+const GRAINS: Record<number, number> = { 900: 12000, 500: 7000, 350: 4000 };
 /** The stars cut with a cross on a phone, and elsewhere. */
 const CROSSES = { phone: 6, wide: 12 };
 const GRAIN = 256;

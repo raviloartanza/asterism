@@ -343,8 +343,8 @@ void main() {
     px += (push + round_ * 1.6) * share * (0.6 + 0.8 * fract(a_grain.w * 7.7));
   }
 
-  // Most of the grains are there where the arm is thick.
-  float there = smoothstep(-0.1, 0.1, thick * 1.1 + 0.2 - fract(a_grain.w * 3.17));
+  // Most of the grains are there where the arm is thick: few between the arms.
+  float there = smoothstep(-0.08, 0.08, thick * 1.3 + 0.1 - fract(a_grain.w * 3.17));
   float own = fract(a_grain.w * 91.7);
   float gold = waved(px);
   float seen = there * u_level * smoothstep(0.1, 0.9, u_woken) * (1.0 - smoothstep(1500.0, 2200.0, r))
@@ -358,7 +358,10 @@ void main() {
   } else {
     v_color = mix(u_tone, u_glint, step(0.6, fract(a_grain.w * 13.3))) * (0.55 + 0.45 * own * own)
       * (0.45 + 0.75 * thick) * seen;
-    v_color = min(v_color * 1.5, 1.0);
+    // In the arms a few burn as the young stars of a galaxy do.
+    float young = step(0.975, own) * smoothstep(0.35, 0.8, thick);
+    v_color = min(v_color * (1.5 + 1.5 * young), 1.0);
+    size *= 1.0 + 0.7 * young;
   }
   v_color = mix(v_color, u_gold * there, gold);
   v_size = size;
@@ -448,6 +451,8 @@ vec4 noise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return texture(u_grain, (i + f + 0.5) / 256.0);
 }
+// Three sizes of it, one over another, so that no shape of it has a smooth edge.
+float layered(vec2 p) { return 0.55 * noise(p).x + 0.3 * noise(p * 2.07 + 17.0).y + 0.15 * noise(p * 4.3 + 5.0).z; }
 `;
 
 const COVER = `${HEAD}
@@ -490,18 +495,18 @@ void main() {
   float a = -u_time * TAU / 240.0;
   vec2 q = vec2(cos(a) * v.x - sin(a) * v.y, sin(a) * v.x + cos(a) * v.y) / u_coarse;
   float t = u_time * 0.01;
-  float torn = noise(q / 230.0 + t).x - 0.5;
-  float thick = arms(r * (1.0 + 0.1 * torn), theta + 0.3 * (noise(q / 170.0 + vec2(31.0, 7.0) - t).y - 0.5), u_time);
-  // Drawn out along the way round: long streaks, fine across, lying as the arms do.
+  float torn = layered(q / 190.0 + t) - 0.5;
+  float thick = arms(r * (1.0 + 0.22 * torn), theta + 0.45 * (layered(q / 150.0 + vec2(31.0, 7.0) - t) - 0.5), u_time);
+  // Drawn out as the arms lie: long streaks, fine across, and darker lanes between them.
   float out_ = log(r / 400.0);
-  float turned = theta - u_time * TAU / 240.0 + 1.6 * out_;
+  float turned = theta - u_time * TAU / 240.0 + 2.1 * out_;
   vec2 ring = vec2(cos(turned), sin(turned));
-  float streak = noise(ring * 2.2 + out_ * vec2(9.0, 5.0) / u_coarse + t).x * 0.6
-    + noise(ring * 4.6 + out_ * vec2(23.0, -17.0) / u_coarse - t).y * 0.4;
-  float grain = noise(q / 24.0 + t * 4.0).z;
-  float d = thick * (0.2 + 1.5 * smoothstep(0.24, 0.8, streak)) * (0.7 + 0.6 * grain)
-    + 0.12 * smoothstep(0.55, 0.9, streak);
-  d *= smoothstep(320.0, 600.0, r) * (1.0 - 0.8 * smoothstep(800.0, 1800.0, r));
+  float streak = layered(ring * 3.0 + out_ * vec2(11.0, 6.0) / u_coarse + t);
+  float lane = layered(ring * 5.0 - out_ * vec2(17.0, -23.0) / u_coarse + 41.0 - t);
+  float grain = noise(q / 14.0 + t * 4.0).z;
+  float d = thick * (0.1 + 2.3 * smoothstep(0.3, 0.72, streak)) * (1.0 - 0.75 * smoothstep(0.5, 0.72, lane))
+    * (0.6 + 0.8 * grain) + 0.06 * smoothstep(0.55, 0.8, streak);
+  d *= smoothstep(330.0, 560.0, r) * (1.0 - 0.7 * smoothstep(1100.0, 2100.0, r));
   color = vec4(clamp(d, 0.0, 1.0), noise(q / 420.0 + 13.0).w, 0.0, 1.0);
 }`,
 };

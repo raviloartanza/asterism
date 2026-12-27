@@ -43,10 +43,10 @@ export function packLaps(laps: readonly Lap[], drawn: readonly number[], out: Fl
 export function dust(count: number, far: number): Float32Array {
   const next = chance(271);
   const made = new Float32Array(count * DUST);
-  const low = NEAREST ** 1.5;
-  const high = Math.max(far, NEAREST + 100) ** 1.5;
+  const low = NEAREST ** 1.2;
+  const high = Math.max(far, NEAREST + 100) ** 1.2;
   for (let at = 0; at < made.length; at += DUST) {
-    const r = (low + next() * (high - low)) ** (1 / 1.5);
+    const r = (low + next() * (high - low)) ** (1 / 1.2);
     const turn = next() * 2 * Math.PI;
     // Most are the finest; a few are the size of a faint star.
     const size = 0.5 + 1.5 * next() ** 3;
