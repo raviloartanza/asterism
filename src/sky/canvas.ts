@@ -374,6 +374,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.uniform1f(of.at.u_ratio, ratio);
     gl.uniform1f(of.at.u_time, frame.time);
     gl.uniform1f(of.at.u_level, level_);
+    gl.uniform1f(of.at.u_day, day ? 1 : 0);
     gl.uniform4fv(of.at.u_comet, cometAt);
     gl.uniform4fv(of.at.u_run, runAt);
     four(of.at.u_color, tones, tone("gold"));
