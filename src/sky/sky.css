@@ -143,8 +143,8 @@
     animation: sky-breath var(--duration-sky-breath) ease-in-out infinite;
   }
 
-  /* A shadow is not drawn under its own box, so the box lies wholly under the leather, which
-     starts a little inside the book's measure at its spine and head. */
+  /* The box is filled with the rim's own colour, so that nothing shows where it begins: not
+     beside the spine of the shut book, and not behind the cover as it swings open. */
   .sky-light > div::after {
     content: "";
     position: absolute;
@@ -153,6 +153,7 @@
     width: calc(var(--book-w) * 0.94);
     height: calc(var(--book-h) * 0.97);
     border-radius: var(--radius-panel);
+    background: var(--sky-rim);
     box-shadow: 0 0 40px calc(12px + var(--book-w) * 0.035) var(--sky-rim);
   }
 
