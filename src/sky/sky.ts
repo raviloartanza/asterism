@@ -2,32 +2,46 @@
  * The sky of the first paint, made to live (docs/ARCHITECTURE.md, The living sky): a canvas
  * takes the drawn chart's place and runs the sky's clock. This file decides what the sky is
  * doing at each moment: how fast its time goes, where the pointer or a finger has drawn its
- * depths and stirred its trails, how far behind the open book it is, whether a star may fall.
- * The canvas draws what it is told (canvas.ts), and its code comes after the first paint.
+ * depths and stirred it, how far behind the open book it is, when it surges with the book,
+ * when a race sets off and when a comet is due. All of it is written into one `Frame`, which
+ * the canvas draws and nothing else (canvas.ts); its code comes after the first paint.
  */
 import { aStirred, makeHand, type Stirred } from "./hand";
+import type { Laps } from "./laps";
+import { surgeSpeed, surgeWay } from "./motion";
 import { chooseStars, paintStars } from "./page-stars";
 import { PLACES } from "./places";
-import { fallIn, SHIFT, SLOT, type Box, type Fall } from "./time";
+import { SHIFT, type Box } from "./time";
 
 /** All the canvas needs to draw one moment. One object, written over for every frame. */
 export type Frame = {
-  /** The sky's own time, seconds: what turns, twinkles, and falls by it. */
+  /** The sky's own time, seconds: what turns, twinkles, and laps by it. */
   time: number;
-  /** The mist's and the clouds', which waits while the book moves. */
+  /** The dust's arms', the haze's, and the clouds', which waits while the book moves. */
   mist: number;
   /** Where the depths are drawn to, as a pointer's place from the window's middle. */
   x: number;
   y: number;
   /** 0 before the closed book to 1 behind the open one. */
   dim: number;
-  /** 0 as the canvas takes over, when it shows what the drawing did, to 1. */
-  settled: number;
-  /** The book is moving: the mist holds its frame. */
+  /** 0 as the canvas takes over, when it shows the stars the drawing did, to 1 once it has
+      grown their trails. */
+  woken: number;
+  /** How many surges of the sky are behind it: each carries every star on (motion.ts). */
+  surged: number;
+  /** How far a surge is drawing the trails out, 0 to 1. */
+  stretch: number;
+  /** The book is moving: the haze holds its frame. */
   busy: boolean;
-  /** The star that falls in this stretch of time, if one may. */
-  fall: Fall | null;
-  /** What the hand does to the trails. */
+  /** The races and comets that are running. */
+  laps: Laps;
+  /** The flashes where races set off: x, y, and strength, twice. */
+  flash: Float32Array;
+  /** Seconds since the light set out over all the stars; -1 when none has. */
+  wave: number;
+  /** The boxes of up to four texts, CSS px: left, top, right, bottom. */
+  hush: Float32Array;
+  /** What the hand does to the trails and the dust. */
   hand: Stirred;
 };
 
@@ -38,6 +52,11 @@ export type SkyCanvas = {
   /** The window, or the plate's colours, changed. */
   layout(): void;
   draw(frame: Frame): void;
+  /** Sets off a race round this place. */
+  race(laps: Laps, x: number, y: number, time: number, surged: number): void;
+  /** Makes a comet of one of the running stars, `k` being how many there were, clear of `keeps`;
+      gives the seconds until the next is due. */
+  comet(laps: Laps, k: number, time: number, surged: number, open: boolean, keeps: readonly Box[]): number;
   /** One step less of quality; false when there is none left. */
   lower(): boolean;
   dispose(): void;
@@ -59,13 +78,15 @@ export type Sky = {
   dim(share: number): void;
   /** While the book moves, the sky gives way to it. */
   busy(busy: boolean): void;
+  /** Light runs out from the book over all the stars (after the gilding). */
+  wave(): void;
   dispose(): void;
 };
 
 /** Holding the sky still, and letting it go, take this long, ms. */
 const STILL = 500;
-/** The mist and the twinkling come in over this long once the canvas has taken over, ms. */
-const SETTLE = 2500;
+/** The trails grow out of the stars over this long once the canvas has taken over, ms. */
+const WAKES = 2000;
 /** How long the depths take to come most of the way to the pointer, ms. */
 const SOFT = 220;
 /** The least time from the closed book's sky to the open one's, ms: a jump is eased. */
@@ -76,6 +97,18 @@ const SLOWED = 0.5;
 const HALF = 1000 / 30;
 /** How many of its own frames the sky judges itself by. */
 const JUDGED = 120;
+/** A change of the dimming this great in one step is a jump, not a movement to surge with. */
+const JUMP = 0.2;
+/** A closing surges this much as strongly as an opening. */
+const CLOSING = 0.6;
+/** How long the trails take to be drawn out or let go, ms: a movement turned back jerks none. */
+const STRETCHES = 150;
+/** The light over all the stars is over this long after it sets out, s. */
+const WAVE = 1.25;
+/** A flash where a race sets off is gone this soon, ms. */
+const FLASH = 400;
+/** The first comet comes this long after the sky wakes, s. */
+const FIRST_COMET = 3;
 /** A pointer or a finger on these is meant for them. */
 const NOT_THE_SKY =
   ".closed-book, .closed-book-cover, .joining, [data-chrome], [data-controls], [data-item], [data-keep-clear], " +
@@ -108,7 +141,22 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
   const fine = matchMedia("(hover: hover) and (pointer: fine)");
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const hand = makeHand();
-  const state: Frame = { time: 0, mist: 0, x: 0, y: 0, dim: 0, settled: 0, busy: false, fall: null, hand: aStirred() };
+  const state: Frame = {
+    time: 0,
+    mist: 0,
+    x: 0,
+    y: 0,
+    dim: 0,
+    woken: 0,
+    surged: 0,
+    stretch: 0,
+    busy: false,
+    laps: { list: [], version: 0, races: 0 },
+    flash: new Float32Array(6),
+    wave: -1,
+    hush: new Float32Array(16),
+    hand: aStirred(),
+  };
   let canvas: SkyCanvas | null = null;
   let live = false;
   let gone = false;
@@ -116,6 +164,8 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
   // The clock, and what bears on it.
   let go = 0;
   let dimTo = 0;
+  /** The dimming is told step by step, as a movement does. */
+  let stepped = false;
   let held = false;
   let toX = 0;
   let toY = 0;
@@ -133,8 +183,12 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
   const intervals = new Float32Array(JUDGED);
   let judged = 0;
 
-  // The falling star's way, and the stretch of time it was found for.
-  let slot = -1;
+  // What happens on the sky: the comets, the flashes of the races, the light after the gilding.
+  let due = FIRST_COMET;
+  let comets = 0;
+  const lit = [-Infinity, -Infinity];
+  let flashes = 0;
+  let waved = -Infinity;
 
   let count = 0;
   let relaying = 0;
@@ -145,7 +199,8 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
 
   const still = () => calm.matches || root.hasAttribute("data-sky-still");
   /** Whether anything is left to move. */
-  const moving = () => !still() || go > 0 || state.settled < 1 || state.dim !== dimTo || stirring;
+  const moving = () =>
+    !still() || go > 0 || state.woken < 1 || state.dim !== dimTo || state.stretch > 0 || stirring || state.wave >= 0;
 
   /** The page stars lie in the middle depth, by whole device pixels. */
   const shiftStars = () => {
@@ -165,32 +220,55 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
     host.style.setProperty("--sky-dim", String(dim));
   };
 
-  /** Where a star may not fall, as the page stands now. */
-  const keep = (): Box[] => {
+  /** The boxes of what matches, as the page stands now, in the sky's own pixels. */
+  const boxes = (selector: string): Box[] => {
     const from = host.getBoundingClientRect();
-    return Array.from(document.querySelectorAll(".closed-book, .closed-book-cover, [data-keep-clear]"), (element) => {
+    return Array.from(document.querySelectorAll(selector), (element) => {
       const box = element.getBoundingClientRect();
       return [box.left - from.left, box.top - from.top, box.right - from.left, box.bottom - from.top] as const;
     }).filter(([left, top, right, bottom]) => right > left && bottom > top);
   };
+  /** Where the texts stand: no racing star burns through one. */
+  const hush = () => {
+    state.hush.fill(0);
+    boxes("[data-keep-clear]")
+      .slice(0, 4)
+      .forEach((box, at) => state.hush.set(box, at * 4));
+  };
 
-  /** No star by day, behind the open book, or in a sky that stands. */
-  const falling = () => {
-    if (state.dim > 0 || dimTo > 0 || still() || root.dataset.theme === "light") {
-      state.fall = null;
-      slot = -1;
-      return;
+  /** A comet when one is due: none while stars are being joined, nor in a sky that stands. */
+  const comet = (dt: number) => {
+    if (still() || state.busy || (held && dimTo === 0)) return;
+    due -= dt / 1000;
+    if (due > 0) return;
+    hush();
+    const keeps = boxes(".closed-book, .closed-book-cover, [data-keep-clear]");
+    due = canvas!.comet(state.laps, comets++, state.time, state.surged, dimTo > 0, keeps);
+  };
+
+  /** The surge that goes with the book (motion.ts): ahead for good, and never back. */
+  const surge = (from: number, dt: number) => {
+    let drawnOut = 0;
+    if (state.dim !== from && stepped && !still()) {
+      const closing = state.dim < from;
+      const before = closing ? 1 - from : from;
+      const now = closing ? 1 - state.dim : state.dim;
+      const share = closing ? CLOSING : 1;
+      state.surged += share * (surgeWay(now) - surgeWay(before));
+      drawnOut = share * surgeSpeed(now);
     }
-    const now = Math.floor(state.time / SLOT);
-    if (now === slot) return;
-    slot = now;
-    const { width, height } = canvas!.size();
-    state.fall = fallIn(now, width, height, keep());
+    state.stretch = approach(state.stretch, drawnOut, dt / STRETCHES);
   };
 
   const draw = (now: number) => {
     stirring = hand.read(now, state.dim, state.hand);
-    falling();
+    for (let at = 0; at < 2; at++) {
+      const left = Math.max(0, 1 - (now - lit[at]) / FLASH);
+      state.flash[at * 3 + 2] = left * left;
+      if (left > 0) stirring = true;
+    }
+    state.wave = (now - waved) / 1000;
+    if (state.wave > WAVE) state.wave = -1;
     drawn = now;
     drawnDim = state.dim;
     canvas!.draw(state);
@@ -199,7 +277,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
   /** Slow for a stretch: one step down, and never up again. A steady thirty is the screen's. */
   const judge = (interval: number) => {
     // While the book moves, or the sky rests behind it, the frames are not the sky's own.
-    if (state.busy || state.dim > 0 || state.settled < 1) return (judged = 0);
+    if (state.busy || state.dim > 0 || state.woken < 1) return (judged = 0);
     intervals[judged++] = interval;
     if (judged < JUDGED) return;
     judged = 0;
@@ -216,8 +294,11 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
     last = now;
 
     go = approach(go, still() ? 0 : 1, dt / STILL);
-    state.settled = Math.min(1, state.settled + dt / SETTLE);
+    state.woken = approach(state.woken, 1, dt / (still() ? STILL : WAKES));
+    const from = state.dim;
     state.dim = approach(state.dim, dimTo, dt / DIMS);
+    surge(from, dt);
+    comet(dt);
     const rate = smooth(go) * (1 - (1 - SLOWED) * state.dim);
     state.time += (rate * dt) / 1000;
     if (!state.busy) state.mist += (rate * dt) / 1000;
@@ -255,6 +336,9 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
 
   const take = () => {
     if (!canvas) return;
+    // A sky that stands, and one come back to from the open book, has its trails already.
+    if (still() || dimTo > 0) state.woken = 1;
+    hush();
     draw(performance.now());
     live = true;
     host.setAttribute("data-live", "");
@@ -318,11 +402,15 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
       now - press.at < CLICK.lasts &&
       Math.hypot(event.clientX - press.x, event.clientY - press.y) < CLICK.travels;
     press = null;
-    if (!click) return;
+    // In a sky that stands, the hand's light is all the answer (hand.ts).
+    if (!click || !live || still()) return;
     const from = host.getBoundingClientRect();
-    const [x, y] = [event.clientX, event.clientY];
-    hand.rest(still());
-    hand.ripple(x - from.left, y - from.top, now, Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)));
+    const [x, y] = [event.clientX - from.left, event.clientY - from.top];
+    hush();
+    canvas!.race(state.laps, x, y, state.time, state.surged);
+    const slot = flashes++ % 2;
+    state.flash.set([x, y], slot * 3);
+    lit[slot] = now;
     stirred();
   };
   /** The pointer has left the window. */
@@ -373,7 +461,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
     relay();
     if (!live) return;
     canvas!.layout();
-    slot = -1;
+    hush();
     again();
   };
 
@@ -412,7 +500,12 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
   addEventListener("resize", resized);
   document.addEventListener("visibilitychange", shown);
   calm.addEventListener("change", moved);
-  void document.fonts?.ready.then(() => count && paint());
+  void document.fonts?.ready.then(() => {
+    if (count) paint();
+    if (!live) return;
+    hush();
+    again();
+  });
 
   const told: Told = {
     lost() {
@@ -426,7 +519,11 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
   void make(host, told).then(
     (made) => {
       if (gone) return made?.dispose();
-      if (!made) return void (root.dataset.sky = "none");
+      if (!made) {
+        root.dataset.sky = "none";
+        // The sky stands, and is whole all the same: the drawing gets its trails.
+        return void import("./still").then(({ standTrails }) => gone || standTrails(host, !fine.matches));
+      }
       canvas = made;
       // Under the wash round the book, as the drawing lies.
       host.insertBefore(made.element, host.querySelector(".sky-quiet"));
@@ -449,6 +546,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
       wake();
     },
     dim(share) {
+      stepped = Math.abs(share - dimTo) < JUMP;
       dimTo = share;
       // Without a canvas the drawing is dimmed all the same, at once.
       if (!live) shade(share);
@@ -457,6 +555,11 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
     busy(next) {
       state.busy = next;
       wake();
+    },
+    wave() {
+      if (!live || still()) return;
+      waved = performance.now();
+      stirred();
     },
     dispose() {
       gone = true;

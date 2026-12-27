@@ -1,8 +1,9 @@
 /**
- * The star trails (DESIGN.md, Effects): arcs about the pole, each the way one star has gone
- * over a night's exposure, the star at its leading end. One list for both drawings of the
- * sky: scripts/draw-chart.mts writes it into the first paint, and the canvas moves it, so that
- * the second takes the first's place without a step. Seeded: the same sky every time.
+ * The stars of the sky and their trails (DESIGN.md, Effects: Star trails): hundreds of stars
+ * about one pole, each at a distance of its own, at a pace of its own, in the colour of a real
+ * star. One list for both drawings of the sky: scripts/draw-chart.mts writes the first of it
+ * into the first paint, and the canvas moves the whole, so that the second takes the first's
+ * place without a step. Seeded: the same sky every time.
  *
  * Measured in the chart's units, the pole at 0 0 and 1000 units to the closed book's height;
  * angles as the screen has them, so that a growing angle turns clockwise. Runs in Node too,
@@ -15,132 +16,98 @@ export type Trail = {
   r: number;
   /** Where its star stands before the sky has turned, radians. */
   head: number;
-  /** How far it reaches back from the star, radians. */
+  /** How far it reaches back from the star, radians: the way it has gone in its exposure. */
   sweep: number;
+  /** Radians a second. */
+  pace: number;
   /** CSS px. */
   width: number;
   /** Its share of the colour's strength, at the head. */
   strength: number;
-  depth: 0 | 1 | 2;
-  /** Gold by night and brass by day; else silver and black. */
-  gold: boolean;
+  /** Blue, white, yellow, or orange. */
+  hue: 0 | 1 | 2 | 3;
   /** By day, a wash of a map colour laid along it. */
   wash: 0 | 1 | 2 | 3 | null;
-  /** Its star is cut with four rays; else it is a dot. */
-  spark: boolean;
-  /**
-   * Which screens show it: of tier 0 every screen, of tier 1 a laptop, and a tablet held upright,
-   * which see little of the chart or have room for many (sky.css). A phone, held either way, and
-   * a tablet lying down with touch show the first alone.
-   */
-  tier: 0 | 1;
+  /** For what each star does in its own time. */
+  seed: number;
+  depth: 0 | 1 | 2;
 };
 
-/**
- * Rings of the sky by distance from the pole: how many trails to a million square units, and
- * which share of them is on every screen. Nearer than the first,
- * the closed book hides all. Beyond the last but one, only very wide and very low windows.
- */
-const RINGS = [
-  { from: 390, to: 920, density: 98, everywhere: 0.83 },
-  { from: 920, to: 1470, density: 63, everywhere: 0.59 },
-  { from: 1470, to: 1900, density: 36, everywhere: 0.59 },
-];
-/** Trails nearer to one another than this never meet. */
-const GAP = 10;
-/** The least a band of one depth is wide; between it and twice that. */
-const BAND = 30;
-/** The angle kept clear between two trails of a band, one behind the other, radians. */
-const APART = 0.07;
+/** Where the chart lies on a window: the pole, px for one unit, and the window. */
+export type View = { x: number; y: number; scale: number; width: number; height: number };
+
+/** A star at least this strong is one of the few that shine. */
+export const SHINES = 0.75;
+
 const TURN = 2 * Math.PI;
-const degrees = (n: number) => (n * Math.PI) / 180;
+/** Nearer than this to the pole the closed book hides a star's whole way. */
+const NEAR = 392;
+/** Beyond this only very low windows see, at their corners. */
+const FAR = 2400;
+const STARS = 2600;
+/** The more the nearer to 1 this is above it, the more of them lie near the pole. */
+const SPREAD = 1.6;
+/** One turn takes from the first to the second of these, seconds. */
+const TURNS = [60, 300] as const;
+/** As many as the smallest screen draws: what the first paint may show. */
+const EVERY = 350;
+/** How many of 100 shine, and how many are middling; the rest are faint. */
+const SHARES = { shine: 0.028, middling: 0.18 };
 
-/** Whether the angle from one head back to another lies within either trail. */
-const overlaps = (head: number, sweep: number, other: Trail) => {
-  const between = (((head - other.head) % TURN) + TURN) % TURN;
-  return between <= sweep + APART || TURN - between <= other.sweep + APART;
-};
-
-/** The middle of a trail, where it is judged how crowded its place is. */
-const middle = (r: number, head: number, sweep: number) =>
-  [r * Math.cos(head - sweep / 2), r * Math.sin(head - sweep / 2)] as const;
+/** The fraction of `at` steps of `by`: spread evenly over any stretch of the list. */
+const even = (at: number, by: number, from: number) => (at * by + from) % 1;
 
 export function makeTrails(): Trail[] {
   const next = chance(1826);
-  const made: Trail[] = [];
-  const middles: (readonly [number, number])[] = [];
-  /** Where each band's trails start in the list. */
-  const starts: number[] = [];
-  let depths: (0 | 1 | 2)[] = [];
-  let depth: 0 | 1 | 2 = 0;
-  let owed = 0;
-  let goldAt = 0;
-  let washAt = 0;
+  const low = NEAR ** SPREAD;
+  const high = FAR ** SPREAD;
+  return Array.from({ length: STARS }, (_, at) => {
+    // Every screen draws the front of the list, so bright and faint, and the colours, are dealt
+    // by steps that come out even over any stretch of it.
+    const rank = even(at, 0.6180339887, 0.13);
+    const colour = even(at, 0.7548776662, 0.37);
+    const washed = even(at, 0.5698402909, 0.71) < 1 / 6;
+    const strength =
+      rank < SHARES.shine
+        ? SHINES + (1 - SHINES) * next()
+        : rank < SHARES.shine + SHARES.middling
+          ? 0.3 + 0.42 * next() ** 1.4
+          : 0.05 + 0.245 * next() ** 1.3;
+    const pace = TURN / (TURNS[0] * (TURNS[1] / TURNS[0]) ** next());
+    const tone = next();
+    // The brighter ones mostly in the nearer depths.
+    const depth = strength > 0.3 ? (tone < 0.6 ? 2 : 1) : (Math.floor(tone * 3) as 0 | 1 | 2);
+    return {
+      r: (low + next() * (high - low)) ** (1 / SPREAD),
+      head: next() * TURN,
+      sweep: pace * (10 + 5 * next()),
+      pace,
+      width: Math.min(2.6, Math.max(0.6, 0.6 + 1.9 * strength ** 1.4 + 0.5 * (next() - 0.4))),
+      strength,
+      hue: colour < 0.3 ? 0 : colour < 0.7 ? 1 : colour < 0.9 ? 2 : 3,
+      wash: washed ? (Math.floor(next() * 4) as 0 | 1 | 2 | 3) : null,
+      seed: next(),
+      depth: depth as 0 | 1 | 2,
+    };
+  });
+}
 
-  for (const { from, to, density, everywhere } of RINGS) {
-    let low = from;
-    while (low < to) {
-      const high = to - low < 2 * BAND ? to : low + BAND * (1 + next());
-      // Each band turns with one depth, and no two beside one another with the same.
-      if (!depths.length) {
-        depths = [0, 1, 2];
-        for (let at = 2; at > 0; at--) {
-          const other = Math.floor(next() * (at + 1));
-          [depths[at], depths[other]] = [depths[other], depths[at]];
-        }
-        if (depths[0] === depth) depths.reverse();
-      }
-      depth = depths.shift()!;
-      const first = made.length;
-      starts.push(first);
-      const near = starts[Math.max(0, starts.length - 3)];
+/** The farthest corner of the window from the pole, chart units. */
+export const farAway = ({ x, y, scale, width, height }: View) =>
+  Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) / scale;
 
-      // Some bands hold many and some few: a sky is not ruled like a record.
-      owed += (density * (0.35 + 1.3 * next()) * Math.PI * (high * high - low * low)) / 1e6;
-      for (; owed >= 1; owed--) {
-        // The emptier of a few places: neither a grid nor a heap.
-        let best: { r: number; head: number; sweep: number; room: number } | null = null;
-        for (let attempt = 0; attempt < 40 && (attempt < 3 || !best); attempt++) {
-          const r = low + GAP / 2 + next() * (high - low - GAP);
-          const head = next() * TURN;
-          // Short ones are the common ones, and a long one stands out.
-          const sweep = degrees(15 + 55 * next() ** 1.8);
-          let free = true;
-          for (let at = first; free && at < made.length; at++)
-            if (Math.abs(made[at].r - r) < GAP && overlaps(head, sweep, made[at])) free = false;
-          if (!free) continue;
-          const [x, y] = middle(r, head, sweep);
-          let room = Infinity;
-          for (let at = near; at < made.length; at++)
-            room = Math.min(room, (middles[at][0] - x) ** 2 + (middles[at][1] - y) ** 2);
-          if (!best || room > best.room) best = { r, head, sweep, room };
-        }
-        if (!best) continue;
-        const { r, head, sweep } = best;
+/** The first `count` stars whose way can cross a window that sees so far, as their places. */
+export function shownTrails(trails: readonly Trail[], far: number, count: number): number[] {
+  const shown: number[] = [];
+  for (let at = 0; at < trails.length && shown.length < count; at++) if (trails[at].r <= far) shown.push(at);
+  return shown;
+}
 
-        const index = made.length;
-        // One of each five is gold, and one of each eight has a wash.
-        if (index % 5 === 0) goldAt = index + Math.floor(next() * 5);
-        if (index % 8 === 0) washAt = index + Math.floor(next() * 8);
-        // Many faint and few bright, as stars are.
-        const strength = 0.22 + 0.78 * next() ** 2.6;
-        const share = (index * 0.618034 + 0.1) % 1;
-        made.push({
-          r,
-          head,
-          sweep,
-          width: Math.min(2, Math.max(1, 0.85 + 1.2 * strength + (next() - 0.5) * 0.3)),
-          strength,
-          depth,
-          gold: index === goldAt,
-          wash: index === washAt ? (Math.floor(next() * 4) as 0 | 1 | 2 | 3) : null,
-          spark: strength > 0.82,
-          tier: share < everywhere ? 0 : 1,
-        });
-        middles.push(middle(r, head, sweep));
-      }
-      low = high;
-    }
-  }
-  return made;
+/** The stars every screen draws that can see them: for the first paint. */
+export const onEveryScreen = (trails: readonly Trail[]) => trails.slice(0, EVERY).map((_, at) => at);
+
+/** How many stars a window of this size draws: a phone held either way, a tablet, a laptop. */
+export function starsFor(width: number, height: number, touch: boolean) {
+  if (Math.min(width, height) < 600 && (width < 768 || touch)) return EVERY;
+  return width < 1024 || touch ? 500 : 900;
 }

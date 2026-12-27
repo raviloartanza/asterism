@@ -1,273 +1,442 @@
 /**
- * The sky's programs (WebGL 2). Trails, lines, and stars are geometry turned in the vertex
+ * The sky's programs (WebGL 2). Trails, heads, and dust are geometry moved in the vertex
  * shader and cut to shape by their distance from the edge, so they are smooth at 1 px without
- * multisampling. The mist is one shader on a small buffer; fine stars are stippled over it.
- * Every colour comes in premultiplied, from the styles (sky.css).
+ * multisampling. The haze is one shader on a small buffer. Every colour comes in premultiplied,
+ * from the styles (sky.css). Where a star stands is reckoned as motion.ts says.
  */
-import { RINGS, WAKE } from "./hand";
+import { WAKE } from "./hand";
+
+/** The segments of a trail's ribbon, and one more round its head. */
+export const SEGMENTS = 40;
+/** Sparks to a comet, and how many comets shed them at once. */
+export const SPARKS = 72;
+export const COMETS = 3;
 
 const HEAD = `#version 300 es
 precision highp float;
 precision highp int;
+const float TAU = 6.28318531;
 `;
 
-/** A place of the chart on the canvas, turned with its depth about the pole, its 0 0. */
-const PLACE = `
-uniform vec2 u_res, u_origin, u_turn[3], u_shift[3];
-uniform float u_scale, u_ratio;
-mat2 turned(vec2 t) { return mat2(t.x, t.y, -t.y, t.x); }
-vec2 placed(vec2 at, int depth) {
-  return u_origin + u_shift[depth] + u_scale * (turned(u_turn[depth]) * at);
-}
+const SCREEN = `
+uniform vec2 u_res;
+uniform float u_ratio; // canvas px to a CSS px
 vec4 onScreen(vec2 px) { return vec4(px.x / u_res.x * 2.0 - 1.0, 1.0 - px.y / u_res.y * 2.0, 0.0, 1.0); }
 `;
 
-/** Each star in its own time, up to `u_twinkle` of its strength. */
-const TWINKLE = `
-uniform float u_time, u_twinkle;
-float twinkle(float seed) {
-  float wave = sin(6.2831853 * (u_time / (3.0 + 6.0 * fract(seed * 7.13)) + fract(seed * 13.7)));
-  return 1.0 - u_twinkle * pow(max(wave, 0.0), 6.0);
+/** A lap's way and speed, as motion.ts has them. */
+const LAPS = `
+float lapWay(float s) { return s * s * (6.0 + s * (-8.0 + 3.0 * s)); }
+float lapSpeed(float s) { return 6.75 * s * (1.0 - s) * (1.0 - s); }
+`;
+
+/** Where a star is and what it is doing, for the trail and the head alike. */
+const STAR = `${LAPS}
+layout(location = 0) in vec4 a_trail; // distance, head, sweep, width
+layout(location = 1) in vec4 a_look;  // strength, hue, wash, seed
+layout(location = 2) in vec4 a_move;  // pace, depth, -, flags
+layout(location = 3) in vec4 a_lap;   // start, length, tail, until
+uniform float u_time, u_surged, u_stretch, u_woken, u_level;
+uniform vec2 u_origin, u_shift[3];
+uniform float u_scale;
+
+struct Star {
+  float angle;   // where its head stands
+  float lapping; // how far running a lap lights it up, 0 to 1
+  float comet;
+  float sweep;   // how far its trail reaches back
+  float shown;   // whether it is there yet
+};
+
+Star star() {
+  Star s;
+  float run = a_lap.y > 0.0 ? clamp((u_time - a_lap.x) / a_lap.y, 0.0, 1.0) : 0.0;
+  s.angle = a_trail.y + a_move.x * u_time + radians(25.0 + 45.0 * fract(a_look.w * 7.31)) * u_surged
+    + TAU * lapWay(run);
+  s.lapping = 0.0;
+  s.comet = 0.0;
+  float sweep = a_trail.z * (1.0 + u_stretch);
+  if (a_lap.y > 0.0 && u_time < a_lap.x + a_lap.y) {
+    // It flares as it is set off, and is itself again as it comes back into its place.
+    float kept = 1.0 - smoothstep(0.0, 0.9, u_time - a_lap.w);
+    s.lapping = mix(0.75, 1.0, smoothstep(0.0, 0.08, run)) * (1.0 - smoothstep(0.7, 1.0, run)) * kept;
+    if (a_lap.z > 0.0) {
+      s.comet = s.lapping * smoothstep(0.0, 0.15, run);
+      sweep = mix(sweep, a_lap.z, smoothstep(0.0, 0.3, run) * (1.0 - smoothstep(0.65, 1.0, run)) * kept);
+    } else {
+      sweep = min(max(sweep, 4.2), sweep * (1.0 + 2.0 * lapSpeed(run) * kept));
+    }
+  }
+  // Since the sky woke the trails grow out of the stars, the bright ones first; a star the
+  // first paint did not show comes in with its turn.
+  float late = 1.0 - a_look.x;
+  float woken = u_woken * 1.9;
+  s.sweep = sweep * smoothstep(late, late + 0.9, woken);
+  s.shown = mod(a_move.w, 2.0) > 0.5 ? 1.0 : smoothstep(late * 0.6, late * 0.6 + 0.5, woken);
+  return s;
 }
 `;
 
-export const STROKES = {
-  vertex: `${HEAD}${PLACE}
-layout(location = 0) in vec2 a_at;
-layout(location = 1) in vec2 a_side;
-layout(location = 2) in vec2 a_how; // which side, ink
-uniform vec4 u_ink[3];
-out vec4 v_color;
-out float v_across, v_half;
-void main() {
-  // The figures lie in the middle depth.
-  float half_ = 0.5 * u_ratio;
-  float reach = max(half_, 0.5) + 0.75;
-  vec2 px = placed(a_at, 1) + turned(u_turn[1]) * a_side * a_how.x * reach;
-  v_across = a_how.x * reach;
-  v_half = half_;
-  v_color = u_ink[int(a_how.y)];
-  gl_Position = onScreen(px);
-}`,
-  fragment: `${HEAD}
-in vec4 v_color;
-in float v_across, v_half;
-out vec4 color;
-void main() {
-  float cover = clamp(v_half + 0.5 - abs(v_across), 0.0, 1.0) * min(1.0, 2.0 * v_half);
-  color = v_color * cover;
-}`,
-};
+/** The light that runs out over the stars after the gilding, and the calm kept round a text. */
+const LIGHTS = `
+uniform vec4 u_book;    // the closed book's middle and half its size, canvas px
+uniform float u_front;  // how far from the book's edge the light has come; below 0, none
+uniform vec4 u_hush[4]; // the texts: left, top, right, bottom
+float waved(vec2 px) {
+  if (u_front < 0.0) return 0.0;
+  vec2 d = abs(px - u_book.xy) - u_book.zw;
+  float q = (length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - u_front) / (80.0 * u_ratio);
+  return exp(-2.0 * q * q);
+}
+float hushed(vec2 px) {
+  float open_ = 1.0;
+  for (int i = 0; i < 4; i++) {
+    if (u_hush[i].z <= u_hush[i].x) continue;
+    vec2 d = max(max(u_hush[i].xy - px, px - u_hush[i].zw), 0.0);
+    open_ *= smoothstep(0.0, 48.0 * u_ratio, length(d));
+  }
+  return open_;
+}
+`;
 
-/** The segments of a trail's ribbon, and one more round its head. */
-export const SEGMENTS = 56;
-/** Half a sparkle, chart units (scripts/draw-chart.mts). */
-const SPARK = 8;
-
-/**
- * One instance to a trail: a ribbon along its arc, its star drawn at the leading end, fading
- * and thinning behind it. Where the hand has passed, the ribbon is pushed after it and lit
- * (hand.ts); a ring from a click pushes it out as it passes, and lets it settle.
- */
-export const TRAILS = {
-  vertex: `${HEAD}${PLACE}${TWINKLE}
-layout(location = 0) in vec4 a_trail; // distance, head, sweep, width
-layout(location = 1) in vec4 a_look; // strength, ink, depth, seed
-uniform vec4 u_ink[6], u_lit[6];
+/** Where the hand has passed: lit, and pushed after it. */
+const HAND = `
 uniform vec4 u_wake[${WAKE}]; // place, push, canvas px
 uniform float u_glow[${WAKE}];
-uniform vec4 u_ring[${RINGS}]; // middle, radius, strength
-uniform float u_reach, u_bend, u_awake;
-out vec4 v_color;
-out vec2 v_along, v_off; // along and across the arc; from the head, on the screen
-flat out float v_head, v_spark, v_wash;
-out float v_half, v_fade;
+uniform float u_reach, u_awake;
+float touched(vec2 at, out vec2 push) {
+  push = vec2(0.0);
+  if (u_awake < 0.5) return 0.0;
+  float dark = 1.0, weight = 0.0, most = 0.0;
+  for (int i = 0; i < ${WAKE}; i++) {
+    if (u_glow[i] <= 0.0) continue;
+    vec2 from = at - u_wake[i].xy;
+    float near = max(0.0, 1.0 - dot(from, from) / (u_reach * u_reach));
+    // The light spreads a little farther than the push.
+    dark *= 1.0 - near * sqrt(near) * u_glow[i];
+    near *= near;
+    if (i == 0) continue;
+    float firm = near * length(u_wake[i].zw);
+    push += u_wake[i].zw * firm;
+    weight += firm;
+    most = max(most, near);
+  }
+  // The way the hand went, the fresh of it counting most, on a bell round its path: many
+  // places added up leave no crease.
+  push *= most * (2.0 - most) / max(weight, 0.001);
+  return 1.0 - dark;
+}
+`;
+
+/**
+ * One instance to a star: a ribbon along the way it has come, brightest at the star, thinner
+ * and fainter to its end, with the small unevenness of light on film, fixed where on the sky
+ * it was taken. By day, a wash of a map colour under one in six.
+ */
+export const TRAILS = {
+  vertex: `${HEAD}${SCREEN}${STAR}${LIGHTS}${HAND}
+uniform vec4 u_ink[4], u_wash[4], u_lit, u_gold;
+uniform float u_day;
+out vec4 v_color, v_under;
+out float v_across, v_along, v_half, v_angle, v_glow;
+flat out float v_seed;
 
 void main() {
   int k = gl_VertexID >> 1;
   float side = float(gl_VertexID & 1) * 2.0 - 1.0;
-  int depth = int(a_look.z);
-  int ink = int(a_look.y);
-  float wash = ink > 1 ? 1.0 : 0.0;
+  Star s = star();
+  int depth = int(a_move.y);
   float radius = a_trail.x * u_scale;
-  float arc = radius * a_trail.z;
-  float half0 = 0.5 * a_trail.w * u_ratio;
-  // The brighter the star, the larger its head.
-  float core = wash > 0.5 ? 0.0 : half0 + (0.15 + 1.5 * a_look.x * a_look.x) * u_ratio;
-  float spark = step(1.0, a_look.w);
-  float pad = max(core, spark * ${SPARK.toFixed(1)} * u_scale) + 1.5 * u_ratio;
-  // The first pair lies beyond the head, for the star's own room.
-  float u = k == 0 ? -pad / max(arc, 1.0) : float(k - 1) / ${SEGMENTS.toFixed(1)};
-  float along_ = clamp(u, 0.0, 1.0);
-  float half_ = half0 * (1.0 - 0.4 * along_ * (1.0 - wash));
-  float reach = half_ + u_ratio;
-  if (k <= 1) reach = max(reach, pad);
+  float arc = max(radius * s.sweep, 1.0);
+  float strength = mix(a_look.x, 1.0, s.lapping);
+  float half0 = 0.5 * a_trail.w * (1.0 + 0.6 * s.lapping + 0.5 * s.comet) * u_ratio;
+  // The brighter ones glow a little along their way.
+  float glow = u_day > 0.5 ? 0.0 : 0.3 * smoothstep(0.45, 1.0, strength) + 0.25 * s.comet;
+  float washed = u_day > 0.5 && a_look.z >= 0.0 ? 1.0 : 0.0;
+  float margin = (glow > 0.0 ? 4.0 + 4.0 * s.comet : washed > 0.0 ? 3.0 : 1.0) * u_ratio;
 
-  mat2 turn = turned(u_turn[depth]);
-  float angle = a_trail.y - a_trail.z * u;
-  vec2 way = turn * vec2(cos(angle), sin(angle));
-  vec2 origin = u_origin + u_shift[depth];
-  vec2 at = origin + radius * way;
+  // The first pair lies beyond the head, for its round end.
+  float u = k == 0 ? -(half0 + margin) / arc : float(k - 1) / ${SEGMENTS.toFixed(1)};
+  float along = clamp(u, 0.0, 1.0);
+  float half_ = half0 * (1.0 - 0.55 * along);
+  float angle = s.angle - s.sweep * u;
+  vec2 way = vec2(cos(angle), sin(angle));
+  vec2 at = u_origin + u_shift[depth] + radius * way;
 
-  // The hand: pushed the way it goes, and lit.
-  float dark = 1.0;
-  vec2 push = vec2(0.0);
-  if (u_awake > 0.5) {
-    float weight = 0.0, most = 0.0;
-    for (int i = 0; i < ${WAKE}; i++) {
-      if (u_glow[i] <= 0.0) continue;
-      vec2 from = at - u_wake[i].xy;
-      float near = max(0.0, 1.0 - dot(from, from) / (u_reach * u_reach));
-      // The light spreads a little farther than the push.
-      dark *= 1.0 - near * sqrt(near) * u_glow[i];
-      near *= near;
-      if (i == 0) continue;
-      float firm = near * length(u_wake[i].zw);
-      push += u_wake[i].zw * firm;
-      weight += firm;
-      most = max(most, near);
-    }
-    // The way the hand went, the fresh of it counting most, on a bell round its path: many
-    // places added up leave no crease.
-    push *= most * (2.0 - most) / max(weight, 0.001);
-    for (int i = 0; i < ${RINGS}; i++) {
-      float strength = u_ring[i].w;
-      if (strength <= 0.0) continue;
-      vec2 from = at - u_ring[i].xy;
-      float away = length(from);
-      float q = (away - u_ring[i].z) / (30.0 * u_ratio);
-      float band = max(0.0, 1.0 - q * q);
-      // Behind the ring, a little back the other way: it settles.
-      float q2 = q + 1.8;
-      float back = max(0.0, 1.0 - q2 * q2);
-      dark *= 1.0 - band * band * strength;
-      push += from / max(away, 1.0) * (band * band - 0.25 * back * back) * strength * 10.0 * u_ratio * u_bend;
-    }
-  }
-  float light = 1.0 - dark;
-  // Lit, a trail swells with its star.
-  core *= 1.0 + 0.2 * light;
+  vec2 push;
+  float light = touched(at, push);
   half_ *= 1.0 + 0.6 * light;
-  reach = max(reach, half_ + u_ratio);
+  float reach = half_ + margin;
   vec2 px = at + push + way * side * reach;
 
-  // Where its star stands, and the line it runs on there, for the star's shape.
-  vec2 lead = turn * vec2(cos(a_trail.y), sin(a_trail.y));
-  vec2 ahead = vec2(-lead.y, lead.x);
-  v_along = vec2(u * arc, side * reach);
-  v_off = -ahead * v_along.x + lead * v_along.y;
-  v_head = core;
-  v_spark = spark * ${SPARK.toFixed(1)} * u_scale;
-  v_wash = wash;
+  // Bright at the star and gone at the end; lit by the hand, or running, held all along.
+  float fade = pow(max(1.0 - u, 0.0), mix(1.35, 1.0, s.lapping));
+  fade = mix(fade, max(fade, 0.45 * (1.0 - 0.6 * along)), max(light, 0.5 * s.lapping));
+  float peak = u_day > 0.5 ? 0.34 + 0.66 * strength : 0.05 + 0.8 * strength;
+  vec4 own = u_ink[int(a_look.y)] * peak;
+  own = mix(own, u_lit, light);
+  float gold = waved(px);
+  own = mix(own, u_gold, gold);
+  float open_ = hushed(px);
+  float seen = u_level * s.shown * mix(mix(0.5, 0.15, s.lapping), 1.0, open_);
+  v_color = own * fade * seen;
+  v_under = washed > 0.0 ? u_wash[int(a_look.z)] * fade * (1.0 - smoothstep(0.3, 0.9, u)) * seen : vec4(0.0);
+
+  v_across = side * reach;
+  v_along = u * arc;
   v_half = half_;
-  float fade = wash > 0.5 ? 1.0 - smoothstep(0.15, 1.0, u) : pow(max(1.0 - u, 0.0), 1.15);
-  v_fade = mix(fade, max(fade, 0.45 * (1.0 - along_ * 0.6)), light);
-  vec4 own = u_ink[ink] * a_look.x;
-  v_color = mix(own, u_lit[ink], light);
-  if (k <= 1) v_color *= mix(1.0, twinkle(a_look.w), 1.0 - light);
+  v_angle = angle;
+  v_glow = glow * (1.0 - 0.6 * along);
+  v_seed = a_look.w;
   gl_Position = onScreen(px);
 }`,
   fragment: `${HEAD}
-in vec4 v_color;
-in vec2 v_along, v_off;
-flat in float v_head, v_spark, v_wash;
-in float v_half, v_fade;
+uniform float u_ratio;
+in vec4 v_color, v_under;
+in float v_across, v_along, v_half, v_angle, v_glow;
+flat in float v_seed;
 out vec4 color;
 void main() {
-  float along = v_along.x;
   // Round at the head, where the line begins.
-  float across = along < 0.0 ? length(v_along) : abs(v_along.y);
-  float line = clamp(v_half + 0.5 - across, 0.0, 1.0) * min(1.0, 2.0 * v_half) * v_fade;
-  float star = v_head > 0.0 ? clamp(v_head + 0.5 - length(v_off), 0.0, 1.0) : 0.0;
-  if (v_spark > 0.0) {
-    // Four rays, drawn in to the middle between them.
-    float rays = sqrt(abs(v_off.x)) + sqrt(abs(v_off.y));
-    star = max(star, clamp((v_spark - rays * rays) * 0.8 + 0.5, 0.0, 1.0));
-  }
-  color = v_color * max(line, star);
+  float across = v_along < 0.0 ? length(vec2(v_along, v_across)) : abs(v_across);
+  float line = clamp(v_half + 0.5 - across, 0.0, 1.0) * min(1.0, 2.0 * v_half);
+  float soft = across / (2.4 * u_ratio);
+  float halo = v_glow * exp(-soft * soft);
+  // Light on film is never quite even: thinner and thicker along the way, where it was taken.
+  float film = 1.0 + 0.24 * sin(v_angle * 29.0 + v_seed * 40.0) * sin(v_angle * 71.0 + v_seed * 11.0)
+    + 0.12 * sin(v_angle * 167.0 + v_seed * 7.0);
+  vec4 laid = clamp(v_color * (line + halo * (1.0 - line)) * film, 0.0, 1.0);
+  vec4 wash = v_under * clamp(3.0 * u_ratio + 0.5 - across, 0.0, 1.0) * (1.6 - film * 0.6);
+  color = laid + wash * (1.0 - laid.a);
 }`,
 };
 
-export const CUT_STARS = {
-  vertex: `${HEAD}${PLACE}${TWINKLE}
-layout(location = 0) in vec4 a_star; // place, size, turn
-layout(location = 1) in vec3 a_how; // shape, ink, seed
-uniform vec4 u_ink[3];
-out vec4 v_color;
-out vec2 v_own; // px from the middle, in the star's own frame
-flat out float v_size;
-flat out int v_shape;
+/**
+ * The star at the head: a small bright point with a fine glow, the few brightest with a cross
+ * of two thin rays; by day a point of ink with a fine ring of its own colour.
+ */
+export const HEADS = {
+  vertex: `${HEAD}${SCREEN}${STAR}${LIGHTS}${HAND}
+uniform vec4 u_ink[4], u_wash[4], u_lit, u_gold;
+uniform float u_day, u_twinkle;
+out vec4 v_color, v_ring;
+out vec2 v_at;
+flat out float v_core, v_halo, v_rays, v_round;
+
 void main() {
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
-  int depth = 1;
-  v_size = a_star.z * u_scale;
-  v_shape = int(a_how.x);
-  vec2 off = corner * (v_size + 1.5);
-  // The star turns with its plate.
-  vec2 own = vec2(cos(a_star.w), sin(a_star.w));
-  own = turned(u_turn[depth]) * own;
-  v_own = vec2(dot(off, own), dot(off, vec2(-own.y, own.x)));
-  v_color = u_ink[int(a_how.y)] * twinkle(a_how.z);
-  gl_Position = onScreen(placed(a_star.xy, depth) + off);
+  Star s = star();
+  float angle = s.angle;
+  vec2 at = u_origin + u_shift[int(a_move.y)] + a_trail.x * u_scale * vec2(cos(angle), sin(angle));
+  vec2 push;
+  float light = touched(at, push);
+  float strength = mix(a_look.x, 1.0, s.lapping);
+  float core = (0.5 + pow(strength, 1.4)) * (1.0 + 0.35 * s.lapping + 0.8 * s.comet + 0.3 * light) * u_ratio;
+  float halo = (2.0 + 5.0 * strength * strength) * (1.0 + 0.3 * s.lapping + 1.0 * s.comet + 0.3 * light) * u_ratio;
+  float rays = a_move.w >= 2.0 ? (8.0 + 12.0 * a_look.x) * u_ratio : 0.0;
+  rays = max(rays, 20.0 * s.comet * u_ratio);
+
+  // Each star brightens and dims in its own time.
+  float wave = sin(u_time * (1.1 + 2.3 * fract(a_look.w * 5.7)) + a_look.w * 40.0);
+  float twinkle = 1.0 - u_twinkle * pow(max(wave, 0.0), 3.0) * (1.0 - s.lapping);
+  float peak = u_day > 0.5 ? 0.3 + 0.7 * strength : 0.16 + 0.84 * strength;
+  vec4 ink = u_ink[int(a_look.y)];
+  vec4 own = mix(ink * peak * twinkle, u_lit, light);
+  float gold = waved(at);
+  own = mix(own, u_gold, gold);
+  float seen = u_level * s.shown * mix(mix(0.5, 0.15, s.lapping), 1.0, hushed(at));
+  v_color = own * seen;
+  v_ring = vec4(0.0);
+  v_round = 0.0;
+  if (u_day > 0.5 && (strength > 0.55 || gold > 0.2)) {
+    v_ring = mix(a_look.z >= 0.0 ? u_wash[int(a_look.z)] * 2.4 : ink * 0.65, u_gold, gold);
+    v_ring = clamp(v_ring, 0.0, 1.0) * smoothstep(0.5, 0.75, max(strength, gold)) * seen;
+    v_round = core + 2.4 * u_ratio;
+  }
+
+  float reach = max(max(core + 1.5 * u_ratio, v_round + 1.5 * u_ratio), u_day > 0.5 ? 0.0 : max(halo * 1.4, rays));
+  v_at = corner * reach;
+  v_core = core;
+  v_halo = u_day > 0.5 ? 0.0 : halo;
+  v_rays = u_day > 0.5 ? 0.0 : rays;
+  gl_Position = onScreen(at + push + v_at);
 }`,
   fragment: `${HEAD}
-in vec4 v_color;
-in vec2 v_own;
-flat in float v_size;
-flat in int v_shape;
-uniform float u_rays[24], u_waist[3], u_points[3];
+uniform float u_ratio;
+in vec4 v_color, v_ring;
+in vec2 v_at;
+flat in float v_core, v_halo, v_rays, v_round;
 out vec4 color;
-/** Point i of the star: tips at the even ones, waists between. */
-vec2 corner(int i, float step_) {
-  int n = int(u_points[v_shape]);
-  i = i % n;
-  float reach = (i & 1) == 0 ? u_rays[v_shape * 8 + i / 2] : u_waist[v_shape];
-  float a = float(i) * step_;
-  return vec2(cos(a), sin(a)) * reach * v_size;
+float ray(float along, float across) {
+  float thin = across / (0.6 * u_ratio);
+  float out_ = max(0.0, 1.0 - abs(along) / v_rays);
+  return exp(-thin * thin) * out_ * out_;
 }
 void main() {
-  float step_ = 6.2831853 / u_points[v_shape];
-  float a = mod(atan(v_own.y, v_own.x), 6.2831853);
-  int i = int(a / step_);
-  vec2 from = corner(i, step_);
-  vec2 along = corner(i + 1, step_) - from;
-  vec2 out_ = normalize(vec2(along.y, -along.x));
-  float inside = dot(from - v_own, out_);
-  int tip = (i & 1) == 0 ? i : i + 1;
-  // A ray ends where its tip is, not where its side's line would run on to.
-  float end = length(corner(tip, step_)) + 0.5 - length(v_own);
-  color = v_color * clamp(inside + 0.5, 0.0, 1.0) * clamp(end, 0.0, 1.0);
+  float d = length(v_at);
+  float light = clamp(v_core + 0.5 - d, 0.0, 1.0);
+  if (v_halo > 0.0) {
+    float soft = d / (0.62 * v_halo);
+    light += (1.0 - light) * 0.42 * exp(-soft * soft);
+  }
+  if (v_rays > 0.0) light += (1.0 - light) * 0.8 * min(1.0, ray(v_at.x, v_at.y) + ray(v_at.y, v_at.x));
+  vec4 laid = v_color * light;
+  if (v_round > 0.0) {
+    float ring = clamp(0.5 * u_ratio + 0.5 - abs(d - v_round), 0.0, 1.0);
+    laid += v_ring * ring * (1.0 - laid.a);
+  }
+  color = laid;
 }`,
 };
 
-export const FALL = {
-  vertex: `${HEAD}
-uniform vec2 u_res, u_from, u_to;
-uniform float u_ratio;
-out vec2 v_at;
-vec4 onScreen(vec2 px) { return vec4(px.x / u_res.x * 2.0 - 1.0, 1.0 - px.y / u_res.y * 2.0, 0.0, 1.0); }
+/** How bright the arms of the dust lie at a place, `t` seconds on: a pattern that turns once in
+    about four minutes, so the dust runs through it and never winds it up. */
+const ARMS = `
+float arms(float r, float theta, float t) {
+  float out_ = log(r / 400.0);
+  float p = theta - t * TAU / 240.0;
+  float warp = 0.45 * sin(r * 0.007 + 1.7 * sin(2.0 * p + 0.7)) + 0.2 * sin(r * 0.019 - 3.0 * p);
+  float two = 0.5 + 0.5 * cos(2.0 * p + 4.2 * out_ + 1.4 * warp);
+  float three = 0.5 + 0.5 * cos(3.0 * (theta - t * TAU / 330.0) + 7.5 * out_ + 1.3 - warp);
+  return pow(two, 2.6) * (0.74 + 0.26 * three) + 0.12 * three * three;
+}
+`;
+
+/**
+ * The dust: the finest stars, clockwise round the book, faster near and slower far, thick in
+ * the arms. By day grains of gold leaf, each flashing as it turns. The hand pushes and turns it.
+ */
+export const DUST = {
+  vertex: `${HEAD}${SCREEN}${ARMS}${LIGHTS}
+layout(location = 0) in vec4 a_grain; // distance, turn, size, seed
+uniform vec2 u_origin, u_shift;
+uniform float u_scale, u_time, u_level, u_woken, u_day;
+uniform vec4 u_push[${WAKE}]; // place, push, canvas px
+uniform float u_reach, u_awake;
+uniform vec4 u_tone, u_glint, u_gold;
+out vec4 v_color;
+out float v_size;
+
 void main() {
-  float end = float(gl_VertexID >> 1);
-  float side = float(gl_VertexID & 1) * 2.0 - 1.0;
-  vec2 along = normalize(u_to - u_from + vec2(1e-4, 0.0));
-  float pad = 5.0 * u_ratio;
-  v_at = mix(u_from - along * pad, u_to + along * pad, end) + vec2(-along.y, along.x) * side * pad;
-  gl_Position = onScreen(v_at);
+  float r = a_grain.x;
+  float theta = a_grain.y + TAU / 90.0 * pow(400.0 / r, 0.85) * u_time;
+  float thick = arms(r, theta, u_time);
+  vec2 px = u_origin + u_shift + r * u_scale * vec2(cos(theta), sin(theta));
+  if (u_awake > 0.5) {
+    vec2 push = vec2(0.0);
+    float weight = 0.0, most = 0.0;
+    vec2 round_ = vec2(0.0);
+    for (int i = 1; i < ${WAKE}; i++) {
+      float strong = length(u_push[i].zw);
+      if (strong <= 0.0) continue;
+      vec2 from = px - u_push[i].xy;
+      float near = max(0.0, 1.0 - dot(from, from) / (u_reach * u_reach));
+      near *= near;
+      float firm = near * strong;
+      push += u_push[i].zw * firm;
+      // Turned about the place it was pushed from.
+      round_ += vec2(-from.y, from.x) / u_reach * firm * strong;
+      weight += firm;
+      most = max(most, near);
+    }
+    float share = most * (2.0 - most) / max(weight, 0.001);
+    px += (push + round_ * 1.6) * share * (0.6 + 0.8 * fract(a_grain.w * 7.7));
+  }
+
+  // Most of the grains are there where the arm is thick.
+  float there = smoothstep(-0.1, 0.1, thick * 1.1 + 0.2 - fract(a_grain.w * 3.17));
+  float own = fract(a_grain.w * 91.7);
+  float gold = waved(px);
+  float seen = there * u_level * smoothstep(0.1, 0.9, u_woken) * (1.0 - smoothstep(1500.0, 2200.0, r))
+    * mix(0.35, 1.0, hushed(px));
+  float size = (0.45 + 0.8 * a_grain.z) * u_ratio;
+  if (u_day > 0.5) {
+    // Gold leaf catches the light as it turns.
+    float flash = pow(max(0.0, sin(theta * 5.0 + a_grain.w * 40.0)), 18.0);
+    v_color = mix(u_tone, u_glint, flash) * (0.6 + 0.4 * own) * (0.55 + 0.45 * thick) * seen;
+    size *= 1.3 + 0.8 * flash;
+  } else {
+    v_color = mix(u_tone, u_glint, step(0.6, fract(a_grain.w * 13.3))) * (0.55 + 0.45 * own * own)
+      * (0.45 + 0.75 * thick) * seen;
+    v_color = min(v_color * 1.5, 1.0);
+  }
+  v_color = mix(v_color, u_gold * there, gold);
+  v_size = size;
+  gl_PointSize = size + 1.5;
+  gl_Position = onScreen(px);
+  if (seen <= 0.002) gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
 }`,
   fragment: `${HEAD}
-uniform vec2 u_from, u_to;
-uniform float u_ratio, u_strength;
-uniform vec4 u_color;
-in vec2 v_at;
+in vec4 v_color;
+in float v_size;
 out vec4 color;
 void main() {
-  vec2 way = u_to - u_from;
-  float u = clamp(dot(v_at - u_from, way) / max(dot(way, way), 1.0), 0.0, 1.0);
-  float off = length(v_at - u_from - way * u);
-  // A thread that thickens toward its head, and a small light there.
-  float line = clamp(0.3 * u_ratio + 0.6 * u_ratio * u + 0.5 - off, 0.0, 1.0) * u * u;
-  float glint = exp(-pow(length(v_at - u_to) / (1.7 * u_ratio), 2.0));
-  color = u_color * min(1.0, line + glint) * u_strength;
+  float off = length(gl_PointCoord - 0.5) * (v_size + 1.5);
+  color = v_color * clamp(v_size * 0.5 + 0.5 - off, 0.0, 1.0);
+}`,
+};
+
+/** Sparks of dust a comet sheds: born at its head, left where they were born, gone in a moment. */
+export const SHED = {
+  vertex: `${HEAD}${SCREEN}${LAPS}
+uniform vec2 u_origin, u_shift[3];
+uniform float u_time, u_level;
+uniform vec4 u_comet[${COMETS}]; // radius px, head before the sky turned, pace, depth
+uniform vec4 u_run[${COMETS}];   // start, length, until
+uniform vec4 u_color;
+out vec4 v_color;
+out float v_size;
+
+float chance(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+
+void main() {
+  int which = gl_VertexID / ${SPARKS};
+  float i = float(gl_VertexID - which * ${SPARKS});
+  vec4 comet = u_comet[which];
+  vec4 run = u_run[which];
+  const float LIFE = 1.4;
+  float age = mod(u_time + i * LIFE / ${SPARKS.toFixed(1)}, LIFE);
+  float born = u_time - age;
+  float share = (born - run.x) / max(run.y, 0.001);
+  if (run.y <= 0.0 || share <= 0.02 || share >= 0.96) {
+    gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
+    return;
+  }
+  float seed = chance(float(gl_VertexID) + floor((u_time + i * LIFE / ${SPARKS.toFixed(1)}) / LIFE) * 71.0);
+  float angle = comet.y + comet.z * born + TAU * lapWay(share);
+  float radius = comet.x + (seed - 0.5) * (3.0 + 26.0 * age) * u_ratio;
+  float ahead = (chance(seed + 1.7) - 0.5) * age * 0.03;
+  vec2 px = u_origin + u_shift[int(comet.w)] + radius * vec2(cos(angle + ahead), sin(angle + ahead));
+  float left = 1.0 - age / LIFE;
+  v_color = u_color * left * left * lapSpeed(clamp(share, 0.05, 0.9)) * (1.0 - smoothstep(0.0, 0.9, u_time - run.z)) * u_level;
+  v_size = (0.8 + 1.7 * chance(seed + 3.1) * left) * u_ratio;
+  gl_PointSize = v_size + 1.5;
+  gl_Position = onScreen(px);
+}`,
+  fragment: DUST.fragment,
+};
+
+/** The flash where a race sets off: a small light and one ring that leaves it. */
+export const FLASH = {
+  vertex: `${HEAD}${SCREEN}
+uniform vec3 u_at; // place, strength
+out vec2 v_off;
+void main() {
+  vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
+  v_off = corner * 46.0 * u_ratio;
+  gl_Position = onScreen(u_at.xy + v_off);
+}`,
+  fragment: `${HEAD}
+uniform vec3 u_at;
+uniform float u_ratio;
+uniform vec4 u_color;
+in vec2 v_off;
+out vec4 color;
+void main() {
+  float d = length(v_off) / u_ratio;
+  float core = exp(-pow(d / 9.0, 2.0));
+  float ring = exp(-pow((d - 8.0 - 32.0 * (1.0 - u_at.z)) / 2.5, 2.0));
+  color = u_color * min(1.0, core + 0.6 * ring) * u_at.z;
 }`,
 };
 
@@ -287,15 +456,14 @@ void main() {
 }`;
 
 /**
- * How thick the mist lies at each place, on the small buffer. By night a band along a great
- * circle about the pole's sky, as an old atlas lays the Milky Way down: it turns with the far
- * trails, flows slowly along itself, and changes its form. By day the shadows of two clouds.
+ * How thick the haze lies at each place, on the small buffer: the same arms as the dust, broken
+ * into clouds that turn with them. By day the shadows of two clouds.
  */
-export const MIST = {
+export const HAZE = {
   vertex: COVER,
-  fragment: `${HEAD}${NOISE}
-uniform vec2 u_small, u_res, u_origin, u_shift, u_centre, u_turned;
-uniform float u_scale, u_ratio, u_time, u_flow, u_radius, u_width, u_coarse;
+  fragment: `${HEAD}${NOISE}${ARMS}
+uniform vec2 u_small, u_res, u_origin;
+uniform float u_scale, u_ratio, u_time, u_coarse;
 uniform vec4 u_cloud[2]; // middle and reach, px
 uniform bool u_day;
 out vec4 color;
@@ -312,48 +480,29 @@ void main() {
     vec2 at = px / (u_ratio * 260.0) - vec2(u_time * 0.07, 0.0);
     vec2 warp = (noise(at).xy - 0.5) * 0.9 + (noise(at * 2.7 + u_time * 0.011).zw - 0.5) * 0.4;
     float d = max(shadow(u_cloud[0], px, warp), shadow(u_cloud[1], px, warp));
-    color = vec4(d, 1.0, 0.0, 1.0);
+    color = vec4(d, 0.0, 0.0, 1.0);
     return;
   }
-  // The place on the chart as it lay before the sky turned (the row vector turns it back).
-  vec2 v = (px - u_origin - u_shift) / u_scale * mat2(u_turned.x, u_turned.y, -u_turned.y, u_turned.x) - u_centre;
-  // What flows along the band is the same circle turned, so it has no seam.
-  float a = u_flow * u_time;
-  vec2 s = vec2(cos(a) * v.x - sin(a) * v.y, sin(a) * v.x + cos(a) * v.y) / u_coarse;
-  float t = u_time;
-  vec2 warp = vec2(noise(s / 430.0 + t * 0.014).x, noise(s / 430.0 + vec2(31.0, 7.0) - t * 0.011).y) - 0.5;
-  vec2 w = s + warp * 300.0 + (noise(s / 150.0 - t * 0.02).zw - 0.5) * 110.0;
-  float round_ = length(v);
-  vec2 way = v / max(round_, 1.0);
-  way = vec2(cos(a) * way.x - sin(a) * way.y, sin(a) * way.x + cos(a) * way.y);
-  // Broad here and narrow there.
-  float width = u_width * (0.72 + 0.6 * noise(way * (u_radius / 1100.0) + vec2(11.0, 3.0)).x);
-  // It wanders by less than half its width, so that no stretch of noise cuts it in two.
-  float n = (round_ - u_radius + (length(w) - length(s)) * u_coarse * 0.45) / width;
-  // What is drawn along the band, long one way and short the other: a circle in the noise
-  // for the way round it, its radius for the way across. No seam.
-  float along = u_radius / (u_coarse * 520.0);
-  vec2 ragged = vec2(noise(w / 120.0 + 3.0).x, noise(w / 120.0 + 71.0).y) - 0.5;
-  float streak = noise(way * (along + n * 2.1) + ragged * 0.7 + t * 0.009).x * 0.62
-    + noise(way * (along * 2.3 + n * 5.2) + ragged * 1.1 - t * 0.013).y * 0.38;
-  float thick = noise(w / 280.0 + t * 0.012).x * 0.6 + noise(w / 110.0 - t * 0.018).y * 0.4;
-  float grain = noise(w / 34.0 + vec2(t * 0.04, -t * 0.028)).z;
-  // A body without a break between two torn sides, and within it thick and thin.
-  float torn = n + (noise(w / 260.0 + 37.0 + t * 0.008).z - 0.5) * 0.5;
-  float body = smoothstep(1.3, 0.35, abs(torn + (streak - 0.5) * 0.7 + (grain - 0.5) * 0.22));
-  float d = body * (0.46 + 0.24 * smoothstep(0.3, 0.75, thick) + 0.56 * smoothstep(0.38, 0.76, streak))
-    * (0.9 + 0.2 * grain);
-  // Knots where it is thickest.
-  d += 0.25 * body * smoothstep(0.62, 0.9, noise(w / 75.0 + 19.0 - t * 0.02).w) * smoothstep(0.45, 0.7, thick);
-  // Where the engraver's line runs: along each of the two sides.
-  float rim = abs(torn + (streak - 0.5) * 0.25);
-  // A pale wash right out to that line: one body between its two sides.
-  d = max(d, (0.46 + 0.16 * streak) * smoothstep(1.1, 0.8, rim));
-  // The dark lane that splits it along part of its way.
-  float lane = abs(n + 0.05 - 0.9 * (noise(w / 310.0 + 57.0).x - 0.5) - 0.3 * (streak - 0.5));
-  float split = smoothstep(0.36, 0.6, noise(way * (u_radius / 1500.0) + vec2(5.0, 29.0)).y);
-  d *= 1.0 - 0.85 * split * smoothstep(0.34 + 0.2 * (grain - 0.5), 0.02, lane);
-  color = vec4(clamp(d, 0.0, 1.0), clamp(rim * 0.5, 0.0, 1.0), 0.0, 1.0);
+  vec2 v = (px - u_origin) / u_scale;
+  float r = max(length(v), 1.0);
+  float theta = atan(v.y, v.x);
+  // The clouds of it turn as one piece with the arms, so that nothing is wound up.
+  float a = -u_time * TAU / 240.0;
+  vec2 q = vec2(cos(a) * v.x - sin(a) * v.y, sin(a) * v.x + cos(a) * v.y) / u_coarse;
+  float t = u_time * 0.01;
+  float torn = noise(q / 230.0 + t).x - 0.5;
+  float thick = arms(r * (1.0 + 0.1 * torn), theta + 0.3 * (noise(q / 170.0 + vec2(31.0, 7.0) - t).y - 0.5), u_time);
+  // Drawn out along the way round: long streaks, fine across, lying as the arms do.
+  float out_ = log(r / 400.0);
+  float turned = theta - u_time * TAU / 240.0 + 1.6 * out_;
+  vec2 ring = vec2(cos(turned), sin(turned));
+  float streak = noise(ring * 2.2 + out_ * vec2(9.0, 5.0) / u_coarse + t).x * 0.6
+    + noise(ring * 4.6 + out_ * vec2(23.0, -17.0) / u_coarse - t).y * 0.4;
+  float grain = noise(q / 24.0 + t * 4.0).z;
+  float d = thick * (0.2 + 1.5 * smoothstep(0.24, 0.8, streak)) * (0.7 + 0.6 * grain)
+    + 0.12 * smoothstep(0.55, 0.9, streak);
+  d *= smoothstep(320.0, 600.0, r) * (1.0 - 0.8 * smoothstep(800.0, 1800.0, r));
+  color = vec4(clamp(d, 0.0, 1.0), noise(q / 420.0 + 13.0).w, 0.0, 1.0);
 }`,
 };
 
@@ -363,59 +512,16 @@ export const LAY = {
   fragment: `${HEAD}
 uniform sampler2D u_mist;
 uniform vec2 u_res;
-uniform float u_ratio;
-uniform vec4 u_deep, u_high, u_edge; // the colours at its thinnest and thickest, and its outline
+uniform vec4 u_low, u_mid, u_high; // the colours at its thinnest and thickest
+uniform float u_day;
 out vec4 color;
 void main() {
   vec2 found = texture(u_mist, gl_FragCoord.xy / u_res).rg;
   float d = found.r;
-  vec4 tone = mix(u_deep, u_high, smoothstep(0.12, 0.92, d));
+  vec4 tone = u_day > 0.5 ? u_low : mix(mix(u_low, u_mid, smoothstep(0.05, 0.5, d)), u_high,
+    smoothstep(0.45, 1.0, d) * smoothstep(0.3, 0.7, found.g));
   vec4 laid = tone * d;
-  // The outline an engraver dots along its two sides.
-  float off = abs(found.g - 0.5) / max(fwidth(found.g), 1e-5);
-  vec2 cell = gl_FragCoord.xy / (4.0 * u_ratio);
-  float dot_ = smoothstep(0.46, 0.26, length(fract(cell + vec2(0.0, 0.5) * floor(cell.x)) - 0.5));
-  laid += u_edge * clamp(1.6 * u_ratio - off, 0.0, 1.0) * dot_ * (1.0 - laid.a);
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   color = max(laid + (dither - 0.5) / 255.0 * step(0.0005, laid.a), 0.0);
-}`,
-};
-
-/** The fine stars of the mist: more of them where it is thick. */
-export const STIPPLE = {
-  vertex: `${HEAD}
-uniform sampler2D u_mist;
-uniform vec2 u_res, u_origin, u_shift, u_centre, u_turned;
-uniform float u_scale, u_ratio, u_time, u_flow, u_radius, u_width;
-uniform vec2 u_arc; // the stretch of the band the window can see: where it starts, how long
-uniform vec4 u_color;
-layout(location = 0) in vec3 a_at; // how far round, how far across, seed
-out vec4 v_color;
-out float v_size;
-void main() {
-  // All the stars stand on the stretch that can be seen: one that leaves it comes in again.
-  float a = u_arc.x + mod(a_at.x / 6.2831853 * u_arc.y - u_flow * u_time - u_arc.x, u_arc.y);
-  vec2 q = u_centre + vec2(cos(a), sin(a)) * (u_radius + a_at.y * u_width * 2.0);
-  vec2 px = u_origin + u_shift + u_scale * (mat2(u_turned.x, u_turned.y, -u_turned.y, u_turned.x) * q);
-  vec2 clip = vec2(px.x / u_res.x * 2.0 - 1.0, 1.0 - px.y / u_res.y * 2.0);
-  float d = textureLod(u_mist, clip * 0.5 + 0.5, 0.0).r;
-  float grain = fract(a_at.z * 17.31);
-  // Thicker mist holds more of them; along its edge they line up, as an engraver dots it.
-  float there = smoothstep(a_at.z * 0.85 + 0.03, a_at.z * 0.85 + 0.14, d);
-
-  float bright = fract(a_at.z * 91.7);
-  v_size = u_ratio * (1.15 + 0.75 * step(0.88, bright) + 1.0 * step(0.985, bright));
-  v_color = u_color * there * (0.5 + 0.5 * grain);
-  gl_PointSize = v_size + 1.0;
-  gl_Position = vec4(clip, 0.0, 1.0);
-  if (there <= 0.0) gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
-}`,
-  fragment: `${HEAD}
-in vec4 v_color;
-in float v_size;
-out vec4 color;
-void main() {
-  float off = length(gl_PointCoord - 0.5) * (v_size + 1.0);
-  color = v_color * clamp(v_size * 0.5 + 0.5 - off, 0.0, 1.0);
 }`,
 };

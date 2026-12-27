@@ -1,14 +1,12 @@
 /**
- * The hand on the sky (DESIGN.md, Effects: Sky that is stirred, Ripple of light): where a
- * pointer or a finger has passed, how far that still bends and lights the trails, and the rings
- * sent out by a click. Plain arithmetic on a few numbers: sky.ts says where the hand is, the
- * canvas draws what is read, and nothing is made anew for a frame.
+ * The hand on the sky (DESIGN.md, Effects: Sky that is stirred): where a pointer or a finger
+ * has passed, how far that still bends and lights the trails, and how far it has pushed the
+ * dust. Plain arithmetic on a few numbers: sky.ts says where the hand is, the canvas draws
+ * what is read, and nothing is made anew for a frame.
  */
 
 /** Places the wake remembers; the first is the pointer itself. */
 export const WAKE = 12;
-/** Rings at once. */
-export const RINGS = 3;
 /** How far a pointer stirs the sky, px, where no one says otherwise. */
 const REACH = 180;
 
@@ -21,22 +19,23 @@ const APART = 26;
 /** The farthest a trail is bent, px, and the px of it for each px a millisecond of the hand. */
 const BEND = 24;
 const YIELDS = 20;
+/** The dust is pushed farther and takes longer to come back: px, px to a px a ms, and ms. */
+const PUSH = 60;
+const SCATTERS = 45;
+const SETTLES = 1600;
 /** The light under a pointer that rests, and in a sky that is to be calm, where it is all there is. */
 const RESTS = 0.35;
 const CALM = 0.8;
 /** It comes up over this long, ms. */
 const COMES = 200;
-/** A ring's px a millisecond, and how far past the farthest corner it runs, px. */
-const WAVE = 0.9;
-const BEYOND = 60;
 
 export type Stirred = {
   /** For each place: where it is, and how far it pushes the trails, CSS px. */
   wake: Float32Array;
   /** For each place: how much it lights them, 0 to 1. */
   glow: Float32Array;
-  /** For each ring: its middle, its radius, and its strength (0: no ring). */
-  rings: Float32Array;
+  /** For each place: where it is, and how far it pushes the dust, CSS px. */
+  dust: Float32Array;
   /** How far round a place the trails are stirred, px. */
   reach: number;
 };
@@ -44,7 +43,7 @@ export type Stirred = {
 export const aStirred = (): Stirred => ({
   wake: new Float32Array(WAKE * 4),
   glow: new Float32Array(WAKE),
-  rings: new Float32Array(RINGS * 4),
+  dust: new Float32Array(WAKE * 4),
   reach: REACH,
 });
 
@@ -53,8 +52,6 @@ export type Hand = {
   over(x: number, y: number, now: number, reach?: number): void;
   /** It has left the sky, or been lifted; false where it was not there. */
   off(now: number): boolean;
-  /** A ring from here; `far` is how far the farthest corner is. */
-  ripple(x: number, y: number, now: number, far: number): void;
   /** Where the sky is to be calm, the hand only brightens it. */
   rest(calm: boolean): void;
   clear(): void;
@@ -68,6 +65,8 @@ export function makeHand(): Hand {
   const y = new Float32Array(WAKE);
   const dx = new Float32Array(WAKE);
   const dy = new Float32Array(WAKE);
+  const pushX = new Float32Array(WAKE);
+  const pushY = new Float32Array(WAKE);
   const born = new Float64Array(WAKE).fill(-Infinity);
   let next = 1;
 
@@ -86,8 +85,6 @@ export function makeHand(): Hand {
   let vy = 0;
   let tookX = 0;
   let tookY = 0;
-
-  const rings = Array.from({ length: RINGS }, () => ({ x: 0, y: 0, born: -Infinity, far: 0 }));
 
   /** The light under a pointer that is there: full while it moves, soft once it rests. */
   const under = (now: number) => {
@@ -122,6 +119,9 @@ export function makeHand(): Hand {
       y[next] = tookY = py;
       dx[next] = vx * bend;
       dy[next] = vy * bend;
+      const push = speed > 0 ? Math.min(PUSH, speed * SCATTERS) / speed : 0;
+      pushX[next] = vx * push;
+      pushY[next] = vy * push;
       born[next] = now;
       next = (next % (WAKE - 1)) + 1;
     },
@@ -134,28 +134,16 @@ export function makeHand(): Hand {
       return true;
     },
 
-    ripple(px, py, now, far) {
-      if (calm) return;
-      let oldest = rings[0];
-      for (const ring of rings) if (ring.born < oldest.born) oldest = ring;
-      oldest.x = px;
-      oldest.y = py;
-      oldest.born = now;
-      oldest.far = far + BEYOND;
-    },
-
     rest(next_) {
       calm = next_;
       if (!calm) return;
       born.fill(-Infinity);
-      for (const ring of rings) ring.born = -Infinity;
     },
 
     clear() {
       present = false;
       left = -Infinity;
       born.fill(-Infinity);
-      for (const ring of rings) ring.born = -Infinity;
     },
 
     read(now, dim, into) {
@@ -177,6 +165,9 @@ export function makeHand(): Hand {
       into.wake[1] = y[0];
       into.wake[2] = into.wake[3] = 0;
       into.glow[0] = lit * light;
+      into.dust[0] = x[0];
+      into.dust[1] = y[0];
+      into.dust[2] = into.dust[3] = 0;
 
       for (let i = 1; i < WAKE; i++) {
         const age = Math.max(0, now - born[i]);
@@ -189,20 +180,16 @@ export function makeHand(): Hand {
         into.wake[i * 4 + 2] = dx[i] * bent * bend;
         into.wake[i * 4 + 3] = dy[i] * bent * bend;
         into.glow[i] = lighted * light;
+
+        const rising = Math.min(1, (age + RISES / 2) / RISES);
+        const settling = age < SETTLES ? rising * (1 - age / SETTLES) ** 2 : 0;
+        if (settling) moving = true;
+        into.dust[i * 4] = x[i];
+        into.dust[i * 4 + 1] = y[i];
+        into.dust[i * 4 + 2] = pushX[i] * settling * bend;
+        into.dust[i * 4 + 3] = pushY[i] * settling * bend;
       }
 
-      for (let i = 0; i < RINGS; i++) {
-        const ring = rings[i];
-        const age = now - ring.born;
-        const radius = age * WAVE;
-        const alive = age >= 0 && radius < ring.far;
-        if (alive) moving = true;
-        into.rings[i * 4] = ring.x;
-        into.rings[i * 4 + 1] = ring.y;
-        into.rings[i * 4 + 2] = alive ? radius : 0;
-        // Weaker the farther it has run.
-        into.rings[i * 4 + 3] = alive ? Math.min(1, age / 60) * (1 - (0.55 * radius) / ring.far) * light : 0;
-      }
       return moving;
     },
   };

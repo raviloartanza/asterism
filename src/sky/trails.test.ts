@@ -1,122 +1,106 @@
 import { describe, expect, it } from "vitest";
-import { makeTrails, type Trail } from "./trails";
+import { farAway, makeTrails, onEveryScreen, shownTrails, SHINES, starsFor } from "./trails";
 
+const TAU = 2 * Math.PI;
 const trails = makeTrails();
+/** The farthest corner from the pole on each window, chart units: laptop, phone, very wide, very low. */
+const FAR = { laptop: 1390, phone: 1560, wide: 1900, low: 3500 };
 
-/** Trails nearer than this to one another must never meet, chart units. */
-const GAP = 10;
-/** The closed book, chart units: what lies wholly under it is not seen. */
-const BOOK = [-370, -500, 370, 500] as const;
-/**
- * What a screen shows of the sky, chart units, the pole at 0 0 (the closed book's middle, 1000
- * units to its height), and the farthest tier the styles show on it (sky.css).
- */
-const SCREENS = {
-  "laptop, 1440x900": { window: [-1176, -735, 1176, 735], tiers: 1 },
-  "tablet upright, 820x1180": { window: [-579, -833, 579, 833], tiers: 1 },
-  "tablet lying, 1180x820": { window: [-1199, -833, 1199, 833], tiers: 0 },
-  "phone, 390x844": { window: [-515, -742, 515, 1485], tiers: 0 },
-} as const;
+const share = <T,>(list: readonly T[], test: (one: T) => boolean) => list.filter(test).length / list.length;
 
-const inside = (x: number, y: number, [left, top, right, bottom]: readonly number[]) =>
-  x > left && x < right && y > top && y < bottom;
-
-/** Whether any of a trail is seen beside the book once the sky has turned it by so much. */
-function seen({ r, head, sweep }: Trail, window: readonly number[], turned: number) {
-  for (let step = 0; step <= 16; step++) {
-    const angle = head + turned - (sweep * step) / 16;
-    const x = r * Math.cos(angle);
-    const y = r * Math.sin(angle);
-    if (inside(x, y, window) && !inside(x, y, BOOK)) return true;
-  }
-  return false;
-}
-
-describe("the star trails", () => {
-  it("turns 15 to 70 degrees round the pole, 1 to 2 px wide, and no two are alike", () => {
-    expect(trails.length).toBeGreaterThan(400);
-    for (const { sweep, width, strength, r } of trails) {
-      expect((sweep * 180) / Math.PI).toBeGreaterThanOrEqual(15);
-      expect((sweep * 180) / Math.PI).toBeLessThanOrEqual(70);
-      expect(width).toBeGreaterThanOrEqual(1);
-      expect(width).toBeLessThanOrEqual(2);
-      expect(strength).toBeGreaterThan(0.2);
-      expect(strength).toBeLessThanOrEqual(1);
-      expect(r).toBeGreaterThan(370);
-    }
-    const alike = new Set(trails.map((t) => `${t.sweep.toFixed(3)} ${t.width.toFixed(2)} ${t.strength.toFixed(2)}`));
-    expect(alike.size).toBeGreaterThan(trails.length * 0.98);
-  });
-
-  it("are the same every time", () => {
+describe("the stars of the sky", () => {
+  it("are one seeded list, the same every time", () => {
     expect(makeTrails()).toEqual(trails);
   });
 
-  it("has one in five of gold and one in eight with a wash of a map colour, spread about", () => {
-    const share = (test: (trail: Trail) => boolean, of = trails) => of.filter(test).length / of.length;
-    for (const quarter of [0, 1, 2, 3]) {
-      const here = trails.filter((t) => Math.floor(((t.head % (2 * Math.PI)) / (2 * Math.PI)) * 4) === quarter);
-      expect(share((t) => t.gold, here)).toBeGreaterThan(0.14);
-      expect(share((t) => t.gold, here)).toBeLessThan(0.26);
+  it("each runs at a pace of its own: one turn in 1 to 5 minutes, no two alike", () => {
+    for (const { pace } of trails) {
+      expect(pace).toBeGreaterThanOrEqual(TAU / 300);
+      expect(pace).toBeLessThanOrEqual(TAU / 60);
     }
-    expect(share((t) => t.gold)).toBeCloseTo(0.2, 2);
-    expect(share((t) => t.wash !== null)).toBeCloseTo(0.125, 2);
+    expect(new Set(trails.map((t) => t.pace)).size).toBe(trails.length);
+    // Great differences of speed: a good many slow, a good many fast.
+    expect(share(trails, (t) => t.pace < TAU / 200)).toBeGreaterThan(0.15);
+    expect(share(trails, (t) => t.pace > TAU / 100)).toBeGreaterThan(0.15);
   });
 
-  it("never lies one on another, however far each depth has turned", () => {
-    const met: string[] = [];
-    for (let i = 0; i < trails.length; i++)
-      for (let j = i + 1; j < trails.length; j++) {
-        const [one, other] = [trails[i], trails[j]];
-        if (Math.abs(one.r - other.r) >= GAP) continue;
-        // Two depths pass one another in time: they may not share a distance from the pole.
-        if (one.depth !== other.depth) met.push(`${i} and ${j}: two depths at ${one.r.toFixed(0)}`);
-        // One depth turns as one: they may, one behind the other.
-        else {
-          const between = (((one.head - other.head) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-          if (between <= one.sweep || 2 * Math.PI - between <= other.sweep) met.push(`${i} and ${j}: ${one.r.toFixed(0)}`);
-        }
-      }
-    expect(met).toEqual([]);
+  it("each stands at a distance of its own from the pole, none hidden whole under the book", () => {
+    expect(new Set(trails.map((t) => t.r)).size).toBe(trails.length);
+    for (const { r } of trails) expect(r).toBeGreaterThan(390);
   });
 
-  it.each([
-    ["laptop, 1440x900", 260],
-    ["tablet upright, 820x1180", 150],
-    ["tablet lying, 1180x820", 220],
-    ["phone, 390x844", 140],
-  ] as const)("are about as many in sight on a %s as DESIGN.md says: %i", (screen, wanted) => {
-    const { window, tiers } = SCREENS[screen];
-    const shown = trails.filter((trail) => trail.tier <= tiers);
-    for (const turned of [0, 0.7, 1.9, 3.3, 4.6]) {
-      const count = shown.filter((trail) => seen(trail, window, turned)).length;
-      expect(count).toBeGreaterThan(wanted * 0.85);
-      expect(count).toBeLessThan(wanted * 1.15);
+  it("draws the way it has gone: a faster star a longer trail", () => {
+    for (const { sweep, pace } of trails) {
+      expect(sweep / pace).toBeGreaterThan(9);
+      expect(sweep / pace).toBeLessThan(16);
     }
   });
 
-  it("is in three depths, about alike", () => {
-    for (const depth of [0, 1, 2]) {
-      const share = trails.filter((t) => t.depth === depth).length / trails.length;
-      expect(share).toBeGreaterThan(0.25);
-      expect(share).toBeLessThan(0.42);
+  it("are many faint, some middling, and about 25 in 900 that shine, 0.6 to 2.6 px wide", () => {
+    const drawn = shownTrails(trails, FAR.laptop, 900).map((at) => trails[at]);
+    for (const { strength, width } of trails) {
+      expect(strength).toBeGreaterThanOrEqual(0.05);
+      expect(strength).toBeLessThanOrEqual(1);
+      expect(width).toBeGreaterThanOrEqual(0.6);
+      expect(width).toBeLessThanOrEqual(2.6);
+    }
+    const shine = drawn.filter((t) => t.strength >= SHINES).length;
+    expect(shine).toBeGreaterThan(18);
+    expect(shine).toBeLessThan(34);
+    expect(share(drawn, (t) => t.strength < 0.3)).toBeGreaterThan(0.65);
+    expect(share(drawn, (t) => t.strength >= 0.3 && t.strength < SHINES)).toBeGreaterThan(0.1);
+  });
+
+  it("are in the colours of real stars: three in ten blue, four white, two yellow, one orange", () => {
+    [0.3, 0.4, 0.2, 0.1].forEach((part, hue) => expect(share(trails, (t) => t.hue === hue)).toBeCloseTo(part, 1));
+    // One in six has a wash of a map colour by day, all four of them.
+    expect(share(trails, (t) => t.wash !== null)).toBeCloseTo(1 / 6, 1);
+    for (const wash of [0, 1, 2, 3]) expect(trails.some((t) => t.wash === wash)).toBe(true);
+  });
+
+  it("gives a smaller screen the front of the same list, with the same mix of bright and faint", () => {
+    const laptop = shownTrails(trails, FAR.laptop, 900);
+    for (const count of [350, 500]) {
+      const front = shownTrails(trails, FAR.laptop, count);
+      expect(front).toEqual(laptop.slice(0, count));
+      const bright = share(front, (at) => trails[at].strength >= SHINES);
+      expect(bright).toBeGreaterThan(0.015);
+      expect(bright).toBeLessThan(0.045);
     }
   });
 
-  it("is uneven, as a sky is: many faint, few bright, and no ring of even steps", () => {
-    const bright = trails.filter((t) => t.strength > 0.8).length / trails.length;
-    const faint = trails.filter((t) => t.strength < 0.5).length / trails.length;
-    expect(faint).toBeGreaterThan(0.45);
-    expect(bright).toBeGreaterThan(0.05);
-    expect(bright).toBeLessThan(0.2);
-    // The distances from the pole in order: their steps vary, as a record's grooves do not.
-    const steps = [...trails]
-      .map((t) => t.r)
-      .sort((a, b) => a - b)
-      .map((r, at, all) => r - (all[at - 1] ?? r))
-      .slice(1);
-    const mean = steps.reduce((sum, s) => sum + s, 0) / steps.length;
-    const spread = Math.sqrt(steps.reduce((sum, s) => sum + (s - mean) ** 2, 0) / steps.length);
-    expect(spread / mean).toBeGreaterThan(0.6);
+  it("has enough for every window, and none beyond what a window can see", () => {
+    for (const far of Object.values(FAR)) {
+      const drawn = shownTrails(trails, far, 900);
+      expect(drawn).toHaveLength(900);
+      for (const at of drawn) expect(trails[at].r).toBeLessThanOrEqual(far);
+      expect([...drawn].sort((a, b) => a - b)).toEqual(drawn);
+    }
+  });
+
+  it("has stars that every screen draws, for the first paint", () => {
+    const every = onEveryScreen(trails);
+    expect(every.length).toBeGreaterThan(100);
+    for (const far of Object.values(FAR)) {
+      const phone = new Set(shownTrails(trails, far, 350));
+      for (const at of every) if (trails[at].r <= far) expect(phone.has(at)).toBe(true);
+    }
+  });
+
+  it("measures how far a window's farthest corner is from the pole", () => {
+    // The pole at 720 450 on a window of 1440 by 900, half a px to a unit.
+    expect(farAway({ x: 720, y: 450, scale: 0.5, width: 1440, height: 900 })).toBeCloseTo(Math.hypot(1440, 900), 0);
+    expect(farAway({ x: 200, y: 300, scale: 1, width: 400, height: 800 })).toBeCloseTo(Math.hypot(200, 500), 0);
+  });
+
+  it("draws about 900 on a laptop, 500 on a tablet, and 350 on a phone, held either way", () => {
+    expect(starsFor(1440, 900, false)).toBe(900);
+    expect(starsFor(2560, 1080, false)).toBe(900);
+    expect(starsFor(1024, 768, false)).toBe(900);
+    expect(starsFor(820, 1180, true)).toBe(500);
+    expect(starsFor(1180, 820, true)).toBe(500);
+    expect(starsFor(390, 844, true)).toBe(350);
+    expect(starsFor(320, 568, true)).toBe(350);
+    expect(starsFor(844, 390, true)).toBe(350);
   });
 });

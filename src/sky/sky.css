@@ -1,37 +1,40 @@
 /*
- * The sky behind the closed book (DESIGN.md, Theme and Art Direction): star trails turning
- * round one pole, the engraved figures of an old atlas among them; silver and gold on deep blue
- * by night, dark ink on ivory by day, and no border. The drawing is in chart-data.ts, placed by
- * the book: the pole at its middle, 1000 units to its height (`--book-h`, `--book-y`).
+ * The sky behind the closed book (DESIGN.md, Theme and Art Direction): a night of stars
+ * exposed for hours, running clockwise round one pole, with the dust of them whirling round
+ * the book; by day ink and gold leaf on ivory. It has no border. The stars of the first paint
+ * are in chart-data.ts, placed by the book: the pole at its middle, 1000 units to its height
+ * (`--book-h`, `--book-y`). The canvas draws the rest (canvas.ts), with the colours said here.
  */
 
 @layer components {
   .sky {
-    /* All from the tokens. The trails at their heads, and lit by the hand. */
-    --sky-trail: color-mix(in oklab, var(--color-silver) 60%, transparent);
-    --sky-trail-gold: color-mix(in oklab, var(--color-gold) 60%, transparent);
-    --sky-lit: color-mix(in oklab, color-mix(in oklab, var(--color-gold) 45%, var(--color-silver)) 95%, transparent);
-    --sky-lit-gold: color-mix(in oklab, var(--color-gold) 95%, transparent);
-    /* The washes of the map colours are laid by hand on the printed sheet; the night has none. */
-    --sky-rose: transparent;
-    --sky-verdigris: transparent;
-    --sky-ochre: transparent;
-    --sky-dusk: transparent;
-    /* The figures, always fainter than the trails that cross them; and the page stars' own
-       star before it turns gold. */
-    --sky-engraved: color-mix(in oklab, var(--color-gold) 18%, transparent);
-    --sky-figure: color-mix(in oklab, var(--color-gold) 18%, transparent);
-    --sky-figure-star: color-mix(in oklab, var(--color-gold) 34%, transparent);
+    /* All from the tokens. The stars in the colours of real ones; no washes by night. */
+    --sky-star-blue: var(--color-star-blue);
+    --sky-star-white: var(--color-star-white);
+    --sky-star-yellow: var(--color-star-yellow);
+    --sky-star-orange: var(--color-star-orange);
+    --sky-wash-0: transparent;
+    --sky-wash-1: transparent;
+    --sky-wash-2: transparent;
+    --sky-wash-3: transparent;
+    /* Lit by the hand; and the gold of the light that runs out over them, of a race's flash,
+       and of a comet's sparks. */
+    --sky-lit: color-mix(in oklab, var(--color-gold) 35%, var(--color-star-white));
+    --sky-gold: color-mix(in oklab, var(--color-gold) 95%, transparent);
+    /* The dust, its brighter grains, and the haze from its thinnest to its thickest. Never
+       stronger than these. */
+    --sky-dust: color-mix(in oklab, var(--color-silver) 50%, transparent);
+    --sky-glint: color-mix(in oklab, var(--color-star-white) 50%, transparent);
+    --sky-haze-low: color-mix(in oklab, var(--color-dusk) 22%, transparent);
+    --sky-haze: color-mix(in oklab, color-mix(in oklab, var(--color-dusk) 72%, var(--color-silver)) 20%, transparent);
+    --sky-haze-high: color-mix(in oklab, color-mix(in oklab, var(--color-silver) 70%, var(--color-dusk)) 20%, transparent);
+    --sky-cloud: transparent;
+    /* The light behind the book, and the warm rim right round it. */
+    --sky-light: var(--color-night-light);
+    --sky-rim: color-mix(in oklab, var(--color-gold) 14%, transparent);
+    /* The page stars' own star before it turns gold. */
     --sky-star: color-mix(in oklab, var(--color-white) 58%, var(--color-surface));
     --sky-shade: var(--color-surface-dim);
-    /* The mist of the living sky at its thinnest and thickest, the fine stars in it, a falling
-       star, and by day the shadow of a cloud (canvas.ts). Never stronger than these. */
-    --sky-mist-deep: color-mix(in oklab, var(--color-dusk) 12%, transparent);
-    --sky-mist: color-mix(in oklab, var(--color-silver) 9%, transparent);
-    --sky-stipple: color-mix(in oklab, var(--color-silver) 24%, transparent);
-    --sky-mist-edge: color-mix(in oklab, var(--color-silver) 12%, transparent);
-    --sky-fall: var(--color-white);
-    --sky-cloud: transparent;
 
     position: absolute;
     z-index: -1;
@@ -45,28 +48,29 @@
     );
   }
 
-  /* By day a printed sheet: black and brass ink, washes of the map colours, the edges browned a
-     little by age. */
+  /* By day a printed sheet: black and brass ink, washes of the map colours, gold leaf for
+     the dust, and the edges browned a little by age. */
   :root[data-theme="light"] .sky {
-    --sky-trail: color-mix(in oklab, var(--color-black) 55%, transparent);
-    --sky-trail-gold: color-mix(in oklab, var(--color-brass) 55%, transparent);
+    --sky-star-blue: color-mix(in oklab, var(--color-black) 72%, transparent);
+    --sky-star-white: color-mix(in oklab, var(--color-black) 72%, transparent);
+    --sky-star-yellow: color-mix(in oklab, color-mix(in oklab, var(--color-brass) 75%, var(--color-black)) 78%, transparent);
+    --sky-star-orange: color-mix(in oklab, color-mix(in oklab, var(--color-brass) 75%, var(--color-black)) 78%, transparent);
+    --sky-wash-0: color-mix(in oklab, var(--color-rose) 30%, transparent);
+    --sky-wash-1: color-mix(in oklab, var(--color-verdigris) 24%, transparent);
+    --sky-wash-2: color-mix(in oklab, var(--color-ochre) 30%, transparent);
+    --sky-wash-3: color-mix(in oklab, var(--color-dusk) 20%, transparent);
     --sky-lit: color-mix(in oklab, var(--color-black) 92%, transparent);
-    --sky-lit-gold: color-mix(in oklab, var(--color-brass) 95%, transparent);
-    --sky-rose: color-mix(in oklab, var(--color-rose) 34%, transparent);
-    --sky-verdigris: color-mix(in oklab, var(--color-verdigris) 28%, transparent);
-    --sky-ochre: color-mix(in oklab, var(--color-ochre) 34%, transparent);
-    --sky-dusk: color-mix(in oklab, var(--color-dusk) 24%, transparent);
-    --sky-engraved: color-mix(in oklab, var(--color-brass) 35%, transparent);
-    --sky-figure: color-mix(in oklab, var(--color-brass) 35%, transparent);
-    --sky-figure-star: color-mix(in oklab, var(--color-brass) 58%, transparent);
+    --sky-gold: color-mix(in oklab, var(--color-brass) 95%, transparent);
+    --sky-dust: color-mix(in oklab, var(--color-brass) 92%, transparent);
+    --sky-glint: color-mix(in oklab, var(--color-gold) 75%, var(--color-brass));
+    --sky-haze-low: transparent;
+    --sky-haze: transparent;
+    --sky-haze-high: transparent;
+    --sky-cloud: color-mix(in oklab, var(--color-black) 6%, transparent);
+    --sky-light: var(--color-surface-raised);
+    --sky-rim: color-mix(in oklab, var(--color-brass) 14%, transparent);
     --sky-star: color-mix(in oklab, var(--color-black) 82%, transparent);
     --sky-shade: color-mix(in oklab, var(--color-surface-dim) 84%, var(--color-brass));
-    --sky-mist-deep: transparent;
-    --sky-mist: transparent;
-    --sky-stipple: transparent;
-    --sky-mist-edge: transparent;
-    --sky-fall: transparent;
-    --sky-cloud: color-mix(in oklab, var(--color-black) 6%, transparent);
   }
 
   /* The sheet's fibre (scripts/draw-chart.mts). */
@@ -94,138 +98,75 @@
     overflow: visible;
   }
 
-  /* ——— The trails: each width one in CSS px at every size and on every screen ——— */
+  /* ——— The stars of the first paint: points of light where the sky will move ——— */
 
-  .sky-chart .trails path {
+  /* Each a line of no length with a round end, as wide in CSS px on every screen. */
+  .sky-chart :is(.st0, .st1, .st2, .st3) {
     fill: none;
+    stroke-linecap: round;
     vector-effect: non-scaling-stroke;
   }
 
-  .sky-chart .trails .tp {
-    stroke: var(--sky-trail);
+  .sky-chart .st0 {
+    stroke: var(--sky-star-blue);
   }
 
-  .sky-chart .trails .tg {
-    stroke: var(--sky-trail-gold);
+  .sky-chart .st1 {
+    stroke: var(--sky-star-white);
   }
 
-  .sky-chart .trails .th {
-    stroke-linecap: round;
+  .sky-chart .st2 {
+    stroke: var(--sky-star-yellow);
   }
 
-  /* A star cut with four rays at the head of the brightest. */
-  .sky-chart .trails .tsp {
-    stroke: none;
+  .sky-chart .st3 {
+    stroke: var(--sky-star-orange);
   }
 
-  .sky-chart .trails .tsp.tp {
-    fill: var(--sky-trail);
+  /* ——— The light behind the book ——— */
+
+  .sky-light {
+    position: absolute;
+    inset: 0;
+    opacity: calc(1 - var(--sky-dim, 0));
   }
 
-  .sky-chart .trails .tsp.tg {
-    fill: var(--sky-trail-gold);
+  .sky-light > div {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      farthest-side at 50% var(--book-y),
+      var(--sky-light) 8%,
+      color-mix(in oklab, var(--sky-light) 55%, transparent) 36%,
+      transparent 68%
+    );
+    animation: sky-breath var(--duration-sky-breath) ease-in-out infinite;
   }
 
-  .sky-chart .trails :is(.tw0, .tw1, .tw2, .tw3) {
-    stroke-width: 3.5px;
+  .sky-light > div::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--book-y) - var(--book-h) / 2);
+    left: calc(50% - var(--book-w) / 2);
+    width: var(--book-w);
+    height: var(--book-h);
+    border-radius: var(--radius-panel);
+    box-shadow: 0 0 40px 12px var(--sky-rim);
   }
 
-  .sky-chart .trails .tw0 {
-    stroke: var(--sky-rose);
-  }
-
-  .sky-chart .trails .tw1 {
-    stroke: var(--sky-verdigris);
-  }
-
-  .sky-chart .trails .tw2 {
-    stroke: var(--sky-ochre);
-  }
-
-  .sky-chart .trails .tw3 {
-    stroke: var(--sky-dusk);
-  }
-
-  /* Which trails a window shows (src/sky/trails.ts, `tier`): a laptop, and a tablet held
-     upright, both tiers; a phone, held either way, and a tablet lying down with touch, the
-     first alone. */
-  @media (max-width: 47.999rem), (orientation: landscape) and (pointer: coarse) and (max-width: 86rem) {
-    .sky-chart .t1 {
-      display: none;
+  @keyframes sky-breath {
+    50% {
+      opacity: 0.9;
     }
   }
 
-  /* ——— The figures: 1 px lines, their stars cut ——— */
-
-  /* Named without the chart before them, so that they hold for a copy made by `use` too: a
-     selector does not reach into one from outside. */
-  .sky-cut,
-  .sky-f {
-    fill: none;
-    stroke: var(--sky-engraved);
-    stroke-width: 1px;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    vector-effect: non-scaling-stroke;
+  :root[data-sky-still] .sky-light > div {
+    animation-play-state: paused;
   }
 
-  .sky-f {
-    stroke: var(--sky-figure);
-  }
-
-  .sky-s {
-    fill: var(--sky-figure-star);
-  }
-
-  /* A window nearer to square has less beside the book: the engravings come in, and are not
-     cut by its edge. */
-  @media (min-aspect-ratio: 1 / 1) and (max-aspect-ratio: 8 / 5) {
-    .sky-chart .quill {
-      transform: translate(95px, 30px) scale(0.85);
-    }
-
-    .sky-chart .fish {
-      transform: translate(235px, 170px) scale(0.66);
-    }
-  }
-
-  /* Squarer still: the lantern and the fish as well, which stand furthest out to the right. */
-  @media (min-aspect-ratio: 1 / 1) and (max-aspect-ratio: 4 / 3) {
-    .sky-chart .lantern {
-      transform: scale(0.91);
-    }
-
-    .sky-chart .fish {
-      transform: translate(170px, 165px) scale(0.66);
-    }
-  }
-
-  /* A tablet held upright, and a window as high: the lantern and the fish stand out of sight
-     rather than half in it, and come in with the turning. */
-  @media (min-width: 48rem) and (max-aspect-ratio: 4 / 5) {
-    .sky-chart .lantern {
-      transform: translate(70px, 0);
-    }
-  }
-
-  @media (min-width: 48rem) and (min-aspect-ratio: 4 / 5) and (max-aspect-ratio: 999 / 1000) {
-    .sky-chart .lantern {
-      transform: scale(0.7);
-    }
-
-    .sky-chart .fish {
-      transform: translate(20px, 170px) scale(0.6);
-    }
-  }
-
-  /* What one size of screen alone has room for: a tall phone, below its book and its words. */
-  .sky-chart .ph {
-    display: none;
-  }
-
-  @media (max-width: 47.999rem) and (min-height: 50rem) {
-    .sky-chart .ph {
-      display: inline;
+  @media (prefers-reduced-motion: reduce) {
+    .sky-light > div {
+      animation: none;
     }
   }
 
@@ -380,27 +321,19 @@
     opacity: calc(1 - var(--sky-dim, 0) * 2 / 3);
   }
 
-  /* The density falls off round the book and under what is written below it. */
+  /* The sky is quieter under what is written below the book. */
   .sky-quiet {
     position: absolute;
-    top: calc(var(--book-y) - var(--book-h) * 0.82);
-    left: calc(50% - var(--book-w) * 1.15);
-    width: calc(var(--book-w) * 2.3);
-    height: calc(var(--book-h) * 1.82);
+    top: calc(var(--book-y) + var(--book-h) * 0.46);
+    left: calc(50% - var(--book-w) * 0.9);
+    width: calc(var(--book-w) * 1.8);
+    height: calc(var(--book-h) * 0.4);
     background: radial-gradient(
       closest-side,
-      color-mix(in oklab, var(--color-surface) 72%, transparent) 34%,
-      color-mix(in oklab, var(--color-surface) 40%, transparent) 62%,
+      color-mix(in oklab, var(--color-surface) 58%, transparent) 30%,
+      color-mix(in oklab, var(--color-surface) 30%, transparent) 66%,
       transparent
     );
-  }
-
-  /* A phone's sky is seen above and below the book only: the wash keeps closer to it. */
-  @media (max-width: 47.999rem) {
-    .sky-quiet {
-      left: calc(50% - var(--book-w) * 0.8);
-      width: calc(var(--book-w) * 1.6);
-    }
   }
 
   /* ——— The name, in the upper left corner of the sky ——— */
@@ -456,6 +389,7 @@
      is not said in words. The logo follows that ground. */
   @media (forced-colors: active) {
     .sky::before,
+    .sky-light,
     .sky-depth:not(.sky-pages),
     .sky-canvas,
     .sky-dim,

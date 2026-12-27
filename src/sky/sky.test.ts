@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createSky, type Frame, type MakeCanvas, type Told } from "./sky";
+import { createSky, type Frame, type MakeCanvas, type SkyCanvas, type Told } from "./sky";
 
 /** The frames asked for, run by hand. */
 let frames: FrameRequestCallback[] = [];
@@ -35,15 +35,19 @@ function fake() {
     element: document.createElement("canvas"),
     size: () => ({ width: 1000, height: 800 }),
     layout: vi.fn(),
-    // The hand's arrays are written over every frame: kept as they were.
+    race: vi.fn(),
+    comet: vi.fn<SkyCanvas["comet"]>(() => 9),
+    // The arrays are written over every frame: kept as they were.
     draw: vi.fn(
       (frame: Frame) =>
         void drawn.push({
           ...frame,
+          flash: frame.flash.slice(),
+          hush: frame.hush.slice(),
           hand: {
             wake: frame.hand.wake.slice(),
             glow: frame.hand.glow.slice(),
-            rings: frame.hand.rings.slice(),
+            dust: frame.hand.dust.slice(),
             reach: frame.hand.reach,
           },
         }),
@@ -147,7 +151,7 @@ describe("the canvas takes the chart's place", () => {
     });
     await Promise.resolve();
     await Promise.resolve();
-    expect(spy.drawn[0]).toMatchObject({ time: 0, mist: 0, x: 0, y: 0, dim: 0, settled: 0 });
+    expect(spy.drawn[0]).toMatchObject({ time: 0, mist: 0, x: 0, y: 0, dim: 0, woken: 0, surged: 0 });
     expect(sky.hasAttribute("data-live")).toBe(true);
     // It lies under the wash round the book, as the drawing did.
     expect(spy.canvas.element.nextElementSibling?.className).toBe("sky-quiet");
@@ -174,6 +178,13 @@ describe("the canvas takes the chart's place", () => {
     expect(pages(sky)).toBe("");
   });
 
+  it("gives the drawing its trails where there is no WebGL 2, so that the standing sky is whole", async () => {
+    const sky = page();
+    sky.querySelector(".sky-depth")!.innerHTML = "<svg></svg>";
+    made.push(createSky(sky, async () => null));
+    await vi.waitFor(() => expect(sky.querySelectorAll(".sky-depth > svg path").length).toBeGreaterThan(20));
+  });
+
   it("is gone again when the sky is let go of, also before its code arrived", async () => {
     const sky = page();
     const spy = fake();
@@ -198,13 +209,32 @@ describe("the living sky", () => {
     expect(moved).not.toHaveBeenCalled();
   });
 
-  it("moves by itself, and brings its mist and twinkling in", async () => {
+  it("moves by itself", async () => {
     const { last } = await kept();
     seconds(3);
     expect(last().time).toBeGreaterThan(2.4);
     expect(last().time).toBeLessThan(3.01);
     expect(last().mist).toBeCloseTo(last().time, 1);
-    expect(last().settled).toBe(1);
+  });
+
+  it("wakes over about two seconds: the trails grow behind its stars", async () => {
+    const { last } = await kept();
+    seconds(1);
+    expect(last().woken).toBeGreaterThan(0.4);
+    expect(last().woken).toBeLessThan(0.6);
+    seconds(1.2);
+    expect(last().woken).toBe(1);
+  });
+
+  it("is awake already where it comes up behind the open book", async () => {
+    const sky = page();
+    const spy = fake();
+    const living = createSky(sky, spy.make);
+    made.push(living);
+    living.dim(1);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(spy.drawn[0].woken).toBe(1);
   });
 
   it("follows the pointer softly, and the page stars with it", async () => {
@@ -282,7 +312,8 @@ describe("the living sky", () => {
     seconds(5);
     expect(frames).toHaveLength(0);
     expect(last().time).toBe(0);
-    expect(last().settled).toBe(1);
+    // A standing sky with its trails in full.
+    expect(last().woken).toBe(1);
     move(1000, 800);
     expect(frames).toHaveLength(0);
     // Asked for while the page is open, and taken back.
@@ -391,39 +422,149 @@ describe("behind the open book", () => {
   });
 });
 
-describe("a falling star", () => {
-  it("is given its way once in each stretch, clear of what is written and pressed", async () => {
-    const { drawn } = await kept();
-    const boxes = vi.spyOn(document.querySelector(".closed-book-cover")!, "getBoundingClientRect");
-    boxes.mockReturnValue({ left: 250, top: 100, right: 750, bottom: 700 } as DOMRect);
-    seconds(45);
-    const ways = new Set(drawn.map((frame) => frame.fall).filter(Boolean));
-    expect(ways.size).toBe(3);
-    for (const way of ways) for (const x of [way!.x0, way!.x1]) expect(x < 250 || x > 750).toBe(true);
-    // The page is measured a few times, not every frame.
-    expect(boxes.mock.calls.length).toBeLessThan(10);
+describe("comets", () => {
+  it("are asked for every so often, clear of the book and of what is written and pressed", async () => {
+    const { canvas, last } = await kept();
+    const box = vi.spyOn(document.querySelector(".closed-book-cover")!, "getBoundingClientRect");
+    box.mockReturnValue({ left: 250, top: 100, right: 750, bottom: 700 } as DOMRect);
+    seconds(2);
+    expect(canvas.comet).not.toHaveBeenCalled();
+    seconds(3);
+    expect(canvas.comet).toHaveBeenCalledTimes(1);
+    const [laps, k, , , open, keeps] = canvas.comet.mock.calls[0];
+    expect(laps).toBe(last().laps);
+    expect(k).toBe(0);
+    expect(open).toBe(false);
+    expect(keeps).toContainEqual([250, 100, 750, 700]);
+    // The canvas said nine seconds to the next.
+    seconds(6);
+    expect(canvas.comet).toHaveBeenCalledTimes(1);
+    seconds(2);
+    expect(canvas.comet).toHaveBeenCalledTimes(2);
+    expect(canvas.comet.mock.calls[1][1]).toBe(1);
   });
 
-  it("does not come by day, nor behind the open book", async () => {
+  it("do not come while stars are being joined", async () => {
+    const { made: sky, canvas } = await kept();
+    sky.hold(true);
+    seconds(40);
+    expect(canvas.comet).not.toHaveBeenCalled();
+    sky.hold(false);
+    seconds(5);
+    expect(canvas.comet).toHaveBeenCalledTimes(1);
+  });
+
+  it("go on behind the open book, and are asked for as behind it", async () => {
+    const { made: sky, canvas } = await kept();
+    sky.hold(true);
+    sky.dim(1);
+    seconds(20);
+    expect(canvas.comet).toHaveBeenCalled();
+    expect(canvas.comet.mock.calls.at(-1)![4]).toBe(true);
+  });
+
+  it.each(["reduced motion", "held still"])("do not come with %s", async (how) => {
+    if (how === "reduced motion") matching = { "reduced-motion": true, "hover: hover": true };
+    const { canvas } = await kept();
+    if (how === "held still") await attribute("data-sky-still", "");
+    seconds(40);
+    expect(canvas.comet).not.toHaveBeenCalled();
+  });
+});
+
+describe("the sky surges", () => {
+  /** The movement's clock: so many steps of dim from one end to the other, a frame each. */
+  function movement(sky: { dim(share: number): void }, from: number, to: number, drawn: Frame[], steps = 100) {
+    const first = drawn.length;
+    for (let i = 1; i <= steps; i++) {
+      sky.dim(from + ((to - from) * i) / steps);
+      run(1);
+    }
+    seconds(0.6);
+    return drawn.slice(first);
+  }
+  const forward = (frames: Frame[]) => {
+    for (let i = 1; i < frames.length; i++) expect(frames[i].surged).toBeGreaterThanOrEqual(frames[i - 1].surged);
+  };
+
+  it("as the book opens: ahead once, its trails drawn out most a third of the way, and at rest at the end", async () => {
+    const { made: sky, drawn, last } = await kept();
+    seconds(3);
+    const seen = movement(sky, 0, 1, drawn);
+    forward(seen);
+    expect(last().surged).toBeCloseTo(1, 2);
+    const most = seen.reduce((best, frame) => (frame.stretch > best.stretch ? frame : best));
+    expect(most.stretch).toBeGreaterThan(0.8);
+    expect(most.dim).toBeGreaterThan(0.2);
+    expect(most.dim).toBeLessThan(0.5);
+    expect(last().stretch).toBe(0);
+  });
+
+  it("gentler as it closes, and never goes back", async () => {
+    const { made: sky, drawn, last } = await kept();
+    seconds(3);
+    movement(sky, 0, 1, drawn);
+    const seen = movement(sky, 1, 0, drawn);
+    forward(seen);
+    expect(last().surged).toBeCloseTo(1.6, 1);
+    expect(Math.max(...seen.map((frame) => frame.stretch))).toBeLessThan(0.7);
+  });
+
+  it("follows a movement turned back in the middle without a jump", async () => {
+    const { made: sky, drawn } = await kept();
+    seconds(3);
+    const first = drawn.length;
+    movement(sky, 0, 0.5, drawn, 40);
+    movement(sky, 0.5, 0, drawn, 40);
+    const seen = drawn.slice(first);
+    forward(seen);
+    for (let i = 1; i < seen.length; i++) expect(Math.abs(seen[i].stretch - seen[i - 1].stretch)).toBeLessThan(0.2);
+  });
+
+  it("does not where the books give way by a cross-fade, nor in a sky that stands", async () => {
     const { made: sky, last } = await kept();
     seconds(1);
-    expect(last().fall).not.toBeNull();
-    await attribute("data-theme", "light");
-    run(3);
-    expect(last().fall).toBeNull();
-    await attribute("data-theme", "dark");
-    run(3);
-    expect(last().fall).not.toBeNull();
     sky.dim(1);
     seconds(1);
-    expect(last().fall).toBeNull();
+    expect(last().surged).toBe(0);
+    await attribute("data-sky-still", "");
+    seconds(1);
+    for (let i = 99; i >= 0; i--) {
+      sky.dim(i / 100);
+      run(1);
+    }
+    expect(last().surged).toBe(0);
+  });
+});
+
+describe("the light over all the stars", () => {
+  it("runs out from the book for 1.2 seconds, and is gone", async () => {
+    const { made: sky, last } = await kept();
+    seconds(1);
+    expect(last().wave).toBe(-1);
+    sky.wave();
+    seconds(0.6);
+    expect(last().wave).toBeGreaterThan(0.5);
+    expect(last().wave).toBeLessThan(0.7);
+    seconds(1);
+    expect(last().wave).toBe(-1);
+  });
+
+  it("does not where the sky stands", async () => {
+    matching = { "reduced-motion": true, "hover: hover": true };
+    const { made: sky, last } = await kept();
+    sky.wave();
+    seconds(1);
+    expect(last().wave).toBe(-1);
+    expect(frames).toHaveLength(0);
   });
 });
 
 describe("the sky's own frames", () => {
   it("steps down when it is slow, one step for each stretch, and not at a steady thirty", async () => {
     const slow = await kept();
-    seconds(3);
+    // Awake, and not long judged: the frames before the sky has woken do not count.
+    seconds(2.1);
     expect(slow.canvas.lower).not.toHaveBeenCalled();
     for (let i = 0; i < 160; i++) run(1, i % 3 ? 24 : 60);
     expect(slow.canvas.lower).toHaveBeenCalledTimes(1);
@@ -467,9 +608,21 @@ const click = (x: number, y: number, on: Element | string = "main", kind = "mous
 };
 const lit = (frame: Frame) => Math.max(...frame.hand.glow);
 const bent = (frame: Frame) => Math.max(...[...Array(frame.hand.glow.length).keys()].map((i) => Math.abs(frame.hand.wake[i * 4 + 2])));
-const rung = (frame: Frame) => [...frame.hand.rings].filter((_, at) => at % 4 === 3).filter((strength) => strength > 0).length;
 
 describe("the hand on the sky", () => {
+  it("tells the canvas where the texts stand, so that no bright star burns through one", async () => {
+    const box = [10, 20, 110, 60];
+    const sky = page();
+    vi.spyOn(document.querySelector("[data-keep-clear]")!, "getBoundingClientRect").mockReturnValue({ left: 10, top: 20, right: 110, bottom: 60, width: 100, height: 40 } as DOMRect);
+    const spy = fake();
+    made.push(createSky(sky, spy.make));
+    await Promise.resolve();
+    await Promise.resolve();
+    seconds(1);
+    expect(Array.from(spy.last().hush.subarray(0, 4))).toEqual(box);
+    expect(Array.from(spy.last().hush.subarray(4, 8))).toEqual([0, 0, 0, 0]);
+  });
+
   it("stirs it where the pointer passes, and eases back when it leaves", async () => {
     const { last } = await kept();
     seconds(1);
@@ -485,35 +638,50 @@ describe("the hand on the sky", () => {
 
   it("is not stirred by a pen or a mouse hovering over a screen that has no hover", async () => {
     matching = {};
-    const { last } = await kept();
+    const { last, canvas } = await kept();
     seconds(1);
     sweep("main", 300);
     expect(lit(last())).toBe(0);
     click(200, 150);
-    expect(rung(last())).toBe(1);
+    expect(canvas.race).toHaveBeenCalledTimes(1);
   });
 
-  it("is rung by a click: one ring from where it was", async () => {
-    const { last } = await kept();
-    seconds(1);
+  it("sets a race off at a click, with a flash where it was, and does nothing else", async () => {
+    const { last, canvas } = await kept();
+    seconds(3);
+    const page = document.body.innerHTML;
+    const before = last();
+    const events: Event[] = [];
+    document.addEventListener("pointerup", (event) => events.push(event), { once: true });
     click(200, 150);
-    expect(rung(last())).toBe(1);
-    expect(Array.from(last().hand.rings.subarray(0, 2))).toEqual([200, 150]);
+    expect(canvas.race).toHaveBeenCalledTimes(1);
+    const [laps, x, y, time, surged] = canvas.race.mock.calls[0];
+    expect([x, y]).toEqual([200, 150]);
+    expect(laps).toBe(before.laps);
+    expect(time).toBeCloseTo(before.time, 1);
+    expect(surged).toBe(0);
+    expect(Array.from(last().flash.subarray(0, 2))).toEqual([200, 150]);
+    expect(last().flash[2]).toBeGreaterThan(0.5);
+    seconds(1);
+    expect(last().flash[2]).toBe(0);
+    expect(events[0].defaultPrevented).toBe(false);
+    expect(document.body.innerHTML).toBe(page);
+    expect(last().dim).toBe(0);
   });
 
-  it("is neither stirred nor rung through a control or the book", async () => {
-    const { last } = await kept();
+  it("is neither stirred nor raced through a control or the book", async () => {
+    const { last, canvas } = await kept();
     seconds(1);
     for (const on of ["button", ".closed-book-cover"]) {
       sweep(on);
       click(200, 150, on);
       expect(lit(last()), on).toBe(0);
-      expect(rung(last()), on).toBe(0);
+      expect(canvas.race, on).not.toHaveBeenCalled();
     }
   });
 
   it("is left alone under the open book, which has no element of its own to be over", async () => {
-    const { last } = await kept();
+    const { last, canvas } = await kept();
     const book = document.querySelector("main")!.appendChild(document.createElement("div"));
     book.setAttribute("data-book", "");
     vi.spyOn(book, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, right: 600, bottom: 600 } as DOMRect);
@@ -521,66 +689,66 @@ describe("the hand on the sky", () => {
     sweep("main", 300);
     click(300, 300);
     expect(lit(last())).toBe(0);
-    expect(rung(last())).toBe(0);
+    expect(canvas.race).not.toHaveBeenCalled();
     sweep("main", 700);
     expect(lit(last())).toBeGreaterThan(0.6);
   });
 
   it("is not stirred by a pointer that holds what it took up elsewhere", async () => {
-    const { last } = await kept();
+    const { last, canvas } = await kept();
     seconds(1);
     pointer("pointerdown", 100, 100, "button");
     sweep();
     expect(lit(last())).toBe(0);
     pointer("pointerup", 400, 300);
     run(2);
-    expect(rung(last())).toBe(0);
+    expect(canvas.race).not.toHaveBeenCalled();
     sweep();
     expect(lit(last())).toBeGreaterThan(0.6);
   });
 
-  it("rings nothing for a drag across it", async () => {
-    const { last } = await kept();
+  it("races nothing for a drag across it", async () => {
+    const { canvas } = await kept();
     seconds(1);
     pointer("pointerdown", 100, 100);
     pointer("pointermove", 300, 100);
     pointer("pointerup", 300, 100);
     run(2);
-    expect(rung(last())).toBe(0);
+    expect(canvas.race).not.toHaveBeenCalled();
   });
 
   it("is left alone while the visitor writes", async () => {
-    const { last } = await kept();
+    const { last, canvas } = await kept();
     seconds(1);
     const field = document.body.appendChild(document.createElement("input"));
     field.focus();
     sweep();
     click(200, 150);
     expect(lit(last())).toBe(0);
-    expect(rung(last())).toBe(0);
+    expect(canvas.race).not.toHaveBeenCalled();
   });
 
   it("is left alone while stars are being joined", async () => {
-    const { made: sky, last } = await kept();
+    const { made: sky, last, canvas } = await kept();
     seconds(1);
     sky.hold(true);
     sweep();
     click(200, 150);
     expect(lit(last())).toBe(0);
-    expect(rung(last())).toBe(0);
+    expect(canvas.race).not.toHaveBeenCalled();
   });
 
-  it("is not rung by the click that closes something", async () => {
-    const { last } = await kept();
+  it("does not race at the click that closes something", async () => {
+    const { canvas } = await kept();
     seconds(1);
     const dialog = document.body.appendChild(document.createElement("dialog"));
     dialog.setAttribute("open", "");
     click(200, 150);
-    expect(rung(last())).toBe(0);
+    expect(canvas.race).not.toHaveBeenCalled();
   });
 
   it("answers more softly behind the open book", async () => {
-    const { made: sky, last } = await kept();
+    const { made: sky, last, canvas } = await kept();
     seconds(1);
     sky.hold(true);
     sky.dim(1);
@@ -589,6 +757,8 @@ describe("the hand on the sky", () => {
     expect(lit(last())).toBeGreaterThan(0.3);
     expect(lit(last())).toBeLessThanOrEqual(0.5);
     expect(bent(last())).toBeLessThanOrEqual(8);
+    click(200, 150);
+    expect(canvas.race).toHaveBeenCalledTimes(1);
   });
 
   it.each(["reduced motion", "held still"])("only brightens with %s, and then stands again", async (how) => {
@@ -605,14 +775,14 @@ describe("the hand on the sky", () => {
     expect(canvas.draw.mock.calls.length).toBeGreaterThan(draws);
     expect(lit(last())).toBeGreaterThan(0.6);
     expect(bent(last())).toBe(0);
-    expect(rung(last())).toBe(0);
+    expect(canvas.race).not.toHaveBeenCalled();
     expect(last().time).toBe(time);
     expect(frames).toHaveLength(0);
   });
 
-  it("follows a finger drawn over it, closer, and is rung by a tap", async () => {
+  it("follows a finger drawn over it, closer, and races at a tap", async () => {
     matching = {};
-    const { last } = await kept();
+    const { last, canvas } = await kept();
     seconds(1);
     touch("touchstart", 100, 300);
     for (let i = 1; i <= 10; i++) {
@@ -625,6 +795,6 @@ describe("the hand on the sky", () => {
     seconds(1.2);
     expect(lit(last())).toBe(0);
     click(200, 150, "main", "touch");
-    expect(rung(last())).toBe(1);
+    expect(canvas.race).toHaveBeenCalledTimes(1);
   });
 });

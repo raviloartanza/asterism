@@ -1,56 +1,45 @@
 /**
- * The canvas the living sky is drawn on (WebGL 2, no library). Its trails are those of the
- * first paint, from the same list (trails.ts); its figures it takes from the drawing the page
- * was served with; its place from where that drawing lies; and its colours from the styles. One
- * frame is drawn from what it is told (sky.ts) and nothing else, so that the same moment can be
- * drawn again. Fetched after the first paint.
+ * The canvas the living sky is drawn on (WebGL 2, no library). Its stars are those of the
+ * first paint, from the same list (trails.ts); its place it takes from where that drawing
+ * lies; and its colours from the styles. One frame is drawn from what it is told (sky.ts) and
+ * nothing else, so that the same moment can be drawn again. Fetched after the first paint.
  */
 import { CHART_BOX } from "./chart-box";
-import { INKS, readFigures } from "./figures";
-import { RINGS, WAKE } from "./hand";
-import { grain, pack, packTrails, STARS, stipple, STROKE, TRAIL, TRAIL_INKS, type Packed } from "./pack";
-import { CUT_STARS, FALL, LAY, MIST, SEGMENTS, STIPPLE, STROKES, TRAILS } from "./shaders";
+import { WAKE } from "./hand";
+import { COMET, cometGap, startComet, startRace, type Laps, type Sight } from "./laps";
+import { DUST as GRAIN_OF_DUST, dust, grain, LAP, packLaps, packStars, STAR } from "./pack";
+import { COMETS, DUST, FLASH, HAZE, HEADS, LAY, SEGMENTS, SHED, SPARKS, TRAILS } from "./shaders";
 import type { Frame, SkyCanvas, Told } from "./sky";
-import { aFalling, angleOf, cloudsAt, falling, SHIFT, twoClouds } from "./time";
-import { makeTrails } from "./trails";
+import { cloudsAt, SHIFT, twoClouds, type Box } from "./time";
+import { farAway, makeTrails, shownTrails, starsFor, type View } from "./trails";
 
-/** The mist's band, chart units: a stretch of a great circle that passes this far from the
-    pole, and its half breadth. As the page arrives it rises across a wide window behind the
-    book, and runs below the book on a tall one; then it goes round with the far trails. */
-const BAND = {
-  /** By how much it rises across a wide window, and a tall one. */
-  wide: 0.8,
-  tall: 0.4,
-  from: 600,
-  radius: 4778,
-  width: 270,
-};
-/** How fast the mist flows along itself, CSS px a second. */
-const FLOW = 14;
-/** The mist lies deeper than the lines: it shifts this far over the whole window, px. */
-const MIST_SHIFT = 2;
-/** Each step of quality: how much smaller than the canvas the mist is, and the most pixels to a CSS px. */
+/** Each step of quality: how much smaller than the canvas the haze is, the share of the dust
+    drawn, and the most pixels to a CSS px. The haze gives way first, then the dust. */
 const STEPS = [
-  { small: 4, ratio: 2 },
-  { small: 6, ratio: 2 },
-  { small: 6, ratio: 1.25 },
-  { small: 8, ratio: 1 },
+  { small: 4, dust: 1, ratio: 2 },
+  { small: 6, dust: 1, ratio: 2 },
+  { small: 8, dust: 0.65, ratio: 2 },
+  { small: 8, dust: 0.45, ratio: 1.25 },
+  { small: 8, dust: 0.45, ratio: 1 },
 ];
 /** The most pixels the canvas is drawn at, for its memory's sake: a laptop, and a touch screen. */
 const MOST = { fine: 2.9e6, touch: 1.7e6 };
-/** Fine stars in the mist. */
-const STIPPLED = { fine: 34_000, touch: 18_000 };
+/** Grains of dust for each number of stars a screen draws (trails.ts). */
+const GRAINS: Record<number, number> = { 900: 6000, 500: 3500, 350: 2000 };
+/** The stars cut with a cross on a phone, and elsewhere. */
+const CROSSES = { phone: 6, wide: 12 };
 const GRAIN = 256;
-
-/** How much of each is left behind the open book: trails and figures half, mist three quarters. */
-const BEHIND = { lines: 1 / 2, mist: 3 / 4 };
+/** How long the light over all the stars takes to the window's corner, s. */
+const ACROSS = 1.2;
+/** How much of the sky is left behind the open book. */
+const BEHIND = 1 / 2;
 
 /** A pause, so that what is built does not hold up the page. */
 const pause = (ms = 0) => new Promise((done) => setTimeout(done, ms));
 
 type Program = { program: WebGLProgram; at: Record<string, WebGLUniformLocation | null> };
 
-const SOURCES = { strokes: STROKES, trails: TRAILS, stars: CUT_STARS, fall: FALL, mist: MIST, lay: LAY, stipple: STIPPLE };
+const SOURCES = { trails: TRAILS, heads: HEADS, dust: DUST, shed: SHED, flash: FLASH, haze: HAZE, lay: LAY };
 type Name = keyof typeof SOURCES;
 
 /** The compiled programs, waited for where the browser can compile beside the page. */
@@ -103,97 +92,29 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   if (!context) return null;
   const gl = context;
 
-  // ——— The geometry ———
-
-  const layers = () => [...host.querySelectorAll<SVGSVGElement>(".sky-depth:not(.sky-pages) > svg")];
-  /** Which tiers of the trails the styles show on a window of this shape (trails.ts). */
-  const tiers = () =>
-    [0, 1].map((tier) => {
-      const group = layers()[0]?.querySelector(`.trails .t${tier}`);
-      return !!group && getComputedStyle(group).display !== "none";
-    });
-  /** What the styles do to the drawing on a window of this shape: read again when it changes. */
-  const shape = () =>
-    [...host.querySelectorAll(".sky-depth:not(.sky-pages) :is(.quill, .fish, .lantern, .kite, .sickle, .post, .ph)")]
-      .map((part) => {
-        const style = getComputedStyle(part);
-        return `${style.display}${style.transform}`;
-      })
-      .join() + tiers().join();
-  // Where React drew the page again, the chart comes a moment after it (plate.tsx).
-  for (let wait = 0; wait < 100 && !layers().every((svg) => svg.firstChild); wait++) await pause(100);
-  if (!layers().every((svg) => svg.firstChild)) return null;
+  const chartOf = () => host.querySelector<SVGSVGElement>(".sky-depth:not(.sky-pages) > svg");
+  if (!chartOf()) return null;
   const trails = makeTrails();
-  let shaped = shape();
-  const marks = readFigures(layers());
-  await pause();
-  let packed = pack(marks);
-  let ribbons = packTrails(trails, tiers());
   await pause();
 
   // ——— The graphics ———
 
   const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
   const grains = grain(GRAIN);
-  const stars = stipple(fine ? STIPPLED.fine : STIPPLED.touch);
   let level = 0;
   let made: Record<Name, Program>;
-  let arrays: { strokes: WebGLVertexArrayObject; trails: WebGLVertexArrayObject; stars: WebGLVertexArrayObject; stipple: WebGLVertexArrayObject; none: WebGLVertexArrayObject };
-  let buffers: WebGLBuffer[] = [];
+  let arrays: { stars: WebGLVertexArrayObject; dust: WebGLVertexArrayObject; none: WebGLVertexArrayObject };
+  let buffers: { stars: WebGLBuffer; laps: WebGLBuffer; dust: WebGLBuffer };
   let grainTexture: WebGLTexture;
   let small: { frame: WebGLFramebuffer; texture: WebGLTexture; width: number; height: number };
 
-  const buffer = (target: number, data: AllowSharedBufferSource) => {
-    const one = gl.createBuffer();
-    buffers.push(one);
-    gl.bindBuffer(target, one);
-    gl.bufferData(target, data, gl.STATIC_DRAW);
-    return one;
-  };
-  const attribute = (at: number, size: number, stride: number, offset: number, divisor = 0) => {
-    gl.enableVertexAttribArray(at);
-    gl.vertexAttribPointer(at, size, gl.FLOAT, false, stride * 4, offset * 4);
-    gl.vertexAttribDivisor(at, divisor);
-  };
-  const array = (fill: () => void) => {
-    const one = gl.createVertexArray();
-    gl.bindVertexArray(one);
-    fill();
-    gl.bindVertexArray(null);
-    return one;
-  };
-  const geometry = (of: Packed) => {
-    buffers.forEach((one) => gl.deleteBuffer(one));
-    buffers = [];
-    arrays = {
-      strokes: array(() => {
-        buffer(gl.ARRAY_BUFFER, of.vertices);
-        attribute(0, 2, STROKE, 0);
-        attribute(1, 2, STROKE, 2);
-        attribute(2, 2, STROKE, 4);
-        buffer(gl.ELEMENT_ARRAY_BUFFER, of.indices);
-      }),
-      trails: array(() => {
-        buffer(gl.ARRAY_BUFFER, ribbons);
-        attribute(0, 4, TRAIL, 0, 1);
-        attribute(1, 4, TRAIL, 4, 1);
-      }),
-      stars: array(() => {
-        buffer(gl.ARRAY_BUFFER, of.stars);
-        attribute(0, 4, STARS, 0, 1);
-        attribute(1, 3, STARS, 4, 1);
-      }),
-      stipple: array(() => {
-        buffer(gl.ARRAY_BUFFER, stars);
-        attribute(0, 3, 3, 0);
-      }),
-      none: gl.createVertexArray(),
-    };
-    gl.useProgram(made.stars.program);
-    gl.uniform1fv(made.stars.at.u_rays, of.shapes.rays);
-    gl.uniform1fv(made.stars.at.u_waist, of.shapes.waist);
-    gl.uniform1fv(made.stars.at.u_points, of.shapes.points);
-  };
+  // The stars this window draws, and their laps as they were last written.
+  let drawn: number[] = [];
+  let lapData = new Float32Array(0);
+  let lapVersion = -1;
+  let grainsMade = 0;
+  let grainsFar = 0;
+
   const texture = (wrap: number) => {
     const one = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, one);
@@ -203,18 +124,42 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
     return one;
   };
+  const attribute = (buffer: WebGLBuffer, at: number, stride: number, offset: number, divisor: number) => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.enableVertexAttribArray(at);
+    gl.vertexAttribPointer(at, 4, gl.FLOAT, false, stride * 4, offset * 4);
+    gl.vertexAttribDivisor(at, divisor);
+  };
+  const array = (fill: () => void) => {
+    const one = gl.createVertexArray();
+    gl.bindVertexArray(one);
+    fill();
+    gl.bindVertexArray(null);
+    return one;
+  };
+
   const build = async () => {
     const compiled = await programs(gl);
     if (!compiled) return false;
     made = compiled;
-    geometry(packed);
+    buffers = { stars: gl.createBuffer(), laps: gl.createBuffer(), dust: gl.createBuffer() };
+    arrays = {
+      stars: array(() => {
+        for (let at = 0; at < 3; at++) attribute(buffers.stars, at, STAR, at * 4, 1);
+        attribute(buffers.laps, 3, LAP, 0, 1);
+      }),
+      dust: array(() => attribute(buffers.dust, 0, GRAIN_OF_DUST, 0, 0)),
+      none: gl.createVertexArray(),
+    };
+    drawn = [];
+    grainsMade = 0;
     gl.activeTexture(gl.TEXTURE1);
     grainTexture = texture(gl.REPEAT);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, GRAIN, GRAIN, 0, gl.RGBA, gl.UNSIGNED_BYTE, grains);
     gl.activeTexture(gl.TEXTURE0);
     small = { frame: gl.createFramebuffer(), texture: texture(gl.CLAMP_TO_EDGE), width: 0, height: 0 };
-    gl.useProgram(made.mist.program);
-    gl.uniform1i(made.mist.at.u_grain, 1);
+    gl.useProgram(made.haze.program);
+    gl.uniform1i(made.haze.at.u_grain, 1);
     return true;
   };
   if (!(await build())) return null;
@@ -242,13 +187,13 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     for (let channel = 0; channel < 3; channel++) into[at + channel] = black[channel] / 255;
     into[at + 3] = 1 - (white[1] - black[1]) / 255;
   };
-  const inks = new Float32Array(INKS.length * 4);
-  /** The trails' colours as they are, and lit by the hand. */
-  const trailInks = new Float32Array(TRAIL_INKS.length * 4);
-  const litInks = new Float32Array(TRAIL_INKS.length * 4);
-  /** The mist at its thinnest and thickest, the stippled stars, a cloud's shadow, a falling star,
-      the mist's outline. */
-  const tones = new Float32Array(6 * 4);
+  const inks = new Float32Array(16);
+  const washes = new Float32Array(16);
+  /** The light under the hand, the gold of the wave, the dust and its glint, the haze at its
+      thinnest, middling, and thickest, and a cloud's shadow. */
+  const TONES = ["lit", "gold", "dust", "glint", "haze-low", "haze", "haze-high", "cloud"] as const;
+  const tones = new Float32Array(TONES.length * 4);
+  const tone = (name: (typeof TONES)[number]) => TONES.indexOf(name) * 4;
   let day = false;
 
   // ——— The place ———
@@ -256,37 +201,50 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   let width = 0;
   let height = 0;
   let ratio = 1;
-  let scale = 0;
-  /** The middle of the circle the band lies on, in the chart's units. */
-  const middle = { x: 0, y: 0 };
-  let originX = 0;
-  let originY = 0;
+  let view: View = { x: 0, y: 0, scale: 0, width: 0, height: 0 };
+  let phone = false;
   let stale = true;
-  let drawn = 0;
+  let count = 0;
 
-  const layout = () => {
+  const colours = () => {
     host.append(probe);
     day = document.documentElement.dataset.theme === "light";
-    INKS.forEach((ink, at) => read(`--sky-${ink}`, inks, at * 4));
-    TRAIL_INKS.forEach((ink, at) => {
-      read(`--sky-${ink}`, trailInks, at * 4);
-      // A wash keeps its own colour under the hand.
-      read(at < 2 ? `--sky-lit${at ? "-gold" : ""}` : `--sky-${ink}`, litInks, at * 4);
-    });
-    ["--sky-mist-deep", "--sky-mist", "--sky-stipple", "--sky-cloud", "--sky-fall", "--sky-mist-edge"].forEach(
-      (name, at) => read(name, tones, at * 4),
-    );
+    ["blue", "white", "yellow", "orange"].forEach((name, at) => read(`--sky-star-${name}`, inks, at * 4));
+    for (let at = 0; at < 4; at++) read(`--sky-wash-${at}`, washes, at * 4);
+    TONES.forEach((name, at) => read(`--sky-${name}`, tones, at * 4));
     probe.remove();
+  };
 
-    if (shape() !== shaped) {
-      shaped = shape();
-      packed = pack(readFigures(layers()));
-      ribbons = packTrails(trails, tiers());
-      geometry(packed);
+  /** Which stars and how much dust a window of this size draws. */
+  const stars = () => {
+    const far = farAway(view);
+    const number = starsFor(width, height, !fine);
+    phone = number < 500;
+    const list = shownTrails(trails, far, number);
+    if (list.length !== drawn.length || list.some((at, slot) => at !== drawn[slot])) {
+      drawn = list;
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffers.stars);
+      gl.bufferData(gl.ARRAY_BUFFER, packStars(trails, drawn, phone ? CROSSES.phone : CROSSES.wide), gl.STATIC_DRAW);
+      lapData = new Float32Array(drawn.length * LAP);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffers.laps);
+      gl.bufferData(gl.ARRAY_BUFFER, lapData, gl.DYNAMIC_DRAW);
+      lapVersion = -1;
     }
+    // To the next hundred, so that a window resized by a little keeps its grains.
+    const reach = Math.ceil(far / 100) * 100;
+    const grainsFor = GRAINS[number];
+    if (grainsFor !== grainsMade || reach !== grainsFar) {
+      grainsMade = grainsFor;
+      grainsFar = reach;
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffers.dust);
+      gl.bufferData(gl.ARRAY_BUFFER, dust(grainsFor, reach), gl.STATIC_DRAW);
+    }
+  };
 
+  const layout = () => {
+    colours();
     const from = host.getBoundingClientRect();
-    const chart = layers()[0].getBoundingClientRect();
+    const chart = chartOf()!.getBoundingClientRect();
     width = from.width;
     height = from.height;
     const area = Math.max(1, width * height);
@@ -295,14 +253,9 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     const down = Math.max(1, Math.round(height * ratio));
     if (element.width !== across) element.width = across;
     if (element.height !== down) element.height = down;
-    scale = chart.width / CHART_BOX.width;
-    originX = chart.left - from.left - CHART_BOX.left * scale;
-    originY = chart.top - from.top - CHART_BOX.top * scale;
-    // The band rises to the right across the window, on a circle whose middle lies beyond it.
-    const rise = width < height ? BAND.tall : BAND.wide;
-    const long = Math.hypot(width, rise * height);
-    middle.x = ((rise * height) / long) * (BAND.from + BAND.radius);
-    middle.y = (width / long) * (BAND.from + BAND.radius);
+    const scale = chart.width / CHART_BOX.width;
+    view = { x: chart.left - from.left - CHART_BOX.left * scale, y: chart.top - from.top - CHART_BOX.top * scale, scale, width, height };
+    if (scale) stars();
 
     const smallAcross = Math.ceil(across / STEPS[level].small);
     const smallDown = Math.ceil(down / STEPS[level].small);
@@ -321,82 +274,143 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   // ——— One frame ———
 
   // Written over every frame, so that a frame makes nothing new.
-  const turns = new Float32Array(6);
   const shifts = new Float32Array(6);
-  const lit = new Float32Array(inks.length);
-  const own = new Float32Array(trailInks.length);
   const wakeAt = new Float32Array(WAKE * 4);
-  const ringAt = new Float32Array(RINGS * 4);
-  const tone = new Float32Array(tones.length);
+  const pushAt = new Float32Array(WAKE * 4);
+  const hushAt = new Float32Array(16);
+  const scaled = new Float32Array(tones.length);
   const clouds = twoClouds();
   const cloudAt = new Float32Array(8);
-  const star = aFalling();
+  const cometAt = new Float32Array(COMETS * 4);
+  const runAt = new Float32Array(COMETS * 4);
+  const book = new Float32Array(4);
 
-  /** The uniforms every program that places the chart shares. */
-  const place = (of: Program) => {
-    gl.useProgram(of.program);
-    gl.uniform2f(of.at.u_res, element.width, element.height);
-    gl.uniform2f(of.at.u_origin, originX * ratio, originY * ratio);
-    gl.uniform1f(of.at.u_scale, scale * ratio);
-    gl.uniform1f(of.at.u_ratio, ratio);
-    gl.uniform2fv(of.at.u_turn, turns);
-    gl.uniform2fv(of.at.u_shift, shifts);
+  const four = (at: WebGLUniformLocation | null, list: Float32Array, from: number) =>
+    gl.uniform4f(at, list[from], list[from + 1], list[from + 2], list[from + 3]);
+
+  /** How far the light over all the stars has come from the book's edge, canvas px. */
+  const front = (wave: number) => {
+    if (wave < 0 || wave > ACROSS) return -1;
+    const farthest = Math.hypot(Math.max(view.x, width - view.x), Math.max(view.y, height - view.y));
+    return (wave / ACROSS) * (farthest - 370 * view.scale + 80) * ratio;
   };
 
-  /** The uniforms the mist and its stars share. */
-  const band = (of: Program, frame: Frame) => {
+  /** What the trails and the heads share. */
+  const moving = (of: Program, frame: Frame, awake: number, level_: number) => {
     gl.useProgram(of.program);
     gl.uniform2f(of.at.u_res, element.width, element.height);
-    gl.uniform2f(of.at.u_origin, originX * ratio, originY * ratio);
-    gl.uniform2f(of.at.u_shift, -frame.x * MIST_SHIFT * ratio, -frame.y * MIST_SHIFT * ratio);
-    gl.uniform2f(of.at.u_centre, middle.x, middle.y);
-    gl.uniform2f(of.at.u_turned, turns[0], turns[1]);
-    gl.uniform1f(of.at.u_scale, scale * ratio);
+    gl.uniform2f(of.at.u_origin, view.x * ratio, view.y * ratio);
+    gl.uniform2fv(of.at.u_shift, shifts);
+    gl.uniform1f(of.at.u_scale, view.scale * ratio);
+    gl.uniform1f(of.at.u_ratio, ratio);
+    gl.uniform1f(of.at.u_time, frame.time);
+    gl.uniform1f(of.at.u_surged, frame.surged);
+    gl.uniform1f(of.at.u_stretch, frame.stretch);
+    gl.uniform1f(of.at.u_woken, frame.woken);
+    gl.uniform1f(of.at.u_level, level_);
+    gl.uniform1f(of.at.u_day, day ? 1 : 0);
+    gl.uniform4fv(of.at.u_ink, inks);
+    gl.uniform4fv(of.at.u_wash, washes);
+    four(of.at.u_lit, tones, tone("lit"));
+    four(of.at.u_gold, tones, tone("gold"));
+    gl.uniform4fv(of.at.u_book, book);
+    gl.uniform1f(of.at.u_front, front(frame.wave));
+    gl.uniform4fv(of.at.u_hush, hushAt);
+    gl.uniform4fv(of.at.u_wake, wakeAt);
+    gl.uniform1fv(of.at.u_glow, frame.hand.glow);
+    gl.uniform1f(of.at.u_reach, frame.hand.reach * ratio);
+    gl.uniform1f(of.at.u_awake, awake);
+  };
+
+  const haze = (frame: Frame) => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, small.frame);
+    gl.viewport(0, 0, small.width, small.height);
+    gl.disable(gl.BLEND);
+    const of = made.haze;
+    gl.useProgram(of.program);
+    gl.uniform2f(of.at.u_small, small.width, small.height);
+    gl.uniform2f(of.at.u_res, element.width, element.height);
+    gl.uniform2f(of.at.u_origin, view.x * ratio + shifts[2], view.y * ratio + shifts[3]);
+    gl.uniform1f(of.at.u_scale, view.scale * ratio);
     gl.uniform1f(of.at.u_ratio, ratio);
     gl.uniform1f(of.at.u_time, frame.mist);
-    gl.uniform1f(of.at.u_flow, FLOW / Math.max(0.05, scale) / BAND.radius);
-    gl.uniform1f(of.at.u_radius, BAND.radius);
-    gl.uniform1f(of.at.u_width, BAND.width);
+    gl.uniform1f(of.at.u_coarse, phone ? 1.4 : 1);
+    gl.uniform1i(of.at.u_day, day ? 1 : 0);
+    if (day) {
+      cloudsAt(frame.mist, width, height, clouds);
+      for (let at = 0; at < 2; at++) {
+        cloudAt[at * 4] = clouds[at].x * ratio;
+        cloudAt[at * 4 + 1] = clouds[at].y * ratio;
+        cloudAt[at * 4 + 2] = clouds[at].rx * ratio;
+        cloudAt[at * 4 + 3] = clouds[at].ry * ratio;
+      }
+      gl.uniform4fv(of.at.u_cloud, cloudAt);
+    }
+    gl.bindVertexArray(arrays.none);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  };
+
+  /** The sparks of the comets that are running. */
+  const shed = (frame: Frame, level_: number) => {
+    let running = 0;
+    cometAt.fill(0);
+    runAt.fill(0);
+    for (const lap of frame.laps.list) {
+      if (lap.kind !== COMET || running === COMETS || frame.time >= lap.start + lap.length) continue;
+      const star = trails[lap.star];
+      const surge = (((25 + 45 * ((star.seed * 7.31) % 1)) * Math.PI) / 180) * frame.surged;
+      cometAt.set([star.r * view.scale * ratio, star.head + surge, star.pace, star.depth], running * 4);
+      runAt.set([lap.start, lap.length, lap.until, 0], running * 4);
+      running++;
+    }
+    if (!running) return;
+    const of = made.shed;
+    gl.useProgram(of.program);
+    gl.uniform2f(of.at.u_res, element.width, element.height);
+    gl.uniform2f(of.at.u_origin, view.x * ratio, view.y * ratio);
+    gl.uniform2fv(of.at.u_shift, shifts);
+    gl.uniform1f(of.at.u_ratio, ratio);
+    gl.uniform1f(of.at.u_time, frame.time);
+    gl.uniform1f(of.at.u_level, level_);
+    gl.uniform4fv(of.at.u_comet, cometAt);
+    gl.uniform4fv(of.at.u_run, runAt);
+    four(of.at.u_color, tones, tone("gold"));
+    gl.bindVertexArray(arrays.none);
+    gl.drawArrays(gl.POINTS, 0, running * SPARKS);
   };
 
   const draw = (frame: Frame) => {
-    if (gl.isContextLost() || !scale) return;
+    if (gl.isContextLost() || !view.scale) return;
+    const level_ = 1 - (1 - BEHIND) * frame.dim;
     for (let depth = 0; depth < 3; depth++) {
-      const angle = angleOf(depth, frame.time);
-      turns[depth * 2] = Math.cos(angle);
-      turns[depth * 2 + 1] = Math.sin(angle);
-      shifts[depth * 2] = -frame.x * SHIFT[depth] * ratio;
-      shifts[depth * 2 + 1] = -frame.y * SHIFT[depth] * ratio;
+      // No depth parts from another behind the open book.
+      shifts[depth * 2] = -frame.x * SHIFT[depth] * ratio * (1 - frame.dim);
+      shifts[depth * 2 + 1] = -frame.y * SHIFT[depth] * ratio * (1 - frame.dim);
     }
-    const linesLeft = 1 - (1 - BEHIND.lines) * frame.dim;
-    const mistLeft = (1 - (1 - BEHIND.mist) * frame.dim) * frame.settled;
-    for (let at = 0; at < inks.length; at++) lit[at] = inks[at] * linesLeft;
-    for (let at = 0; at < trailInks.length; at++) own[at] = trailInks[at] * linesLeft;
-    for (let at = 0; at < tones.length; at++) tone[at] = tones[at] * mistLeft;
+    let awake = 0;
+    for (let at = 0; at < WAKE * 4; at++) wakeAt[at] = frame.hand.wake[at] * ratio;
+    for (let at = 0; at < WAKE; at++) if (frame.hand.glow[at] > 0) awake = 1;
+    let pushed = 0;
+    for (let at = 0; at < WAKE * 4; at++) pushAt[at] = frame.hand.dust[at] * ratio;
+    for (let at = 0; at < WAKE; at++) if (frame.hand.dust[at * 4 + 2] || frame.hand.dust[at * 4 + 3]) pushed = 1;
+    for (let at = 0; at < 16; at++) hushAt[at] = frame.hush[at] * ratio;
+    book[0] = view.x * ratio + shifts[2];
+    book[1] = view.y * ratio + shifts[3];
+    book[2] = 370 * view.scale * ratio;
+    book[3] = 500 * view.scale * ratio;
 
-    // The mist is drawn every other frame, and not at all while the book moves.
-    if (stale || (!frame.busy && (drawn++ & 1) === 0)) {
+    if (frame.laps.version !== lapVersion) {
+      lapVersion = frame.laps.version;
+      packLaps(frame.laps.list, drawn, lapData);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffers.laps);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, lapData);
+    }
+
+    // The haze is drawn every other frame, and not at all while the book moves.
+    if (stale || (!frame.busy && (count++ & 1) === 0)) {
       stale = false;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, small.frame);
-      gl.viewport(0, 0, small.width, small.height);
-      gl.disable(gl.BLEND);
-      band(made.mist, frame);
-      gl.uniform2f(made.mist.at.u_small, small.width, small.height);
-      gl.uniform1f(made.mist.at.u_coarse, fine ? 1 : 1.25);
-      gl.uniform1i(made.mist.at.u_day, day ? 1 : 0);
-      if (day) {
-        cloudsAt(frame.mist, width, height, clouds);
-        for (let at = 0; at < 2; at++) {
-          cloudAt[at * 4] = clouds[at].x * ratio;
-          cloudAt[at * 4 + 1] = clouds[at].y * ratio;
-          cloudAt[at * 4 + 2] = clouds[at].rx * ratio;
-          cloudAt[at * 4 + 3] = clouds[at].ry * ratio;
-        }
-        gl.uniform4fv(made.mist.at.u_cloud, cloudAt);
-      }
-      gl.bindVertexArray(arrays.none);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      haze(frame);
     }
 
     gl.viewport(0, 0, element.width, element.height);
@@ -405,85 +419,72 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-    if (mistLeft > 0) {
-      gl.useProgram(made.lay.program);
-      gl.bindTexture(gl.TEXTURE_2D, small.texture);
-      gl.uniform2f(made.lay.at.u_res, element.width, element.height);
-      const deep = day ? 12 : 0;
-      const high = day ? 12 : 4;
-      gl.uniform4f(made.lay.at.u_deep, tone[deep], tone[deep + 1], tone[deep + 2], tone[deep + 3]);
-      gl.uniform4f(made.lay.at.u_high, tone[high], tone[high + 1], tone[high + 2], tone[high + 3]);
-      gl.uniform4f(made.lay.at.u_edge, tone[20], tone[21], tone[22], tone[23]);
-      gl.uniform1f(made.lay.at.u_ratio, ratio);
-      gl.bindVertexArray(arrays.none);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (!day) {
-        band(made.stipple, frame);
-        // The window's middle, turned back with the sky, as the middle of the band's circle sees it.
-        const x = (width / 2 - originX) / scale;
-        const y = (height / 2 - originY) / scale;
-        const across = x * turns[0] + y * turns[1] - middle.x;
-        const down = y * turns[0] - x * turns[1] - middle.y;
-        const long = Math.min(2 * Math.PI, (Math.hypot(width, height) / scale + 4 * BAND.width) / BAND.radius);
-        gl.uniform2f(made.stipple.at.u_arc, Math.atan2(down, across) - long / 2, long);
-        gl.uniform4f(made.stipple.at.u_color, tone[8], tone[9], tone[10], tone[11]);
-        gl.bindVertexArray(arrays.stipple);
-        gl.drawArrays(gl.POINTS, 0, stars.length / 3);
-      }
-    }
+    // The haze, or by day the clouds' shadows.
+    const veil = level_ * Math.min(1, frame.woken * 1.5);
+    for (let at = 0; at < tones.length; at++) scaled[at] = tones[at] * veil;
+    gl.useProgram(made.lay.program);
+    gl.bindTexture(gl.TEXTURE_2D, small.texture);
+    gl.uniform2f(made.lay.at.u_res, element.width, element.height);
+    gl.uniform1f(made.lay.at.u_day, day ? 1 : 0);
+    four(made.lay.at.u_low, scaled, tone(day ? "cloud" : "haze-low"));
+    four(made.lay.at.u_mid, scaled, tone("haze"));
+    four(made.lay.at.u_high, scaled, tone("haze-high"));
+    gl.bindVertexArray(arrays.none);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    place(made.strokes);
-    gl.uniform4fv(made.strokes.at.u_ink, lit);
-    gl.bindVertexArray(arrays.strokes);
-    gl.drawElements(gl.TRIANGLES, packed.indices.length, gl.UNSIGNED_INT, 0);
+    // By night light is added to light, and never burns past white; by day ink lies on ink.
+    if (!day) gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-    const twinkles = day ? 0 : 0.3 * frame.settled;
-    place(made.stars);
-    gl.uniform4fv(made.stars.at.u_ink, lit);
-    gl.uniform1f(made.stars.at.u_time, frame.time);
-    gl.uniform1f(made.stars.at.u_twinkle, twinkles);
+    const speck = made.dust;
+    gl.useProgram(speck.program);
+    gl.uniform2f(speck.at.u_res, element.width, element.height);
+    gl.uniform2f(speck.at.u_origin, view.x * ratio, view.y * ratio);
+    gl.uniform2f(speck.at.u_shift, shifts[2], shifts[3]);
+    gl.uniform1f(speck.at.u_scale, view.scale * ratio);
+    gl.uniform1f(speck.at.u_ratio, ratio);
+    gl.uniform1f(speck.at.u_time, frame.mist);
+    gl.uniform1f(speck.at.u_level, level_);
+    gl.uniform1f(speck.at.u_woken, frame.woken);
+    gl.uniform1f(speck.at.u_day, day ? 1 : 0);
+    gl.uniform4fv(speck.at.u_book, book);
+    gl.uniform1f(speck.at.u_front, front(frame.wave));
+    gl.uniform4fv(speck.at.u_hush, hushAt);
+    gl.uniform4fv(speck.at.u_push, pushAt);
+    gl.uniform1f(speck.at.u_reach, frame.hand.reach * ratio);
+    gl.uniform1f(speck.at.u_awake, pushed);
+    four(speck.at.u_tone, tones, tone("dust"));
+    four(speck.at.u_glint, tones, tone("glint"));
+    four(speck.at.u_gold, tones, tone("gold"));
+    gl.bindVertexArray(arrays.dust);
+    gl.drawArrays(gl.POINTS, 0, Math.round(grainsMade * STEPS[level].dust));
+
     gl.bindVertexArray(arrays.stars);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, packed.stars.length / STARS);
+    moving(made.trails, frame, awake, level_);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * (SEGMENTS + 2), drawn.length);
+    shed(frame, level_);
+    gl.bindVertexArray(arrays.stars);
+    moving(made.heads, frame, awake, level_);
+    gl.uniform1f(made.heads.at.u_twinkle, day ? 0 : 0.3 * frame.woken);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, drawn.length);
 
-    // The trails over the figures, which are always the fainter where the two cross.
-    const { wake, glow, rings, reach } = frame.hand;
-    let awake = 0;
-    for (let at = 0; at < WAKE * 4; at++) wakeAt[at] = wake[at] * ratio;
-    for (let at = 0; at < WAKE; at++) if (glow[at] > 0) awake = 1;
-    for (let at = 0; at < RINGS * 4; at += 4) {
-      ringAt[at] = rings[at] * ratio;
-      ringAt[at + 1] = rings[at + 1] * ratio;
-      ringAt[at + 2] = rings[at + 2] * ratio;
-      ringAt[at + 3] = rings[at + 3];
-      if (rings[at + 3] > 0) awake = 1;
-    }
-    place(made.trails);
-    gl.uniform4fv(made.trails.at.u_ink, own);
-    gl.uniform4fv(made.trails.at.u_lit, litInks);
-    gl.uniform4fv(made.trails.at.u_wake, wakeAt);
-    gl.uniform1fv(made.trails.at.u_glow, glow);
-    gl.uniform4fv(made.trails.at.u_ring, ringAt);
-    gl.uniform1f(made.trails.at.u_reach, reach * ratio);
-    gl.uniform1f(made.trails.at.u_bend, 1 - (2 / 3) * frame.dim);
-    gl.uniform1f(made.trails.at.u_awake, awake);
-    gl.uniform1f(made.trails.at.u_time, frame.time);
-    gl.uniform1f(made.trails.at.u_twinkle, twinkles);
-    gl.bindVertexArray(arrays.trails);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * (SEGMENTS + 2), ribbons.length / TRAIL);
-
-    if (frame.fall && falling(frame.fall, frame.time, star)) {
-      gl.useProgram(made.fall.program);
-      gl.uniform2f(made.fall.at.u_res, element.width, element.height);
-      gl.uniform2f(made.fall.at.u_from, star.tailX * ratio, star.tailY * ratio);
-      gl.uniform2f(made.fall.at.u_to, star.headX * ratio, star.headY * ratio);
-      gl.uniform1f(made.fall.at.u_ratio, ratio);
-      gl.uniform1f(made.fall.at.u_strength, star.strength);
-      gl.uniform4f(made.fall.at.u_color, tones[16], tones[17], tones[18], tones[19]);
+    for (let at = 0; at < 2; at++) {
+      const strength = frame.flash[at * 3 + 2];
+      if (strength <= 0) continue;
+      const of = made.flash;
+      gl.useProgram(of.program);
+      gl.uniform2f(of.at.u_res, element.width, element.height);
+      gl.uniform3f(of.at.u_at, frame.flash[at * 3] * ratio, frame.flash[at * 3 + 1] * ratio, strength * level_);
+      gl.uniform1f(of.at.u_ratio, ratio);
+      four(of.at.u_color, tones, tone("gold"));
       gl.bindVertexArray(arrays.none);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     gl.bindVertexArray(null);
   };
+
+  // ——— Races and comets ———
+
+  const sight = (time: number, surged: number): Sight => ({ trails, drawn, view, time, surged, phone });
 
   // ——— The graphics taken away, and given back ———
 
@@ -507,6 +508,14 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     size: () => ({ width, height }),
     layout,
     draw,
+    race(laps: Laps, x: number, y: number, time: number, surged: number) {
+      if (view.scale) startRace(laps, sight(time, surged), x, y);
+    },
+    comet(laps: Laps, k: number, time: number, surged: number, open: boolean, keeps: readonly Box[]) {
+      // Where no star will do just now, another is looked for soon.
+      if (!view.scale || !startComet(laps, sight(time, surged), k, keeps)) return 3;
+      return cometGap(k, phone, open);
+    },
     lower() {
       if (level === STEPS.length - 1) return false;
       level++;

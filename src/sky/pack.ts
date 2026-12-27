@@ -1,158 +1,64 @@
 /**
- * The figures (figures.ts) and the trails (trails.ts) as the arrays the graphics card draws
- * from, and the grain the mist is made of. Plain arithmetic, the same every time: no graphics
- * here (canvas.ts).
+ * The stars (trails.ts), the laps they run (laps.ts), and the dust as the arrays the graphics
+ * card draws from, and the grain the haze is made of. Plain arithmetic, the same every time:
+ * no graphics here (canvas.ts).
  */
 import { chance } from "./chance";
-import { INKS, type Mark } from "./figures";
-import type { Trail } from "./trails";
+import type { Lap } from "./laps";
+import { onEveryScreen, type Trail } from "./trails";
 
-/** Numbers to a vertex of a line: place, way to the side, which side, ink. */
-export const STROKE = 6;
-/** Numbers to a star: place, size, turn; shape, ink, seed. */
-export const STARS = 7;
-/** Numbers to a trail: its distance, head, sweep, and width; strength, ink, depth, seed. */
-export const TRAIL = 8;
-/** The inks of a trail: silver, gold, and the four washes of the map colours after them. */
-export const TRAIL_INKS = ["trail", "trail-gold", "rose", "verdigris", "ochre", "dusk"] as const;
-/** A wash is this wide, CSS px, and reaches this far back along its trail. */
-export const WASH = { width: 3.5, reach: 0.7 };
-/** The most tips a star has (scripts/draw-chart.mts), and how many shapes of star there are. */
-const RAYS = 8;
-const SHAPES = 3;
+/** Numbers to a star: distance, head, sweep, width; strength, hue, wash, seed; pace, depth,
+    surge, and flags (1: in the first paint; 2: cut with a cross). */
+export const STAR = 12;
+/** Numbers to a star's lap: start, length, tail, until. None where the length is 0. */
+export const LAP = 4;
+/** Numbers to a grain of dust: distance, turn, size in CSS px, seed. */
+export const DUST = 4;
 
-/** How far a corner may reach out, as a multiple of the line's half width. */
-const MITRE = 2;
+/** Nearer the pole than this the closed book hides a grain; and the dust thins out beyond. */
+const NEAREST = 340;
 
-export type Packed = {
-  vertices: Float32Array;
-  indices: Uint32Array;
-  stars: Float32Array;
-  /** Each shape of star: how long each ray is, how deep it is waisted, and how many points. */
-  shapes: { rays: Float32Array; waist: Float32Array; points: Float32Array };
-};
+export function packStars(trails: readonly Trail[], drawn: readonly number[], crosses: number): Float32Array {
+  const printed = onEveryScreen(trails).length;
+  const crossed = new Set([...drawn].sort((a, b) => trails[b].strength - trails[a].strength).slice(0, crosses));
+  const made = new Float32Array(drawn.length * STAR);
+  drawn.forEach((at, slot) => {
+    const { r, head, sweep, width, strength, hue, wash, seed, pace, depth } = trails[at];
+    const flags = (at < printed ? 1 : 0) + (crossed.has(at) ? 2 : 0);
+    made.set([r, head, sweep, width, strength, hue, wash ?? -1, seed, pace, depth, 0, flags], slot * STAR);
+  });
+  return made;
+}
 
-/** The points of a line with none said twice. */
-function clean(points: number[]) {
-  const made = [points[0], points[1]];
-  for (let at = 2; at < points.length; at += 2) {
-    const last = made.length;
-    if (Math.hypot(points[at] - made[last - 2], points[at + 1] - made[last - 1]) > 0.01)
-      made.push(points[at], points[at + 1]);
+/** Writes the laps into `out`, each at its star's place among those drawn. */
+export function packLaps(laps: readonly Lap[], drawn: readonly number[], out: Float32Array) {
+  out.fill(0);
+  for (const { star, start, length, tail, until } of laps) {
+    const slot = drawn.indexOf(star);
+    if (slot >= 0) out.set([start, length, tail, until], slot * LAP);
+  }
+}
+
+/** `count` grains scattered from the pole out to `far`, somewhat thicker near it. */
+export function dust(count: number, far: number): Float32Array {
+  const next = chance(271);
+  const made = new Float32Array(count * DUST);
+  const low = NEAREST ** 1.5;
+  const high = Math.max(far, NEAREST + 100) ** 1.5;
+  for (let at = 0; at < made.length; at += DUST) {
+    const r = (low + next() * (high - low)) ** (1 / 1.5);
+    const turn = next() * 2 * Math.PI;
+    // Most are the finest; a few are the size of a faint star.
+    const size = 0.5 + 1.5 * next() ** 3;
+    made.set([r, turn, size, next()], at);
   }
   return made;
 }
 
-export function pack(marks: Mark[]): Packed {
-  const vertices: number[] = [];
-  const indices: number[] = [];
-  const stars: number[] = [];
-  const rays = new Float32Array(SHAPES * RAYS);
-  const waist = new Float32Array(SHAPES);
-  const count = new Float32Array(SHAPES);
-  const seed = chance(1801);
-
-  for (const mark of marks) {
-    const ink = INKS.indexOf(mark.ink);
-    if (mark.type === "star") {
-      const { points } = mark;
-      const half = points.length / 4;
-      // The waists stand evenly round the middle, so their mean is it.
-      let x = 0;
-      let y = 0;
-      for (let at = 2; at < points.length; at += 4) {
-        x += points[at] / half;
-        y += points[at + 1] / half;
-      }
-      const reach = (at: number) => Math.hypot(points[at] - x, points[at + 1] - y);
-      const size = reach(0);
-      const shape = half >= 8 ? 0 : half >= 6 ? 1 : 2;
-      if (!count[shape]) {
-        count[shape] = half * 2;
-        waist[shape] = reach(2) / size;
-        for (let ray = 0; ray < half; ray++) rays[shape * RAYS + ray] = reach(ray * 4) / size;
-      }
-      stars.push(x, y, size, Math.atan2(points[1] - y, points[0] - x), shape, ink, seed());
-      continue;
-    }
-
-    const points = clean(mark.points);
-    const last = points.length / 2 - 1;
-    if (last < 1) continue;
-    const closed =
-      last > 1 && Math.hypot(points[0] - points[last * 2], points[1] - points[last * 2 + 1]) < 0.05;
-    const first = vertices.length / STROKE;
-    /** The way to the side of the step from point `from`, of length 1. */
-    const side = (from: number) => {
-      const dx = points[from * 2 + 2] - points[from * 2];
-      const dy = points[from * 2 + 3] - points[from * 2 + 1];
-      const long = Math.hypot(dx, dy);
-      return [-dy / long, dx / long];
-    };
-    for (let at = 0; at <= last; at++) {
-      const before = at > 0 ? side(at - 1) : closed ? side(last - 1) : side(0);
-      const after = at < last ? side(at) : closed ? side(0) : side(last - 1);
-      let x = before[0] + after[0];
-      let y = before[1] + after[1];
-      const long = Math.hypot(x, y);
-      if (long < 1e-3) [x, y] = before;
-      else {
-        // Longer at a corner by one over the cosine of half the turn, up to a point.
-        const reach = Math.min(MITRE, 2 / long);
-        x = (x / long) * reach;
-        y = (y / long) * reach;
-      }
-      for (const way of [1, -1]) vertices.push(points[at * 2], points[at * 2 + 1], x, y, way, ink);
-      if (at < last) {
-        const v = first + at * 2;
-        indices.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
-      }
-    }
-  }
-
-  return {
-    vertices: new Float32Array(vertices),
-    indices: new Uint32Array(indices),
-    stars: new Float32Array(stars),
-    shapes: { rays, waist, points: count },
-  };
-}
-
-/**
- * The trails this screen shows (`shows` says which tiers), one instance each: the washes first,
- * under them all, then the trails from the far depth to the near. A sparkling trail has its seed
- * a whole 1 higher.
- */
-export function packTrails(trails: readonly Trail[], shows: readonly boolean[]): Float32Array {
-  const shown = trails.filter((trail) => shows[trail.tier]).sort((a, b) => a.depth - b.depth);
-  const seed = chance(577);
-  const made: number[] = [];
-  for (const { r, head, sweep, wash, depth } of shown)
-    if (wash !== null) made.push(r, head, sweep * WASH.reach, WASH.width, 1, 2 + wash, depth, 0);
-  for (const { r, head, sweep, width, strength, gold, depth, spark } of shown)
-    made.push(r, head, sweep, width, strength, gold ? 1 : 0, depth, seed() + (spark ? 1 : 0));
-  return new Float32Array(made);
-}
-
-/** A square of chance, four to a texel: the mist's shader reads its noise from it. */
+/** A square of chance, four to a texel: the haze's shader reads its noise from it. */
 export function grain(side: number) {
   const made = new Uint8Array(side * side * 4);
   const next = chance(4096);
   for (let at = 0; at < made.length; at++) made[at] = next() * 256;
-  return made;
-}
-
-/**
- * Where the fine stars of the mist stand: how far round its band (radians), how far across it
- * (-1 to 1), and a seed. Scattered by chance, as stars are: any lattice shows as rows.
- */
-export function stipple(count: number) {
-  const made = new Float32Array(count * 3);
-  const next = chance(271);
-  for (let at = 0; at < count; at++) {
-    made[at * 3] = next() * 2 * Math.PI;
-    made[at * 3 + 1] = next() * 2 - 1;
-    made[at * 3 + 2] = next();
-  }
   return made;
 }

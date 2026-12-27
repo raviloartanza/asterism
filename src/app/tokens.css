@@ -20,6 +20,13 @@
   --color-ochre: oklch(0.7 0.11 70);
   --color-verdigris: oklch(0.62 0.08 185);
   --color-dusk: oklch(0.48 0.09 255);
+  /* The colours of real stars, for the living sky. */
+  --color-star-blue: oklch(0.87 0.05 245);
+  --color-star-white: oklch(0.96 0.008 240);
+  --color-star-yellow: oklch(0.91 0.065 92);
+  --color-star-orange: oklch(0.83 0.09 62);
+  /* The deep blue light behind the closed book by night. */
+  --color-night-light: oklch(0.36 0.09 245);
 
   /* Roles, by day. The dark mode overrides them below. */
   --color-surface: var(--color-ivory);
@@ -118,6 +125,7 @@
   --duration-sink: 600ms;
   /* The sky: a page star lit, and the next one after it. */
   --duration-page-star: 500ms;
+  --duration-sky-breath: 12s;
   --stagger-page-star: 80ms;
   /* Night to day: from the middle outward on a wide screen, a cross-fade on a small one. */
   --duration-night: 900ms;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aStirred, makeHand, RINGS, WAKE, type Hand } from "./hand";
+import { aStirred, makeHand, WAKE, type Hand } from "./hand";
 
 const into = aStirred();
 
@@ -7,12 +7,9 @@ const into = aStirred();
 const at = (hand: Hand, now: number, dim = 0) => {
   const moving = hand.read(now, dim, into);
   const light = Math.max(0, ...into.glow);
-  let bend = 0;
-  for (let i = 0; i < WAKE; i++) bend = Math.max(bend, Math.hypot(into.wake[i * 4 + 2], into.wake[i * 4 + 3]));
-  const rings = [...Array(RINGS).keys()]
-    .map((i) => ({ x: into.rings[i * 4], y: into.rings[i * 4 + 1], radius: into.rings[i * 4 + 2], strength: into.rings[i * 4 + 3] }))
-    .filter((ring) => ring.strength > 0);
-  return { moving, light, bend, rings };
+  const far = (list: Float32Array) =>
+    Math.max(...Array.from({ length: WAKE }, (_, i) => Math.hypot(list[i * 4 + 2], list[i * 4 + 3])));
+  return { moving, light, bend: far(into.wake), push: far(into.dust) };
 };
 
 /** A pointer drawn to the right at so many px a second, a move every 16 ms, from 0 to `until`. */
@@ -47,7 +44,8 @@ describe("the hand on the sky", () => {
     expect(at(hand, 620).moving).toBe(true);
     at(hand, 1300);
     expect(into.glow[0]).toBeCloseTo(0.35, 2);
-    expect(at(hand, 1300).moving).toBe(false);
+    // Still moving while the dust comes back, and then at rest.
+    expect(at(hand, 2000).moving).toBe(false);
   });
 
   it("leaves a wake, not one spot: places along the way it came", () => {
@@ -67,7 +65,7 @@ describe("the hand on the sky", () => {
     expect(at(hand, 320 + 450).bend).toBeLessThan(start * 0.25);
     expect(at(hand, 320 + 700).bend).toBeGreaterThan(0);
     const end = at(hand, 320 + 920);
-    expect(end).toMatchObject({ moving: false, light: 0, bend: 0 });
+    expect(end).toMatchObject({ light: 0, bend: 0 });
   });
 
   it("keeps a soft light under a pointer that rests, bends nothing, and is then still", () => {
@@ -81,14 +79,13 @@ describe("the hand on the sky", () => {
     expect(rested.moving).toBe(false);
   });
 
-  it("only brightens where the sky is to be calm: no bend, no ring, and a light that stays", () => {
+  it("only brightens where the sky is to be calm: nothing is bent or pushed, and the light stays", () => {
     const hand = makeHand();
     hand.rest(true);
     draw(hand, 1500, 320);
-    hand.ripple(200, 200, 320, 1000);
     const seen = at(hand, 1500);
     expect(seen.bend).toBe(0);
-    expect(seen.rings).toEqual([]);
+    expect(seen.push).toBe(0);
     expect(seen.light).toBeGreaterThan(0.6);
     expect(seen.moving).toBe(false);
   });
@@ -102,27 +99,25 @@ describe("the hand on the sky", () => {
     expect(open.bend).toBeCloseTo(closed.bend / 3, 1);
   });
 
-  it("sends a ring out at 900 px a second until it has passed the farthest corner", () => {
+  // DESIGN.md: dust pushed up to 60 px and turned, back in 1,600 ms.
+  it("pushes the dust farther than it bends the trails, up to 60 px, and lets it come back slowly", () => {
     const hand = makeHand();
-    hand.ripple(10, 20, 0, 1000);
-    const [ring] = at(hand, 500).rings;
-    expect(ring).toMatchObject({ x: 10, y: 20 });
-    expect(ring.radius).toBeCloseTo(450, 0);
-    expect(at(hand, 1100).rings).toHaveLength(1);
-    expect(at(hand, 1300)).toMatchObject({ moving: false, rings: [] });
-  });
-
-  it("has three rings at most: a fourth takes the oldest one's place", () => {
-    const hand = makeHand();
-    for (const now of [0, 100, 200, 300]) hand.ripple(now, 0, now, 2000);
-    expect(at(hand, 400).rings.map((ring) => ring.x).sort((a, b) => a - b)).toEqual([100, 200, 300]);
+    draw(hand, 3000, 320);
+    expect(at(hand, 320).push).toBeGreaterThan(40);
+    expect(at(hand, 320).push).toBeLessThanOrEqual(60);
+    hand.off(320);
+    // The trails are back, and the dust is still on its way.
+    const later = at(hand, 320 + 1000);
+    expect(later.bend).toBe(0);
+    expect(later.push).toBeGreaterThan(0);
+    expect(later.moving).toBe(true);
+    expect(at(hand, 320 + 1620)).toMatchObject({ moving: false, push: 0 });
   });
 
   it("forgets everything when told to", () => {
     const hand = makeHand();
     draw(hand, 900, 320);
-    hand.ripple(10, 20, 320, 1000);
     hand.clear();
-    expect(at(hand, 330)).toMatchObject({ moving: false, light: 0, bend: 0, rings: [] });
+    expect(at(hand, 330)).toMatchObject({ moving: false, light: 0, bend: 0, push: 0 });
   });
 });

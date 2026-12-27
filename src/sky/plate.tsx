@@ -38,6 +38,10 @@ export function SkyPlate() {
     <>
       {/* The table behind the open book: under the lines, which step back on it. */}
       <div className="sky-dim" />
+      {/* The light behind the closed book, and its warm rim. */}
+      <div className="sky-light">
+        <div />
+      </div>
       {DEPTHS.map(({ depth, name }, at) => (
         <div key={depth} className="sky-depth" data-depth={depth}>
           {/* A constant of ours, written by scripts/draw-chart.mts. */}

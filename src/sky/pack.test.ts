@@ -1,121 +1,78 @@
 import { describe, expect, it } from "vitest";
-import { INKS, type Mark } from "./figures";
-import { grain, pack, packTrails, stipple, STROKE, TRAIL } from "./pack";
-import type { Trail } from "./trails";
+import type { Lap } from "./laps";
+import { DUST, dust, grain, LAP, packLaps, packStars, STAR } from "./pack";
+import { makeTrails, onEveryScreen, shownTrails } from "./trails";
 
-const line = (points: number[]): Mark => ({ type: "line", points, ink: "figure", figure: "kite" });
+const trails = makeTrails();
+const drawn = shownTrails(trails, 1400, 900);
 
-/** The vertex at `at` as its named parts. */
-function vertex(made: ReturnType<typeof pack>, at: number) {
-  const [x, y, nx, ny, side, ink] = made.vertices.subarray(at * STROKE, (at + 1) * STROKE);
-  return { x, y, nx, ny, side, ink };
-}
-
-describe("the figures packed for the graphics card", () => {
-  it("gives every point of a line two vertices, one to each side, and every step two triangles", () => {
-    const made = pack([line([0, 0, 10, 0, 20, 0])]);
-    expect(made.vertices.length).toBe(6 * STROKE);
-    expect(made.indices.length).toBe(2 * 6);
-    expect(vertex(made, 0)).toMatchObject({ x: 0, y: 0, nx: -0, ny: 1, side: 1, ink: INKS.indexOf("figure") });
-    expect(vertex(made, 1)).toMatchObject({ x: 0, y: 0, side: -1 });
-    expect(Math.max(...made.indices)).toBe(5);
-  });
-
-  it("mitres a corner, so that the line keeps its width round it", () => {
-    const made = pack([line([0, 0, 10, 0, 10, 10])]);
-    const corner = vertex(made, 2);
-    expect(corner.x).toBe(10);
-    expect(Math.hypot(corner.nx, corner.ny)).toBeCloseTo(Math.SQRT2, 5);
-    // A sharp turn back is not let run out into a spike.
-    const spike = pack([line([0, 0, 10, 0, 0, 0.1])]);
-    expect(Math.hypot(vertex(spike, 2).nx, vertex(spike, 2).ny)).toBeLessThanOrEqual(2.001);
-  });
-
-  it("joins a closed line at its ends, and passes over a point said twice", () => {
-    const made = pack([line([0, 0, 10, 0, 10, 0, 10, 10, 0, 10, 0, 0])]);
-    expect(made.vertices.length).toBe(10 * STROKE);
-    const [first, last] = [vertex(made, 0), vertex(made, 8)];
-    expect([first.nx, first.ny]).toEqual([last.nx, last.ny]);
-  });
-
-  it("finds each star's middle, size, turn, and shape from its points", () => {
-    const points: number[] = [];
-    for (let i = 0; i < 8; i++) {
-      const r = i % 2 ? 3 : i === 0 ? 10 : 7;
-      const a = -Math.PI / 2 + (i * Math.PI) / 4;
-      points.push(100 + r * Math.cos(a), 50 + r * Math.sin(a));
-    }
-    const made = pack([{ type: "star", points, ink: "figure-star", figure: "kite" }]);
-    const [x, y, size, turn, shape, ink, seed] = made.stars;
-    expect([x, y, size, turn].map((n) => Math.round(n * 1000) / 1000)).toEqual([100, 50, 10, -1.571]);
-    expect([shape, ink]).toEqual([2, INKS.indexOf("figure-star")]);
-    expect(seed).toBeGreaterThanOrEqual(0);
-    expect(made.shapes.rays.subarray(16, 20)).toEqual(new Float32Array([1, 0.7, 0.7, 0.7]));
-    expect(made.shapes.waist[2]).toBeCloseTo(0.3, 5);
-    expect(made.shapes.points[2]).toBe(8);
-  });
-});
-
-describe("the trails packed for the graphics card", () => {
-  const trail = (over: Partial<Trail> = {}): Trail => ({
-    r: 600,
-    head: 1,
-    sweep: 0.5,
-    width: 1.5,
-    strength: 0.6,
-    depth: 2,
-    gold: false,
-    wash: null,
-    spark: false,
-    tier: 0,
-    ...over,
-  });
-  const packed = (made: Float32Array) =>
-    Array.from({ length: made.length / TRAIL }, (_, at) => {
-      const [r, head, sweep, width, strength, ink, depth, seed] = made.subarray(at * TRAIL, (at + 1) * TRAIL);
-      return { r, head, sweep, width, strength, ink, depth, spark: seed >= 1, seed };
+describe("the arrays the graphics card draws from", () => {
+  it("has one instance to a star drawn, in its order", () => {
+    const made = packStars(trails, drawn, 12);
+    expect(made).toHaveLength(drawn.length * STAR);
+    drawn.forEach((at, slot) => {
+      const star = trails[at];
+      const [r, head, sweep, width, strength, hue, wash, seed, pace, depth] = made.subarray(slot * STAR, (slot + 1) * STAR);
+      expect([r, head, sweep, width, strength, seed, pace]).toEqual(
+        [star.r, star.head, star.sweep, star.width, star.strength, star.seed, star.pace].map((n) => Math.fround(n)),
+      );
+      expect([hue, wash, depth]).toEqual([star.hue, star.wash ?? -1, star.depth]);
     });
-
-  it("is one instance to a trail, silver or gold, and its sparkle said", () => {
-    const [plain, gold] = packed(packTrails([trail(), trail({ gold: true, spark: true })], [true, true]));
-    expect(plain).toMatchObject({ r: 600, head: 1, sweep: 0.5, width: 1.5, ink: 0, depth: 2, spark: false });
-    expect(plain.strength).toBeCloseTo(0.6, 5);
-    expect(gold).toMatchObject({ ink: 1, spark: true });
   });
 
-  it("lays a wash of its map colour under a trail that has one, before every trail", () => {
-    const [wash, first, second] = packed(packTrails([trail(), trail({ wash: 2, r: 700 })], [true, true]));
-    expect(wash).toMatchObject({ r: 700, ink: 4, width: 3.5, strength: 1, spark: false });
-    expect(wash.sweep).toBeCloseTo(0.35, 5);
-    expect([first.ink, second.ink]).toEqual([0, 0]);
+  it("marks the few brightest for a cross, and those the first paint shows", () => {
+    const made = packStars(trails, drawn, 12);
+    const flags = drawn.map((_, slot) => made[slot * STAR + 11]);
+    const crossed = drawn.filter((_, slot) => flags[slot] >= 2);
+    expect(crossed).toHaveLength(12);
+    const dimmest = Math.min(...crossed.map((at) => trails[at].strength));
+    for (const at of drawn) if (!crossed.includes(at)) expect(trails[at].strength).toBeLessThanOrEqual(dimmest);
+    const printed = drawn.filter((_, slot) => flags[slot] % 2 === 1);
+    expect(printed).toEqual(drawn.filter((at) => onEveryScreen(trails).includes(at)));
   });
 
-  it("holds only the trails this screen shows, far before near", () => {
-    const made = packed(packTrails([trail({ depth: 2 }), trail({ depth: 0 }), trail({ tier: 1 })], [true, false]));
-    expect(made.map((t) => t.depth)).toEqual([0, 2]);
+  it("writes each running lap at its star's place, and nothing anywhere else", () => {
+    const lap = (star: number, over: Partial<Lap> = {}): Lap => ({
+      kind: 0,
+      star,
+      start: 10,
+      length: 4,
+      tail: 0,
+      race: 1,
+      until: 14,
+      ...over,
+    });
+    const out = new Float32Array(drawn.length * LAP).fill(7);
+    packLaps([lap(drawn[3]), lap(drawn[8], { kind: 1, tail: 1.5 }), lap(2599)], drawn, out);
+    expect(Array.from(out.subarray(3 * LAP, 4 * LAP))).toEqual([10, 4, 0, 14]);
+    expect(Array.from(out.subarray(8 * LAP, 9 * LAP))).toEqual([10, 4, 1.5, 14]);
+    expect(out.reduce((sum, n) => sum + Math.abs(n), 0)).toBeCloseTo(10 + 4 + 14 + 10 + 4 + 1.5 + 14, 5);
   });
-});
 
-describe("the mist's grain", () => {
-  it("is the same every time, and even", () => {
-    const made = grain(64);
-    expect(made).toHaveLength(64 * 64 * 4);
-    expect(grain(64)).toEqual(made);
-    expect(made.reduce((sum, byte) => sum + byte, 0) / made.length).toBeCloseTo(127.5, -1);
-  });
-
-  it("is stippled all round the band, scattered and not in rows", () => {
-    const made = stipple(3000);
-    expect(made.length).toBe(3000 * 3);
-    const quarters = [0, 0, 0, 0];
-    for (let i = 0; i < made.length; i += 3) {
-      const [round, across] = [made[i], made[i + 1]];
-      expect(round).toBeGreaterThanOrEqual(0);
-      expect(round).toBeLessThan(2 * Math.PI + 0.01);
-      expect(Math.abs(across)).toBeLessThanOrEqual(1);
-      quarters[Math.floor((round / (2 * Math.PI)) * 4) % 4]++;
+  it("scatters the dust within what the window sees, its grains 0.5 to 2 px", () => {
+    const made = dust(6000, 1500);
+    expect(made).toHaveLength(6000 * DUST);
+    for (let at = 0; at < made.length; at += DUST) {
+      const [r, turn, size, seed] = made.subarray(at, at + DUST);
+      expect(r).toBeGreaterThan(330);
+      expect(r).toBeLessThanOrEqual(1500);
+      expect(turn).toBeGreaterThanOrEqual(0);
+      expect(size).toBeGreaterThanOrEqual(0.5);
+      expect(size).toBeLessThanOrEqual(2);
+      expect(seed).toBeLessThan(1);
     }
-    for (const count of quarters) expect(Math.abs(count - 750)).toBeLessThan(90);
-    expect(new Set(made.filter((_, at) => at % 3 === 1)).size).toBeGreaterThan(2900);
+    expect(dust(100, 1500)).toEqual(dust(100, 1500));
+    // Any part of the list is the whole of it, thinner: a step of quality takes from the end.
+    const inner = (from: number, to: number) => {
+      let near = 0;
+      for (let at = from; at < to; at++) if (made[at * DUST] < 900) near++;
+      return near / (to - from);
+    };
+    expect(inner(0, 2000)).toBeCloseTo(inner(4000, 6000), 1);
+  });
+
+  it("makes its grain of chance the same every time", () => {
+    expect(grain(16)).toEqual(grain(16));
+    expect(grain(16)).toHaveLength(16 * 16 * 4);
   });
 });

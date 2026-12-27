@@ -1,0 +1,84 @@
+// @vitest-environment jsdom
+/** The sky as a drawing: what stands where the living one cannot be drawn. */
+import { beforeEach, describe, expect, it } from "vitest";
+import { drawStars, standTrails } from "./still";
+import { makeTrails, shownTrails, type Trail } from "./trails";
+
+let host: HTMLElement;
+beforeEach(() => {
+  document.body.innerHTML = `<div class="sky">
+    <div class="sky-depth"><svg></svg></div>
+    <div class="sky-depth"><svg></svg></div>
+    <div class="sky-depth"><svg></svg></div>
+    <div class="sky-depth sky-pages"><svg><g id="page-stars"></g></svg></div>
+  </div>`;
+  host = document.querySelector<HTMLElement>(".sky")!;
+  Object.assign(window, { innerWidth: 1440, innerHeight: 900 });
+});
+
+type Arc = { from: [number, number]; radius: number; large: number; sweep: number; to: [number, number]; opacity: number };
+
+/** Every arc in a piece of the drawing. */
+function arcsIn(element: ParentNode): Arc[] {
+  return [...element.querySelectorAll("path")].flatMap((path) =>
+    [...path.getAttribute("d")!.matchAll(/M(-?\d+) (-?\d+)A(\d+) \3 0 (\d) (\d) (-?\d+) (-?\d+)/g)].map((found) => {
+      const [x0, y0, radius, large, sweep, x1, y1] = found.slice(1).map(Number);
+      return { from: [x0, y0], radius, large, sweep, to: [x1, y1], opacity: Number(path.getAttribute("stroke-opacity")) };
+    }),
+  );
+}
+const parse = (markup: string) => {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.innerHTML = markup;
+  return svg;
+};
+const headOf = ({ r, head }: Trail) => [r * Math.cos(head), r * Math.sin(head)];
+const near = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 2;
+
+describe("the standing sky of a browser without WebGL 2", () => {
+  it("draws the trail of every star a window of its size shows, in that star's depth", () => {
+    standTrails(host, false);
+    const trails = makeTrails();
+    const depths = [...host.querySelectorAll(".sky-depth:not(.sky-pages) > svg")].map(arcsIn);
+    for (const at of shownTrails(trails, Infinity, 900)) {
+      const star = trails[at];
+      expect(depths[star.depth].some((arc) => near(arc.to, headOf(star)))).toBe(true);
+    }
+    // Three arcs a trail.
+    expect(depths.flat()).toHaveLength(900 * 3);
+  });
+
+  it("draws fewer on a phone", () => {
+    Object.assign(window, { innerWidth: 390, innerHeight: 844 });
+    standTrails(host, true);
+    expect(arcsIn(host)).toHaveLength(350 * 3);
+  });
+
+  it("runs every trail clockwise up to its star, brightest there and fainter toward its end", () => {
+    const [star] = makeTrails();
+    const arcs = arcsIn(parse(drawStars([star], true)));
+    expect(arcs).toHaveLength(3);
+    for (const arc of arcs) {
+      // On a screen, whose y grows downward, the positive way round is clockwise.
+      expect(arc).toMatchObject({ sweep: 1, large: 0 });
+      expect(arc.radius).toBeCloseTo(star.r, -1);
+    }
+    const [atStar, middle, end] = arcs;
+    expect(near(atStar.to, headOf(star))).toBe(true);
+    expect(near(middle.to, atStar.from)).toBe(true);
+    expect(near(end.to, middle.from)).toBe(true);
+    expect(atStar.opacity).toBeGreaterThan(middle.opacity);
+    expect(middle.opacity).toBeGreaterThan(end.opacity);
+    // The whole of it is as long as the star's trail.
+    const tail = star.head - star.sweep;
+    expect(near(end.from, [star.r * Math.cos(tail), star.r * Math.sin(tail)])).toBe(true);
+  });
+
+  it("leaves the page stars alone, and is the same however often it is asked", () => {
+    standTrails(host, false);
+    const first = host.innerHTML;
+    standTrails(host, false);
+    expect(host.innerHTML).toBe(first);
+    expect(host.querySelector("#page-stars")).not.toBeNull();
+  });
+});
