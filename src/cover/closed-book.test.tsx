@@ -41,6 +41,12 @@ const stars = () => screen.getAllByRole<HTMLButtonElement>("button", { name: /^S
 const mark = (host: HTMLElement, at: number) => host.querySelector(`[data-star="${at}"]`)!;
 const laid = (host: HTMLElement) => host.querySelectorAll("[data-laid] > :not(.leaving)");
 
+/** Where a point of the figure's square stands in the window. */
+const place = (x: number, y: number) => ({
+  clientX: CLOSED_BOOK.figure.x + (x * CLOSED_BOOK.figure.side) / SQUARE,
+  clientY: CLOSED_BOOK.figure.y + (y * CLOSED_BOOK.figure.side) / SQUARE,
+});
+
 const pointer = { pointerId: 1, isPrimary: true, button: 0, pointerType: "mouse" };
 const down = (host: HTMLElement, where: { clientX: number; clientY: number }, more = {}) =>
   fireEvent.pointerDown(host, { ...pointer, ...where, ...more });
@@ -180,7 +186,7 @@ describe("joining by the pointer", () => {
     expect(mark(host, 8).hasAttribute("data-near")).toBe(false);
     tap(host, 0);
     const thread = host.querySelector("[data-thread]")!;
-    move(host, { clientX: 600, clientY: 700 });
+    move(host, near);
     expect(thread.getAttribute("data-taut")).toBe("true");
     expect(Number(thread.getAttribute("x1"))).toBeCloseTo(COVER_STARS[0].x, 0);
   });
@@ -191,8 +197,50 @@ describe("joining by the pointer", () => {
     const thread = host.querySelector("[data-thread]")!;
     move(host, { clientX: at(0).clientX + 8, clientY: at(0).clientY });
     expect(thread.hasAttribute("data-taut")).toBe(false);
-    move(host, { clientX: at(0).clientX + 120, clientY: at(0).clientY });
+    move(host, at(4));
     expect(thread.getAttribute("data-taut")).toBe("true");
+  });
+
+  it("reaches to a star the pointer is near, and never to the pointer that only moves", () => {
+    const { host } = show();
+    const thread = host.querySelector("[data-thread]")!;
+    tap(host, 0);
+    // Bare leather: no star is near.
+    move(host, place(500, 330));
+    expect(thread.hasAttribute("data-taut")).toBe(false);
+    move(host, place(COVER_STARS[4].x + 70, COVER_STARS[4].y));
+    expect(thread.getAttribute("data-taut")).toBe("true");
+    expect(Number(thread.getAttribute("x2"))).toBe(COVER_STARS[4].x);
+    move(host, place(500, 330));
+    expect(thread.hasAttribute("data-taut")).toBe(false);
+  });
+
+  it("follows the pointer while it is dragged, and lets go with it", () => {
+    const { host } = show();
+    const thread = host.querySelector("[data-thread]")!;
+    down(host, at(0));
+    move(host, place(500, 330));
+    expect(thread.getAttribute("data-taut")).toBe("true");
+    expect(Number(thread.getAttribute("x2"))).toBeCloseTo(500, 0);
+    up(host, place(500, 330));
+    expect(thread.hasAttribute("data-taut")).toBe(false);
+  });
+
+  it("is gone from a figure that can open the book as soon as the pointer turns away", () => {
+    const { host } = show();
+    const thread = host.querySelector("[data-thread]")!;
+    for (const index of [0, 4, 7]) tap(host, index);
+    const off = place(COVER_STARS[8].x + 60, COVER_STARS[8].y);
+    // Passing by a star is not reaching for it.
+    move(host, off);
+    expect(thread.hasAttribute("data-taut")).toBe(false);
+    move(host, at(8));
+    expect(thread.getAttribute("data-taut")).toBe("true");
+    move(host, off);
+    expect(thread.hasAttribute("data-taut")).toBe(false);
+    // And it can still be joined.
+    tap(host, 8);
+    expect(mark(host, 8).hasAttribute("data-lit")).toBe(true);
   });
 
   it("does not press the star a second time for the click that follows a tap", () => {

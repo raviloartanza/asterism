@@ -1,10 +1,11 @@
 /**
  * The joining of the stars on the drawn cover (PRD FR-38; docs/ARCHITECTURE.md, API
- * Contracts, `createCover`): the near star answers, a taut thread follows the pointer, meets a
- * star and lies down as a line of gold, and at the end the figure turns to foil. It works on
- * the elements of the first paint and keeps the figure itself; React is told of each step and
- * never of a pointer's move. The rules of a figure are in `src/book`. It also speaks to the 3D
- * book that may stand behind the drawing: what figure it holds, and the sheet of its gold.
+ * Contracts, `createCover`): the near star answers, a taut thread reaches to it or follows a
+ * drag, meets a star and lies down as a line of gold, and at the end the figure turns to foil.
+ * It works on the elements of the first paint and keeps the figure itself; React is told of
+ * each step and never of a pointer's move. The rules of a figure are in `src/book`. It also
+ * speaks to the 3D book that may stand behind the drawing: what figure it holds, and the
+ * sheet of its gold.
  */
 import { CLOSED_BOOK } from "@/book/closed-book";
 import {
@@ -389,8 +390,18 @@ export function createCover(
     // Drawn over a star, the thread lies down there and goes on from it.
     if (pressing && met >= 0) go(met, { landing: true });
     if (figure.end === null) reach(sx, sy);
-    else draw(sx, sy, met);
+    else if (pressing) draw(sx, sy, met);
+    else rest(canOpen(figure) ? met : at);
     if (pressing) held(event);
+  }
+
+  /**
+   * A pointer that only moves has no thread hanging from it: the thread goes to the star it is
+   * near, and, once the figure can open the book, only to one it is on.
+   */
+  function rest(star: number) {
+    if (star < 0) return slacken();
+    draw(COVER_STARS[star].x, COVER_STARS[star].y, star);
   }
 
   function release(event: PointerEvent) {
@@ -399,11 +410,10 @@ export function createCover(
     press.id = -1;
     if (tapped) go(press.star);
     loupe.removeAttribute("data-held");
-    // A finger lifted leaves no thread and no near star behind it.
-    if (event.pointerType === "touch" || event.type !== "pointerup") {
-      answer(-1);
-      slacken();
-    }
+    // Nothing is dragged any more: a mouse finds its star again as it next moves.
+    slacken();
+    // A finger lifted leaves no near star behind it either.
+    if (event.pointerType === "touch" || event.type !== "pointerup") answer(-1);
     // The click that goes with this press comes before the next turn of the page.
     setTimeout(() => (byPointer = false));
   }
