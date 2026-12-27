@@ -4,10 +4,12 @@
 
 | Term | Meaning | Avoid |
 | --- | --- | --- |
-| Sky | The place around the book: a star chart, engraved in gold by night and printed on ivory by day | World, room, background, home, dashboard |
+| Sky | The place around the book: the trails of stars, silver and gold by night and printed on ivory by day | World, room, background, home, dashboard |
 | Star | A point on an unopened cover a line can be drawn to | Node, dot, point |
 | Constellation | The figure of 3 to 12 stars the visitor joined on the cover; it stays there in gold | Asterism (only the application's name), pattern, logo, icon |
 | Joining | Drawing the line from star to star | Tracing, connecting, onboarding |
+| Trail | The arc a star of the sky has drawn round the pole; the star stands at its leading end | Rail, orbit, ring, streak |
+| Pole | The point the sky turns round, behind the middle of the book | Centre, origin |
 | Page star | A star in the sky that stands for one filled page | Reward, progress, level |
 | Gilding | The movement in which the finished figure becomes foil and light runs over it | Stamping animation, morph |
 | Book | The one thing a visitor has: a constellation, a title, and an ordered list of pages | Project, scrapbook, document, album |
@@ -20,7 +22,9 @@
 | Unit | The length pages are measured in: 1/1080 of a page's width | Pixel |
 | Item | Anything placed on a page: a text box, a sticker, a piece of tape, a photo, or a drawing | Element, object, layer, node |
 | Text box | An item that holds text in one style | Text layer, note |
-| Text bar | The small bar at a selected text box, with what is used most | Toolbar, popover |
+| Dock | The one plate at the lower edge that holds everything that can be done, and changes with what is before the visitor | Toolbar, tool strip, text bar, menu |
+| Top row | The thin plate above an open book: close, title, saved state, undo, redo, Share | Header, navbar |
+| Handle | A small piece on the edge of a selected item that changes its size, its tilt, or its width | Knob, grip, control point |
 | Text panel | The panel beside the book with every setting of a text box | Sidebar, inspector |
 | Ready style | A named, finished set of a text box's settings | Preset, template |
 | Finish | What writing is made of: ink, gold foil, or silver foil | Effect, texture |
