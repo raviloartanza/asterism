@@ -28,18 +28,14 @@ function crosses(x0: number, y0: number, x1: number, y1: number, [l, t, r, b]: B
 }
 
 describe("the sky as a function of time", () => {
-  it("turns once in about twelve minutes, the near depths a little faster, against the clock", () => {
-    for (const depth of [0, 1, 2]) {
-      expect(angleOf(depth, 0)).toBe(-0);
-      const turn = (2 * Math.PI) / -angleOf(depth, 1);
-      expect(turn).toBeGreaterThan(10 * 60);
-      expect(turn).toBeLessThan(14 * 60);
-    }
-    expect(angleOf(2, 100)).toBeLessThan(angleOf(1, 100));
-    expect(angleOf(1, 100)).toBeLessThan(angleOf(0, 100));
-    // A star far from the pole, 900 px on a laptop, goes 5 to 10 px a second.
-    expect(-angleOf(0, 1) * 900).toBeGreaterThan(5);
-    expect(-angleOf(2, 1) * 900).toBeLessThan(10);
+  it("turns once in about four, five, and six minutes, the near depths faster, with the clock", () => {
+    const minutes = [0, 1, 2].map((depth) => (2 * Math.PI) / angleOf(depth, 1) / 60);
+    // On a screen, whose y grows downward, a growing angle goes clockwise.
+    expect(minutes).toEqual([6, 5, 4].map((n) => expect.closeTo(n, 5)));
+    for (const depth of [0, 1, 2]) expect(angleOf(depth, 0)).toBe(0);
+    // Felt within a second or two: a star 600 px from the pole goes 10 to 20 px a second.
+    expect(angleOf(1, 1) * 600).toBeGreaterThan(10);
+    expect(angleOf(1, 1) * 600).toBeLessThan(20);
   });
 
   it("is the same every time it is asked: the falling star and the clouds", () => {

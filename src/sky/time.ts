@@ -7,13 +7,13 @@
 import { chance } from "./chance";
 
 /** Seconds for one turn about the pole: far, middle, near. The near ones go a little faster. */
-const TURN = [780, 720, 660] as const;
+const TURN = [360, 300, 240] as const;
 
 /** How far each depth shifts as the pointer crosses the window, or a finger does, px. */
 export const SHIFT = [4, 10, 22] as const;
 
-/** How far a depth has turned, in radians: against the clock, as the northern sky goes. */
-export const angleOf = (depth: number, time: number) => -(2 * Math.PI * time) / TURN[depth];
+/** How far a depth has turned, in radians: with the clock (on a screen, a growing angle is). */
+export const angleOf = (depth: number, time: number) => (2 * Math.PI * time) / TURN[depth];
 
 /** Left, top, right, bottom, in CSS pixels of the sky. */
 export type Box = readonly [number, number, number, number];
