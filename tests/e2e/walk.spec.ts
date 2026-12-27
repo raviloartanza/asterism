@@ -19,6 +19,8 @@ const button = (page: Page, name: string) => openBook(page).getByRole("button", 
  * file, so that it goes up with the run's results (checks.yml).
  */
 async function picture(page: Page, info: TestInfo, name: string) {
+  // What fades or slides has come to rest: for the picture only, nothing is tested by it.
+  await page.waitForTimeout(1000);
   const path = info.outputPath(`${name}.jpg`);
   await page.screenshot({ type: "jpeg", quality: 60, scale: "css", path });
   await info.attach(name, { path, contentType: "image/jpeg" });
@@ -47,6 +49,9 @@ for (const viewport of SIZES) {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto("/");
+      // Which of the two the engine walks, the 3D book or the drawn one (NFR-09): said in the log.
+      const graphics = await page.evaluate(() => (document.createElement("canvas").getContext("webgl2") ? "WebGL 2" : "no graphics"));
+      console.log(`walk ${info.project.name} ${viewport.width}x${viewport.height}: ${graphics}`);
 
       // The figure, by a finger: three stars, and the book may be opened.
       for (const number of [1, 5, 8]) await star(page, number).tap();
