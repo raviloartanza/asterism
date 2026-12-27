@@ -3,6 +3,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { close, cover, open, openBook, showControls, titleField, withoutGraphics, write } from "./helpers";
 
+// Firefox and WebKit run what is tagged for them (playwright.config.ts).
+test.beforeEach(({ browserName }, info) => test.skip(browserName !== "chromium" && !info.tags.includes("@engines")));
+
 /** A book that has had so many filled pages: made by the application, and then told so. */
 async function filled(page: Page, count: number) {
   await page.goto("/");
@@ -300,6 +303,21 @@ test.describe("the living sky", () => {
     expect((await corner(page)).equals(stood)).toBe(true);
     await showControls(page);
     await expect(page.getByRole("button", { name: "Hold the sky still" })).toHaveCount(0);
+  });
+
+  // PRD FR-48: the same sky in every engine, and where one cannot draw it, the drawing stays.
+  test("is there in every engine, and a click on it does nothing else", { tag: "@engines" }, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto("/");
+    if (await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2"))) await living(page);
+    else await expect(depth(page)).toBeVisible();
+    // Left of the book at every size.
+    await page.mouse.click(12, Math.round(page.viewportSize()!.height * 0.6));
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => [document.activeElement === document.body, scrollY])).toEqual([true, 0]);
+    await expect(page.getByRole("button", { name: "Draw one for me" })).toBeVisible();
+    expect(errors).toEqual([]);
   });
 
   test("goes on behind the open book", async ({ page }, info) => {
