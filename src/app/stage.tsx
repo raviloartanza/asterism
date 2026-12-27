@@ -203,7 +203,11 @@ export function Stage({ nonce }: { nonce?: string }) {
 
   const onFinish = useCallback(
     (made: Constellation, gilded: Promise<void>, byScene: boolean) => {
-      if (!byScene) intoLeather(gilded);
+      if (!byScene) {
+        intoLeather(gilded);
+        // Where the scene gilds, the movement tells the sky (use-movement.ts).
+        void gilded.then(() => alive.current?.wave());
+      }
       void open({
         constellation: made,
         gilded,

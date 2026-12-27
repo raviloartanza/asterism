@@ -120,11 +120,18 @@ export function useMovement({
       const { closed } = latest.current;
       const stage = closed!.stage.current!;
       const element = root.current!;
+      /** Whether the figure's gold is still to be laid, and the sky to be told of it. */
+      let gilding = due === "open" && closed!.gilding !== null;
       const told: Told = {
-        moment({ arrive, leave, dim }) {
+        moment({ arrive, leave, dim, wave }) {
           element.style.setProperty("--arrive", String(arrive));
           stage.style.setProperty("--leave", String(leave));
           closed!.sky.current?.dim(dim);
+          // The figure has turned to gold: light goes out from the book over all the stars.
+          if (gilding && wave >= 1) {
+            gilding = false;
+            closed!.sky.current?.wave();
+          }
         },
         done(way) {
           flushSync(() => {

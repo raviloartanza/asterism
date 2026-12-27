@@ -95,7 +95,7 @@ let locks = createMemoryLocks();
 vi.mock("@/storage/indexed-db", () => ({ createIndexedStorage: () => storage }));
 vi.mock("@/store/locks", () => ({ createLocks: () => locks }));
 /** What the sky was asked to do. */
-const sky = { show: vi.fn(), light: vi.fn(), hold: vi.fn(), dim: vi.fn(), busy: vi.fn(), dispose: vi.fn() };
+const sky = { show: vi.fn(), light: vi.fn(), hold: vi.fn(), dim: vi.fn(), busy: vi.fn(), wave: vi.fn(), dispose: vi.fn() };
 vi.mock("@/sky/sky", () => ({ createSky: () => sky }));
 
 let still = false;
@@ -325,6 +325,38 @@ describe("the opening", () => {
 
 describe("the sky behind", () => {
   const moment = (dim: number) => act(() => movement().told.moment({ arrive: dim, leave: dim, dim } as never));
+  /** A moment of the gilding: how far its wave has come over the figure. */
+  const gilding = (wave: number) =>
+    act(() => movement().told.moment({ arrive: 0, leave: 0, dim: 0, wave } as never));
+
+  it("sends light over all the stars once the figure has turned to gold, and once only", async () => {
+    await joinAndOpen();
+    gilding(0.4);
+    expect(sky.wave).not.toHaveBeenCalled();
+    gilding(1.02);
+    gilding(1.1);
+    expect(sky.wave).toHaveBeenCalledTimes(1);
+    await done("open");
+    await waitFor(() => expect(live()).toBe("true"));
+    expect(sky.wave).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends none where the book had its gold already", async () => {
+    await reopen();
+    gilding(1.1);
+    expect(sky.wave).not.toHaveBeenCalled();
+  });
+
+  it("sends it where the drawing does the gilding itself, at the end of that", async () => {
+    drawing = { scene: null, graphics: "none" };
+    render(<Stage />);
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull());
+    [1, 5, 8].forEach((number) => fireEvent.click(star(number)));
+    fireEvent.click(openButton());
+    expect(sky.wave).not.toHaveBeenCalled();
+    await waitFor(() => expect(sky.wave).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(live()).toBe("true"));
+  });
 
   it("dims on the movement's own clock, and gives way to it", async () => {
     await joinAndOpen();
