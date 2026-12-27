@@ -320,6 +320,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.uniform1fv(of.at.u_glow, frame.hand.glow);
     gl.uniform1f(of.at.u_reach, frame.hand.reach * ratio);
     gl.uniform1f(of.at.u_awake, awake);
+    gl.uniform4fv(of.at.u_surf, frame.laps.waves);
   };
 
   const haze = (frame: Frame) => {

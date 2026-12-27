@@ -147,6 +147,30 @@ const TEXTS = [
   [1060, 12, 1428, 66],
 ] as const;
 
+describe("the light that goes with a race", () => {
+  /** A wave as it was sent: distance from the pole and angle in the chart, start, length. */
+  const wave = (laps: ReturnType<typeof aLaps>, at: number) => Array.from(laps.waves.subarray(at * 4, at * 4 + 4));
+
+  it("sets out from where the race was set off, and goes round with it", () => {
+    const laps = aLaps();
+    startRace(laps, sight(LAPTOP), LAPTOP.x, LAPTOP.y + 300);
+    const [r, angle, start, length] = wave(laps, 0);
+    expect(r).toBeCloseTo(300 / LAPTOP.scale, 2);
+    expect(angle).toBeCloseTo(Math.PI / 2, 5);
+    expect(start).toBe(20);
+    // About the lap of most of the stars.
+    expect(length).toBeGreaterThanOrEqual(3);
+    expect(length).toBeLessThanOrEqual(6);
+  });
+
+  it("is each race's own, a third taking the oldest's", () => {
+    const laps = aLaps();
+    for (const [at, x] of [100, 200, 300].entries()) startRace(laps, sight(LAPTOP, false, 20 + at), x, 100);
+    expect(wave(laps, 0)[2]).toBe(22);
+    expect(wave(laps, 1)[2]).toBe(21);
+  });
+});
+
 describe("a comet", () => {
   it("is one of the running stars, seen as it flares, for a lap of 6 to 9 seconds with a long tail", () => {
     for (let k = 0; k < 40; k++) {

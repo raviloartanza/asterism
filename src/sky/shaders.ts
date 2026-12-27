@@ -39,7 +39,23 @@ layout(location = 3) in vec4 a_lap;   // start, length, tail, until
 uniform float u_time, u_surged, u_stretch, u_woken, u_level;
 uniform vec2 u_origin, u_shift[3];
 uniform float u_scale;
+uniform vec4 u_surf[2]; // a race's wave: distance, angle, start, length
 
+// The light that goes round with a race: brightest where the pack is, a tail behind it.
+float surf(float angle, float radius, float time, float scale) {
+  float light = 0.0;
+  for (int i = 0; i < 2; i++) {
+    vec4 w = u_surf[i];
+    if (w.w <= 0.0) continue;
+    float s = (time - w.z) / w.w;
+    if (s <= 0.0 || s >= 1.15) continue;
+    float behind = mod(w.y + TAU * lapWay(min(s, 1.0)) - angle, TAU);
+    float round_ = exp(-4.0 * behind) * step(behind, TAU * 0.5) + exp(-30.0 * (TAU - behind));
+    float off = (radius - w.x) * scale / (260.0 * u_ratio);
+    light = max(light, round_ * exp(-off * off) * smoothstep(0.0, 0.08, s) * (1.0 - smoothstep(0.85, 1.15, s)));
+  }
+  return light;
+}
 struct Star {
   float angle;   // where its head stands
   float lapping; // how far running a lap lights it up, 0 to 1
@@ -64,7 +80,8 @@ Star star() {
       s.comet = s.lapping * smoothstep(0.0, 0.15, run);
       sweep = mix(sweep, a_lap.z, smoothstep(0.0, 0.3, run) * (1.0 - smoothstep(0.65, 1.0, run)) * kept);
     } else {
-      sweep = min(max(sweep, 4.2), sweep * (1.0 + 2.0 * lapSpeed(run) * kept));
+      // Three times its own at its fastest, and never too short to be seen.
+      sweep = mix(sweep, min(max(3.0 * sweep, 1.3), 4.2), clamp(lapSpeed(run), 0.0, 1.0) * kept);
     }
   }
   // Since the sky woke the trails grow out of the stars, the bright ones first; a star the
@@ -149,9 +166,9 @@ void main() {
   float radius = a_trail.x * u_scale;
   float arc = max(radius * s.sweep, 1.0);
   float strength = mix(a_look.x, 1.0, s.lapping);
-  float half0 = 0.5 * a_trail.w * (1.0 + 0.6 * s.lapping + 0.5 * s.comet) * u_ratio;
-  // The brighter ones glow a little along their way.
-  float glow = u_day > 0.5 ? 0.0 : 0.3 * smoothstep(0.45, 1.0, strength) + 0.25 * s.comet;
+  float half0 = max(0.5 * a_trail.w * (1.0 + 0.6 * s.lapping + 0.5 * s.comet), 1.1 * s.lapping) * u_ratio;
+  // The brighter ones glow a little along their way, and one that runs, more.
+  float glow = u_day > 0.5 ? 0.0 : mix(0.3 * smoothstep(0.45, 1.0, strength), 0.55, s.lapping) + 0.25 * s.comet;
   float washed = u_day > 0.5 && a_look.z >= 0.0 ? 1.0 : 0.0;
   float margin = (glow > 0.0 ? 4.0 + 4.0 * s.comet : washed > 0.0 ? 3.0 : 1.0) * u_ratio;
 
@@ -173,8 +190,13 @@ void main() {
   float fade = pow(max(1.0 - u, 0.0), mix(1.35, 1.0, s.lapping));
   fade = mix(fade, max(fade, 0.45 * (1.0 - 0.6 * along)), max(light, 0.5 * s.lapping));
   float peak = u_day > 0.5 ? 0.34 + 0.66 * strength : 0.05 + 0.8 * strength;
+  peak = mix(peak, 1.0, s.lapping);
   vec4 own = u_ink[int(a_look.y)] * peak;
   own = mix(own, u_lit, light);
+  // A trail the pack of a race goes by lights up for a moment.
+  float passed = surf(angle, a_trail.x, u_time, u_scale) * (1.0 - s.lapping);
+  own = mix(own, u_lit, 0.8 * passed);
+  fade = max(fade, 0.55 * passed * (1.0 - 0.6 * along));
   float gold = waved(px);
   own = mix(own, u_gold, gold);
   float open_ = hushed(px);
@@ -231,8 +253,9 @@ void main() {
   vec2 push;
   float light = touched(at, push);
   float strength = mix(a_look.x, 1.0, s.lapping);
-  float core = (0.5 + pow(strength, 1.4)) * (1.0 + 0.35 * s.lapping + 0.8 * s.comet + 0.3 * light) * u_ratio;
-  float halo = (2.0 + 5.0 * strength * strength) * (1.0 + 0.3 * s.lapping + 1.0 * s.comet + 0.3 * light) * u_ratio;
+  float passed = surf(angle, a_trail.x, u_time, u_scale);
+  float core = (0.5 + pow(strength, 1.4)) * (1.0 + 0.6 * s.lapping + 0.8 * s.comet + 0.3 * light + 0.3 * passed) * u_ratio;
+  float halo = (2.0 + 5.0 * strength * strength) * (1.0 + 0.9 * s.lapping + 1.0 * s.comet + 0.3 * light + 0.5 * passed) * u_ratio;
   float rays = a_move.w >= 2.0 ? (8.0 + 12.0 * a_look.x) * u_ratio : 0.0;
   rays = max(rays, 20.0 * s.comet * u_ratio);
 
@@ -241,7 +264,7 @@ void main() {
   float twinkle = 1.0 - u_twinkle * pow(max(wave, 0.0), 3.0) * (1.0 - s.lapping);
   float peak = u_day > 0.5 ? 0.3 + 0.7 * strength : 0.16 + 0.84 * strength;
   vec4 ink = u_ink[int(a_look.y)];
-  vec4 own = mix(ink * peak * twinkle, u_lit, light);
+  vec4 own = mix(mix(ink * peak * twinkle, u_lit, light), u_lit, 0.8 * passed);
   float gold = waved(at);
   own = mix(own, u_gold, gold);
   float seen = u_level * s.shown * mix(mix(0.5, 0.15, s.lapping), 1.0, hushed(at));
@@ -426,7 +449,7 @@ uniform vec3 u_at; // place, strength
 out vec2 v_off;
 void main() {
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
-  v_off = corner * 46.0 * u_ratio;
+  v_off = corner * 72.0 * u_ratio;
   gl_Position = onScreen(u_at.xy + v_off);
 }`,
   fragment: `${HEAD}
@@ -437,9 +460,9 @@ in vec2 v_off;
 out vec4 color;
 void main() {
   float d = length(v_off) / u_ratio;
-  float core = exp(-pow(d / 9.0, 2.0));
-  float ring = exp(-pow((d - 8.0 - 32.0 * (1.0 - u_at.z)) / 2.5, 2.0));
-  color = u_color * min(1.0, core + 0.6 * ring) * u_at.z;
+  float core = exp(-pow(d / 10.0, 2.0)) + 0.35 * exp(-pow(d / 34.0, 2.0));
+  float ring = exp(-pow((d - 10.0 - 54.0 * (1.0 - u_at.z)) / 3.0, 2.0));
+  color = u_color * min(1.0, core + 0.7 * ring) * u_at.z;
 }`,
 };
 

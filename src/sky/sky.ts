@@ -7,7 +7,7 @@
  * the canvas draws and nothing else (canvas.ts); its code comes after the first paint.
  */
 import { aStirred, makeHand, type Stirred } from "./hand";
-import type { Laps } from "./laps";
+import { aLaps, type Laps } from "./laps";
 import { surgeSpeed, surgeWay } from "./motion";
 import { chooseStars, paintStars } from "./page-stars";
 import { PLACES } from "./places";
@@ -151,7 +151,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
     surged: 0,
     stretch: 0,
     busy: false,
-    laps: { list: [], version: 0, races: 0 },
+    laps: aLaps(),
     flash: new Float32Array(6),
     wave: -1,
     hush: new Float32Array(16),

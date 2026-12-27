@@ -29,9 +29,20 @@ export type Lap = {
 };
 
 /** The laps being run, for the frame to carry. `version` rises with every change. */
-export type Laps = { list: Lap[]; version: number; races: number };
+export type Laps = {
+  list: Lap[];
+  version: number;
+  races: number;
+  /** The light that goes round with each of the last two races, and lights the trails it
+      passes: distance from the pole and angle in the chart where it set out, when, and how
+      long its way round takes, twice. */
+  waves: Float32Array;
+};
 
-export const aLaps = (): Laps => ({ list: [], version: 0, races: 0 });
+export const aLaps = (): Laps => ({ list: [], version: 0, races: 0, waves: new Float32Array(8) });
+
+/** The wave goes round in the time most of the stars take, s. */
+const WAVE = 4;
 
 /** The sky as a screen has it at one moment of its time. */
 export type Sight = {
@@ -117,6 +128,11 @@ export function startRace(laps: Laps, sight: Sight, x: number, y: number) {
   }
 
   const race = ++laps.races;
+  const { view } = sight;
+  laps.waves.set(
+    [Math.hypot(x - view.x, y - view.y) / view.scale, Math.atan2(y - view.y, x - view.x), time, WAVE],
+    ((race - 1) % 2) * 4,
+  );
   let first = true;
   for (const star of chosen) {
     const start = time + (first ? 0 : 0.25 * next());
