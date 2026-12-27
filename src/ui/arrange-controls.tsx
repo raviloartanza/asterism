@@ -34,7 +34,7 @@ export function ArrangeControls({ onStep }: { onStep: (step: Step) => void }) {
       data-chrome
       role="group"
       aria-label="Arrange the text box"
-      className="absolute inset-x-0 bottom-3 z-10 flex flex-wrap items-center justify-center gap-0.5 px-1"
+      className="flex flex-wrap items-center justify-center gap-0.5 px-1"
     >
       {STEPS.map(({ step, name, Icon }) => (
         <Button

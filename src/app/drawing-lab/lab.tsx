@@ -10,6 +10,7 @@ import { measureLines } from "@/page/measure-lines";
 import { loadTypeface } from "@/page/typefaces";
 import { useEditing } from "@/page/use-editing";
 import { createBookStore } from "@/store/book-store";
+import { Button } from "@/ui/button";
 
 /** Short words, breaks typed by hand, long words that wrap, each way of aligning, a tilt. */
 const SAMPLES = [
@@ -84,16 +85,20 @@ function Compared({ typeface }: { typeface: TypefaceId }) {
         const item: TextBox = { ...box, lines, height: textHeight({ ...box, lines }) };
         store.apply({ type: "add-item", pageId: store.book()!.pages[0].id, item });
       }
-      const made = store.book()!.pages[0];
-      await loadPage(made);
-      if (gone) return;
-      drawPage(canvas.current!.getContext("2d")!, made, SIZE);
-      setReady(true);
+      await loadPage(store.book()!.pages[0]);
+      if (!gone) setReady(true);
     })();
     return () => {
       gone = true;
     };
   }, [store, typeface]);
+
+  useEffect(() => {
+    if (!ready) return;
+    drawPage(canvas.current!.getContext("2d")!, page, SIZE);
+    // Says which paper it now shows.
+    canvas.current!.dataset.paper = page.paper.kind;
+  }, [ready, page]);
 
   return (
     <div data-ready={ready} data-lines={JSON.stringify(page.items.map((box) => box.lines))} className="relative h-360 w-540 bg-surface">
@@ -106,6 +111,14 @@ function Compared({ typeface }: { typeface: TypefaceId }) {
         editing={editing}
       />
       <canvas ref={canvas} {...SIZE} data-drawn className="absolute top-0 left-270" />
+      {/* Below the two pages, out of what is compared. */}
+      <div className="absolute top-360 left-0 flex gap-2">
+        {(["lined", "squared"] as const).map((kind) => (
+          <Button key={kind} className="px-3" onClick={() => store.apply({ type: "set-paper", pageId: page.id, paper: { kind, tone: "white" } })}>
+            {kind} paper
+          </Button>
+        ))}
+      </div>
     </div>
   );
 }

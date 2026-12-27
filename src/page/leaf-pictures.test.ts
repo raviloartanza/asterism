@@ -51,11 +51,22 @@ describe("the pictures of the leaves that lift with the cover", () => {
 
   it("paints nothing where nothing is written: one blank page looks like another", async () => {
     const { made, picture } = painter();
-    const leaves = await leafPictures(picture, book.pages, { shown: 2, page: size }, 0, resting);
+    const leaves = await leafPictures(picture, book.pages, { shown: 2, page: size }, 2, resting);
     expect(made).toEqual([]);
     expect(leaves.first).toEqual({ front: resting.right, back: resting.left });
     expect(leaves.second).toEqual({ front: resting.right, back: resting.left });
     expect(leaves.under).toBe(resting.right);
+  });
+
+  it("prints the invitation on the first page of an empty book, and on no other leaf", async () => {
+    const invites: boolean[] = [];
+    const picture = vi.fn((page: Page, face: string, spine: string, at: unknown, invite = false) => {
+      invites.push(invite);
+      return Promise.resolve(`${book.pages.indexOf(page)} ${face}` as unknown as HTMLCanvasElement);
+    });
+    await leafPictures(picture as unknown as Pictures, book.pages, { shown: 1, page: size }, 0, { left: null, right: null });
+    const faces = picture.mock.calls.map(([page, face], call) => `${book.pages.indexOf(page)} ${face} ${invites[call]}`);
+    expect(faces.filter((face) => face.endsWith("true"))).toEqual(["0 page true"]);
   });
 
   it("goes without a page at the end of the book: blank paper in its place", async () => {

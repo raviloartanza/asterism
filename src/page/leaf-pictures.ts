@@ -6,6 +6,7 @@
  */
 import type { PagesShown } from "@/book/open-book";
 import type { Page } from "@/book/types";
+import { invited } from "./invitation";
 import type { Face, Pictures } from "./pictures";
 
 export type LeafPictures<T = HTMLCanvasElement> = {
@@ -30,7 +31,8 @@ export async function leafPictures(
 ): Promise<LeafPictures> {
   const half = { width: size.width / 2, height: size.height / 2 };
   const kept = new Map<string, Promise<HTMLCanvasElement>>();
-  const written = (index: number) => index < pages.length && pages[index].items.length > 0;
+  // The page that bears the invitation looks like no other blank one.
+  const written = (index: number) => index < pages.length && (pages[index].items.length > 0 || invited({ pages }, index));
   const paperOf = (index: number) => pages[Math.min(index, pages.length - 1)];
   const look = (index: number, spine: "left" | "right") => `${paperOf(index).paper.kind} ${paperOf(index).paper.tone} ${spine}`;
   // What already rests, where nothing is on it, is the blank page of its side.
@@ -48,7 +50,8 @@ export async function leafPictures(
     if (rests) return Promise.resolve(rests);
     const key = bare ? `${look(index, spine)} ${as.width}` : `${index} ${face} ${spine} ${as.width}`;
     let made = kept.get(key);
-    if (!made) kept.set(key, (made = picture(paperOf(index), bare ? "blank" : face, spine, as)));
+    const invite = face === "page" && invited({ pages }, index);
+    if (!made) kept.set(key, (made = picture(paperOf(index), bare ? "blank" : face, spine, as, invite)));
     return made;
   };
 

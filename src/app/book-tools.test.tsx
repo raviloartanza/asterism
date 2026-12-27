@@ -1,0 +1,359 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { newBook, newTextBox } from "@/book/new";
+import { MAX_PAGES, type Book, type TextBox } from "@/book/types";
+import { createBookStore } from "@/store/book-store";
+import { shownOn } from "@/page/shown";
+import type { Session } from "@/store/visitor-book";
+import { BookView } from "./book-view";
+// Fetched ahead: in the view they come when first asked for.
+import "./panels";
+
+vi.mock("@/page/typefaces", () => ({ fontOf: () => "400 28px serif", loadTypeface: () => Promise.resolve() }));
+
+beforeAll(() => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1440);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(900);
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  // jsdom has no modal dialogs.
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.open = false;
+  };
+});
+afterAll(() => void vi.restoreAllMocks());
+afterEach(cleanup);
+
+function open(change: (book: Book) => void = () => {}) {
+  const store = createBookStore();
+  let next = 0;
+  const book = newBook({ title: "", now: 1, makeId: () => `id${next++}` });
+  change(book);
+  store.open(book);
+  const session = {
+    store,
+    saver: { state: () => "saved" as const, subscribe: () => () => {} },
+    opened: vi.fn(),
+    see: vi.fn<Session["see"]>(),
+    sketch: vi.fn<Session["sketch"]>(),
+    close: vi.fn(async () => {}),
+  } satisfies Session;
+  render(<BookView scene={null} graphics="none" session={session} live onReady={() => {}} onClose={() => {}} />);
+  return { store, pages: () => store.book()!.pages, items: (page: number) => store.book()!.pages[page].items as TextBox[] };
+}
+
+const words = (id: string, x: number, y: number) =>
+  newTextBox({ id, x, y, width: 400, text: id, lines: [id] });
+
+const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
+const press = (name: string | RegExp) => act(async () => fireEvent.click(button(name)));
+const key = (name: string, more: object = {}, on: Element = document.body) =>
+  act(async () => void fireEvent.keyDown(on, { key: name, ...more }));
+const turnedTo = () => screen.getByRole("status").getAttribute("aria-label");
+const page = (number: number) => screen.getByRole("group", { name: `Page ${number}. Press Enter to write.` });
+const INVITATION = "Write, stick, draw. It's yours.";
+
+describe("the tool strip (DESIGN.md, Layout)", () => {
+  it("holds the tools that work, and no other", () => {
+    open();
+    const strip = within(screen.getByRole("toolbar", { name: "Tools" }));
+    expect(strip.getAllByRole("button").map((tool) => tool.textContent)).toEqual(["Write", "Paper", "Pages"]);
+  });
+
+  it("starts a text box by Write, on the page in view", async () => {
+    const { pages, items } = open();
+    await press("Write");
+    const field = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Text" });
+    expect(document.activeElement).toBe(field);
+    fireEvent.change(field, { target: { value: "Sea air" } });
+    await key("Escape", {}, field);
+    expect(pages()[0].items).toHaveLength(1);
+    expect(items(0)[0].text).toBe("Sea air");
+  });
+});
+
+describe("the Paper panel (PRD FR-16)", () => {
+  const panel = () => within(screen.getByRole("complementary", { name: "Paper" }));
+
+  it("opens and closes from the strip, and by Escape, which gives the keyboard back", async () => {
+    open();
+    await press("Paper");
+    expect(button("Paper").getAttribute("aria-pressed")).toBe("true");
+    await key("Escape", {}, screen.getByRole("complementary", { name: "Paper" }));
+    expect(screen.queryByRole("complementary", { name: "Paper" })).toBeNull();
+    expect(document.activeElement).toBe(button("Paper"));
+  });
+
+  it("changes the paper and colour of one page, named at its top, and of all of them in one step", async () => {
+    const { store, pages } = open();
+    await press("Paper");
+    await press("Lined paper");
+    await press("Black colour");
+    expect(pages()[0].paper).toEqual({ kind: "lined", tone: "black" });
+    expect(button("Lined paper").getAttribute("aria-pressed")).toBe("true");
+    expect(pages()[1].paper).toEqual({ kind: "plain", tone: "white" });
+    await press("Page 2");
+    await press("Cream colour");
+    expect(pages()[1].paper).toEqual({ kind: "plain", tone: "cream" });
+    await press("Use for all pages");
+    expect(pages().every((each) => each.paper.tone === "cream" && each.paper.kind === "plain")).toBe(true);
+    act(() => void store.undo());
+    expect(pages()[0].paper).toEqual({ kind: "lined", tone: "black" });
+    expect(pages()[5].paper).toEqual({ kind: "plain", tone: "white" });
+    expect(panel().getByRole("heading").textContent).toBe("Paper");
+  });
+});
+
+describe("undo and redo (PRD FR-20)", () => {
+  it("has two buttons, out of reach while there is nothing to do, and their keys", async () => {
+    const { pages } = open();
+    expect(button("Undo").disabled).toBe(true);
+    expect(button("Redo").disabled).toBe(true);
+    await press("Paper");
+    await press("Grey colour");
+    expect(button("Undo").disabled).toBe(false);
+    await key("z", { ctrlKey: true });
+    expect(pages()[0].paper.tone).toBe("white");
+    await key("Z", { metaKey: true, shiftKey: true });
+    expect(pages()[0].paper.tone).toBe("grey");
+    await press("Undo");
+    await key("y", { ctrlKey: true });
+    expect(pages()[0].paper.tone).toBe("grey");
+  });
+
+  it("leaves the field its own undo while a text box is being typed in", async () => {
+    const { pages } = open((book) => void book.pages[0].items.push(words("tide", 540, 400)));
+    await press("Paper");
+    await press("Grey colour");
+    await press("Write");
+    await key("z", { ctrlKey: true }, screen.getByRole("textbox", { name: "Text" }));
+    expect(pages()[0].paper.tone).toBe("grey");
+  });
+
+  it("goes to the page it changes where that page is out of sight", async () => {
+    const { pages } = open();
+    await press("Paper");
+    await press("Grey colour");
+    await press("Paper");
+    await press("Next page");
+    await press("Next page");
+    expect(turnedTo()).toBe("Page 5–6 of 12");
+    await press("Undo");
+    expect(pages()[0].paper.tone).toBe("white");
+    expect(turnedTo()).toBe("Page 1–2 of 12");
+  });
+});
+
+describe("the bar of a selected item (PRD FR-19)", () => {
+  const select = (name: string) => act(async () => screen.getByRole("group", { name }).focus());
+
+  it("brings forward, sends back, duplicates, and removes, each a step for undo", async () => {
+    const { store, items } = open((book) => void book.pages[0].items.push(words("one", 540, 300), words("two", 540, 600)));
+    const order = () => items(0).map((item) => item.text);
+    await select("one");
+    await press("Bring forward");
+    expect(order()).toEqual(["two", "one"]);
+    await press("Send back");
+    expect(order()).toEqual(["one", "two"]);
+    expect(button("Send back").disabled).toBe(true);
+    await press("Duplicate");
+    expect(order()).toEqual(["one", "one", "two"]);
+    const [first, copy] = items(0);
+    expect(copy.id).not.toBe(first.id);
+    // Just under its original, so that the two read as two.
+    expect([copy.x - first.x, copy.y - first.y]).toEqual([0, first.height + 16]);
+    await press("Remove");
+    expect(order()).toEqual(["one", "two"]);
+    act(() => void store.undo());
+    expect(order()).toEqual(["one", "one", "two"]);
+  });
+});
+
+describe("a copy of a text box", () => {
+  const copyOf = async (name: string) => {
+    await act(async () => screen.getByRole("group", { name }).focus());
+    await press("Duplicate");
+  };
+
+  it("goes above its original where there is no room under it", async () => {
+    const { items } = open((book) => void book.pages[0].items.push(words("low", 540, 1400)));
+    await copyOf("low");
+    const [first, copy] = items(0);
+    expect([copy.x - first.x, copy.y - first.y]).toEqual([0, -(first.height + 16)]);
+  });
+
+  it("goes whole lines down on lined paper, and so stays on them", async () => {
+    const { items } = open((book) => {
+      book.pages[0] = { ...book.pages[0], paper: { kind: "lined", tone: "white" } };
+      book.pages[0].items.push({ ...words("one", 540, 300), height: 110, lines: ["one", "two"] });
+    });
+    await copyOf("one");
+    const [first, copy] = items(0).map((box) => shownOn(box, { kind: "lined", tone: "white" }));
+    expect(copy.y - first.y).toBeCloseTo(110, 5);
+  });
+});
+
+describe("the page overview (PRD FR-17)", () => {
+  const overview = () => within(screen.getByRole("dialog", { name: "Pages" }));
+
+  it("goes to a page that is chosen in it", async () => {
+    open();
+    await press("Pages");
+    expect(overview().getAllByRole("button", { name: /^Go to page/ })).toHaveLength(12);
+    await press("Go to page 7");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(turnedTo()).toBe("Page 7–8 of 12");
+  });
+
+  it("adds, moves, and removes pages by buttons and keys, and says a removed one can come back", async () => {
+    const { pages } = open((book) => {
+      book.pages[2] = { ...book.pages[2], paper: { kind: "lined", tone: "cream" } };
+    });
+    const ids = () => pages().map((each) => each.id);
+    const [a, b, c] = ids().slice(0, 3);
+    await press("Pages");
+    await press("Move page 1 later");
+    expect(ids().slice(0, 3)).toEqual([b, a, c]);
+    await key("ArrowLeft", { altKey: true }, button("Go to page 2"));
+    expect(ids().slice(0, 3)).toEqual([a, b, c]);
+    expect(button("Move page 1 earlier").disabled).toBe(true);
+    await press("Remove page 2");
+    expect(pages()).toHaveLength(11);
+    expect(screen.getByRole("alert").textContent).toBe("Page 2 is removed.");
+    await press("Undo removing the page");
+    expect(ids().slice(0, 3)).toEqual([a, b, c]);
+    // An added page takes the paper of the one before it.
+    await press("Go to page 3");
+    await press("Pages");
+    await press("Add a page");
+    expect(pages()).toHaveLength(13);
+    expect(pages()[3].paper).toEqual({ kind: "lined", tone: "cream" });
+  });
+
+  it("keeps the keyboard where it was working when a page moves or goes", async () => {
+    open();
+    await press("Pages");
+    const hit = (name: string) => act(async () => void (button(name).focus(), fireEvent.click(button(name))));
+    // The button goes with its page.
+    await hit("Move page 1 later");
+    expect(document.activeElement).toBe(button("Move page 2 later"));
+    // At the end of the row its own button is of no more use: the page itself has the keyboard.
+    await hit("Move page 2 earlier");
+    expect(document.activeElement).toBe(button("Go to page 1"));
+    // A page that goes leaves the keyboard on the one that takes its place.
+    await hit("Remove page 2");
+    expect(document.activeElement).toBe(button("Go to page 2"));
+    await hit("Remove page 11");
+    expect(document.activeElement).toBe(button("Go to page 10"));
+  });
+
+  it("keeps a book at one page at least", async () => {
+    open((book) => {
+      book.pages = book.pages.slice(0, 1);
+    });
+    await press("Pages");
+    expect(button("Remove page 1").disabled).toBe(true);
+  });
+
+  it("keeps a book at 60 pages at most", async () => {
+    const { pages } = open((book) => {
+      while (book.pages.length < MAX_PAGES - 1) book.pages.push({ ...book.pages[0], id: `more${book.pages.length}` });
+    });
+    await press("Pages");
+    await press("Add a page");
+    expect(pages()).toHaveLength(MAX_PAGES);
+    expect(button("Add a page").disabled).toBe(true);
+  });
+});
+
+describe("text that does not fit (PRD FR-11)", () => {
+  it("stops at the bottom, offers to continue, and takes the rest to the top of the next page", async () => {
+    const { pages, items } = open();
+    await press("Write");
+    const pasted = Array.from({ length: 40 }, (_, i) => `line ${i}`).join("\n");
+    fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: pasted } });
+    const kept = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Text" }).value;
+    expect(kept.length).toBeLessThan(pasted.length);
+    await press("Continue on the next page");
+    const next = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Text" });
+    expect(document.activeElement).toBe(next);
+    // Cut between words, nothing lost and nothing twice.
+    const left = items(0)[0].text;
+    expect(pasted.startsWith(left)).toBe(true);
+    expect(pasted.slice(left.length).trimStart().startsWith(next.value)).toBe(true);
+    expect(next.value.startsWith("line")).toBe(true);
+    expect(next.closest("[data-page]")!.getAttribute("data-page")).toBe(pages()[1].id);
+    expect(parseFloat(next.closest<HTMLElement>("[data-item]")!.style.top)).toBeLessThan(100);
+  });
+
+  it("adds a page after the last one", async () => {
+    const { pages } = open((book) => {
+      book.pages = book.pages.slice(0, 1);
+    });
+    await press("Write");
+    fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "x\n".repeat(60) } });
+    await press("Continue on the next page");
+    expect(pages()).toHaveLength(2);
+    expect(screen.getByRole("textbox", { name: "Text" }).closest("[data-page]")!.getAttribute("data-page")).toBe(pages()[1].id);
+  });
+});
+
+describe("a page added at the end of the book", () => {
+  /** Lies open at pages 11 and 12, with a box begun on page 12. */
+  async function atTheEnd() {
+    const opened = open((book) => {
+      book.lastPage = 11;
+    });
+    await key("Enter", {}, page(12));
+    return opened;
+  }
+  const field = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Text" });
+
+  it("comes into view when text is carried on to it", async () => {
+    const { pages } = await atTheEnd();
+    fireEvent.change(field(), { target: { value: "x\n".repeat(60) } });
+    await press("Continue on the next page");
+    expect(turnedTo()).toBe("Page 13 of 13");
+    expect(field().closest("[data-page]")!.getAttribute("data-page")).toBe(pages()[12].id);
+  });
+
+  it("comes into view when it is added in the overview", async () => {
+    await atTheEnd();
+    fireEvent.change(field(), { target: { value: "the last" } });
+    await key("Escape", {}, field());
+    await press("Pages");
+    await press("Add a page");
+    await press("Close pages");
+    expect(turnedTo()).toBe("Page 13 of 13");
+    // And again where undo takes it away and redo brings it back.
+    await key("z", { ctrlKey: true });
+    expect(turnedTo()).toBe("Page 11–12 of 12");
+    await key("z", { ctrlKey: true, shiftKey: true });
+    expect(turnedTo()).toBe("Page 13 of 13");
+  });
+});
+
+describe("the invitation (PRD FR-10)", () => {
+  it("is on the first page of a book without any item, and goes with a tool in use or a first item", async () => {
+    open();
+    expect(within(page(1)).getByText(INVITATION)).toBeDefined();
+    expect(within(page(2)).queryByText(INVITATION)).toBeNull();
+    await press("Paper");
+    expect(screen.queryByText(INVITATION)).toBeNull();
+    await press("Paper");
+    expect(screen.getByText(INVITATION)).toBeDefined();
+    await press("Write");
+    expect(screen.queryByText(INVITATION)).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "Sea air" } });
+    await key("Escape", {}, screen.getByRole("textbox", { name: "Text" }));
+    await waitFor(() => expect(screen.queryByText(INVITATION)).toBeNull());
+  });
+
+  it("is not on a book that has an item anywhere", () => {
+    open((book) => void book.pages[5].items.push(words("tide", 540, 400)));
+    expect(screen.queryByText(INVITATION)).toBeNull();
+  });
+});

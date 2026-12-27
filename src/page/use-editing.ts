@@ -22,6 +22,10 @@ export type Selection = {
   fresh: boolean;
   /** Where the caret goes after text that did not fit was left out. */
   caret: number | null;
+  /** What did not fit at the bottom of the page: it can be carried on to the next. */
+  overflow: string | null;
+  /** The field takes the keyboard as it appears: writing begun from outside the page. */
+  take?: boolean;
 };
 
 export type Editing = ReturnType<typeof useEditing>;
@@ -40,6 +44,35 @@ const TILT = 3;
 /** Room a new box leaves to the page's edges, and the narrowest one a tap starts. */
 const EDGE = 72;
 const NARROWEST_NEW = 360;
+/** Between a copy and its original, in page units. */
+const APART = 16;
+
+/** Where a box begins when the page was not tapped: under what is there, or near its top. */
+export function nextPlace(page: { items: readonly { y: number; height: number }[] }): Point {
+  const lowest = Math.max(0, ...page.items.map((item) => item.y + item.height / 2));
+  return { x: 144, y: lowest ? lowest + 56 : 200 };
+}
+
+/** What a box's writing looks like, without its words and its place. */
+const styleOf = ({ typeface, size, weight, italic, underline, colour, align, lineSpacing, width, x }: TextBox) => ({
+  typeface,
+  size,
+  weight,
+  italic,
+  underline,
+  colour,
+  align,
+  lineSpacing,
+  width,
+  x,
+});
+
+/** Of a text cut off inside a word, the word goes on with what follows it. */
+function cutAtWord(kept: string, rest: string) {
+  const word = /\S+$/.exec(kept);
+  if (!word || word.index === 0 || !/^\S/.test(rest)) return { kept, rest };
+  return { kept: kept.slice(0, word.index), rest: word[0] + rest };
+}
 
 /** The box with its lines as the browser breaks them now, grown downward to hold them. */
 function laidOut(box: TextBox, text: string): TextBox {
@@ -78,6 +111,7 @@ export function useEditing(store: Changes) {
       draft: null,
       fresh: false,
       caret: null,
+      overflow: null,
     });
 
     /** Breaks the lines again once the typeface is there, should it have been late. */
@@ -142,10 +176,14 @@ export function useEditing(store: Changes) {
       if (now?.draft && now.itemId === item.id) set({ ...now, draft: item });
     };
 
-    const startWriting = (pageId: string, draft: TextBox, fresh: boolean) => {
+    const startWriting = (pageId: string, draft: TextBox, fresh: boolean, more: Partial<Selection> = {}) => {
       void loadTypeface(draft);
-      set({ pageId, itemId: draft.id, draft, fresh, caret: null });
+      set({ pageId, itemId: draft.id, draft, fresh, caret: null, overflow: null, ...more });
     };
+
+    /** As much of `value` in the box as the page holds, and what is left over. */
+    const fitted = (pageId: string, draft: TextBox, value: string) =>
+      longestThatFits(draft.text, value, (text) => holds(laidOut(draft, text), paperOf(pageId)));
 
     return {
       current: () => latest.current,
@@ -153,7 +191,7 @@ export function useEditing(store: Changes) {
       pending,
 
       /** Starts a text box whose first line is where the page was tapped. */
-      write(pageId: string, at: Point) {
+      write(pageId: string, at: Point, take = false) {
         finish();
         const line = TEXT_DEFAULTS.size * TEXT_DEFAULTS.lineSpacing;
         const left = Math.min(Math.max(at.x, EDGE / 2), PAGE_WIDTH - EDGE / 2 - NARROWEST_NEW);
@@ -167,7 +205,7 @@ export function useEditing(store: Changes) {
           text: "",
           lines: [""],
         });
-        startWriting(pageId, asWritten(pageId, draft), true);
+        startWriting(pageId, asWritten(pageId, draft), true, { take });
       },
 
       edit(pageId: string, itemId: string) {
@@ -189,14 +227,61 @@ export function useEditing(store: Changes) {
         const now = latest.current;
         if (!now?.draft) return;
         const draft = now.draft;
-        const taken = composing
-          ? { text: value, caret: null }
-          : longestThatFits(draft.text, value, (text) => holds(laidOut(draft, text), paperOf(now.pageId)));
+        const taken = composing ? { text: value, caret: null, rest: "" } : fitted(now.pageId, draft, value);
+        // What was refused before is still waiting while nothing else has changed.
+        const waiting = taken.rest && taken.text === draft.text ? (now.overflow ?? "") : "";
         set({
           ...now,
           draft: laidOut(draft, taken.text),
           caret: taken.text === value ? null : taken.caret,
+          overflow: waiting + taken.rest || null,
         });
+      },
+
+      /**
+       * Carries what did not fit to the top of another page, in the same style, with the
+       * caret after it.
+       */
+      carryOn(toPageId: string) {
+        const now = latest.current;
+        if (!now?.draft || now.overflow === null) return;
+        const { kept, rest } = cutAtWord(now.draft.text, now.overflow);
+        const from = now.draft;
+        set({ ...now, draft: laidOut(from, kept), overflow: null });
+        finish();
+        const empty = newTextBox({ ...styleOf(from), id: crypto.randomUUID(), y: 0, text: "", lines: [""] });
+        const top = { ...empty, y: EDGE + empty.height / 2 };
+        const taken = fitted(toPageId, top, rest.replace(/^\s+/, ""));
+        const draft = asWritten(toPageId, laidOut(top, taken.text));
+        startWriting(toPageId, draft, true, { take: true, overflow: taken.rest || null });
+      },
+
+      /** A copy of an item, a little down and across from it, above it, and selected. */
+      duplicate(pageId: string, itemId: string) {
+        finish();
+        const page = store.book()?.pages.find((one) => one.id === pageId);
+        const index = page?.items.findIndex((item) => item.id === itemId) ?? -1;
+        if (!page || index < 0) return;
+        const box = page.items[index];
+        const shown = shownOn(box, page.paper);
+        // Just under its original, so that the two read as two: by whole lines where it stands
+        // on lines, above it where there is no room under it, and aslant of it where neither is.
+        const pace = ruledUnder(box, page.paper) ? shown.size * shown.lineSpacing : 0;
+        const step = pace ? pace * Math.ceil(shown.height / pace) : shown.height + APART;
+        const fits = (down: number) =>
+          shown.y + down - shown.height / 2 >= 0 && withinBottom({ ...shown, y: shown.y + down });
+        const [across, down] = fits(step) ? [0, step] : fits(-step) ? [0, -step] : [APART * 2, APART * 2];
+        const copy = keptFrom(moved({ ...shown, id: crypto.randomUUID() }, across, down), box);
+        store.apply({ type: "add-item", pageId, item: copy, index: index + 1 });
+        set(only(pageId, copy.id));
+      },
+
+      /** One place forward in the drawing order, or back. */
+      order(pageId: string, itemId: string, by: 1 | -1) {
+        finish(true);
+        const items = store.book()?.pages.find((one) => one.id === pageId)?.items ?? [];
+        const index = items.findIndex((item) => item.id === itemId);
+        if (index >= 0) store.apply({ type: "order-item", pageId, itemId, to: index + by });
       },
 
       change,

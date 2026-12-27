@@ -64,7 +64,7 @@ export function openBookLayout(viewport: Viewport, panel = false): Layout {
   const width = viewport.width - aside;
   // A panel from the bottom holds the tool strip and the page buttons itself.
   const { height } = viewport;
-  const keptUnder = place?.side === "bottom" ? place.size + 8 : footShape(width, height) === "stacked" ? 128 : 76;
+  const keptUnder = place?.side === "bottom" ? place.size + 8 : footShape(width, height) === "stacked" ? 136 : 76;
   const rim = BINDING.block + BINDING.cover;
   const half = BINDING.gutter + PAGE_WIDTH + rim;
   const bookWidth = shown === 2 ? half * 2 : half + BINDING.sliver;

@@ -1,0 +1,70 @@
+"use client";
+
+/** The Paper panel (PRD FR-16): five papers in four colours, shown as pieces of the real paper. */
+import Check from "lucide-react/icons/check";
+import { PAPER_KINDS, PAPER_TONES, type Paper } from "@/book/types";
+import { Button } from "./button";
+import { PaperPiece } from "./paper-piece";
+
+const KINDS: Record<Paper["kind"], string> = {
+  plain: "Plain",
+  textured: "Textured",
+  lined: "Lined",
+  squared: "Squared",
+  dotted: "Dotted",
+};
+const TONES: Record<Paper["tone"], string> = { white: "White", cream: "Cream", grey: "Grey", black: "Black" };
+
+function Piece({ name, paper, chosen, onChoose }: { name: string; paper: Paper; chosen: boolean; onChoose: () => void }) {
+  return (
+    <button type="button" aria-label={name} title={name} aria-pressed={chosen} className="paper-choice" onClick={onChoose}>
+      <PaperPiece paper={paper} />
+      {chosen && (
+        <span className="paper-chosen" aria-hidden="true">
+          <Check size={14} strokeWidth={2.5} />
+        </span>
+      )}
+    </button>
+  );
+}
+
+export function PaperPanel({
+  paper,
+  onPaper,
+  onAll,
+}: {
+  /** The paper of the page the panel acts on. */
+  paper: Paper;
+  onPaper: (paper: Paper) => void;
+  onAll: () => void;
+}) {
+  return (
+    <>
+      <div role="group" aria-label="Paper" className="paper-choices">
+        {PAPER_KINDS.map((kind) => (
+          <Piece
+            key={kind}
+            name={`${KINDS[kind]} paper`}
+            paper={{ kind, tone: paper.tone }}
+            chosen={kind === paper.kind}
+            onChoose={() => onPaper({ ...paper, kind })}
+          />
+        ))}
+      </div>
+      <div role="group" aria-label="Colour" className="paper-choices">
+        {PAPER_TONES.map((tone) => (
+          <Piece
+            key={tone}
+            name={`${TONES[tone]} colour`}
+            paper={{ kind: paper.kind, tone }}
+            chosen={tone === paper.tone}
+            onChoose={() => onPaper({ ...paper, tone })}
+          />
+        ))}
+      </div>
+      <Button className="paper-all px-4" onClick={onAll}>
+        Use for all pages
+      </Button>
+    </>
+  );
+}

@@ -7,17 +7,28 @@
  * it goes, it is out of reach.
  */
 import ArrowLeft from "lucide-react/icons/arrow-left";
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Ref } from "react";
+import File from "lucide-react/icons/file";
+import LayoutGrid from "lucide-react/icons/layout-grid";
+import SquarePen from "lucide-react/icons/square-pen";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type Ref } from "react";
 import { flushSync } from "react-dom";
-import { openBookLayout, viewOf, type Viewport } from "@/book/open-book";
+import { footShape, panelPlace, viewOf, type Viewport } from "@/book/open-book";
 import { createPictures, type Pictures } from "@/page/pictures";
 import { cleanTitle } from "@/book/title";
+import { MAX_PAGES } from "@/book/types";
 import { FlatPage } from "@/page/flat-page";
+import { bounds } from "@/page/geometry";
+import { invited } from "@/page/invitation";
+import { shownOn } from "@/page/shown";
 import { useEditing } from "@/page/use-editing";
 import type { Session } from "@/store/visitor-book";
 import { ArrangeControls } from "@/ui/arrange-controls";
 import { Button } from "@/ui/button";
 import { FlatBookFrame } from "@/ui/flat-book-frame";
+import { HistoryControls } from "@/ui/history-controls";
+import { ItemBar } from "@/ui/item-bar";
+import { SkyHoldControl } from "@/ui/sky-hold-control";
+import { ToolStrip } from "@/ui/tool-strip";
 import { SaveStatus } from "@/ui/save-status";
 import { TitleField } from "@/ui/title-field";
 import { TurnControls } from "@/ui/turn-controls";
@@ -25,7 +36,11 @@ import type { Scene, Way } from "@/scene";
 import { useMovement, type ClosedSide } from "./use-movement";
 import type { Graphics } from "./use-scene";
 import { useTurnInput } from "./use-turn-input";
+import { useTools } from "./use-tools";
 import { useTurning } from "./use-turning";
+import { useGlide, useGlidingLayout } from "./use-glide";
+import { useLeaving } from "./use-leaving";
+import { usePanels } from "./use-panels";
 
 export type BookHandle = {
   /** Puts what is being written into the book, lands any turn, and tells where it lies open. */
@@ -75,7 +90,10 @@ export function BookView({
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<Viewport | null>(null);
-  const layout = useMemo(() => viewport && openBookLayout(viewport), [viewport]);
+  /** A panel is open, for which the book moves aside or up. */
+  const [aside, setAside] = useState(false);
+  const [layout, setLayout] = useGlidingLayout(viewport, aside);
+  const flat = useRef<HTMLDivElement>(null);
   const [painted] = useState(() => pictures ?? createPictures(16));
 
   /** The scene whose canvas is here. */
@@ -110,7 +128,9 @@ export function BookView({
     start,
     pictures: painted,
     held: due !== null,
+    quiet: aside,
   });
+  useGlide({ layout, setLayout, aside, prepare: turns.prepare, layers: [host, flat] });
   // The sky gives way while the book moves: an opening, a closing, a sheet in the air.
   const bookMoves = playing || turns.turning !== null;
   const sky = closed?.sky;
@@ -219,6 +239,65 @@ export function BookView({
   const chosen = editing.selection && !editing.selection.draft ? editing.selection : null;
   const views = [turns.first, ...(turns.leaving === null ? [] : [turns.leaving])];
 
+  const seen = layout ? viewOf(turns.first, layout.shown, count) : null;
+  const inView = [seen?.left, seen?.right].filter((index) => index !== null && index !== undefined);
+  const tools = useTools({ store, book, editing, inView: inView.length ? inView : [0], show: turns.show, live });
+  const { panel, setPanel } = tools;
+  const putAway = useCallback(() => setPanel(null), [setPanel]);
+  const panels = usePanels(panel !== null, putAway);
+  // The book moves aside once the panel is here to take the room.
+  const beside = panel === "paper" && panels !== null;
+  if (aside !== beside) setAside(beside);
+  const leavingPaper = useLeaving(panel === "paper");
+  const place = viewport && panelPlace(viewport);
+  const free = (viewport?.width ?? 0) - (aside && place?.side === "left" ? place.size : 0);
+  const inUse = panel !== null || editing.selection !== null;
+  const narrow = (viewport?.width ?? 1024) < 768;
+
+  /** Where something of a page's box lies on the screen, in CSS pixels. */
+  const onScreen = () => {
+    const selection = editing.selection;
+    if (!selection || !layout || !seen || turns.turning !== null || playing) return null;
+    const index = book.pages.findIndex((page) => page.id === selection.pageId);
+    const rect = index === seen.left ? layout.left : index === seen.right ? layout.right : null;
+    const page = book.pages[index];
+    const box = selection.draft ?? page?.items.find((item) => item.id === selection.itemId);
+    if (!rect || !box) return null;
+    const around = bounds(shownOn(box, page.paper));
+    return {
+      index,
+      rect,
+      middle: rect.x + ((around.left + around.right) / 2) * layout.scale,
+      top: rect.y + around.top * layout.scale,
+      bottom: rect.y + around.bottom * layout.scale,
+    };
+  };
+  const boxAt = onScreen();
+  const itemsThere = boxAt ? book.pages[boxAt.index].items : [];
+  const order = itemsThere.findIndex((item) => item.id === editing.selection?.itemId);
+  /** A bar of this width, about `x` where it fits the window. */
+  const within = (x: number, width: number) =>
+    Math.min(Math.max(x, width / 2 + 8), (viewport?.width ?? 0) - width / 2 - 8);
+
+  const turnControls = (compact: boolean) => (
+    <TurnControls
+      compact={compact}
+      first={turns.first + 1}
+      last={Math.min(count, turns.first + (layout?.shown ?? 1))}
+      count={count}
+      shown={layout?.shown ?? 1}
+      onTurn={(direction) => void turns.begin(direction, "bottom", "play")}
+    />
+  );
+  const fromBelow = leavingPaper !== null && place?.side === "bottom";
+  const titleField = (
+    <TitleField
+      title={book.title}
+      onRename={(title) => store.apply({ type: "set-title", title: cleanTitle(title) })}
+      onDone={() => {}}
+    />
+  );
+
   return (
     <div
       ref={root}
@@ -241,56 +320,185 @@ export function BookView({
         <Button aria-label="Close the book" className="size-11" onClick={onClose}>
           <ArrowLeft size={20} strokeWidth={1.75} aria-hidden="true" />
         </Button>
-        <TitleField
-          title={book.title}
-          onRename={(title) => store.apply({ type: "set-title", title: cleanTitle(title) })}
-          onDone={() => {}}
-        />
+        {titleField}
         <SaveStatus state={saved} />
+        <HistoryControls
+          canUndo={store.canUndo()}
+          canRedo={store.canRedo()}
+          onUndo={() => tools.travel(true)}
+          onRedo={() => tools.travel(false)}
+        />
       </div>
-      {layout && !turns.drawn && !playing && <FlatBookFrame layout={layout} />}
-      {layout && (
-        <div className={turns.turning === null && !playing ? undefined : "invisible"}>
-          {views.flatMap((first, age) => {
-            const view = viewOf(first, layout.shown, count);
-            const pages = [
-              { index: view.left, rect: layout.left, spine: "right" as const },
-              { index: view.right, rect: layout.right, spine: "left" as const },
-            ];
-            return pages.map(
-              ({ index, rect, spine }) =>
-                index !== null &&
-                rect && (
-                  <div
-                    key={book.pages[index].id}
-                    className={age ? "fading pointer-events-none" : undefined}
-                    inert={age > 0}
-                  >
-                    <FlatPage
-                      page={book.pages[index]}
-                      number={index + 1}
-                      rect={rect}
-                      pixels={layout.page}
-                      spine={spine}
-                      editing={editing}
-                    />
-                  </div>
-                ),
-            );
-          })}
+      {/* The flat book and its pages, which travel with the canvas when a panel moves it. */}
+      <div ref={flat} className="absolute inset-0">
+        {layout && !turns.drawn && !playing && <FlatBookFrame layout={layout} />}
+        {layout && (
+          <div className={turns.turning === null && !playing ? undefined : "invisible"}>
+            {views.flatMap((first, age) => {
+              const view = viewOf(first, layout.shown, count);
+              const pages = [
+                { index: view.left, rect: layout.left, spine: "right" as const },
+                { index: view.right, rect: layout.right, spine: "left" as const },
+              ];
+              return pages.map(
+                ({ index, rect, spine }) =>
+                  index !== null &&
+                  rect && (
+                    <div
+                      key={book.pages[index].id}
+                      className={age ? "fading pointer-events-none" : undefined}
+                      inert={age > 0}
+                    >
+                      <FlatPage
+                        page={book.pages[index]}
+                        number={index + 1}
+                        rect={rect}
+                        pixels={layout.page}
+                        spine={spine}
+                        editing={editing}
+                        invite={!inUse && invited(book, index)}
+                      />
+                    </div>
+                  ),
+              );
+            })}
+          </div>
+        )}
+      </div>
+      {boxAt && chosen && (
+        <ItemBar
+          at={{
+            x: within(boxAt.middle, 200),
+            // Below the box, clear of the tilt handle above it; above where there is no room.
+            y: boxAt.bottom + 72 <= boxAt.rect.y + boxAt.rect.height ? boxAt.bottom + 20 : boxAt.top - 116,
+          }}
+          first={order === 0}
+          last={order === itemsThere.length - 1}
+          onForward={() => editing.order(chosen.pageId, chosen.itemId, 1)}
+          onBack={() => editing.order(chosen.pageId, chosen.itemId, -1)}
+          onDuplicate={() => editing.duplicate(chosen.pageId, chosen.itemId)}
+          onRemove={() => editing.remove(chosen.pageId, chosen.itemId)}
+        />
+      )}
+      {boxAt && editing.selection?.overflow != null && (boxAt.index < count - 1 || count < MAX_PAGES) && (
+        <div
+          data-chrome
+          data-controls
+          className="carry-on"
+          style={{
+            left: within(boxAt.middle, 260),
+            // Under the box; at the foot of a full page, across its edge, clear of the last line.
+            top: Math.min(boxAt.bottom + 8, boxAt.rect.y + boxAt.rect.height - 12),
+          }}
+        >
+          <Button
+            variant="primary"
+            className="px-4"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={tools.carryOn}
+          >
+            Continue on the next page
+          </Button>
         </div>
       )}
-      {layout && chosen && (
-        <ArrangeControls onStep={(step) => editing.arrange(chosen.pageId, chosen.itemId, step)} />
+      {layout && (
+        <div
+          className="book-foot"
+          data-shape={footShape(free, viewport?.height ?? 0)}
+          style={{ left: (viewport?.width ?? 0) - free }}
+        >
+          <div className="book-foot-context">
+            {chosen ? (
+              <ArrangeControls onStep={(step) => editing.arrange(chosen.pageId, chosen.itemId, step)} />
+            ) : (
+              !(aside && fromBelow) && turnControls(false)
+            )}
+          </div>
+          <ToolStrip
+            tools={[
+              { id: "write", label: "Write", Icon: SquarePen, onPress: tools.write },
+              {
+                id: "paper",
+                label: "Paper",
+                Icon: File,
+                pressed: panel === "paper",
+                onPress: () => setPanel(panel === "paper" ? null : "paper"),
+              },
+              {
+                id: "pages",
+                label: "Pages",
+                Icon: LayoutGrid,
+                pressed: panel === "pages",
+                onPress: () => {
+                  turns.finish();
+                  editing.finish();
+                  setPanel("pages");
+                },
+              },
+            ]}
+          />
+        </div>
       )}
-      {layout && !chosen && (
-        <TurnControls
-          first={turns.first + 1}
-          last={Math.min(count, turns.first + layout.shown)}
-          count={count}
-          shown={layout.shown}
-          onTurn={(direction) => void turns.begin(direction, "bottom", "play")}
-        />
+      {layout && leavingPaper !== null && place && panels && (
+        <panels.SidePanel
+          title="Paper"
+          side={place.side}
+          size={place.size}
+          leaving={leavingPaper}
+          above={
+            <>
+              {inView.length > 1 ? (
+                <div role="group" aria-label="Which page" className="page-choice">
+                  {inView.map((index) => (
+                    <Button
+                      key={index}
+                      className="px-3"
+                      variant={index === tools.current ? "primary" : "plain"}
+                      aria-pressed={index === tools.current}
+                      onClick={() => tools.choose(index)}
+                    >
+                      Page {index + 1}
+                    </Button>
+                  ))}
+                </div>
+              ) : (
+                !fromBelow && <p className="text-label tabular-nums">Page {tools.current + 1}</p>
+              )}
+              {fromBelow && !chosen && turnControls(true)}
+            </>
+          }
+          onClose={() => {
+            setPanel(null);
+            root.current?.querySelector<HTMLElement>('[data-tool="paper"]')?.focus();
+          }}
+        >
+          <panels.PaperPanel paper={book.pages[tools.current].paper} onPaper={tools.setPaper} onAll={tools.paperAll} />
+        </panels.SidePanel>
+      )}
+      {panel === "pages" && panels && (
+        <panels.PageOverview
+          pages={book.pages}
+          current={inView}
+          removed={tools.removedNumber}
+          onUndoRemoval={tools.putBack}
+          onDismissRemoval={tools.dismissRemoval}
+          onGo={tools.go}
+          onAdd={tools.add}
+          onMove={tools.move}
+          onRemove={tools.remove}
+          onClose={() => {
+            tools.dismissRemoval();
+            setPanel(null);
+          }}
+        >
+          {narrow && (
+            <>
+              {titleField}
+              <SaveStatus state={saved} />
+              <SkyHoldControl inMenu />
+            </>
+          )}
+        </panels.PageOverview>
       )}
     </div>
   );

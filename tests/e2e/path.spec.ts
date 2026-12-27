@@ -72,9 +72,14 @@ test("takes its title below it once it has gold, and above it when open, and sta
   await expect(openButton(page)).toHaveAccessibleDescription("Summer by the sea");
 
   await open(page);
-  await expect(titleField(page).last()).toHaveValue("Summer by the sea");
-  await titleField(page).last().fill("Winter");
-  await titleField(page).last().press("Enter");
+  // A phone keeps the open book's title in the overview of its pages.
+  const phone = page.viewportSize()!.width < 768;
+  if (phone) await openBook(page).getByRole("button", { name: "Pages", exact: true }).click();
+  const above = phone ? page.getByRole("dialog", { name: "Pages" }).getByRole("textbox", { name: "Title" }) : titleField(page).last();
+  await expect(above).toHaveValue("Summer by the sea");
+  await above.fill("Winter");
+  await above.press("Enter");
+  if (phone) await page.getByRole("button", { name: "Close pages" }).click();
   await close(page);
   await expect(page.locator(onCover)).toHaveText("Winter");
 

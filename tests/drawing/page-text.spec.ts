@@ -128,5 +128,38 @@ for (const { id, name } of TYPEFACES) {
     expect.soft(resting.px, "flat page against drawPage").toBeLessThanOrEqual(1);
     const field = FIELD_APART[id] ?? FIELD_APART[`${info.project.name} ${id}`] ?? 1;
     expect.soft(typed.px, "text field against drawPage").toBeLessThanOrEqual(field);
+
+    // On lined and squared paper the writing stands on the lines (PRD FR-16), in the three
+    // renderings alike. The printed lines are whitened: the letters alone are compared.
+    await page.addStyleTag({ content: ":root{--color-paper-rule:white!important;--color-rubric:white!important}" });
+    for (const kind of ["lined", "squared"]) {
+      await page.getByRole("button", { name: `${kind} paper` }).click();
+      await expect(page.locator(`[data-paper=${kind}]`)).toBeAttached();
+
+      // Every line of every upright box has its baseline 6 units above a line of the paper.
+      const above = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>("[data-item]:not([data-item=tilted])")].flatMap((box) =>
+          [...box.querySelectorAll("text")].map(
+            // The first line of the paper is at 180 units and the next ones 55 apart.
+            (line) => ((((180 - parseFloat(box.style.top) - line.y.baseVal.getItem(0).value) % 55) + 55) % 55),
+          ),
+        ),
+      );
+      expect(above.length).toBeGreaterThan(4);
+      for (const gap of above) expect.soft(gap, `above a line of ${kind} paper`).toBeCloseTo(6, 1);
+
+      const ruled = await apart(tool, await page.screenshot(), 0, WIDTH);
+      expect(ruled.ink).toBeGreaterThan(2000);
+      expect.soft(ruled.px, `flat page against drawPage, ${kind}`).toBeLessThanOrEqual(1);
+
+      const item = page.locator('[data-item="left"]');
+      await item.click();
+      await item.click();
+      await expect(item.locator("textarea")).toBeFocused();
+      const writing = await apart(tool, await page.screenshot(), 0, WIDTH);
+      expect.soft(writing.px, `text field against drawPage, ${kind}`).toBeLessThanOrEqual(field);
+      await page.keyboard.press("Escape");
+      console.log(`drawing ${info.project.name} ${id}: ${kind} ${ruled.px} px, field ${writing.px} px`);
+    }
   });
 }

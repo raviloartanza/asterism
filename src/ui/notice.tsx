@@ -15,8 +15,8 @@ export function Notice({
   children,
 }: {
   tone: "warning" | "error";
-  /** What can be done about it, where something can. */
-  action?: { label: string; onPress: () => void };
+  /** What can be done about it, where something can; `name` says more than its label does. */
+  action?: { label: string; name?: string; onPress: () => void };
   onDismiss: () => void;
   children: ReactNode;
 }) {
@@ -28,7 +28,7 @@ export function Notice({
       <Sign size={20} strokeWidth={1.75} aria-hidden="true" className="notice-sign" />
       <p role="alert">{children}</p>
       {action && (
-        <Button className="notice-action px-3" onClick={action.onPress}>
+        <Button className="notice-action px-3" aria-label={action.name} onClick={action.onPress}>
           {action.label}
         </Button>
       )}

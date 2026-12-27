@@ -2,8 +2,9 @@
  * Pictures of pages as the sheet and the resting 3D pages show them: the page drawn at the
  * flat page's own pixels, with the same shade at the spine laid over it.
  */
-import type { Page } from "@/book/types";
+import { PAGE_HEIGHT, PAGE_WIDTH, type Page } from "@/book/types";
 import { drawItems, drawPage, loadPage } from "./draw-page";
+import { loadInvitation, paintInvitation } from "./invitation";
 import { paintGutterShade } from "./paper";
 
 /** The page itself; its paper alone; or its back, with the writing faintly through it. */
@@ -31,12 +32,15 @@ export function createPictures(most = 10) {
     face: Face,
     spine: "left" | "right",
     size: { width: number; height: number },
+    /** The invitation is printed on it (invitation.ts). */
+    invite = false,
   ): Promise<HTMLCanvasElement> {
     // A changed page is a new object, so it gets a new number and a new picture.
     let number = numbers.get(page);
     if (number === undefined) numbers.set(page, (number = next++));
-    const key = `${number} ${face} ${spine} ${size.width}`;
+    const key = `${number} ${face} ${spine} ${size.width}${invite ? " invite" : ""}`;
     if (face !== "blank") await loadPage(page);
+    if (invite) await loadInvitation();
     let canvas = made.get(key);
     if (canvas) {
       made.delete(key);
@@ -54,6 +58,12 @@ export function createPictures(most = 10) {
       context.translate(size.width, 0);
       context.scale(-1, 1);
       context.drawImage(writing, 0, 0);
+      context.restore();
+    }
+    if (invite) {
+      context.save();
+      context.scale(size.width / PAGE_WIDTH, size.height / PAGE_HEIGHT);
+      paintInvitation(context, page.paper);
       context.restore();
     }
     paintGutterShade(context, spine, size);

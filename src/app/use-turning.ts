@@ -18,8 +18,10 @@ import {
   type Sides,
 } from "@/book/open-book";
 import type { Book } from "@/book/types";
+import { invited } from "@/page/invitation";
 import { leafPictures } from "@/page/leaf-pictures";
 import { createPictures, type Pictures } from "@/page/pictures";
+import { whenIdle } from "@/page/when-idle";
 import type { Scene, SheetSpec, TurnHandle } from "@/scene";
 
 type Point = { x: number; y: number };
@@ -42,14 +44,15 @@ const readAt = (first: number, book: Book, layout: Layout) =>
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-async function paint(picture: Pictures, book: Book, layout: Layout, side: Side) {
-  return picture(book.pages[side.index], side.face, side.spine, layout.page);
+async function paint(picture: Pictures, book: Book, layout: Layout, side: Side, quiet = false) {
+  const invite = !quiet && side.face === "page" && invited(book, side.index);
+  return picture(book.pages[side.index], side.face, side.spine, layout.page, invite);
 }
 
-async function pair(picture: Pictures, book: Book, layout: Layout, [left, right]: Sides) {
+async function pair(picture: Pictures, book: Book, layout: Layout, [left, right]: Sides, quiet = false) {
   return {
-    left: left && (await paint(picture, book, layout, left)),
-    right: right && (await paint(picture, book, layout, right)),
+    left: left && (await paint(picture, book, layout, left, quiet)),
+    right: right && (await paint(picture, book, layout, right, quiet)),
   };
 }
 
@@ -59,13 +62,14 @@ async function sheetOf(
   layout: Layout,
   from: number,
   sides: NonNullable<ReturnType<typeof sheetSides>>,
+  quiet = false,
 ): Promise<Omit<SheetSpec, "direction" | "held">> {
   return {
-    front: await paint(picture, book, layout, sides.front),
-    back: await paint(picture, book, layout, sides.back),
-    before: await pair(picture, book, layout, sides.before),
-    under: await pair(picture, book, layout, sides.under),
-    after: await pair(picture, book, layout, sides.after),
+    front: await paint(picture, book, layout, sides.front, quiet),
+    back: await paint(picture, book, layout, sides.back, quiet),
+    before: await pair(picture, book, layout, sides.before, quiet),
+    under: await pair(picture, book, layout, sides.under, quiet),
+    after: await pair(picture, book, layout, sides.after, quiet),
     read: { before: readAt(from, book, layout), after: readAt(sides.to, book, layout) },
   };
 }
@@ -81,15 +85,6 @@ export async function paintAhead(picture: Pictures, book: Book, layout: Layout, 
   return { pages, read: readAt(first, book, layout), leaves };
 }
 
-const whenIdle = (run: () => void) => {
-  if (window.requestIdleCallback) {
-    const request = window.requestIdleCallback(run, { timeout: 600 });
-    return () => window.cancelIdleCallback(request);
-  }
-  const timer = window.setTimeout(run, 60);
-  return () => window.clearTimeout(timer);
-};
-
 export function useTurning({
   scene,
   book,
@@ -98,6 +93,7 @@ export function useTurning({
   start,
   pictures,
   held = false,
+  quiet = false,
 }: {
   scene: Scene | null;
   book: Book;
@@ -109,6 +105,8 @@ export function useTurning({
   pictures?: Pictures;
   /** A movement of the cover has the scene: nothing is shown or prepared meanwhile. */
   held?: boolean;
+  /** A tool is in use: the invitation is not printed meanwhile. */
+  quiet?: boolean;
 }) {
   const [index, setIndex] = useState(start);
   /** The way the sheet in the air is going; the flat pages are out of sight meanwhile. */
@@ -120,13 +118,14 @@ export function useTurning({
   const [picture] = useState(() => pictures ?? createPictures(16));
 
   const job = useRef<Job | null>(null);
-  const latest = useRef({ scene, book, layout, index, finishWriting });
+  const latest = useRef({ scene, book, layout, index, finishWriting, quiet });
   useLayoutEffect(() => {
-    latest.current = { scene, book, layout, index, finishWriting };
+    latest.current = { scene, book, layout, index, finishWriting, quiet };
   });
 
   const count = book.pages.length;
-  const first = layout ? viewOf(index, layout.shown, count).first : 0;
+  // A page taken out at the end leaves the view on the last there is.
+  const first = layout ? viewOf(Math.min(index, count - 1), layout.shown, count).first : 0;
 
   const go = (to: number) => {
     latest.current.index = to;
@@ -161,6 +160,31 @@ export function useTurning({
 
   useEffect(() => () => void (job.current = null), []);
 
+  /** Paints the pages at rest as another layout shows them, ahead of it (use-glide.ts). */
+  const prepare = useCallback(
+    async (next: Layout) => {
+      const { scene, book, index, quiet } = latest.current;
+      if (!scene) return;
+      const { first } = viewOf(Math.min(index, book.pages.length - 1), next.shown, book.pages.length);
+      // A picture that cannot be painted is tried again as the layout is shown.
+      await pair(picture, book, next, restingSides(first, next.shown, book.pages.length), quiet).catch(() => {});
+    },
+    [picture],
+  );
+
+  /** Brings a page into view at once, the pages that were giving way to it. */
+  const show = useCallback(
+    (to: number) => {
+      job.current?.handle?.finish();
+      const { layout, index, book } = latest.current;
+      if (!layout) return go(to);
+      const count = book.pages.length;
+      const [from, there] = [index, to].map((at) => viewOf(Math.min(at, count - 1), layout.shown, count).first);
+      if (there !== from) swap(from, there);
+    },
+    [swap],
+  );
+
   /** Starts a turn; false when there is no page that way. */
   const begin = useCallback(
     (direction: 1 | -1, held: Held, by: "play" | "drag") => {
@@ -189,7 +213,7 @@ export function useTurning({
 
       // The book may have changed a moment ago: ask the store's newest, not the last render's.
       const scene = latest.current.scene!;
-      sheetOf(picture, latest.current.book, layout, from, sides).then(
+      sheetOf(picture, latest.current.book, layout, from, sides, latest.current.quiet).then(
         (sheet) => {
           if (job.current !== current) return;
           if (latest.current.scene !== scene) return swap(from, sides.to);
@@ -256,7 +280,7 @@ export function useTurning({
     let gone = false;
     let cancel = () => {};
     void (async () => {
-      const resting = await pair(picture, book, layout, restingSides(first, layout.shown, book.pages.length));
+      const resting = await pair(picture, book, layout, restingSides(first, layout.shown, book.pages.length), quiet);
       // A turn that has started owns the scene.
       if (gone || job.current) return;
       scene.show({ layout, pages: resting, read: readAt(first, book, layout) });
@@ -267,7 +291,7 @@ export function useTurning({
           for (const direction of [1, -1] as const) {
             const sides = sheetSides(first, direction, layout.shown, book.pages.length);
             if (!sides) continue;
-            const sheet = await sheetOf(picture, book, layout, first, sides);
+            const sheet = await sheetOf(picture, book, layout, first, sides, quiet);
             pictures.push(sheet.front, sheet.back, sheet.under.left, sheet.under.right);
           }
           if (!gone && !job.current) scene.prepare(pictures.filter((made) => made !== null));
@@ -278,11 +302,11 @@ export function useTurning({
       gone = true;
       cancel();
     };
-  }, [scene, layout, book, first, turning, held, picture]);
+  }, [scene, layout, book, first, turning, held, quiet, picture]);
 
   /** The book in the scene is on view already, as a movement left it. */
   const shown = useCallback(() => setDrawn(true), []);
 
   // Without the scene there is no sheet in the air, and the flat pages are in sight.
-  return { first, turning: scene ? turning : null, leaving, drawn: drawn && scene !== null, picture, shown, begin, drag, release, finish, rest };
+  return { first, turning: scene ? turning : null, leaving, drawn: drawn && scene !== null, picture, shown, show, prepare, begin, drag, release, finish, rest };
 }

@@ -20,12 +20,13 @@ import type { Rect } from "@/book/open-book";
 import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Page, type Paper, type TextBox } from "@/book/types";
 import { pageColour } from "./colours";
 import { layoutLines, moved, tilted, topLeft, turned, type Point } from "./geometry";
+import { INVITATION, loadInvitation, paintInvitation } from "./invitation";
 import { textStyle } from "./measure-lines";
 import { paintGutterShade, paintPaper } from "./paper";
 import { keptFrom, shownOn } from "./shown";
 import { fontMetrics, underlineOf } from "./text-metrics";
 import { fontOf, loadTypeface } from "./typefaces";
-import type { Editing, Step } from "./use-editing";
+import { nextPlace, type Editing, type Step } from "./use-editing";
 
 export type FlatPageProps = {
   page: Page;
@@ -36,6 +37,8 @@ export type FlatPageProps = {
   /** The side the spine is on. */
   spine: "left" | "right";
   editing: Editing;
+  /** The invitation is printed on it (invitation.ts). */
+  invite?: boolean;
 };
 
 /** A pointer that travels less than this, in CSS pixels, has tapped. */
@@ -55,7 +58,7 @@ const KEYS: Record<string, Step> = {
 let fontsSeen = 0;
 /** Redraws the text once a typeface arrives: its measures change. */
 function useFonts() {
-  useSyncExternalStore(
+  return useSyncExternalStore(
     (changed) => {
       const told = () => {
         fontsSeen++;
@@ -123,8 +126,8 @@ type Gesture = {
   wasSelected: boolean;
 };
 
-export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPageProps) {
-  useFonts();
+export function FlatPage({ page, number, rect, pixels, spine, editing, invite = false }: FlatPageProps) {
+  const fonts = useFonts();
   const section = useRef<HTMLElement>(null);
   const paper = useRef<HTMLCanvasElement>(null);
   const shade = useRef<HTMLCanvasElement>(null);
@@ -157,8 +160,19 @@ export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPag
     const context = shade.current?.getContext("2d");
     if (!context) return;
     context.clearRect(0, 0, pixels.width, pixels.height);
+    if (invite) {
+      context.save();
+      context.scale(pixels.width / PAGE_WIDTH, pixels.height / PAGE_HEIGHT);
+      paintInvitation(context, page.paper);
+      context.restore();
+    }
     paintGutterShade(context, spine, pixels);
-  }, [spine, pixels]);
+    // Once its face has arrived it is painted again.
+  }, [spine, pixels, invite, page.paper, fonts]);
+
+  useEffect(() => {
+    if (invite) void loadInvitation();
+  }, [invite]);
 
   // A typeface is asked for by whatever shows it.
   useEffect(() => {
@@ -167,6 +181,14 @@ export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPag
 
   const field = useRef<HTMLTextAreaElement>(null);
   const caret = selection?.caret ?? null;
+  // Writing begun from a tool takes the keyboard at once, inside the press that began it.
+  const taken = selection?.take ? selection.itemId : null;
+  useLayoutEffect(() => {
+    const element = field.current;
+    if (!taken || !element) return;
+    element.focus({ preventScroll: true });
+    element.setSelectionRange(element.value.length, element.value.length);
+  }, [taken]);
   useLayoutEffect(() => {
     const element = field.current;
     if (!element) return;
@@ -213,8 +235,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPag
   const onPageKey = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget || event.key !== "Enter") return;
     event.preventDefault();
-    const lowest = Math.max(0, ...page.items.map((box) => box.y + box.height / 2));
-    writeNow(() => editing.write(page.id, { x: 144, y: lowest ? lowest + 56 : 200 }));
+    writeNow(() => editing.write(page.id, nextPlace(page)));
   };
 
   const onBoxKey = (event: KeyboardEvent, box: TextBox) => {
@@ -409,6 +430,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing }: FlatPag
           </div>
         ))}
       </div>
+      {invite && <p className="sr-only">{INVITATION}</p>}
       <p id={`keys-${page.id}`} hidden>
         Arrow keys move it, plus and minus change its width, square brackets tilt it, Enter writes in it, and
         Delete removes it.
