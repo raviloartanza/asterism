@@ -71,7 +71,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npx playwright test -c playwright.walk.config.ts --project="$ENGINE"
+      # A screen in memory, for the engine that draws the 3D book only in a window.
+      - run: xvfb-run --auto-servernum npx playwright test -c playwright.walk.config.ts --project="$ENGINE"
       # What the engine drew, to be looked at; and the trace of what failed.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
