@@ -397,6 +397,17 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
     for (let i = 0; i < at.count; i++) uvs.setXY(i, (at.getX(i) + 0.058) * (0.42 / 0.116), at.getY(i));
     // Under the endpapers: where nothing lies on one, its print runs to the fold.
     boarded.put(spine, boards, "seam", 0, 0, DEPTH.endpaper - 0.0006);
+    // Over it, the left endpaper's print once more, to the fold: while the cover is still coming
+    // down, what its board has not yet reached is the paper that will lie there, not leather.
+    const joint = new PlaneGeometry(0.06, 2 * (TOP - TURN_IN)).translate(-0.029, 0, 0);
+    const spots = joint.getAttribute("position");
+    const printOn = joint.getAttribute("uv");
+    const onto = new Vector2();
+    for (let i = 0; i < spots.count; i++) {
+      endpaperUv(spots.getX(i), spots.getY(i), -1, reach, onto);
+      printOn.setXY(i, onto.x, onto.y);
+    }
+    still.put(joint, endpaper, "seam", 0, 0, DEPTH.endpaper - 0.0003);
     // The book's shade on the table. The light is from the upper left, so it lies lower right.
     still.put(new PlaneGeometry((2 * reach) / 0.86, (2 * TOP) / 0.86), underBook, "rightBoard", 0.014, -0.02, -0.055);
     still.put(new PlaneGeometry(2 * gutter + 0.008, HEIGHT - 0.002), fold, "seam", 0, 0, DEPTH.gutter);

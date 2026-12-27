@@ -20,6 +20,8 @@ const FACE = 108;
 const LAID = 120;
 /** A part of the cover's inside at FACE, clear of the faded edge of the window. */
 const INSIDE = { x: 28, y: 220, width: 30, height: 240 };
+/** Where the endpaper on the left meets the page, from the cover's landing to the rest. */
+const FOLD = { x: 18, y: 220, width: 42, height: 240 };
 /** A part of the right page that nothing is written on, in CSS pixels. */
 const BARE = { x: 200, y: 420, width: 110, height: 100 };
 /** The shut book's spine, left of its front board. */
@@ -86,6 +88,24 @@ async function printed(page: Page, shot: Buffer, box: Box) {
   );
 }
 
+/** The share of a box's pixels that are dark, as the leather of the spine is and no paper is. */
+async function dark(page: Page, shot: Buffer, box: Box) {
+  return page.evaluate(
+    async ({ data, box }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const context = new OffscreenCanvas(box.width, box.height).getContext("2d")!;
+      context.drawImage(image, -box.x, -box.y);
+      const pixels = context.getImageData(0, 0, box.width, box.height).data;
+      let count = 0;
+      for (let at = 0; at < pixels.length; at += 4) if (0.3 * pixels[at] + 0.6 * pixels[at + 1] + 0.1 * pixels[at + 2] < 90) count++;
+      return count / (pixels.length / 4);
+    },
+    { data: shot.toString("base64"), box },
+  );
+}
+
 /** A step much larger than the ones beside it: something jumped. */
 const spike = (steps: number[]) => Math.max(...steps.slice(1, -1).map((step, at) => step - Math.max(steps[at], steps[at + 2])));
 
@@ -127,6 +147,7 @@ test.describe("under a finger", () => {
     let before = await page.screenshot();
     let laid = before;
     let face = before;
+    let channel = 0;
     for (let frame = FROM + 1; ; frame++) {
       await page.clock.runFor(FRAME);
       if (!(await moving(page))) break;
@@ -135,12 +156,14 @@ test.describe("under a finger", () => {
       if (frame > SWUNG) corner.push((await difference(page, before, now, UPPER_LEFT)).mean);
       if (frame === FACE) face = now;
       if (frame === LAID) laid = now;
+      if (frame >= LAID) channel = Math.max(channel, await dark(page, now, FOLD));
       before = now;
       expect(frame, "the movement ends").toBeLessThan(400);
     }
     const rest = await page.screenshot();
     const bare = await difference(page, laid, rest, BARE);
-    const found = JSON.stringify({ spine, whole: spike(whole), corner: spike(corner), bare: bare.far, frames: whole.length });
+    const hand = await difference(page, before, rest, FOLD);
+    const found = JSON.stringify({ spine, whole: spike(whole), corner: spike(corner), bare: bare.far, channel, hand: hand.far, frames: whole.length });
 
     // The first frame is the shut book as it stood: nothing of the open one shows round it. The
     // spine's highlight, a pixel wide, is sampled anew by the movement's camera.
@@ -151,6 +174,10 @@ test.describe("under a finger", () => {
     expect(spike(corner), found).toBeLessThan(2.5);
     // The first place in the book has nothing before it: the chart on the cover's inside is seen.
     expect(await printed(page, face, INSIDE), found).toBeGreaterThan(0.1);
+    // Paper runs from the cover's inside to the page: no channel of leather opens and shuts there.
+    expect(channel, found).toBeLessThan(0.02);
+    // Nor does anything there move as the movement hands over to the book at rest.
+    expect(hand.far, found).toBeLessThan(0.01);
     // Nothing lifts off the right page.
     expect(bare.far, found).toBeLessThan(0.01);
     // And the closed book is not seen behind the open one.

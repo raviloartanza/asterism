@@ -78,14 +78,16 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
   const within = new Matrix4();
   /**
    * A board drawn smaller by `share` of its inset on each side: its bevel stands out past the
-   * shut book, under which it lies and whose size it is until that has moved off it. Its edge
-   * by the spine comes no nearer to the spine than `clear`.
+   * shut book, under which it lies and whose size it is until that has moved off it. `kept`,
+   * 1 to 0, holds the left board's edge by the spine clear of it: all the way at 1, and at 0 it
+   * is the board's own edge again, a little past the spine, where it lies at rest.
    */
-  const held = (out: Matrix4, gutter: number, side: -1 | 1, share: number, clear = 0) => {
+  const held = (out: Matrix4, gutter: number, side: -1 | 1, share: number, kept = 0) => {
     const { x, width, height, inset } = boardBox(gutter, side);
     const from = x - width / 2;
+    const edge = from + width;
     const near = from + inset * share;
-    const far = Math.min(from + width - inset * share, side < 0 ? -clear : Infinity);
+    const far = Math.min(edge - inset * share, edge - (edge + CLEAR) * kept);
     const across = (far - near) / width;
     return out.makeScale(across, 1 - (2 * inset * share) / height, 1).setPosition(near - across * from, 0, 0);
   };
@@ -200,10 +202,10 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
       const flat = flattened(moment.cover);
       const smaller = 1 - flat;
       // Let out again while the cover still shows its face, so that no one sees it.
-      const clear = CLEAR * (1 - eased((moment.cover - 0.15) / 0.35));
+      const kept = 1 - eased((moment.cover - 0.15) / 0.35);
       closed.carried(leftBoard.matrix);
-      leftLeaves.matrix.multiplyMatrices(leftBoard.matrix, drawnIn(within, gutter, clear));
-      leftBoard.matrix.multiply(held(within, gutter, -1, smaller, clear));
+      leftLeaves.matrix.multiplyMatrices(leftBoard.matrix, drawnIn(within, gutter, CLEAR * kept));
+      leftBoard.matrix.multiply(held(within, gutter, -1, smaller, kept));
       held(rightBoard.matrix, gutter, 1, smaller);
       waiting(seam.matrix, gutter, smaller);
       for (const part of parts) part.matrixWorldNeedsUpdate = true;
