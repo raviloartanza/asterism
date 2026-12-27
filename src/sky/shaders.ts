@@ -380,8 +380,10 @@ void main() {
   if (u_day > 0.5) {
     // Gold leaf catches the light as it turns.
     float flash = pow(max(0.0, sin(theta * 5.0 + a_grain.w * 40.0)), 18.0);
-    v_color = mix(u_tone, u_glint, flash) * (0.6 + 0.4 * own) * (0.55 + 0.45 * thick) * seen;
-    size *= 1.3 + 0.8 * flash;
+    v_color = mix(u_tone, u_glint, flash) * (0.6 + 0.4 * own) * (0.45 + 0.55 * thick) * seen;
+    // By day the arms read by the size of their leaf, having no light of their own.
+    float leaf = step(0.965, own) * smoothstep(0.35, 0.8, thick);
+    size *= 1.0 + 0.9 * thick + 1.3 * leaf + 0.8 * flash;
   } else {
     v_color = mix(u_tone, u_glint, step(0.6, fract(a_grain.w * 13.3))) * (0.55 + 0.45 * own * own)
       * (0.45 + 0.75 * thick) * seen;
