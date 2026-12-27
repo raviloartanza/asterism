@@ -18,6 +18,8 @@ import { farAway, makeTrails, shownTrails, starsFor, type View } from "./trails"
 const MOST = { fine: 2.9e6, touch: 1.7e6 };
 /** Grains of dust for each number of stars a screen draws (trails.ts). */
 const GRAINS: Record<number, number> = { 900: 12000, 500: 7000, 350: 4000 };
+/** How much stronger each star and its trail are on a phone. */
+const LIFT = 1.6;
 /** The stars cut with a cross on a phone, and elsewhere. */
 const CROSSES = { phone: 6, wide: 12 };
 const GRAIN = 256;
@@ -305,6 +307,8 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.uniform1f(of.at.u_woken, frame.woken);
     gl.uniform1f(of.at.u_level, level_);
     gl.uniform1f(of.at.u_day, day ? 1 : 0);
+    // A phone's few stars are thin and far between: each a little stronger.
+    gl.uniform1f(of.at.u_lift, phone ? LIFT : 1);
     gl.uniform4fv(of.at.u_ink, inks);
     gl.uniform4fv(of.at.u_wash, washes);
     four(of.at.u_lit, tones, tone("lit"));

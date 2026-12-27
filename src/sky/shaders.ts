@@ -153,7 +153,7 @@ float touched(vec2 at, out vec2 push) {
 export const TRAILS = {
   vertex: `${HEAD}${SCREEN}${STAR}${LIGHTS}${HAND}
 uniform vec4 u_ink[4], u_wash[4], u_lit, u_gold;
-uniform float u_day;
+uniform float u_day, u_lift;
 out vec4 v_color, v_under;
 out float v_across, v_along, v_half, v_angle, v_glow, v_soft;
 flat out float v_seed;
@@ -166,7 +166,7 @@ void main() {
   float radius = a_trail.x * u_scale;
   float arc = max(radius * s.sweep, 1.0);
   float strength = mix(a_look.x, 1.0, s.lapping);
-  float half0 = max(0.5 * a_trail.w * (1.0 + 0.6 * s.lapping + 0.5 * s.comet), 1.1 * s.lapping + 1.3 * s.comet) * u_ratio;
+  float half0 = max(0.5 * a_trail.w * mix(1.0, u_lift, 0.5) * (1.0 + 0.6 * s.lapping + 0.5 * s.comet), 1.1 * s.lapping + 1.3 * s.comet) * u_ratio;
   // The brighter ones glow a little along their way, and one that runs, more.
   float glow = u_day > 0.5 ? 0.0 : mix(0.3 * smoothstep(0.45, 1.0, strength), 0.55, s.lapping) + 0.25 * s.comet;
   float washed = u_day > 0.5 && a_look.z >= 0.0 ? 1.0 : 0.0;
@@ -191,7 +191,7 @@ void main() {
   float fade = pow(max(1.0 - u, 0.0), mix(1.35, 1.0, s.lapping));
   fade = mix(fade, max(fade, 0.45 * (1.0 - 0.6 * along)), max(light, 0.5 * s.lapping));
   float peak = u_day > 0.5 ? 0.34 + 0.66 * strength : 0.05 + 0.8 * strength;
-  peak = mix(peak, 1.0, s.lapping);
+  peak = mix(min(1.0, peak * u_lift), 1.0, s.lapping);
   vec4 own = u_ink[int(a_look.y)] * peak;
   own = mix(own, u_lit, light);
   // A trail the pack of a race goes by lights up for a moment.
@@ -244,7 +244,7 @@ void main() {
 export const HEADS = {
   vertex: `${HEAD}${SCREEN}${STAR}${LIGHTS}${HAND}
 uniform vec4 u_ink[4], u_wash[4], u_lit, u_gold;
-uniform float u_day, u_twinkle;
+uniform float u_day, u_twinkle, u_lift;
 out vec4 v_color, v_ring;
 out vec2 v_at;
 flat out float v_core, v_halo, v_rays, v_round;
@@ -266,7 +266,7 @@ void main() {
   // Each star brightens and dims in its own time.
   float wave = sin(u_time * (1.1 + 2.3 * fract(a_look.w * 5.7)) + a_look.w * 40.0);
   float twinkle = 1.0 - u_twinkle * pow(max(wave, 0.0), 3.0) * (1.0 - s.lapping);
-  float peak = u_day > 0.5 ? 0.3 + 0.7 * strength : 0.16 + 0.84 * strength;
+  float peak = min(1.0, (u_day > 0.5 ? 0.3 + 0.7 * strength : 0.16 + 0.84 * strength) * u_lift);
   vec4 ink = u_ink[int(a_look.y)];
   vec4 own = mix(mix(ink * peak * twinkle, u_lit, light), u_lit, 0.8 * passed);
   float gold = waved(at);
