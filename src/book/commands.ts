@@ -15,6 +15,8 @@ export type Command =
   | { type: "add-item"; pageId: string; item: Item; index?: number }
   | { type: "change-item"; pageId: string; item: Item }
   | { type: "remove-item"; pageId: string; itemId: string }
+  /** An item to another place in the drawing order: brought forward or sent back. */
+  | { type: "order-item"; pageId: string; itemId: string; to: number }
   | { type: "set-paper"; pageId: string; paper: Paper }
   /** The paper of several pages at once, "Use for all pages": one step for undo. */
   | { type: "set-papers"; papers: { pageId: string; paper: Paper }[] }
@@ -144,6 +146,15 @@ function change(book: Book, command: Command): Made {
       return {
         pages: withPage({ ...page, items: page.items.with(index, command.item) }),
         undo: { type: "change-item", pageId: page.id, item: page.items[index] },
+      };
+    }
+
+    case "order-item": {
+      const index = page.items.findIndex((item) => item.id === command.itemId);
+      if (index < 0 || command.to === index || !inRange(command.to, page.items.length - 1)) return null;
+      return {
+        pages: withPage({ ...page, items: page.items.toSpliced(index, 1).toSpliced(command.to, 0, page.items[index]) }),
+        undo: { type: "order-item", pageId: page.id, itemId: command.itemId, to: index },
       };
     }
 

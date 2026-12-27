@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { openBookLayout, pagesShown, turnOf, viewOf, type Viewport, restingSides, sheetSides, cornerAt, cornerOf } from "./open-book";
+import {
+  footShape,
+  openBookLayout,
+  pagesShown,
+  panelPlace,
+  turnOf,
+  viewOf,
+  type Viewport,
+  restingSides,
+  sheetSides,
+  cornerAt,
+  cornerOf,
+  glide,
+} from "./open-book";
 
 const laptop: Viewport = { width: 1440, height: 900, dpr: 1 };
 const tablet: Viewport = { width: 820, height: 1180, dpr: 2 };
@@ -199,5 +212,78 @@ describe("the corners a page is turned by", () => {
     const { x, y, width, height } = two.right;
     expect(cornerOf(two, 1, "bottom")).toEqual({ x: x + width, y: y + height });
     expect(cornerOf(two, -1, "top").x).toBeCloseTo(two.left!.x, 6);
+  });
+});
+
+describe("the lower edge and the panels (DESIGN.md, Layout)", () => {
+  const rects = (layout: ReturnType<typeof openBookLayout>) => [layout.left, layout.right].filter((rect) => rect !== null);
+  const below = (viewport: Viewport) => viewport.height - (openBookLayout(viewport).right.y + openBookLayout(viewport).right.height);
+
+  it("keeps one row below the book where the tool strip and the page buttons stand side by side, else two", () => {
+    expect(footShape(1440, 900)).toBe("beside");
+    expect(footShape(820, 1180)).toBe("stacked");
+    for (const viewport of [tablet, phone, { width: 1024, height: 700, dpr: 1 }]) {
+      expect(below(viewport)).toBeGreaterThanOrEqual(120);
+    }
+    expect(below(laptop)).toBeLessThan(120);
+  });
+
+  it("keeps one row in a window on its side and low, where two would take a fifth of the page", () => {
+    expect(footShape(844, 390)).toBe("row");
+    expect(footShape(667, 375)).toBe("row");
+    expect(footShape(390, 844)).toBe("stacked");
+    expect(below({ width: 844, height: 390, dpr: 3 })).toBeLessThan(100);
+  });
+
+  it("stands a panel at the left of a laptop, and the whole book moves aside for it", () => {
+    expect(panelPlace(laptop)).toEqual({ side: "left", size: 340 });
+    const layout = openBookLayout(laptop, true);
+    expect(layout.shown).toBe(2);
+    for (const rect of rects(layout)) {
+      expect(rect.x).toBeGreaterThanOrEqual(340);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(laptop.width);
+      expect(rect.y + rect.height).toBeLessThanOrEqual(laptop.height - 70);
+    }
+    expect(layout.right.x - layout.spine).toBeCloseTo(layout.spine - (layout.left!.x + layout.left!.width), 6);
+  });
+
+  it("raises a panel from the bottom of a tablet and a phone, and the page stays whole above it", () => {
+    expect(panelPlace(tablet)).toEqual({ side: "bottom", size: Math.round(1180 * 0.45) });
+    expect(panelPlace(phone)).toEqual({ side: "bottom", size: Math.round(844 * 0.55) });
+    for (const viewport of [tablet, phone, { width: 320, height: 568, dpr: 2 }]) {
+      const layout = openBookLayout(viewport, true);
+      expect(layout.shown).toBe(openBookLayout(viewport).shown);
+      for (const rect of rects(layout)) {
+        expect(rect.x).toBeGreaterThanOrEqual(0);
+        expect(rect.x + rect.width).toBeLessThanOrEqual(viewport.width);
+        expect(rect.y).toBeGreaterThanOrEqual(0);
+        expect(rect.y + rect.height).toBeLessThanOrEqual(viewport.height - panelPlace(viewport).size);
+      }
+    }
+  });
+
+  it("stands it at the side of a window too low to give it the bottom", () => {
+    expect(panelPlace({ width: 844, height: 390, dpr: 3 }).side).toBe("left");
+    expect(panelPlace({ width: 1000, height: 700, dpr: 2 }).side).toBe("bottom");
+  });
+});
+
+describe("the way from one layout to another", () => {
+  const sizes = [
+    { width: 1440, height: 900, dpr: 1 },
+    { width: 820, height: 1180, dpr: 2 },
+    { width: 390, height: 844, dpr: 3 },
+  ];
+
+  it.each(sizes)("puts every page of the new one where it was in the old, at $width", (viewport) => {
+    const [was, now] = [openBookLayout(viewport), openBookLayout(viewport, true)];
+    const { x, y, scale } = glide(was, now);
+    for (const side of ["left", "right"] as const) {
+      const [from, to] = [was[side], now[side]];
+      if (!from || !to) continue;
+      // To a pixel: the gutter is rounded to whole device pixels in each.
+      const off = [x + to.x * scale - from.x, y + to.y * scale - from.y, to.width * scale - from.width, to.height * scale - from.height];
+      expect(Math.max(...off.map(Math.abs))).toBeLessThanOrEqual(1);
+    }
   });
 });

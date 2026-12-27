@@ -34,17 +34,42 @@ export type Layout = {
   right: Rect;
 };
 
-/** Room kept above the book, and below it for the controls, in CSS pixels. */
-const KEPT = { top: 60, bottom: 76 };
+/** Room kept above the book for the way back, the title, and what takes a change back. */
+const KEPT_ABOVE = 60;
+/**
+ * How the tool strip and the page buttons share the lower edge: side by side with the strip in
+ * the middle where there is width for six tools and the buttons; else in two rows, the strip
+ * lowest; else, in a window on its side and too low for two, in one row from the left.
+ */
+export function footShape(width: number, height: number): "beside" | "row" | "stacked" {
+  if (width >= 1100) return "beside";
+  return height < 500 && width >= 600 ? "row" : "stacked";
+}
 
-export function openBookLayout(viewport: Viewport): Layout {
-  const { width, height, dpr } = viewport;
+/**
+ * Where a panel stands (DESIGN.md, Layout): a plate at the left edge of a laptop, from the
+ * bottom of a tablet and a phone, and at the left of a window too low to give it the bottom.
+ */
+export function panelPlace({ width, height }: Viewport): { side: "left" | "bottom"; size: number } {
+  if (width >= 1024 || (width > height && height < 500)) return { side: "left", size: Math.min(340, Math.round(width * 0.45)) };
+  return { side: "bottom", size: Math.round(height * (width >= 768 ? 0.45 : 0.55)) };
+}
+
+/** `panel`: whether one is open, for which the book moves aside or up and stays whole. */
+export function openBookLayout(viewport: Viewport, panel = false): Layout {
+  const { dpr } = viewport;
   const shown = pagesShown(viewport);
+  const place = panel ? panelPlace(viewport) : null;
+  const aside = place?.side === "left" ? place.size : 0;
+  const width = viewport.width - aside;
+  // A panel from the bottom holds the tool strip and the page buttons itself.
+  const { height } = viewport;
+  const keptUnder = place?.side === "bottom" ? place.size + 8 : footShape(width, height) === "stacked" ? 128 : 76;
   const rim = BINDING.block + BINDING.cover;
   const half = BINDING.gutter + PAGE_WIDTH + rim;
   const bookWidth = shown === 2 ? half * 2 : half + BINDING.sliver;
   const margin = shown === 2 ? Math.max(16, width * 0.03) : 0;
-  const room = height - KEPT.top - KEPT.bottom;
+  const room = height - KEPT_ABOVE - keptUnder;
   const fit = Math.min((width - margin * 2) / bookWidth, room / (PAGE_HEIGHT + rim * 2));
 
   // A page is 3k by 4k device pixels, so that both sides are whole and the shape is exact.
@@ -55,9 +80,9 @@ export function openBookLayout(viewport: Viewport): Layout {
 
   const spine =
     shown === 2
-      ? Math.round((width * dpr) / 2)
-      : Math.round(((width - bookWidth * scale) / 2 + BINDING.sliver * scale) * dpr);
-  const top = Math.round((KEPT.top + (room - page.height / dpr) / 2) * dpr);
+      ? Math.round((aside + width / 2) * dpr)
+      : Math.round((aside + (width - bookWidth * scale) / 2 + BINDING.sliver * scale) * dpr);
+  const top = Math.round((KEPT_ABOVE + (room - page.height / dpr) / 2) * dpr);
   const at = (x: number): Rect => ({
     x: x / dpr,
     y: top / dpr,
@@ -181,4 +206,14 @@ export function cornerOf(layout: Layout, direction: 1 | -1, held: Held) {
     x: spine + direction * (gutter + right.width),
     y: held === "top" ? right.y : right.y + right.height,
   };
+}
+
+/**
+ * The way from one layout to the next: what, laid over the new one as `translate(x, y)
+ * scale(scale)` from the top left corner, puts its pages where they were. The pages, the
+ * canvas, and the camera then travel back to nothing as one.
+ */
+export function glide(was: Layout, now: Layout) {
+  const scale = was.right.width / now.right.width;
+  return { x: was.right.x - now.right.x * scale, y: was.right.y - now.right.y * scale, scale };
 }

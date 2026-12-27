@@ -220,6 +220,20 @@ describe("the figure", () => {
   });
 });
 
+describe("the order of the items of a page (FR-19)", () => {
+  it("is changed by one place at a time, and the undo puts it back", () => {
+    let start = book();
+    const pageId = start.pages[0].id;
+    for (const id of ["a", "b", "c"]) start = applyCommand(start, { type: "add-item", pageId, item: box(id) }).book;
+    const after = roundTrip(start, { type: "order-item", pageId, itemId: "a", to: 1 });
+    expect(after.pages[0].items.map((item) => item.id)).toEqual(["b", "a", "c"]);
+    for (const to of [0, -1, 3, 1.5]) {
+      expect(applyCommand(start, { type: "order-item", pageId, itemId: "a", to }).undo).toBeNull();
+    }
+    expect(applyCommand(start, { type: "order-item", pageId, itemId: "z", to: 1 }).undo).toBeNull();
+  });
+});
+
 describe("the paper of a page (FR-16)", () => {
   const black: Paper = { kind: "lined", tone: "black" };
 
