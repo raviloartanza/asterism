@@ -1,23 +1,27 @@
 /**
- * The canvas the living sky is drawn on (WebGL 2, no library). It takes its geometry from the
- * chart the page was served with, its place from where that chart lies, and its colours from
- * the styles; one frame is drawn from what it is told (sky.ts) and nothing else, so that the
- * same moment can be drawn again. Fetched after the first paint.
+ * The canvas the living sky is drawn on (WebGL 2, no library). Its trails are those of the
+ * first paint, from the same list (trails.ts); its figures it takes from the drawing the page
+ * was served with; its place from where that drawing lies; and its colours from the styles. One
+ * frame is drawn from what it is told (sky.ts) and nothing else, so that the same moment can be
+ * drawn again. Fetched after the first paint.
  */
 import { CHART_BOX } from "./chart-box";
-import { discOf, INKS, readChart } from "./disc";
-import { DOT, grain, pack, STARS, stipple, STROKE, type Packed } from "./pack";
-import { CUT_STARS, DOTS, FALL, LAY, MIST, STIPPLE, STROKES } from "./shaders";
+import { INKS, readFigures } from "./figures";
+import { RINGS, WAKE } from "./hand";
+import { grain, pack, packTrails, STARS, stipple, STROKE, TRAIL, TRAIL_INKS, type Packed } from "./pack";
+import { CUT_STARS, FALL, LAY, MIST, SEGMENTS, STIPPLE, STROKES, TRAILS } from "./shaders";
 import type { Frame, SkyCanvas, Told } from "./sky";
 import { aFalling, angleOf, cloudsAt, falling, SHIFT, twoClouds } from "./time";
+import { makeTrails } from "./trails";
 
-/** The mist's band on the plate, chart units: a great circle that passes by the pole, and its
-    half breadth. On a wide window it crosses from the lower left to the upper right, behind the
-    book; on a tall one it runs below the book, where the sky is seen. */
+/** The mist's band, chart units: a stretch of a great circle that passes this far from the
+    pole, and its half breadth. As the page arrives it rises across a wide window behind the
+    book, and runs below the book on a tall one; then it goes round with the far trails. */
 const BAND = {
-  /** A point of its middle line, in the window's widths and heights, and by how much it rises. */
-  wide: { x: 0.5, y: 0.5, rise: 0.8 },
-  tall: { x: 0.5, y: 0.8, rise: 0.4 },
+  /** By how much it rises across a wide window, and a tall one. */
+  wide: 0.8,
+  tall: 0.4,
+  from: 600,
   radius: 4778,
   width: 270,
 };
@@ -38,17 +42,15 @@ const MOST = { fine: 2.9e6, touch: 1.7e6 };
 const STIPPLED = { fine: 34_000, touch: 18_000 };
 const GRAIN = 256;
 
-/** How much of each is left behind the open book: lines half, mist three quarters, and the stars,
-    by which the turning is seen first, a little more than the lines. */
-const BEHIND = { lines: 1 / 2, mist: 3 / 4, stars: 0.6 };
-const STARRY = new Set<string>(["star", "faint"]);
+/** How much of each is left behind the open book: trails and figures half, mist three quarters. */
+const BEHIND = { lines: 1 / 2, mist: 3 / 4 };
 
 /** A pause, so that what is built does not hold up the page. */
 const pause = (ms = 0) => new Promise((done) => setTimeout(done, ms));
 
 type Program = { program: WebGLProgram; at: Record<string, WebGLUniformLocation | null> };
 
-const SOURCES = { strokes: STROKES, dots: DOTS, stars: CUT_STARS, fall: FALL, mist: MIST, lay: LAY, stipple: STIPPLE };
+const SOURCES = { strokes: STROKES, trails: TRAILS, stars: CUT_STARS, fall: FALL, mist: MIST, lay: LAY, stipple: STIPPLE };
 type Name = keyof typeof SOURCES;
 
 /** The compiled programs, waited for where the browser can compile beside the page. */
@@ -101,24 +103,32 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   if (!context) return null;
   const gl = context;
 
-  // ——— The chart's geometry ———
+  // ——— The geometry ———
 
   const layers = () => [...host.querySelectorAll<SVGSVGElement>(".sky-depth:not(.sky-pages) > svg")];
+  /** Which tiers of the trails the styles show on a window of this shape (trails.ts). */
+  const tiers = () =>
+    [0, 1].map((tier) => {
+      const group = layers()[0]?.querySelector(`.trails .t${tier}`);
+      return !!group && getComputedStyle(group).display !== "none";
+    });
   /** What the styles do to the drawing on a window of this shape: read again when it changes. */
   const shape = () =>
-    [...host.querySelectorAll(".sky-depth:not(.sky-pages) :is(.quill, .fish, .lantern, .ph)")]
+    [...host.querySelectorAll(".sky-depth:not(.sky-pages) :is(.quill, .fish, .lantern, .kite, .sickle, .post, .ph)")]
       .map((part) => {
         const style = getComputedStyle(part);
         return `${style.display}${style.transform}`;
       })
-      .join();
+      .join() + tiers().join();
   // Where React drew the page again, the chart comes a moment after it (plate.tsx).
   for (let wait = 0; wait < 100 && !layers().every((svg) => svg.firstChild); wait++) await pause(100);
   if (!layers().every((svg) => svg.firstChild)) return null;
+  const trails = makeTrails();
   let shaped = shape();
-  const marks = readChart(layers());
+  const marks = readFigures(layers());
   await pause();
-  let packed = pack(discOf(marks));
+  let packed = pack(marks);
+  let ribbons = packTrails(trails, tiers());
   await pause();
 
   // ——— The graphics ———
@@ -128,7 +138,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   const stars = stipple(fine ? STIPPLED.fine : STIPPLED.touch);
   let level = 0;
   let made: Record<Name, Program>;
-  let arrays: { strokes: WebGLVertexArrayObject; dots: WebGLVertexArrayObject; stars: WebGLVertexArrayObject; stipple: WebGLVertexArrayObject; none: WebGLVertexArrayObject };
+  let arrays: { strokes: WebGLVertexArrayObject; trails: WebGLVertexArrayObject; stars: WebGLVertexArrayObject; stipple: WebGLVertexArrayObject; none: WebGLVertexArrayObject };
   let buffers: WebGLBuffer[] = [];
   let grainTexture: WebGLTexture;
   let small: { frame: WebGLFramebuffer; texture: WebGLTexture; width: number; height: number };
@@ -160,18 +170,18 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
         buffer(gl.ARRAY_BUFFER, of.vertices);
         attribute(0, 2, STROKE, 0);
         attribute(1, 2, STROKE, 2);
-        attribute(2, 4, STROKE, 4);
+        attribute(2, 2, STROKE, 4);
         buffer(gl.ELEMENT_ARRAY_BUFFER, of.indices);
       }),
-      dots: array(() => {
-        buffer(gl.ARRAY_BUFFER, of.dots);
-        attribute(0, 4, DOT, 0, 1);
-        attribute(1, 2, DOT, 4, 1);
+      trails: array(() => {
+        buffer(gl.ARRAY_BUFFER, ribbons);
+        attribute(0, 4, TRAIL, 0, 1);
+        attribute(1, 4, TRAIL, 4, 1);
       }),
       stars: array(() => {
         buffer(gl.ARRAY_BUFFER, of.stars);
         attribute(0, 4, STARS, 0, 1);
-        attribute(1, 4, STARS, 4, 1);
+        attribute(1, 3, STARS, 4, 1);
       }),
       stipple: array(() => {
         buffer(gl.ARRAY_BUFFER, stars);
@@ -233,6 +243,9 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     into[at + 3] = 1 - (white[1] - black[1]) / 255;
   };
   const inks = new Float32Array(INKS.length * 4);
+  /** The trails' colours as they are, and lit by the hand. */
+  const trailInks = new Float32Array(TRAIL_INKS.length * 4);
+  const litInks = new Float32Array(TRAIL_INKS.length * 4);
   /** The mist at its thinnest and thickest, the stippled stars, a cloud's shadow, a falling star,
       the mist's outline. */
   const tones = new Float32Array(6 * 4);
@@ -255,6 +268,11 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     host.append(probe);
     day = document.documentElement.dataset.theme === "light";
     INKS.forEach((ink, at) => read(`--sky-${ink}`, inks, at * 4));
+    TRAIL_INKS.forEach((ink, at) => {
+      read(`--sky-${ink}`, trailInks, at * 4);
+      // A wash keeps its own colour under the hand.
+      read(at < 2 ? `--sky-lit${at ? "-gold" : ""}` : `--sky-${ink}`, litInks, at * 4);
+    });
     ["--sky-mist-deep", "--sky-mist", "--sky-stipple", "--sky-cloud", "--sky-fall", "--sky-mist-edge"].forEach(
       (name, at) => read(name, tones, at * 4),
     );
@@ -262,7 +280,8 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
 
     if (shape() !== shaped) {
       shaped = shape();
-      packed = pack(discOf(readChart(layers())));
+      packed = pack(readFigures(layers()));
+      ribbons = packTrails(trails, tiers());
       geometry(packed);
     }
 
@@ -279,11 +298,11 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     scale = chart.width / CHART_BOX.width;
     originX = chart.left - from.left - CHART_BOX.left * scale;
     originY = chart.top - from.top - CHART_BOX.top * scale;
-    // The band rises to the right across the window, on a circle whose middle lies below it.
-    const band = width < height ? BAND.tall : BAND.wide;
-    const long = Math.hypot(width, band.rise * height);
-    middle.x = (band.x * width - originX) / scale + ((band.rise * height) / long) * BAND.radius;
-    middle.y = (band.y * height - originY) / scale + (width / long) * BAND.radius;
+    // The band rises to the right across the window, on a circle whose middle lies beyond it.
+    const rise = width < height ? BAND.tall : BAND.wide;
+    const long = Math.hypot(width, rise * height);
+    middle.x = ((rise * height) / long) * (BAND.from + BAND.radius);
+    middle.y = (width / long) * (BAND.from + BAND.radius);
 
     const smallAcross = Math.ceil(across / STEPS[level].small);
     const smallDown = Math.ceil(down / STEPS[level].small);
@@ -305,6 +324,9 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   const turns = new Float32Array(6);
   const shifts = new Float32Array(6);
   const lit = new Float32Array(inks.length);
+  const own = new Float32Array(trailInks.length);
+  const wakeAt = new Float32Array(WAKE * 4);
+  const ringAt = new Float32Array(RINGS * 4);
   const tone = new Float32Array(tones.length);
   const clouds = twoClouds();
   const cloudAt = new Float32Array(8);
@@ -328,6 +350,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.uniform2f(of.at.u_origin, originX * ratio, originY * ratio);
     gl.uniform2f(of.at.u_shift, -frame.x * MIST_SHIFT * ratio, -frame.y * MIST_SHIFT * ratio);
     gl.uniform2f(of.at.u_centre, middle.x, middle.y);
+    gl.uniform2f(of.at.u_turned, turns[0], turns[1]);
     gl.uniform1f(of.at.u_scale, scale * ratio);
     gl.uniform1f(of.at.u_ratio, ratio);
     gl.uniform1f(of.at.u_time, frame.mist);
@@ -346,9 +369,9 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       shifts[depth * 2 + 1] = -frame.y * SHIFT[depth] * ratio;
     }
     const linesLeft = 1 - (1 - BEHIND.lines) * frame.dim;
-    const starsLeft = 1 - (1 - BEHIND.stars) * frame.dim;
     const mistLeft = (1 - (1 - BEHIND.mist) * frame.dim) * frame.settled;
-    for (let at = 0; at < inks.length; at++) lit[at] = inks[at] * (STARRY.has(INKS[at >> 2]) ? starsLeft : linesLeft);
+    for (let at = 0; at < inks.length; at++) lit[at] = inks[at] * linesLeft;
+    for (let at = 0; at < trailInks.length; at++) own[at] = trailInks[at] * linesLeft;
     for (let at = 0; at < tones.length; at++) tone[at] = tones[at] * mistLeft;
 
     // The mist is drawn every other frame, and not at all while the book moves.
@@ -396,9 +419,11 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (!day) {
         band(made.stipple, frame);
-        // The window's middle as the middle of the band's circle sees it.
-        const across = (width / 2 - originX) / scale - middle.x;
-        const down = (height / 2 - originY) / scale - middle.y;
+        // The window's middle, turned back with the sky, as the middle of the band's circle sees it.
+        const x = (width / 2 - originX) / scale;
+        const y = (height / 2 - originY) / scale;
+        const across = x * turns[0] + y * turns[1] - middle.x;
+        const down = y * turns[0] - x * turns[1] - middle.y;
         const long = Math.min(2 * Math.PI, (Math.hypot(width, height) / scale + 4 * BAND.width) / BAND.radius);
         gl.uniform2f(made.stipple.at.u_arc, Math.atan2(down, across) - long / 2, long);
         gl.uniform4f(made.stipple.at.u_color, tone[8], tone[9], tone[10], tone[11]);
@@ -413,19 +438,38 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.drawElements(gl.TRIANGLES, packed.indices.length, gl.UNSIGNED_INT, 0);
 
     const twinkles = day ? 0 : 0.3 * frame.settled;
-    place(made.dots);
-    gl.uniform4fv(made.dots.at.u_ink, lit);
-    gl.uniform1f(made.dots.at.u_time, frame.time);
-    gl.uniform1f(made.dots.at.u_twinkle, twinkles);
-    gl.bindVertexArray(arrays.dots);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, packed.dots.length / DOT);
-
     place(made.stars);
     gl.uniform4fv(made.stars.at.u_ink, lit);
     gl.uniform1f(made.stars.at.u_time, frame.time);
     gl.uniform1f(made.stars.at.u_twinkle, twinkles);
     gl.bindVertexArray(arrays.stars);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, packed.stars.length / STARS);
+
+    // The trails over the figures, which are always the fainter where the two cross.
+    const { wake, glow, rings, reach } = frame.hand;
+    let awake = 0;
+    for (let at = 0; at < WAKE * 4; at++) wakeAt[at] = wake[at] * ratio;
+    for (let at = 0; at < WAKE; at++) if (glow[at] > 0) awake = 1;
+    for (let at = 0; at < RINGS * 4; at += 4) {
+      ringAt[at] = rings[at] * ratio;
+      ringAt[at + 1] = rings[at + 1] * ratio;
+      ringAt[at + 2] = rings[at + 2] * ratio;
+      ringAt[at + 3] = rings[at + 3];
+      if (rings[at + 3] > 0) awake = 1;
+    }
+    place(made.trails);
+    gl.uniform4fv(made.trails.at.u_ink, own);
+    gl.uniform4fv(made.trails.at.u_lit, litInks);
+    gl.uniform4fv(made.trails.at.u_wake, wakeAt);
+    gl.uniform1fv(made.trails.at.u_glow, glow);
+    gl.uniform4fv(made.trails.at.u_ring, ringAt);
+    gl.uniform1f(made.trails.at.u_reach, reach * ratio);
+    gl.uniform1f(made.trails.at.u_bend, 1 - (2 / 3) * frame.dim);
+    gl.uniform1f(made.trails.at.u_awake, awake);
+    gl.uniform1f(made.trails.at.u_time, frame.time);
+    gl.uniform1f(made.trails.at.u_twinkle, twinkles);
+    gl.bindVertexArray(arrays.trails);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * (SEGMENTS + 2), ribbons.length / TRAIL);
 
     if (frame.fall && falling(frame.fall, frame.time, star)) {
       gl.useProgram(made.fall.program);

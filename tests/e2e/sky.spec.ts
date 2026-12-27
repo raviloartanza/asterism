@@ -211,7 +211,6 @@ test.describe("the chart as it is drawn", () => {
     await page.emulateMedia({ forcedColors: "active" });
     await page.goto("/");
     await expect(depth(page)).toBeHidden();
-    await expect(page.locator(".sky-frame")).toBeHidden();
     await expect(page.getByRole("heading", { level: 1, name: "Asterism" })).toBeVisible();
   });
 });

@@ -1,30 +1,35 @@
 /*
- * The sky behind the closed book (DESIGN.md, Theme and Art Direction): one plate of a star
- * atlas, engraved in gold by night and printed on ivory by day. The drawing is in chart-data.ts,
- * placed by the book: its middle at 0 0, 1000 units to its height (`--book-h`, `--book-y`).
+ * The sky behind the closed book (DESIGN.md, Theme and Art Direction): star trails turning
+ * round one pole, the engraved figures of an old atlas among them; silver and gold on deep blue
+ * by night, dark ink on ivory by day, and no border. The drawing is in chart-data.ts, placed by
+ * the book: the pole at its middle, 1000 units to its height (`--book-h`, `--book-y`).
  */
 
 @layer components {
   .sky {
-    /* The colours of the plate, all from the tokens: by night thin gold and pale stars. */
-    --sky-line: color-mix(in oklab, var(--color-gold) 22%, transparent);
-    --sky-engraved: color-mix(in oklab, var(--color-gold) 28%, transparent);
-    --sky-dotted: color-mix(in oklab, var(--color-gold) 36%, transparent);
-    --sky-figure: color-mix(in oklab, var(--color-silver) 30%, transparent);
-    --sky-star: color-mix(in oklab, var(--color-white) 58%, var(--color-surface));
-    --sky-faint: color-mix(in oklab, var(--color-silver) 40%, transparent);
-    --sky-shade: var(--color-surface-dim);
-    /* Tints are laid by hand on the printed sheet; the night plate has none. */
+    /* All from the tokens. The trails at their heads, and lit by the hand. */
+    --sky-trail: color-mix(in oklab, var(--color-silver) 60%, transparent);
+    --sky-trail-gold: color-mix(in oklab, var(--color-gold) 60%, transparent);
+    --sky-lit: color-mix(in oklab, color-mix(in oklab, var(--color-gold) 45%, var(--color-silver)) 95%, transparent);
+    --sky-lit-gold: color-mix(in oklab, var(--color-gold) 95%, transparent);
+    /* The washes of the map colours are laid by hand on the printed sheet; the night has none. */
     --sky-rose: transparent;
     --sky-verdigris: transparent;
     --sky-ochre: transparent;
     --sky-dusk: transparent;
+    /* The figures, always fainter than the trails that cross them; and the page stars' own
+       star before it turns gold. */
+    --sky-engraved: color-mix(in oklab, var(--color-gold) 18%, transparent);
+    --sky-figure: color-mix(in oklab, var(--color-gold) 18%, transparent);
+    --sky-figure-star: color-mix(in oklab, var(--color-gold) 34%, transparent);
+    --sky-star: color-mix(in oklab, var(--color-white) 58%, var(--color-surface));
+    --sky-shade: var(--color-surface-dim);
     /* The mist of the living sky at its thinnest and thickest, the fine stars in it, a falling
        star, and by day the shadow of a cloud (canvas.ts). Never stronger than these. */
-    --sky-mist-deep: color-mix(in oklab, var(--color-dusk) 14%, transparent);
-    --sky-mist: color-mix(in oklab, var(--color-silver) 16%, transparent);
-    --sky-stipple: color-mix(in oklab, var(--color-silver) 44%, transparent);
-    --sky-mist-edge: color-mix(in oklab, var(--color-silver) 16%, transparent);
+    --sky-mist-deep: color-mix(in oklab, var(--color-dusk) 12%, transparent);
+    --sky-mist: color-mix(in oklab, var(--color-silver) 13%, transparent);
+    --sky-stipple: color-mix(in oklab, var(--color-silver) 36%, transparent);
+    --sky-mist-edge: color-mix(in oklab, var(--color-silver) 12%, transparent);
     --sky-fall: var(--color-white);
     --sky-cloud: transparent;
 
@@ -40,19 +45,22 @@
     );
   }
 
-  /* By day a printed sheet: brass lines, black ink, the edges browned a little by age. */
+  /* By day a printed sheet: black and brass ink, washes of the map colours, the edges browned a
+     little by age. */
   :root[data-theme="light"] .sky {
-    --sky-line: color-mix(in oklab, var(--color-brass) 45%, transparent);
-    --sky-engraved: color-mix(in oklab, var(--color-brass) 62%, transparent);
-    --sky-dotted: color-mix(in oklab, var(--color-black) 50%, transparent);
-    --sky-figure: color-mix(in oklab, var(--color-black) 42%, transparent);
+    --sky-trail: color-mix(in oklab, var(--color-black) 55%, transparent);
+    --sky-trail-gold: color-mix(in oklab, var(--color-brass) 55%, transparent);
+    --sky-lit: color-mix(in oklab, var(--color-black) 92%, transparent);
+    --sky-lit-gold: color-mix(in oklab, var(--color-brass) 95%, transparent);
+    --sky-rose: color-mix(in oklab, var(--color-rose) 40%, transparent);
+    --sky-verdigris: color-mix(in oklab, var(--color-verdigris) 34%, transparent);
+    --sky-ochre: color-mix(in oklab, var(--color-ochre) 36%, transparent);
+    --sky-dusk: color-mix(in oklab, var(--color-dusk) 28%, transparent);
+    --sky-engraved: color-mix(in oklab, var(--color-brass) 35%, transparent);
+    --sky-figure: color-mix(in oklab, var(--color-brass) 35%, transparent);
+    --sky-figure-star: color-mix(in oklab, var(--color-brass) 58%, transparent);
     --sky-star: color-mix(in oklab, var(--color-black) 82%, transparent);
-    --sky-faint: color-mix(in oklab, var(--color-black) 56%, transparent);
     --sky-shade: color-mix(in oklab, var(--color-surface-dim) 84%, var(--color-brass));
-    --sky-rose: color-mix(in oklab, var(--color-rose) 30%, transparent);
-    --sky-verdigris: color-mix(in oklab, var(--color-verdigris) 25%, transparent);
-    --sky-ochre: color-mix(in oklab, var(--color-ochre) 24%, transparent);
-    --sky-dusk: color-mix(in oklab, var(--color-dusk) 20%, transparent);
     --sky-mist-deep: transparent;
     --sky-mist: transparent;
     --sky-stipple: transparent;
@@ -61,23 +69,12 @@
     --sky-cloud: color-mix(in oklab, var(--color-black) 6%, transparent);
   }
 
-  /* The sheet's fibre (scripts/draw-chart.mts), and the faint mark the plate pressed into it. */
+  /* The sheet's fibre (scripts/draw-chart.mts). */
   :root[data-theme="light"] .sky::before {
     content: "";
     position: absolute;
     inset: 0;
     background-image: url("/sky/paper.svg");
-  }
-
-  :root[data-theme="light"] .sky::after {
-    content: "";
-    position: absolute;
-    inset: 3px;
-    box-shadow:
-      inset 1px 1px 2px color-mix(in oklab, var(--color-brass) 34%, transparent),
-      inset -1px -1px 1px var(--color-paper-glint),
-      -1px -1px 1px var(--color-paper-glint),
-      1px 1px 2px color-mix(in oklab, var(--color-brass) 24%, transparent);
   }
 
   /* A depth is painted once and then only moved; the margin is what it may move by. */
@@ -93,21 +90,77 @@
     left: calc(50% - var(--book-h) * 2);
     width: calc(var(--book-h) * 4);
     height: calc(var(--book-h) * 2.5);
+    /* The sky goes on beyond the drawing's own rectangle: a very wide window sees it. */
+    overflow: visible;
   }
 
-  /* ——— Lines: 1 px at every size and on every screen ——— */
+  /* ——— The trails: each width one in CSS px at every size and on every screen ——— */
 
-  .sky-chart :is(.l, .r) > :is(circle, path):not(.k),
-  .sky-chart .f {
+  .sky-chart .trails path {
     fill: none;
-    stroke: var(--sky-line);
-    stroke-width: 1px;
     vector-effect: non-scaling-stroke;
   }
 
-  /* The engravings. Named without the chart before it, so that it holds for a copy made by
-     `use` too: a selector does not reach into one from outside. */
-  .sky-cut {
+  .sky-chart .trails .tp {
+    stroke: var(--sky-trail);
+  }
+
+  .sky-chart .trails .tg {
+    stroke: var(--sky-trail-gold);
+  }
+
+  .sky-chart .trails .th {
+    stroke-linecap: round;
+  }
+
+  /* A star cut with four rays at the head of the brightest. */
+  .sky-chart .trails .tsp {
+    stroke: none;
+  }
+
+  .sky-chart .trails .tsp.tp {
+    fill: var(--sky-trail);
+  }
+
+  .sky-chart .trails .tsp.tg {
+    fill: var(--sky-trail-gold);
+  }
+
+  .sky-chart .trails :is(.tw0, .tw1, .tw2, .tw3) {
+    stroke-width: 5.5px;
+  }
+
+  .sky-chart .trails .tw0 {
+    stroke: var(--sky-rose);
+  }
+
+  .sky-chart .trails .tw1 {
+    stroke: var(--sky-verdigris);
+  }
+
+  .sky-chart .trails .tw2 {
+    stroke: var(--sky-ochre);
+  }
+
+  .sky-chart .trails .tw3 {
+    stroke: var(--sky-dusk);
+  }
+
+  /* Which trails a window shows (src/sky/trails.ts, `tier`): a laptop, and a tablet held
+     upright, both tiers; a phone, held either way, and a tablet lying down with touch, the
+     first alone. */
+  @media (max-width: 47.999rem), (orientation: landscape) and (pointer: coarse) and (max-width: 86rem) {
+    .sky-chart .t1 {
+      display: none;
+    }
+  }
+
+  /* ——— The figures: 1 px lines, their stars cut ——— */
+
+  /* Named without the chart before them, so that they hold for a copy made by `use` too: a
+     selector does not reach into one from outside. */
+  .sky-cut,
+  .sky-f {
     fill: none;
     stroke: var(--sky-engraved);
     stroke-width: 1px;
@@ -116,43 +169,12 @@
     vector-effect: non-scaling-stroke;
   }
 
-  .sky-chart .f {
+  .sky-f {
     stroke: var(--sky-figure);
   }
 
-  /* Ticks and the scale: dashes of a circle, their widths the chart's own. */
-  .sky-chart .k {
-    fill: none;
-    stroke: var(--sky-line);
-  }
-
-  .sky-chart .b {
-    fill: none;
-    stroke: var(--sky-dotted);
-    stroke-dasharray: 0.1 11;
-    stroke-linecap: round;
-    stroke-width: 3.2;
-  }
-
-  .sky-chart .t {
-    fill: none;
-    stroke-linecap: round;
-  }
-
-  .sky-chart .t-rose {
-    stroke: var(--sky-rose);
-  }
-
-  .sky-chart .t-verdigris {
-    stroke: var(--sky-verdigris);
-  }
-
-  .sky-chart .t-ochre {
-    stroke: var(--sky-ochre);
-  }
-
-  .sky-chart .t-dusk {
-    stroke: var(--sky-dusk);
+  .sky-s {
+    fill: var(--sky-figure-star);
   }
 
   /* A window nearer to square has less beside the book: the engravings come in, and are not
@@ -187,23 +209,6 @@
     .sky-chart .ph {
       display: inline;
     }
-  }
-
-  /* ——— Stars ——— */
-
-  .sky-chart .s {
-    fill: var(--sky-star);
-  }
-
-  .sky-chart .d {
-    fill: none;
-    stroke: var(--sky-faint);
-    stroke-linecap: round;
-    stroke-width: 4.4;
-  }
-
-  .sky-chart .d2 {
-    stroke-width: 6.4;
   }
 
   /* ——— The page stars: gold, told apart at once from the chart's own ——— */
@@ -345,8 +350,7 @@
     background: url("/sky/paper.svg"), var(--color-surface-dim);
   }
 
-  .sky:not([data-live]) .sky-depth:not(.sky-pages),
-  .sky-frame {
+  .sky:not([data-live]) .sky-depth:not(.sky-pages) {
     opacity: calc(1 - var(--sky-dim, 0) / 2);
   }
 
@@ -379,56 +383,6 @@
       left: calc(50% - var(--book-w) * 0.8);
       width: calc(var(--book-w) * 1.6);
     }
-  }
-
-  /* The plate's neatline at the window's edge, with its graduation between two rules. */
-  .sky-frame {
-    --frame: 0.5rem;
-    --band: 5px;
-
-    position: absolute;
-    inset: var(--frame);
-    border: 1px solid var(--sky-engraved);
-    outline: 1px solid var(--sky-line);
-    outline-offset: calc(-1 * var(--band) - 1px);
-  }
-
-  .sky-frame::before,
-  .sky-frame::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-repeat: no-repeat;
-  }
-
-  /* A tick every 10 px, along all four sides. */
-  .sky-frame::before {
-    --across: repeating-linear-gradient(90deg, var(--sky-line) 0 1px, transparent 1px 10px);
-    --down: repeating-linear-gradient(0deg, var(--sky-line) 0 1px, transparent 1px 10px);
-    background-image: var(--across), var(--across), var(--down), var(--down);
-    background-position: top, bottom, left, right;
-    background-size:
-      100% var(--band),
-      100% var(--band),
-      var(--band) 100%,
-      var(--band) 100%;
-  }
-
-  /* Every other stretch of fifty filled, as a map's scale is. */
-  .sky-frame::after {
-    --across: repeating-linear-gradient(90deg, var(--sky-line) 0 50px, transparent 50px 100px);
-    --down: repeating-linear-gradient(0deg, var(--sky-line) 0 50px, transparent 50px 100px);
-    background-image: var(--across), var(--across), var(--down), var(--down);
-    background-position:
-      0 2px,
-      0 calc(100% - 2px),
-      2px 0,
-      calc(100% - 2px) 0;
-    background-size:
-      100% 1px,
-      100% 1px,
-      1px 100%,
-      1px 100%;
   }
 
   /* ——— The name, in the upper left corner of the sky ——— */
@@ -480,16 +434,14 @@
     opacity: 1;
   }
 
-  /* With forced colours the chart gives way to the system's own ground: it says nothing that
+  /* With forced colours the sky gives way to the system's own ground: it says nothing that
      is not said in words. The logo follows that ground. */
   @media (forced-colors: active) {
     .sky::before,
-    .sky::after,
     .sky-depth:not(.sky-pages),
     .sky-canvas,
     .sky-dim,
-    .sky-quiet,
-    .sky-frame {
+    .sky-quiet {
       display: none;
     }
 

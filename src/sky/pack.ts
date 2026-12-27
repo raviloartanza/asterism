@@ -1,16 +1,22 @@
 /**
- * The disc's marks (disc.ts) as the arrays the graphics card draws from, and the grain the
- * mist is made of. Plain arithmetic, the same every time: no graphics here (canvas.ts).
+ * The figures (figures.ts) and the trails (trails.ts) as the arrays the graphics card draws
+ * from, and the grain the mist is made of. Plain arithmetic, the same every time: no graphics
+ * here (canvas.ts).
  */
 import { chance } from "./chance";
-import { INKS, type Mark } from "./disc";
+import { INKS, type Mark } from "./figures";
+import type { Trail } from "./trails";
 
-/** Numbers to a vertex of a line: place, way to the side, which side, width, ink, depth. */
-export const STROKE = 8;
-/** Numbers to a dot: place, radius, seed, ink, depth. */
-export const DOT = 6;
-/** Numbers to a star: place, size, turn; shape, ink, depth, seed. */
-export const STARS = 8;
+/** Numbers to a vertex of a line: place, way to the side, which side, ink. */
+export const STROKE = 6;
+/** Numbers to a star: place, size, turn; shape, ink, seed. */
+export const STARS = 7;
+/** Numbers to a trail: its distance, head, sweep, and width; strength, ink, depth, seed. */
+export const TRAIL = 8;
+/** The inks of a trail: silver, gold, and the four washes of the map colours after them. */
+export const TRAIL_INKS = ["trail", "trail-gold", "rose", "verdigris", "ochre", "dusk"] as const;
+/** A wash is this wide, CSS px, and reaches this far back along its trail. */
+export const WASH = { width: 5.5, reach: 0.7 };
 /** The most tips a star has (scripts/draw-chart.mts), and how many shapes of star there are. */
 const RAYS = 8;
 const SHAPES = 3;
@@ -21,7 +27,6 @@ const MITRE = 2;
 export type Packed = {
   vertices: Float32Array;
   indices: Uint32Array;
-  dots: Float32Array;
   stars: Float32Array;
   /** Each shape of star: how long each ray is, how deep it is waisted, and how many points. */
   shapes: { rays: Float32Array; waist: Float32Array; points: Float32Array };
@@ -41,7 +46,6 @@ function clean(points: number[]) {
 export function pack(marks: Mark[]): Packed {
   const vertices: number[] = [];
   const indices: number[] = [];
-  const dots: number[] = [];
   const stars: number[] = [];
   const rays = new Float32Array(SHAPES * RAYS);
   const waist = new Float32Array(SHAPES);
@@ -50,10 +54,6 @@ export function pack(marks: Mark[]): Packed {
 
   for (const mark of marks) {
     const ink = INKS.indexOf(mark.ink);
-    if (mark.type === "dot") {
-      dots.push(mark.x, mark.y, mark.r, seed(), ink, mark.depth);
-      continue;
-    }
     if (mark.type === "star") {
       const { points } = mark;
       const half = points.length / 4;
@@ -72,7 +72,7 @@ export function pack(marks: Mark[]): Packed {
         waist[shape] = reach(2) / size;
         for (let ray = 0; ray < half; ray++) rays[shape * RAYS + ray] = reach(ray * 4) / size;
       }
-      stars.push(x, y, size, Math.atan2(points[1] - y, points[0] - x), shape, ink, mark.depth, seed());
+      stars.push(x, y, size, Math.atan2(points[1] - y, points[0] - x), shape, ink, seed());
       continue;
     }
 
@@ -102,8 +102,7 @@ export function pack(marks: Mark[]): Packed {
         x = (x / long) * reach;
         y = (y / long) * reach;
       }
-      for (const way of [1, -1])
-        vertices.push(points[at * 2], points[at * 2 + 1], x, y, way, mark.width, ink, mark.depth);
+      for (const way of [1, -1]) vertices.push(points[at * 2], points[at * 2 + 1], x, y, way, ink);
       if (at < last) {
         const v = first + at * 2;
         indices.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
@@ -114,10 +113,25 @@ export function pack(marks: Mark[]): Packed {
   return {
     vertices: new Float32Array(vertices),
     indices: new Uint32Array(indices),
-    dots: new Float32Array(dots),
     stars: new Float32Array(stars),
     shapes: { rays, waist, points: count },
   };
+}
+
+/**
+ * The trails this screen shows (`shows` says which tiers), one instance each: the washes first,
+ * under them all, then the trails from the far depth to the near. A sparkling trail has its seed
+ * a whole 1 higher.
+ */
+export function packTrails(trails: readonly Trail[], shows: readonly boolean[]): Float32Array {
+  const shown = trails.filter((trail) => shows[trail.tier]).sort((a, b) => a.depth - b.depth);
+  const seed = chance(577);
+  const made: number[] = [];
+  for (const { r, head, sweep, wash, depth } of shown)
+    if (wash !== null) made.push(r, head, sweep * WASH.reach, WASH.width, 1, 2 + wash, depth, 0);
+  for (const { r, head, sweep, width, strength, gold, depth, spark } of shown)
+    made.push(r, head, sweep, width, strength, gold ? 1 : 0, depth, seed() + (spark ? 1 : 0));
+  return new Float32Array(made);
 }
 
 /** A square of chance, four to a texel: the mist's shader reads its noise from it. */

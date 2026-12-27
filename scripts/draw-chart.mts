@@ -1,17 +1,21 @@
-// Draws the chart of the sky (DESIGN.md, Theme and Art Direction): run `node scripts/draw-chart.mts`
-// after changing it, and commit what it writes to src/sky/chart-data.ts. Everything that has to
-// look composed is placed by hand here; only the faint stars are scattered, from a fixed seed.
+// Draws the sky (DESIGN.md, Theme and Art Direction): run `node scripts/draw-chart.mts` after
+// changing it, and commit what it writes. It writes two drawings. The sky of the first paint is
+// the star trails (src/sky/trails.ts) with the engraved figures among them. The printed chart of
+// the book's endpapers is the atlas's plate, with its grid. Everything that has to look composed
+// is placed by hand here; only the faint stars and the trails are scattered, from fixed seeds.
 //
 // The measure: the book stands at the middle and is 1000 units high, so it covers x -370..370,
-// y -500..500. A laptop shows about 2350 by 1470 of it, a phone about 900 by 1950.
+// y -500..500, and the pole of the sky is its middle. A laptop shows about 2350 by 1470 of it, a
+// phone about 1030 by 2230.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { makeTrails, type Trail } from "../src/sky/trails.ts";
 
 type Point = [number, number];
 
 const EXTENT = { left: -2000, top: -1000, right: 2000, bottom: 1500 };
 const BOOK = { x: 370, y: 500 };
-/** The pole the sky turns about: above the book and to its right, never the window's middle. */
+/** The pole the printed plate is drawn about, above the book and to its right. */
 const POLE: Point = [170, -610];
 
 const whole = (n: number) => Math.round(n);
@@ -465,13 +469,15 @@ const rest = [kite, ...others];
 const carried = (name: string, figure: Figure) =>
   `<g class="${name}">${joins([figure])}${([1, 2, 3] as const).map((size) => stars(size, figureStars(size, [figure]))).join("")}</g>`;
 
-const far = [
+const QUILL = quill();
+
+const printedFar = [
   tints(),
   `<g class="l">${grid()}${crosses()}${pole()}</g>`,
   `<g class="r">${rim()}</g>`,
   `<g class="r">${ecliptic()}</g>`,
   boundaries(),
-  `<g class="quill">${quill()}</g>`,
+  `<g class="quill">${QUILL}</g>`,
   `<g class="lantern">${lantern()}</g>`,
   fish(),
   // On a tall phone the quill lies at the foot, below every word, as a pen is laid by a diary.
@@ -480,7 +486,7 @@ const far = [
   dots(smaller, "d"),
 ].join("");
 
-const middle = [
+const printedMiddle = [
   carried("quill", quillFigure),
   carried("lantern", lanternFigure),
   joins(rest),
@@ -489,7 +495,111 @@ const middle = [
   stars(3, [...figureStars(3, rest), ...third]),
 ].join("");
 
-const near = stars(1, BRIGHT);
+const printedNear = stars(1, BRIGHT);
+
+/* ——— The sky: the star trails, and the figures among them ——— */
+
+/** What a screen shows of the chart as the page arrives, a wide one and a tall phone: a trail
+    wholly beyond both, or wholly under the book, is left to the canvas. */
+const SHEETS = [
+  [-1320, -750, 1320, 750],
+  [-520, -750, 520, 1490],
+];
+const COVERED = [-BOOK.x, -BOOK.y, BOOK.x, BOOK.y];
+const within = (x: number, y: number, [left, top, right, bottom]: number[]) => x > left && x < right && y > top && y < bottom;
+const inSight = ({ r, head, sweep }: Trail) =>
+  Array.from({ length: 17 }, (_, step) => head - (sweep * step) / 16).some((angle) => {
+    const [x, y] = [r * Math.cos(angle), r * Math.sin(angle)];
+    return SHEETS.some((sheet) => within(x, y, sheet)) && !within(x, y, COVERED);
+  });
+
+/** Half a head's sparkle, chart units. */
+const SPARK = 8;
+const step = (n: number, by: number) => Math.round(Math.round(n / by) * by * 100) / 100;
+
+/**
+ * The canvas draws every trail with its own width and strength (src/sky/shaders.ts). The first
+ * paint gives each the nearest of a few, so that all of one look are one path and the page
+ * stays light: under a tenth of a pixel's difference, which the handover does not show.
+ */
+const LOOKS = [
+  { upTo: 0.36, strength: 0.32, width: 1.25 },
+  { upTo: 0.5, strength: 0.44, width: 1.25 },
+  { upTo: 0.72, strength: 0.6, width: 1.5 },
+  { upTo: 1, strength: 0.88, width: 1.75 },
+];
+/** An arc cannot fade: each trail is one or two, the second fainter and thinner. Where each arc
+    starts and ends, as a share of the trail. */
+const FADES = [[0, 0.55], [0, 0.55], [0, 0.32, 0.72], [0, 0.32, 0.72]];
+
+function trailGroup(list: Trail[]) {
+  const paths = new Map<string, string>();
+  const add = (look: string, d: string) => paths.set(look, (paths.get(look) ?? "") + d);
+  const stroke = (name: string, width: number, strength: number) =>
+    `class="${name}" stroke-width="${step(width, 0.1)}" stroke-opacity="${step(strength, 0.02)}"`;
+  for (const trail of list) {
+    const { r, head, sweep, gold, wash, spark } = trail;
+    const at = LOOKS.findIndex((look) => trail.strength <= look.upTo);
+    const { strength, width } = LOOKS[at];
+    const point = (u: number) => {
+      const angle = head - sweep * u;
+      return `${whole(r * Math.cos(angle))} ${whole(r * Math.sin(angle))}`;
+    };
+    const arc = (from: number, to: number) => `M${point(from)}A${whole(r)} ${whole(r)} 0 0 0 ${point(to)}`;
+    const ink = gold ? "tg" : "tp";
+    if (wash !== null) add(`class="tw${wash}"`, arc(0, 0.7));
+    for (let cut = 1; cut < FADES[at].length; cut++) {
+      const mid = (FADES[at][cut - 1] + FADES[at][cut]) / 2;
+      add(stroke(ink, width * (1 - 0.4 * mid), strength * (1 - mid) ** 1.5), arc(FADES[at][cut - 1], FADES[at][cut]));
+    }
+    add(stroke(`th ${ink}`, width + 0.7, strength), `M${point(0)}h0`);
+    if (!spark) continue;
+    const [x, y] = point(0).split(" ").map(Number);
+    add(
+      `class="tsp ${ink}" fill-opacity="${strength}"`,
+      `M${x} ${y - SPARK}q0 ${SPARK} ${SPARK} ${SPARK}q-${SPARK} 0 -${SPARK} ${SPARK}q0 -${SPARK} -${SPARK} -${SPARK}q${SPARK} 0 ${SPARK} -${SPARK}z`,
+    );
+  }
+  // Washes first, then the arcs, and the stars over them.
+  const rank = (look: string) => (look.includes('"tw') ? 0 : look.includes('"th') || look.includes('"tsp') ? 2 : 1);
+  return [...paths]
+    .sort(([a], [b]) => rank(a) - rank(b))
+    .map(([look, d]) => `<path ${look} d="${d}"/>`)
+    .join("");
+}
+
+const trails = makeTrails().filter(inSight);
+/** One depth of the trails, in a group for each set of screens that shows them (sky.css). */
+const trailsAt = (depth: number) =>
+  `<g class="trails">${[0, 1]
+    .map((tier) => `<g class="t${tier}">${trailGroup(trails.filter((t) => t.depth === depth && t.tier === tier))}</g>`)
+    .join("")}</g>`;
+
+/** A figure, and the same one turned about the pole so many degrees, so that it comes round
+    again sooner. The styles move or hide a figure by its group, copies and all. */
+const figure = (name: string, drawing: string, copies: number[] = []) =>
+  `<g class="${name}"><g id="sky-fig-${name}">${drawing.replace(/class="f"/g, 'class="sky-f"').replace(/class="s"/g, 'class="sky-s"')}</g></g>` +
+  copies.map((degrees) => `<g class="${name}"><use href="#sky-fig-${name}" transform="rotate(${degrees})"/></g>`).join("");
+
+const starred = (of: Figure) =>
+  joins([of]) + ([1, 2, 3] as const).map((size) => stars(size, figureStars(size, [of]))).join("");
+const [sickle, post] = others;
+
+const sky = {
+  far: trailsAt(0),
+  middle: [
+    figure("quill", QUILL + starred(quillFigure), [110]),
+    figure("lantern", lantern() + starred(lanternFigure), [100, 250]),
+    figure("fish", fish().replace(/^<g class="fish">|<\/g>$/g, ""), [210]),
+    figure("kite", starred(kite), [170]),
+    figure("sickle", starred(sickle)),
+    figure("post", starred(post)),
+    // On a tall phone the quill lies at the foot, below every word, as a pen is laid by a diary.
+    `<g class="ph"><use href="#sky-quill" transform="translate(-4 1190) rotate(38) scale(0.4) translate(855 -88)"/></g>`,
+    trailsAt(1),
+  ].join(""),
+  near: trailsAt(2),
+};
 
 /* ——— The paper of the printed sheet ——— */
 
@@ -578,12 +688,8 @@ function placesFor(
 const places = {
   wide: placesFor({ left: -950, top: -640, right: 950, bottom: 690 }, 118),
   upright: placesFor({ left: -495, top: -700, right: 495, bottom: 700 }, 72),
-  // A phone has nothing to spare beside its book: above it, and below.
-  phone: placesFor(
-    { left: -420, top: -625, right: 420, bottom: 1270 },
-    66,
-    (x, y) => Math.abs(y) < BOOK.y + 36 || (Math.abs(x) < 420 && y > 850 && y < 1110),
-  ),
+  // A phone has little to spare beside its book: most of its stars are above it and below.
+  phone: placesFor({ left: -500, top: -700, right: 500, bottom: 1400 }, 66, (x, y) => Math.abs(x) < 420 && y > 850 && y < 1110),
 };
 
 writeFileSync(
@@ -717,17 +823,17 @@ export const CHART_BOX = ${JSON.stringify({ left: EXTENT.left, top: EXTENT.top, 
 
 const out = `// Written by scripts/draw-chart.mts: change the script, not this file.
 
-/** The plate in its three depths: each a layer of the sky, far to near. */
+/** The sky in its three depths: each a layer of it, far to near. */
 export const CHART = {
-  far: '${compact(far)}',
-  middle: '${compact(middle)}',
-  near: '${compact(near)}',
+  far: '${compact(sky.far)}',
+  middle: '${compact(sky.middle)}',
+  near: '${compact(sky.near)}',
 } as const;
 `;
 
 writeFileSync(new URL("../src/sky/chart-data.ts", import.meta.url), out);
-for (const [name, layer] of Object.entries({ far, middle, near })) console.log(name, layer.length);
-console.log("dots", larger.length + smaller.length, "stars", third.length + second.length);
+for (const [name, layer] of Object.entries(sky)) console.log(name, compact(layer).length);
+console.log("trails in the drawing", trails.length);
 
 /* ——— The endpapers ——— */
 
@@ -738,6 +844,8 @@ console.log("dots", larger.length + smaller.length, "stars", third.length + seco
  * the plate leaves the sheet clear for the book, the leaf has stars of its own.
  */
 function endpaper() {
+  // The leaf's own stars are as they were first printed, whatever is scattered before them.
+  seed = 1723253752;
   /** As broad as it is high as the endpaper itself is (src/scene/binding.ts). */
   const [wide, tall] = [1560, 2088];
   const [left, top] = [-445, -990];
@@ -776,9 +884,9 @@ function endpaper() {
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${wide} ${tall}" width="${wide}" height="${tall}">` +
     `<style>${style}</style>` +
     `<rect x="${left}" y="${top}" width="${wide}" height="${tall}" fill="${colour("ivory")}"/>` +
-    far +
-    middle +
-    near +
+    printedFar +
+    printedMiddle +
+    printedNear +
     filled +
     `</svg>`
   );

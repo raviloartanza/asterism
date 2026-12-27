@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeTrails, shownOn, type Device, type Trail } from "./trails";
+import { makeTrails, type Trail } from "./trails";
 
 const trails = makeTrails();
 
@@ -7,12 +7,16 @@ const trails = makeTrails();
 const GAP = 10;
 /** The closed book, chart units: what lies wholly under it is not seen. */
 const BOOK = [-370, -500, 370, 500] as const;
-/** What each screen shows of the sky, the pole at 0 0: 1440x900, 820x1180, and 390x844. */
-const WINDOWS: Record<Device, readonly number[]> = {
-  laptop: [-1176, -735, 1176, 735],
-  tablet: [-511, -735, 511, 735],
-  phone: [-515, -742, 515, 1485],
-};
+/**
+ * What a screen shows of the sky, chart units, the pole at 0 0 (the closed book's middle, 1000
+ * units to its height), and the farthest tier the styles show on it (sky.css).
+ */
+const SCREENS = {
+  "laptop, 1440x900": { window: [-1176, -735, 1176, 735], tiers: 1 },
+  "tablet upright, 820x1180": { window: [-579, -833, 579, 833], tiers: 1 },
+  "tablet lying, 1180x820": { window: [-1199, -833, 1199, 833], tiers: 0 },
+  "phone, 390x844": { window: [-515, -742, 515, 1485], tiers: 0 },
+} as const;
 
 const inside = (x: number, y: number, [left, top, right, bottom]: readonly number[]) =>
   x > left && x < right && y > top && y < bottom;
@@ -77,13 +81,15 @@ describe("the star trails", () => {
   });
 
   it.each([
-    ["laptop", 260],
-    ["tablet", 140],
-    ["phone", 140],
-  ] as const)("are about as many in sight on a %s as DESIGN.md says: %i", (device, wanted) => {
-    const shown = trails.filter((trail) => shownOn(trail, device));
+    ["laptop, 1440x900", 260],
+    ["tablet upright, 820x1180", 150],
+    ["tablet lying, 1180x820", 220],
+    ["phone, 390x844", 140],
+  ] as const)("are about as many in sight on a %s as DESIGN.md says: %i", (screen, wanted) => {
+    const { window, tiers } = SCREENS[screen];
+    const shown = trails.filter((trail) => trail.tier <= tiers);
     for (const turned of [0, 0.7, 1.9, 3.3, 4.6]) {
-      const count = shown.filter((trail) => seen(trail, WINDOWS[device], turned)).length;
+      const count = shown.filter((trail) => seen(trail, window, turned)).length;
       expect(count).toBeGreaterThan(wanted * 0.85);
       expect(count).toBeLessThan(wanted * 1.15);
     }

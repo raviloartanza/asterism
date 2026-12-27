@@ -28,27 +28,23 @@ export type Trail = {
   wash: 0 | 1 | 2 | 3 | null;
   /** Its star is cut with four rays; else it is a dot. */
   spark: boolean;
-  /** Which screens show it (`shownOn`). */
-  tier: 0 | 1 | 2;
+  /**
+   * Which screens show it: of tier 0 every screen, of tier 1 a laptop, and a tablet held upright,
+   * which see little of the chart or have room for many (sky.css). A phone, held either way, and
+   * a tablet lying down with touch show the first alone.
+   */
+  tier: 0 | 1;
 };
-
-export type Device = "laptop" | "tablet" | "phone";
-
-/**
- * A tablet sees the least of the chart, so it needs the most of it; a phone's tall window the
- * least. A trail of tier 0 is on every screen, of 1 on a tablet and a laptop, of 2 on a tablet.
- */
-export const shownOn = ({ tier }: Trail, device: Device) => tier <= (device === "tablet" ? 2 : device === "laptop" ? 1 : 0);
 
 /**
  * Rings of the sky by distance from the pole: how many trails to a million square units, and
- * of them which share is on every screen, and which on a laptop too. Nearer than the first,
+ * which share of them is on every screen. Nearer than the first,
  * the closed book hides all. Beyond the last but one, only very wide and very low windows.
  */
 const RINGS = [
-  { from: 390, to: 920, density: 133, tiers: [0.55, 0.66] },
-  { from: 920, to: 1470, density: 84, tiers: [0.82, 1] },
-  { from: 1470, to: 1900, density: 46, tiers: [0.82, 1] },
+  { from: 390, to: 920, density: 98, everywhere: 0.83 },
+  { from: 920, to: 1470, density: 63, everywhere: 0.59 },
+  { from: 1470, to: 1900, density: 36, everywhere: 0.59 },
 ];
 /** Trails nearer to one another than this never meet. */
 const GAP = 10;
@@ -81,7 +77,7 @@ export function makeTrails(): Trail[] {
   let goldAt = 0;
   let washAt = 0;
 
-  for (const { from, to, density, tiers } of RINGS) {
+  for (const { from, to, density, everywhere } of RINGS) {
     let low = from;
     while (low < to) {
       const high = to - low < 2 * BAND ? to : low + BAND * (1 + next());
@@ -137,7 +133,7 @@ export function makeTrails(): Trail[] {
           gold: index === goldAt,
           wash: index === washAt ? (Math.floor(next() * 4) as 0 | 1 | 2 | 3) : null,
           spark: strength > 0.82,
-          tier: share < tiers[0] ? 0 : share < tiers[1] ? 1 : 2,
+          tier: share < everywhere ? 0 : 1,
         });
         middles.push(middle(r, head, sweep));
       }

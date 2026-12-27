@@ -1,21 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { INKS, type Mark } from "./disc";
-import { grain, pack, stipple, STROKE } from "./pack";
+import { INKS, type Mark } from "./figures";
+import { grain, pack, packTrails, stipple, STROKE, TRAIL } from "./pack";
+import type { Trail } from "./trails";
 
-const line = (points: number[], width = 0): Mark => ({ type: "line", points, width, ink: "line", depth: 0 });
+const line = (points: number[]): Mark => ({ type: "line", points, ink: "figure", figure: "kite" });
 
 /** The vertex at `at` as its named parts. */
 function vertex(made: ReturnType<typeof pack>, at: number) {
-  const [x, y, nx, ny, side, width, ink, depth] = made.vertices.subarray(at * STROKE, (at + 1) * STROKE);
-  return { x, y, nx, ny, side, width, ink, depth };
+  const [x, y, nx, ny, side, ink] = made.vertices.subarray(at * STROKE, (at + 1) * STROKE);
+  return { x, y, nx, ny, side, ink };
 }
 
-describe("the chart packed for the graphics card", () => {
+describe("the figures packed for the graphics card", () => {
   it("gives every point of a line two vertices, one to each side, and every step two triangles", () => {
-    const made = pack([line([0, 0, 10, 0, 20, 0], 4)]);
+    const made = pack([line([0, 0, 10, 0, 20, 0])]);
     expect(made.vertices.length).toBe(6 * STROKE);
     expect(made.indices.length).toBe(2 * 6);
-    expect(vertex(made, 0)).toMatchObject({ x: 0, y: 0, nx: -0, ny: 1, side: 1, width: 4, depth: 0 });
+    expect(vertex(made, 0)).toMatchObject({ x: 0, y: 0, nx: -0, ny: 1, side: 1, ink: INKS.indexOf("figure") });
     expect(vertex(made, 1)).toMatchObject({ x: 0, y: 0, side: -1 });
     expect(Math.max(...made.indices)).toBe(5);
   });
@@ -44,23 +45,54 @@ describe("the chart packed for the graphics card", () => {
       const a = -Math.PI / 2 + (i * Math.PI) / 4;
       points.push(100 + r * Math.cos(a), 50 + r * Math.sin(a));
     }
-    const made = pack([{ type: "star", points, ink: "star", depth: 2 }]);
-    const [x, y, size, turn, shape, ink, depth, seed] = made.stars;
+    const made = pack([{ type: "star", points, ink: "figure-star", figure: "kite" }]);
+    const [x, y, size, turn, shape, ink, seed] = made.stars;
     expect([x, y, size, turn].map((n) => Math.round(n * 1000) / 1000)).toEqual([100, 50, 10, -1.571]);
-    expect([shape, ink, depth]).toEqual([2, INKS.indexOf("star"), 2]);
+    expect([shape, ink]).toEqual([2, INKS.indexOf("figure-star")]);
     expect(seed).toBeGreaterThanOrEqual(0);
     expect(made.shapes.rays.subarray(16, 20)).toEqual(new Float32Array([1, 0.7, 0.7, 0.7]));
     expect(made.shapes.waist[2]).toBeCloseTo(0.3, 5);
     expect(made.shapes.points[2]).toBe(8);
   });
+});
 
-  it("packs each dot with its own moment of twinkling, the same every time", () => {
-    const dot: Mark = { type: "dot", x: 5, y: 6, r: 2.2, ink: "faint", depth: 1 };
-    const made = pack([dot, { ...dot, x: 8 }]);
-    expect(made.dots.length).toBe(12);
-    expect(Array.from(made.dots.subarray(0, 3))).toEqual([5, 6, expect.closeTo(2.2, 5)]);
-    expect(made.dots[3]).not.toBe(made.dots[9]);
-    expect(pack([dot, { ...dot, x: 8 }]).dots).toEqual(made.dots);
+describe("the trails packed for the graphics card", () => {
+  const trail = (over: Partial<Trail> = {}): Trail => ({
+    r: 600,
+    head: 1,
+    sweep: 0.5,
+    width: 1.5,
+    strength: 0.6,
+    depth: 2,
+    gold: false,
+    wash: null,
+    spark: false,
+    tier: 0,
+    ...over,
+  });
+  const packed = (made: Float32Array) =>
+    Array.from({ length: made.length / TRAIL }, (_, at) => {
+      const [r, head, sweep, width, strength, ink, depth, seed] = made.subarray(at * TRAIL, (at + 1) * TRAIL);
+      return { r, head, sweep, width, strength, ink, depth, spark: seed >= 1, seed };
+    });
+
+  it("is one instance to a trail, silver or gold, and its sparkle said", () => {
+    const [plain, gold] = packed(packTrails([trail(), trail({ gold: true, spark: true })], [true, true]));
+    expect(plain).toMatchObject({ r: 600, head: 1, sweep: 0.5, width: 1.5, ink: 0, depth: 2, spark: false });
+    expect(plain.strength).toBeCloseTo(0.6, 5);
+    expect(gold).toMatchObject({ ink: 1, spark: true });
+  });
+
+  it("lays a wash of its map colour under a trail that has one, before every trail", () => {
+    const [wash, first, second] = packed(packTrails([trail(), trail({ wash: 2, r: 700 })], [true, true]));
+    expect(wash).toMatchObject({ r: 700, ink: 4, width: 5.5, strength: 1, spark: false });
+    expect(wash.sweep).toBeCloseTo(0.35, 5);
+    expect([first.ink, second.ink]).toEqual([0, 0]);
+  });
+
+  it("holds only the trails this screen shows, far before near", () => {
+    const made = packed(packTrails([trail({ depth: 2 }), trail({ depth: 0 }), trail({ tier: 1 })], [true, false]));
+    expect(made.map((t) => t.depth)).toEqual([0, 2]);
   });
 });
 

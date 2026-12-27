@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The chart of the first paint (DESIGN.md, Theme and Art Direction): three depths of it, the
- * light round the book, the plate's neatline, and the empty layer the page stars are put in.
+ * The sky of the first paint (DESIGN.md, Theme and Art Direction): three depths of it, the
+ * light round the book, and the empty layer the page stars are put in.
  * The drawing is in the server's HTML and nowhere else: not in the scripts, and not a second
  * time in the data React takes over the page with.
  */
@@ -52,7 +52,6 @@ export function SkyPlate() {
         </div>
       ))}
       <div className="sky-quiet" />
-      <div className="sky-frame" />
       {/* Filled by the script of the first paint and by the sky: React leaves it be. */}
       <div className="sky-depth sky-pages" data-depth="10">
         <svg className="sky-chart" viewBox={VIEW} focusable="false" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: "" }} />

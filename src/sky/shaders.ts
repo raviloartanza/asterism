@@ -1,24 +1,23 @@
 /**
- * The sky's programs (WebGL 2). Lines and stars are geometry turned in the vertex shader and
- * cut to shape by their distance from the edge, so they are smooth at 1 px without
+ * The sky's programs (WebGL 2). Trails, lines, and stars are geometry turned in the vertex
+ * shader and cut to shape by their distance from the edge, so they are smooth at 1 px without
  * multisampling. The mist is one shader on a small buffer; fine stars are stippled over it.
  * Every colour comes in premultiplied, from the styles (sky.css).
  */
-import { POLE } from "./disc";
+import { RINGS, WAKE } from "./hand";
 
 const HEAD = `#version 300 es
 precision highp float;
 precision highp int;
 `;
 
-/** A place of the chart on the canvas, turned with its depth. */
+/** A place of the chart on the canvas, turned with its depth about the pole, its 0 0. */
 const PLACE = `
 uniform vec2 u_res, u_origin, u_turn[3], u_shift[3];
 uniform float u_scale, u_ratio;
-const vec2 POLE = vec2(${POLE[0].toFixed(1)}, ${POLE[1].toFixed(1)});
 mat2 turned(vec2 t) { return mat2(t.x, t.y, -t.y, t.x); }
 vec2 placed(vec2 at, int depth) {
-  return u_origin + u_shift[depth] + u_scale * (POLE + turned(u_turn[depth]) * (at - POLE));
+  return u_origin + u_shift[depth] + u_scale * (turned(u_turn[depth]) * at);
 }
 vec4 onScreen(vec2 px) { return vec4(px.x / u_res.x * 2.0 - 1.0, 1.0 - px.y / u_res.y * 2.0, 0.0, 1.0); }
 `;
@@ -36,18 +35,18 @@ export const STROKES = {
   vertex: `${HEAD}${PLACE}
 layout(location = 0) in vec2 a_at;
 layout(location = 1) in vec2 a_side;
-layout(location = 2) in vec4 a_how; // which side, width, ink, depth
-uniform vec4 u_ink[10];
+layout(location = 2) in vec2 a_how; // which side, ink
+uniform vec4 u_ink[3];
 out vec4 v_color;
 out float v_across, v_half;
 void main() {
-  int depth = int(a_how.w);
-  float half_ = a_how.y > 0.0 ? 0.5 * a_how.y * u_scale : 0.5 * u_ratio;
+  // The figures lie in the middle depth.
+  float half_ = 0.5 * u_ratio;
   float reach = max(half_, 0.5) + 0.75;
-  vec2 px = placed(a_at, depth) + turned(u_turn[depth]) * a_side * a_how.x * reach;
+  vec2 px = placed(a_at, 1) + turned(u_turn[1]) * a_side * a_how.x * reach;
   v_across = a_how.x * reach;
   v_half = half_;
-  v_color = u_ink[int(a_how.z)];
+  v_color = u_ink[int(a_how.y)];
   gl_Position = onScreen(px);
 }`,
   fragment: `${HEAD}
@@ -60,47 +59,137 @@ void main() {
 }`,
 };
 
-export const DOTS = {
+/** The segments of a trail's ribbon, and one more round its head. */
+export const SEGMENTS = 40;
+/** Half a sparkle, chart units (scripts/draw-chart.mts). */
+const SPARK = 8;
+
+/**
+ * One instance to a trail: a ribbon along its arc, its star drawn at the leading end, fading
+ * and thinning behind it. Where the hand has passed, the ribbon is pushed after it and lit
+ * (hand.ts); a ring from a click pushes it out as it passes, and lets it settle.
+ */
+export const TRAILS = {
   vertex: `${HEAD}${PLACE}${TWINKLE}
-layout(location = 0) in vec4 a_dot; // place, radius, seed
-layout(location = 1) in vec2 a_how; // ink, depth
-uniform vec4 u_ink[10];
+layout(location = 0) in vec4 a_trail; // distance, head, sweep, width
+layout(location = 1) in vec4 a_look; // strength, ink, depth, seed
+uniform vec4 u_ink[6], u_lit[6];
+uniform vec4 u_wake[${WAKE}]; // place, push, canvas px
+uniform float u_glow[${WAKE}];
+uniform vec4 u_ring[${RINGS}]; // middle, radius, strength
+uniform float u_reach, u_bend, u_awake;
 out vec4 v_color;
-out vec2 v_off;
-out float v_radius;
+out vec2 v_along, v_off; // along and across the arc; from the head, on the screen
+flat out float v_head, v_spark, v_wash;
+out float v_half, v_fade;
+
 void main() {
-  vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
-  float radius = a_dot.z * u_scale;
-  // A dot under a pixel across is drawn a pixel across and fainter.
-  float fade = min(1.0, radius * radius / 0.64);
-  radius = max(radius, 0.8);
-  v_off = corner * (radius + 1.0);
-  v_radius = radius;
-  v_color = u_ink[int(a_how.x)] * fade * mix(1.0, twinkle(a_dot.w), 0.7);
-  gl_Position = onScreen(placed(a_dot.xy, int(a_how.y)) + v_off);
+  int k = gl_VertexID >> 1;
+  float side = float(gl_VertexID & 1) * 2.0 - 1.0;
+  int depth = int(a_look.z);
+  int ink = int(a_look.y);
+  float wash = ink > 1 ? 1.0 : 0.0;
+  float radius = a_trail.x * u_scale;
+  float arc = radius * a_trail.z;
+  float half0 = 0.5 * a_trail.w * u_ratio;
+  float core = wash > 0.5 ? 0.0 : half0 + 0.35 * u_ratio;
+  float spark = step(1.0, a_look.w);
+  float pad = max(core, spark * ${SPARK.toFixed(1)} * u_scale) + 1.5 * u_ratio;
+  // The first pair lies beyond the head, for the star's own room.
+  float u = k == 0 ? -pad / max(arc, 1.0) : float(k - 1) / ${SEGMENTS.toFixed(1)};
+  float along_ = clamp(u, 0.0, 1.0);
+  float half_ = half0 * (1.0 - 0.4 * along_ * (1.0 - wash));
+  float reach = half_ + u_ratio;
+  if (k <= 1) reach = max(reach, pad);
+
+  mat2 turn = turned(u_turn[depth]);
+  float angle = a_trail.y - a_trail.z * u;
+  vec2 way = turn * vec2(cos(angle), sin(angle));
+  vec2 origin = u_origin + u_shift[depth];
+  vec2 at = origin + radius * way;
+
+  // The hand: pushed the way it goes, and lit.
+  float dark = 1.0;
+  vec2 push = vec2(0.0);
+  if (u_awake > 0.5) {
+    float weight = 0.0;
+    for (int i = 0; i < ${WAKE}; i++) {
+      if (u_glow[i] <= 0.0) continue;
+      vec2 from = at - u_wake[i].xy;
+      float near = max(0.0, 1.0 - dot(from, from) / (u_reach * u_reach));
+      near *= near;
+      dark *= 1.0 - near * u_glow[i];
+      if (i == 0) continue;
+      push += u_wake[i].zw * near;
+      weight += near;
+    }
+    push /= max(1.0, weight);
+    for (int i = 0; i < ${RINGS}; i++) {
+      float strength = u_ring[i].w;
+      if (strength <= 0.0) continue;
+      vec2 from = at - u_ring[i].xy;
+      float away = length(from);
+      float q = (away - u_ring[i].z) / (30.0 * u_ratio);
+      float band = max(0.0, 1.0 - q * q);
+      // Behind the ring, a little back the other way: it settles.
+      float q2 = q + 1.8;
+      float back = max(0.0, 1.0 - q2 * q2);
+      dark *= 1.0 - band * band * strength;
+      push += from / max(away, 1.0) * (band * band - 0.25 * back * back) * strength * 10.0 * u_ratio * u_bend;
+    }
+  }
+  float light = 1.0 - dark;
+  vec2 px = at + push + way * side * reach;
+
+  // Where its star stands, and the line it runs on there, for the star's shape.
+  vec2 lead = turn * vec2(cos(a_trail.y), sin(a_trail.y));
+  vec2 ahead = vec2(-lead.y, lead.x);
+  v_along = vec2(u * arc, side * reach);
+  v_off = -ahead * v_along.x + lead * v_along.y;
+  v_head = core;
+  v_spark = spark * ${SPARK.toFixed(1)} * u_scale;
+  v_wash = wash;
+  v_half = half_;
+  float fade = wash > 0.5 ? 1.0 : pow(max(1.0 - u, 0.0), 1.5);
+  v_fade = mix(fade, max(fade, 0.45 * (1.0 - along_ * 0.6)), light);
+  vec4 own = u_ink[ink] * a_look.x;
+  v_color = mix(own, u_lit[ink], light);
+  if (k <= 1) v_color *= mix(1.0, twinkle(a_look.w), 1.0 - light);
+  gl_Position = onScreen(px);
 }`,
   fragment: `${HEAD}
 in vec4 v_color;
-in vec2 v_off;
-in float v_radius;
+in vec2 v_along, v_off;
+flat in float v_head, v_spark, v_wash;
+in float v_half, v_fade;
 out vec4 color;
 void main() {
-  color = v_color * clamp(v_radius + 0.5 - length(v_off), 0.0, 1.0);
+  float along = v_along.x;
+  // Round at the head, where the line begins.
+  float across = along < 0.0 ? length(v_along) : abs(v_along.y);
+  float line = clamp(v_half + 0.5 - across, 0.0, 1.0) * min(1.0, 2.0 * v_half) * v_fade;
+  float star = v_head > 0.0 ? clamp(v_head + 0.5 - length(v_off), 0.0, 1.0) : 0.0;
+  if (v_spark > 0.0) {
+    // Four rays, drawn in to the middle between them.
+    float rays = sqrt(abs(v_off.x)) + sqrt(abs(v_off.y));
+    star = max(star, clamp((v_spark - rays * rays) * 0.8 + 0.5, 0.0, 1.0));
+  }
+  color = v_color * max(line, star);
 }`,
 };
 
 export const CUT_STARS = {
   vertex: `${HEAD}${PLACE}${TWINKLE}
 layout(location = 0) in vec4 a_star; // place, size, turn
-layout(location = 1) in vec4 a_how; // shape, ink, depth, seed
-uniform vec4 u_ink[10];
+layout(location = 1) in vec3 a_how; // shape, ink, seed
+uniform vec4 u_ink[3];
 out vec4 v_color;
 out vec2 v_own; // px from the middle, in the star's own frame
 flat out float v_size;
 flat out int v_shape;
 void main() {
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
-  int depth = int(a_how.z);
+  int depth = 1;
   v_size = a_star.z * u_scale;
   v_shape = int(a_how.x);
   vec2 off = corner * (v_size + 1.5);
@@ -108,7 +197,7 @@ void main() {
   vec2 own = vec2(cos(a_star.w), sin(a_star.w));
   own = turned(u_turn[depth]) * own;
   v_own = vec2(dot(off, own), dot(off, vec2(-own.y, own.x)));
-  v_color = u_ink[int(a_how.y)] * twinkle(a_how.w);
+  v_color = u_ink[int(a_how.y)] * twinkle(a_how.z);
   gl_Position = onScreen(placed(a_star.xy, depth) + off);
 }`,
   fragment: `${HEAD}
@@ -189,13 +278,13 @@ void main() {
 
 /**
  * How thick the mist lies at each place, on the small buffer. By night a band along a great
- * circle of the plate, as an old atlas lays the Milky Way down: it turns with the plate, flows
- * slowly along itself, and changes its form. By day the shadows of two clouds.
+ * circle about the pole's sky, as an old atlas lays the Milky Way down: it turns with the far
+ * trails, flows slowly along itself, and changes its form. By day the shadows of two clouds.
  */
 export const MIST = {
   vertex: COVER,
   fragment: `${HEAD}${NOISE}
-uniform vec2 u_small, u_res, u_origin, u_shift, u_centre;
+uniform vec2 u_small, u_res, u_origin, u_shift, u_centre, u_turned;
 uniform float u_scale, u_ratio, u_time, u_flow, u_radius, u_width, u_coarse;
 uniform vec4 u_cloud[2]; // middle and reach, px
 uniform bool u_day;
@@ -216,8 +305,8 @@ void main() {
     color = vec4(d, 1.0, 0.0, 1.0);
     return;
   }
-  // The place on the chart as it lies unturned: the band stays where the window sees it.
-  vec2 v = (px - u_origin - u_shift) / u_scale - u_centre;
+  // The place on the chart as it lay before the sky turned (the row vector turns it back).
+  vec2 v = (px - u_origin - u_shift) / u_scale * mat2(u_turned.x, u_turned.y, -u_turned.y, u_turned.x) - u_centre;
   // What flows along the band is the same circle turned, so it has no seam.
   float a = u_flow * u_time;
   vec2 s = vec2(cos(a) * v.x - sin(a) * v.y, sin(a) * v.x + cos(a) * v.y) / u_coarse;
@@ -286,7 +375,7 @@ void main() {
 export const STIPPLE = {
   vertex: `${HEAD}
 uniform sampler2D u_mist;
-uniform vec2 u_res, u_origin, u_shift, u_centre;
+uniform vec2 u_res, u_origin, u_shift, u_centre, u_turned;
 uniform float u_scale, u_ratio, u_time, u_flow, u_radius, u_width;
 uniform vec2 u_arc; // the stretch of the band the window can see: where it starts, how long
 uniform vec4 u_color;
@@ -297,7 +386,7 @@ void main() {
   // All the stars stand on the stretch that can be seen: one that leaves it comes in again.
   float a = u_arc.x + mod(a_at.x / 6.2831853 * u_arc.y - u_flow * u_time - u_arc.x, u_arc.y);
   vec2 q = u_centre + vec2(cos(a), sin(a)) * (u_radius + a_at.y * u_width * 2.0);
-  vec2 px = u_origin + u_shift + u_scale * q;
+  vec2 px = u_origin + u_shift + u_scale * (mat2(u_turned.x, u_turned.y, -u_turned.y, u_turned.x) * q);
   vec2 clip = vec2(px.x / u_res.x * 2.0 - 1.0, 1.0 - px.y / u_res.y * 2.0);
   float d = textureLod(u_mist, clip * 0.5 + 0.5, 0.0).r;
   float grain = fract(a_at.z * 17.31);

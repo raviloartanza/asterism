@@ -1,5 +1,5 @@
 /**
- * The chart's path data as points, for the canvas that draws it moving (disc.ts). It reads the
+ * The chart's path data as points, for the canvas that draws it moving (figures.ts). It reads the
  * commands the chart is written in (scripts/draw-chart.mts) and no others.
  */
 
