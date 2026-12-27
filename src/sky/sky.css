@@ -51,10 +51,10 @@
   /* By day a printed sheet: black and brass ink, washes of the map colours, gold leaf for
      the dust, and the edges browned a little by age. */
   :root[data-theme="light"] .sky {
-    --sky-star-blue: color-mix(in oklab, var(--color-black) 72%, transparent);
-    --sky-star-white: color-mix(in oklab, var(--color-black) 72%, transparent);
-    --sky-star-yellow: color-mix(in oklab, color-mix(in oklab, var(--color-brass) 75%, var(--color-black)) 78%, transparent);
-    --sky-star-orange: color-mix(in oklab, color-mix(in oklab, var(--color-brass) 75%, var(--color-black)) 78%, transparent);
+    --sky-star-blue: color-mix(in oklab, var(--color-black) 70%, transparent);
+    --sky-star-white: color-mix(in oklab, var(--color-black) 70%, transparent);
+    --sky-star-yellow: color-mix(in oklab, color-mix(in oklab, var(--color-brass) 75%, var(--color-black)) 70%, transparent);
+    --sky-star-orange: color-mix(in oklab, color-mix(in oklab, var(--color-brass) 75%, var(--color-black)) 70%, transparent);
     --sky-wash-0: color-mix(in oklab, var(--color-rose) 30%, transparent);
     --sky-wash-1: color-mix(in oklab, var(--color-verdigris) 24%, transparent);
     --sky-wash-2: color-mix(in oklab, var(--color-ochre) 30%, transparent);

@@ -9,7 +9,7 @@ import { WAKE } from "./hand";
 /** The segments of a trail's ribbon, and one more round its head. */
 export const SEGMENTS = 40;
 /** Sparks to a comet, and how many comets shed them at once. */
-export const SPARKS = 72;
+export const SPARKS = 160;
 export const COMETS = 3;
 
 const HEAD = `#version 300 es
@@ -39,13 +39,13 @@ layout(location = 3) in vec4 a_lap;   // start, length, tail, until
 uniform float u_time, u_surged, u_stretch, u_woken, u_level;
 uniform vec2 u_origin, u_shift[3];
 uniform float u_scale;
-uniform vec4 u_surf[2]; // a race's wave: distance, angle, start, length
+uniform vec4 u_pass[2]; // the light that goes with a race: distance, angle, start, length
 
 // The light that goes round with a race: brightest where the pack is, a tail behind it.
-float surf(float angle, float radius, float time, float scale) {
+float passing(float angle, float radius, float time, float scale) {
   float light = 0.0;
   for (int i = 0; i < 2; i++) {
-    vec4 w = u_surf[i];
+    vec4 w = u_pass[i];
     if (w.w <= 0.0) continue;
     float s = (time - w.z) / w.w;
     if (s <= 0.0 || s >= 1.15) continue;
@@ -155,7 +155,7 @@ export const TRAILS = {
 uniform vec4 u_ink[4], u_wash[4], u_lit, u_gold;
 uniform float u_day;
 out vec4 v_color, v_under;
-out float v_across, v_along, v_half, v_angle, v_glow;
+out float v_across, v_along, v_half, v_angle, v_glow, v_soft;
 flat out float v_seed;
 
 void main() {
@@ -166,16 +166,17 @@ void main() {
   float radius = a_trail.x * u_scale;
   float arc = max(radius * s.sweep, 1.0);
   float strength = mix(a_look.x, 1.0, s.lapping);
-  float half0 = max(0.5 * a_trail.w * (1.0 + 0.6 * s.lapping + 0.5 * s.comet), 1.1 * s.lapping) * u_ratio;
+  float half0 = max(0.5 * a_trail.w * (1.0 + 0.6 * s.lapping + 0.5 * s.comet), 1.1 * s.lapping + 1.3 * s.comet) * u_ratio;
   // The brighter ones glow a little along their way, and one that runs, more.
   float glow = u_day > 0.5 ? 0.0 : mix(0.3 * smoothstep(0.45, 1.0, strength), 0.55, s.lapping) + 0.25 * s.comet;
   float washed = u_day > 0.5 && a_look.z >= 0.0 ? 1.0 : 0.0;
-  float margin = (glow > 0.0 ? 4.0 + 4.0 * s.comet : washed > 0.0 ? 3.0 : 1.0) * u_ratio;
+  float margin = (glow > 0.0 ? 4.0 + 10.0 * s.comet : washed > 0.0 ? 3.0 : 1.0) * u_ratio;
 
   // The first pair lies beyond the head, for its round end.
   float u = k == 0 ? -(half0 + margin) / arc : float(k - 1) / ${SEGMENTS.toFixed(1)};
   float along = clamp(u, 0.0, 1.0);
-  float half_ = half0 * (1.0 - 0.55 * along);
+  // A comet's tail thins away to a hair.
+  float half_ = half0 * (1.0 - mix(0.55, 0.85, s.comet) * along);
   float angle = s.angle - s.sweep * u;
   vec2 way = vec2(cos(angle), sin(angle));
   vec2 at = u_origin + u_shift[depth] + radius * way;
@@ -194,9 +195,11 @@ void main() {
   vec4 own = u_ink[int(a_look.y)] * peak;
   own = mix(own, u_lit, light);
   // A trail the pack of a race goes by lights up for a moment.
-  float passed = surf(angle, a_trail.x, u_time, u_scale) * (1.0 - s.lapping);
+  float passed = passing(angle, a_trail.x, u_time, u_scale) * (1.0 - s.lapping);
   own = mix(own, u_lit, 0.8 * passed);
   fade = max(fade, 0.55 * passed * (1.0 - 0.6 * along));
+  // A comet's tail warms toward its end.
+  own = mix(own, u_gold, 0.8 * s.comet * smoothstep(0.05, 0.7, u));
   float gold = waved(px);
   own = mix(own, u_gold, gold);
   float open_ = hushed(px);
@@ -209,20 +212,21 @@ void main() {
   v_half = half_;
   v_angle = angle;
   v_glow = glow * (1.0 - 0.6 * along);
+  v_soft = 2.4 + 3.6 * s.comet * along;
   v_seed = a_look.w;
   gl_Position = onScreen(px);
 }`,
   fragment: `${HEAD}
 uniform float u_ratio;
 in vec4 v_color, v_under;
-in float v_across, v_along, v_half, v_angle, v_glow;
+in float v_across, v_along, v_half, v_angle, v_glow, v_soft;
 flat in float v_seed;
 out vec4 color;
 void main() {
   // Round at the head, where the line begins.
   float across = v_along < 0.0 ? length(vec2(v_along, v_across)) : abs(v_across);
   float line = clamp(v_half + 0.5 - across, 0.0, 1.0) * min(1.0, 2.0 * v_half);
-  float soft = across / (2.4 * u_ratio);
+  float soft = across / (v_soft * u_ratio);
   float halo = v_glow * exp(-soft * soft);
   // Light on film is never quite even: thinner and thicker along the way, where it was taken.
   float film = 1.0 + 0.24 * sin(v_angle * 29.0 + v_seed * 40.0) * sin(v_angle * 71.0 + v_seed * 11.0)
@@ -253,9 +257,9 @@ void main() {
   vec2 push;
   float light = touched(at, push);
   float strength = mix(a_look.x, 1.0, s.lapping);
-  float passed = surf(angle, a_trail.x, u_time, u_scale);
-  float core = (0.5 + pow(strength, 1.4)) * (1.0 + 0.6 * s.lapping + 0.8 * s.comet + 0.3 * light + 0.3 * passed) * u_ratio;
-  float halo = (2.0 + 5.0 * strength * strength) * (1.0 + 0.9 * s.lapping + 1.0 * s.comet + 0.3 * light + 0.5 * passed) * u_ratio;
+  float passed = passing(angle, a_trail.x, u_time, u_scale);
+  float core = (0.5 + pow(strength, 1.4)) * (1.0 + 0.6 * s.lapping + 1.0 * s.comet + 0.3 * light + 0.3 * passed) * u_ratio;
+  float halo = (2.0 + 5.0 * strength * strength) * (1.0 + 0.9 * s.lapping + 2.0 * s.comet + 0.3 * light + 0.5 * passed) * u_ratio;
   float rays = a_move.w >= 2.0 ? (8.0 + 12.0 * a_look.x) * u_ratio : 0.0;
   rays = max(rays, 20.0 * s.comet * u_ratio);
 
@@ -430,12 +434,14 @@ void main() {
   }
   float seed = chance(float(gl_VertexID) + floor((u_time + i * LIFE / ${SPARKS.toFixed(1)}) / LIFE) * 71.0);
   float angle = comet.y + comet.z * born + TAU * lapWay(share);
-  float radius = comet.x + (seed - 0.5) * (3.0 + 26.0 * age) * u_ratio;
-  float ahead = (chance(seed + 1.7) - 0.5) * age * 0.03;
+  // Thrown off to both sides, the further the longer it has been loose.
+  float radius = comet.x + (seed - 0.5) * (5.0 + 44.0 * age) * u_ratio;
+  float ahead = (chance(seed + 1.7) - 0.5) * age * 0.06;
   vec2 px = u_origin + u_shift[int(comet.w)] + radius * vec2(cos(angle + ahead), sin(angle + ahead));
   float left = 1.0 - age / LIFE;
-  v_color = u_color * left * left * lapSpeed(clamp(share, 0.05, 0.9)) * (1.0 - smoothstep(0.0, 0.9, u_time - run.z)) * u_level;
-  v_size = (0.8 + 1.7 * chance(seed + 3.1) * left) * u_ratio;
+  v_color = min(u_color * left * (0.5 + lapSpeed(clamp(share, 0.05, 0.9))), 1.0)
+    * (1.0 - smoothstep(0.0, 0.9, u_time - run.z)) * u_level;
+  v_size = (1.0 + 2.6 * pow(chance(seed + 3.1), 2.0) * left) * u_ratio;
   gl_PointSize = v_size + 1.5;
   gl_Position = onScreen(px);
 }`,

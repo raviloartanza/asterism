@@ -148,13 +148,13 @@ const TEXTS = [
 ] as const;
 
 describe("the light that goes with a race", () => {
-  /** A wave as it was sent: distance from the pole and angle in the chart, start, length. */
-  const wave = (laps: ReturnType<typeof aLaps>, at: number) => Array.from(laps.waves.subarray(at * 4, at * 4 + 4));
+  /** The light as it was sent: distance from the pole and angle in the chart, start, length. */
+  const light = (laps: ReturnType<typeof aLaps>, at: number) => Array.from(laps.lights.subarray(at * 4, at * 4 + 4));
 
   it("sets out from where the race was set off, and goes round with it", () => {
     const laps = aLaps();
     startRace(laps, sight(LAPTOP), LAPTOP.x, LAPTOP.y + 300);
-    const [r, angle, start, length] = wave(laps, 0);
+    const [r, angle, start, length] = light(laps, 0);
     expect(r).toBeCloseTo(300 / LAPTOP.scale, 2);
     expect(angle).toBeCloseTo(Math.PI / 2, 5);
     expect(start).toBe(20);
@@ -166,8 +166,8 @@ describe("the light that goes with a race", () => {
   it("is each race's own, a third taking the oldest's", () => {
     const laps = aLaps();
     for (const [at, x] of [100, 200, 300].entries()) startRace(laps, sight(LAPTOP, false, 20 + at), x, 100);
-    expect(wave(laps, 0)[2]).toBe(22);
-    expect(wave(laps, 1)[2]).toBe(21);
+    expect(light(laps, 0)[2]).toBe(22);
+    expect(light(laps, 1)[2]).toBe(21);
   });
 });
 
