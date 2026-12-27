@@ -14,8 +14,12 @@ const FRAME = 16;
 const FROM = 92;
 /** By this one its edge has swept out of the upper left, which is a large step by rights. */
 const SWUNG = FROM + 12;
+/** By this frame the cover's inside faces the eye, and what is printed on it is seen. */
+const FACE = 108;
 /** By this frame the cover is well over and the right page is in full view. */
 const LAID = 120;
+/** A part of the cover's inside at FACE, clear of the faded edge of the window. */
+const INSIDE = { x: 28, y: 220, width: 30, height: 240 };
 /** A part of the right page that nothing is written on, in CSS pixels. */
 const BARE = { x: 200, y: 420, width: 110, height: 100 };
 /** The shut book's spine, left of its front board. */
@@ -62,6 +66,26 @@ async function difference(page: Page, a: Buffer, b: Buffer, box: Box | null) {
   );
 }
 
+/** The share of a box's pixels that stand out from the one two to their right: print has many. */
+async function printed(page: Page, shot: Buffer, box: Box) {
+  return page.evaluate(
+    async ({ data, box }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const context = new OffscreenCanvas(box.width, box.height).getContext("2d")!;
+      context.drawImage(image, -box.x, -box.y);
+      const pixels = context.getImageData(0, 0, box.width, box.height).data;
+      const light = (at: number) => 0.3 * pixels[at] + 0.6 * pixels[at + 1] + 0.1 * pixels[at + 2];
+      let edges = 0;
+      for (let y = 0; y < box.height; y++)
+        for (let x = 0; x < box.width - 2; x++) if (Math.abs(light(4 * (y * box.width + x)) - light(4 * (y * box.width + x + 2))) > 8) edges++;
+      return edges / (box.height * (box.width - 2));
+    },
+    { data: shot.toString("base64"), box },
+  );
+}
+
 /** A step much larger than the ones beside it: something jumped. */
 const spike = (steps: number[]) => Math.max(...steps.slice(1, -1).map((step, at) => step - Math.max(steps[at], steps[at + 2])));
 
@@ -102,12 +126,14 @@ test.describe("under a finger", () => {
     const corner: number[] = [];
     let before = await page.screenshot();
     let laid = before;
+    let face = before;
     for (let frame = FROM + 1; ; frame++) {
       await page.clock.runFor(FRAME);
       if (!(await moving(page))) break;
       const now = await page.screenshot();
       whole.push((await difference(page, before, now, null)).mean);
       if (frame > SWUNG) corner.push((await difference(page, before, now, UPPER_LEFT)).mean);
+      if (frame === FACE) face = now;
       if (frame === LAID) laid = now;
       before = now;
       expect(frame, "the movement ends").toBeLessThan(400);
@@ -123,6 +149,8 @@ test.describe("under a finger", () => {
     // No part of the book takes another's place.
     expect(spike(whole), found).toBeLessThan(1.5);
     expect(spike(corner), found).toBeLessThan(2.5);
+    // The first place in the book has nothing before it: the chart on the cover's inside is seen.
+    expect(await printed(page, face, INSIDE), found).toBeGreaterThan(0.1);
     // Nothing lifts off the right page.
     expect(bare.far, found).toBeLessThan(0.01);
     // And the closed book is not seen behind the open one.

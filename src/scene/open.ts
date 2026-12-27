@@ -284,7 +284,7 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, c
     for (const face of sheet.faces) face.visible = false;
     lay(ended.turned ? ended.spec.after : ended.spec.before);
     // The page block is as thick on each side as it will stay.
-    binding.shape(shape.gutter, ended.turned ? ended.spec.read.after : ended.spec.read.before);
+    binding.shape(shape.gutter, ended.turned ? ended.spec.read.after : ended.spec.read.before, layout.shown === 1);
     exact.value = 1;
     resolution(layout.viewport.dpr);
     draw();
@@ -365,7 +365,7 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, c
       if (turning) land();
       size.resolution = 0;
       place(view.layout);
-      binding.shape(shape.gutter, view.read);
+      binding.shape(shape.gutter, view.read, view.layout.shown === 1);
       lay(view.pages);
       exact.value = 1;
       // The first time, the sheet is drawn too, though nothing lifts it: its programs are
@@ -410,6 +410,8 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, c
       front.sample.value = pictureOf(spec.front);
       back.sample.value = pictureOf(spec.back);
       lay(spec.under);
+      // Turning back to the first page of a single view, the sheet takes the block with it.
+      if (layout?.shown === 1 && spec.read.after === 0) binding.shape(shape.gutter, 0, true);
       for (const face of sheet.faces) face.visible = true;
       exact.value = 1;
       bend();

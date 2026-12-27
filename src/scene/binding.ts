@@ -146,8 +146,11 @@ export type Binding = {
   past(x: Node<"float">): Node<"bool">;
   /** How much of the light from between the pages lies on the endpapers, 0 to 1. */
   glow: { value: number };
-  /** Half the channel between the pages, and how far through the book, 0 to 1. */
-  shape(gutter: number, read: number): void;
+  /**
+   * Half the channel between the pages, how far through the book, 0 to 1, and whether one page
+   * fills the view.
+   */
+  shape(gutter: number, read: number, single: boolean): void;
   /** The star chart the endpapers are printed with. */
   print(chart: Texture): void;
   /** How much of the book's shade on the table shows, 0 to 1. */
@@ -385,15 +388,6 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
           -side * end * (Math.PI / 4),
         );
       }
-      // Where the block lies on the endpaper it keeps the light from it.
-      still.put(
-        new PlaneGeometry((1 + BLOCK + gutter) / 0.82, (HEIGHT + 2 * BLOCK) / 0.82),
-        underBlock,
-        of,
-        side * ((1 + BLOCK + gutter) / 2) + 0.005,
-        -0.008,
-        DEPTH.endpaper + 0.0008,
-      );
       // At the hinge, a groove.
       still.put(new PlaneGeometry(0.0026, 2 * TOP - 0.01), crease, of, side * 0.055, 0, DEPTH.endpaper + 0.002);
       still.put(new PlaneGeometry(0.0016, 2 * TOP - 0.01), lip, of, side * 0.0528, 0, DEPTH.endpaper + 0.0022);
@@ -446,7 +440,19 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
   const stack = (gutter: number) => {
     blocks.clear();
     for (const side of SIDES) {
-      for (let layer = 0; layer < thick[side < 0 ? 0 : 1]; layer++) {
+      const layers = thick[side < 0 ? 0 : 1];
+      // Where a block lies on the endpaper it keeps the light from it; it stays with the board.
+      if (layers) {
+        blocks.put(
+          new PlaneGeometry((1 + BLOCK + gutter) / 0.82, (HEIGHT + 2 * BLOCK) / 0.82),
+          underBlock,
+          side > 0 ? "rightBoard" : "leftBoard",
+          side * ((1 + BLOCK + gutter) / 2) + 0.005,
+          -0.008,
+          DEPTH.endpaper + 0.0008,
+        );
+      }
+      for (let layer = 0; layer < layers; layer++) {
         const out = (BLOCK * (layer + 1)) / LAYERS;
         const [inner, outer] = [gutter * 0.25, gutter + 1 + out];
         const [a, b] = side > 0 ? [inner, outer] : [-outer, -inner];
@@ -478,9 +484,11 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
       }
     },
     glow,
-    shape(gutter, read) {
-      // The block moves from the right hand to the left as the book is read.
-      const next: [number, number] = [1 + Math.round((LAYERS - 1) * read), 1 + Math.round((LAYERS - 1) * (1 - read))];
+    shape(gutter, read, single) {
+      // The block moves from the right hand to the left as the book is read. Where one page
+      // fills the view and it is the first, nothing lies before it: the cover's inside is bare.
+      const left = single && read === 0 ? 0 : 1 + Math.round((LAYERS - 1) * read);
+      const next: [number, number] = [left, 1 + Math.round((LAYERS - 1) * (1 - read))];
       const wider = Math.abs(gutter - builtFor) > 1e-6;
       if (!wider && next[0] === thick[0] && next[1] === thick[1]) return;
       if (wider) build(gutter);

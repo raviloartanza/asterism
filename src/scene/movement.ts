@@ -158,7 +158,7 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
       openFraming(layout, straight);
       gutter = (layout.gutter * layout.viewport.dpr) / layout.page.width;
       print(next.chart);
-      binding.shape(gutter, next.read);
+      binding.shape(gutter, next.read, layout.shown === 1);
       // The pages lie where they will lie, from the first frame.
       open.lay(next.pages);
       path = next.gilding && gildingPath(next.gilding.figure);
