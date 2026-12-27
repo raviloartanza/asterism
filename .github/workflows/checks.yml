@@ -40,3 +40,39 @@ jobs:
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:e2e
       - run: npm run test:perf
+
+  # The main flow walked in Firefox and WebKit (tests/e2e/walk.spec.ts). The browsers, and what
+  # they need of the system, come as Playwright's own image: its version goes with that of
+  # @playwright/test in package.json, and both are changed together.
+  walk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [firefox, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
+      # The user that owns the home directory, which Firefox insists on; and shared memory.
+      options: --user 1001 --ipc=host
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright test -c playwright.walk.config.ts --project="$ENGINE"
+      # What the engine drew, to be looked at; and the trace of what failed.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: walk-${{ matrix.engine }}
+          path: test-results/
+          retention-days: 3
