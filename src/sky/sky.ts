@@ -2,9 +2,10 @@
  * The sky of the first paint, made to live (docs/ARCHITECTURE.md, The living sky): a canvas
  * takes the drawn chart's place and runs the sky's clock. This file decides what the sky is
  * doing at each moment: how fast its time goes, where the pointer or a finger has drawn its
- * depths, how far behind the open book it is, whether a star may fall. The canvas draws what
- * it is told (canvas.ts), and its code comes after the first paint.
+ * depths and stirred its trails, how far behind the open book it is, whether a star may fall.
+ * The canvas draws what it is told (canvas.ts), and its code comes after the first paint.
  */
+import { aStirred, makeHand, type Stirred } from "./hand";
 import { chooseStars, paintStars } from "./page-stars";
 import { PLACES } from "./places";
 import { fallIn, SHIFT, SLOT, type Box, type Fall } from "./time";
@@ -26,6 +27,8 @@ export type Frame = {
   busy: boolean;
   /** The star that falls in this stretch of time, if one may. */
   fall: Fall | null;
+  /** What the hand does to the trails. */
+  hand: Stirred;
 };
 
 export type SkyCanvas = {
@@ -73,8 +76,16 @@ const SLOWED = 0.5;
 const HALF = 1000 / 30;
 /** How many of its own frames the sky judges itself by. */
 const JUDGED = 120;
-/** A finger drawn over these is meant for them. */
-const NOT_THE_SKY = ".closed-book, .closed-book-cover, .joining, .open-book, button, a, input, label, [popover], [data-keep-clear]";
+/** A pointer or a finger on these is meant for them. */
+const NOT_THE_SKY =
+  ".closed-book, .closed-book-cover, .joining, [data-chrome], [data-controls], [data-item], [data-keep-clear], " +
+  "dialog, [popover], button, a, input, textarea, select, label, [contenteditable]";
+/** Where the visitor writes: nothing on the sky answers meanwhile. */
+const WRITING = "textarea, [contenteditable]:not([contenteditable=false]), input:not([type]), input[type=text], input[type=search]";
+/** A press that travels further than this, px, or lasts longer, ms, is not a click. */
+const CLICK = { travels: 10, lasts: 600 };
+/** How far round a finger the sky is stirred, px; round a pointer, the hand's own reach. */
+const FINGER = 120;
 
 const load: MakeCanvas = async (host, told) => {
   // After everything the first paint needs: the page is here, and the machine idle.
@@ -96,7 +107,8 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
   const stars = host.querySelector<HTMLElement>(".sky-pages");
   const fine = matchMedia("(hover: hover) and (pointer: fine)");
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
-  const state: Frame = { time: 0, mist: 0, x: 0, y: 0, dim: 0, settled: 0, busy: false, fall: null };
+  const hand = makeHand();
+  const state: Frame = { time: 0, mist: 0, x: 0, y: 0, dim: 0, settled: 0, busy: false, fall: null, hand: aStirred() };
   let canvas: SkyCanvas | null = null;
   let live = false;
   let gone = false;
@@ -108,6 +120,10 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
   let toX = 0;
   let toY = 0;
   let finger: { x: number; y: number } | null = null;
+  // The hand on the sky: whether it still changes anything, and the press that may be a click.
+  let stirring = false;
+  let elsewhere = false;
+  let press: { x: number; y: number; at: number } | null = null;
 
   // The frames.
   let frame = 0;
@@ -129,7 +145,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
 
   const still = () => calm.matches || root.hasAttribute("data-sky-still");
   /** Whether anything is left to move. */
-  const moving = () => !still() || go > 0 || state.settled < 1 || state.dim !== dimTo;
+  const moving = () => !still() || go > 0 || state.settled < 1 || state.dim !== dimTo || stirring;
 
   /** The page stars lie in the middle depth, by whole device pixels. */
   const shiftStars = () => {
@@ -173,6 +189,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
   };
 
   const draw = (now: number) => {
+    stirring = hand.read(now, state.dim, state.hand);
     falling();
     drawn = now;
     drawnDim = state.dim;
@@ -213,7 +230,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
     shiftStars();
     shade(state.dim);
 
-    const resting = state.dim === 1 && drawnDim === 1;
+    const resting = state.dim === 1 && drawnDim === 1 && !stirring;
     if (!(state.busy || resting) || now - drawn >= HALF - 2 || !moving()) draw(now);
     judge(interval);
     wake();
@@ -244,8 +261,79 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
     wake();
   };
 
+  /* ——— The hand on the sky ——— */
+
+  /** Whether the point is over the sky itself: on no control, and on neither book. */
+  const onSky = (target: EventTarget | null, x: number, y: number) => {
+    if (!(target instanceof Element) || target.closest(NOT_THE_SKY)) return false;
+    // The open book is in the scene, with no element of its own under the pointer.
+    for (const book of document.querySelectorAll("[data-book]")) {
+      const { left, top, right, bottom } = book.getBoundingClientRect();
+      if (x >= left && x <= right && y >= top && y <= bottom) return false;
+    }
+    return true;
+  };
+  /** Not while the visitor writes, holds something, or joins stars (held, with no book open). */
+  const answers = () => !elsewhere && !(held && dimTo === 0) && !document.activeElement?.matches(WRITING);
+  /** Whether a click would close something that lies over the page. */
+  const dismisses = () => {
+    if (document.querySelector("dialog[open], .side-panel")) return true;
+    try {
+      return document.querySelector("[popover]:popover-open") !== null;
+    } catch {
+      return false;
+    }
+  };
+  const stirred = () => {
+    stirring = true;
+    // Where nothing moves by itself, the frames that show the hand are asked for here.
+    wake();
+  };
+  const leave = () => {
+    if (hand.off(performance.now())) stirred();
+  };
+  const stir = (target: EventTarget | null, x: number, y: number, reach?: number) => {
+    if (!answers() || !onSky(target, x, y)) return leave();
+    const from = host.getBoundingClientRect();
+    hand.rest(still());
+    hand.over(x - from.left, y - from.top, performance.now(), reach);
+    stirred();
+  };
+
+  const pressed = (event: PointerEvent) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    const sky = onSky(event.target, event.clientX, event.clientY);
+    // What was taken up elsewhere (an item, a page's corner, a star) is held until let go.
+    elsewhere = !sky;
+    press = sky && answers() && !state.busy && !dismisses() ? { x: event.clientX, y: event.clientY, at: performance.now() } : null;
+    if (elsewhere) leave();
+  };
+  const released = (event: PointerEvent) => {
+    if (!event.isPrimary) return;
+    elsewhere = false;
+    const now = performance.now();
+    const click =
+      press &&
+      event.type === "pointerup" &&
+      now - press.at < CLICK.lasts &&
+      Math.hypot(event.clientX - press.x, event.clientY - press.y) < CLICK.travels;
+    press = null;
+    if (!click) return;
+    const from = host.getBoundingClientRect();
+    const [x, y] = [event.clientX, event.clientY];
+    hand.rest(still());
+    hand.ripple(x - from.left, y - from.top, now, Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)));
+    stirred();
+  };
+  /** The pointer has left the window. */
+  const out = (event: PointerEvent) => {
+    if (!event.relatedTarget && event.pointerType !== "touch") leave();
+  };
+
   const follow = (event: PointerEvent) => {
-    if (event.pointerType === "touch" || !fine.matches || calm.matches) return;
+    if (event.pointerType === "touch") return;
+    stir(event.target, event.clientX, event.clientY);
+    if (!fine.matches || calm.matches) return;
     toX = event.clientX / innerWidth - 0.5;
     toY = event.clientY / innerHeight - 0.5;
     wake();
@@ -254,18 +342,22 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
   const touched = (event: TouchEvent) => {
     const point = event.touches[0];
     if (event.type === "touchstart") {
-      const onto = event.target instanceof Element && event.target.closest(NOT_THE_SKY);
-      finger = !onto && !calm.matches && event.touches.length === 1 ? { x: point.clientX, y: point.clientY } : null;
+      const onto = !onSky(event.target, point.clientX, point.clientY);
+      finger = !onto && event.touches.length === 1 ? { x: point.clientX, y: point.clientY } : null;
+      if (finger) stir(event.target, point.clientX, point.clientY, FINGER);
       return;
     }
     if (!finger) return;
     if (event.type === "touchmove" && event.touches.length === 1) {
+      stir(event.target, point.clientX, point.clientY, FINGER);
+      if (calm.matches) return;
       // The depths go with the finger, so a pointer would stand the other way.
       toX = -(point.clientX - finger.x) / innerWidth;
       toY = -(point.clientY - finger.y) / innerHeight;
     } else {
       finger = null;
       toX = toY = 0;
+      leave();
     }
     wake();
   };
@@ -285,7 +377,10 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
   };
 
   const shown = () => {
-    if (document.hidden) return rest();
+    if (document.hidden) {
+      hand.clear();
+      return rest();
+    }
     wake();
   };
   const moved = () => {
@@ -306,6 +401,11 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
   changed.observe(root, { attributes: true, attributeFilter: ["data-theme", "data-sky-still"] });
 
   addEventListener("pointermove", follow, { passive: true });
+  // Heard before the page's own handlers, which may take the press from the document.
+  addEventListener("pointerdown", pressed, { capture: true, passive: true });
+  addEventListener("pointerup", released, { capture: true, passive: true });
+  addEventListener("pointercancel", released, { capture: true, passive: true });
+  addEventListener("pointerout", out, { passive: true });
   for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"] as const)
     addEventListener(type, touched, { passive: true });
   addEventListener("resize", resized);
@@ -360,6 +460,10 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
     dispose() {
       gone = true;
       removeEventListener("pointermove", follow);
+      removeEventListener("pointerdown", pressed, { capture: true });
+      removeEventListener("pointerup", released, { capture: true });
+      removeEventListener("pointercancel", released, { capture: true });
+      removeEventListener("pointerout", out);
       for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"] as const)
         removeEventListener(type, touched);
       removeEventListener("resize", resized);

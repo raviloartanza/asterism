@@ -51,8 +51,8 @@ export const aStirred = (): Stirred => ({
 export type Hand = {
   /** The pointer, or a finger drawn over the sky, is here. */
   over(x: number, y: number, now: number, reach?: number): void;
-  /** It has left the sky, or been lifted. */
-  off(now: number): void;
+  /** It has left the sky, or been lifted; false where it was not there. */
+  off(now: number): boolean;
   /** A ring from here; `far` is how far the farthest corner is. */
   ripple(x: number, y: number, now: number, far: number): void;
   /** Where the sky is to be calm, the hand only brightens it. */
@@ -119,9 +119,10 @@ export function makeHand(): Hand {
     },
 
     off(now) {
-      if (!present) return;
+      if (!present) return false;
       present = false;
       left = now;
+      return true;
     },
 
     ripple(px, py, now, far) {

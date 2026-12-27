@@ -35,7 +35,19 @@ function fake() {
     element: document.createElement("canvas"),
     size: () => ({ width: 1000, height: 800 }),
     layout: vi.fn(),
-    draw: vi.fn((frame: Frame) => void drawn.push({ ...frame })),
+    // The hand's arrays are written over every frame: kept as they were.
+    draw: vi.fn(
+      (frame: Frame) =>
+        void drawn.push({
+          ...frame,
+          hand: {
+            wake: frame.hand.wake.slice(),
+            glow: frame.hand.glow.slice(),
+            rings: frame.hand.rings.slice(),
+            reach: frame.hand.reach,
+          },
+        }),
+    ),
     lower: vi.fn(() => true),
     dispose: vi.fn(),
   };
@@ -432,5 +444,177 @@ describe("the sky's own frames", () => {
     sky.busy(true);
     for (let i = 0; i < 400; i++) run(1, i % 3 ? 24 : 60);
     expect(canvas.lower).not.toHaveBeenCalled();
+  });
+});
+
+/** A pointer's event on what it is over. */
+function pointer(type: string, x: number, y: number, on: Element | string = "main", kind = "mouse") {
+  const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0 });
+  Object.defineProperties(event, { pointerType: { value: kind }, isPrimary: { value: true }, pointerId: { value: 1 } });
+  (typeof on === "string" ? document.querySelector(on)! : on).dispatchEvent(event);
+}
+/** A pointer drawn across from x to x + 300 along y, a move to each frame. */
+function sweep(on: Element | string = "main", y = 300) {
+  for (let i = 0; i <= 10; i++) {
+    pointer("pointermove", 100 + i * 30, y, on);
+    run(1);
+  }
+}
+const click = (x: number, y: number, on: Element | string = "main", kind = "mouse") => {
+  pointer("pointerdown", x, y, on, kind);
+  pointer("pointerup", x, y, on, kind);
+  run(2);
+};
+const lit = (frame: Frame) => Math.max(...frame.hand.glow);
+const bent = (frame: Frame) => Math.max(...[...Array(frame.hand.glow.length).keys()].map((i) => Math.abs(frame.hand.wake[i * 4 + 2])));
+const rung = (frame: Frame) => [...frame.hand.rings].filter((_, at) => at % 4 === 3).filter((strength) => strength > 0).length;
+
+describe("the hand on the sky", () => {
+  it("stirs it where the pointer passes, and eases back when it leaves", async () => {
+    const { last } = await kept();
+    seconds(1);
+    expect(lit(last())).toBe(0);
+    sweep();
+    expect(lit(last())).toBeGreaterThan(0.6);
+    expect(bent(last())).toBeGreaterThan(8);
+    expect(last().hand.reach).toBe(180);
+    pointer("pointerout", 400, 300);
+    seconds(1.2);
+    expect(lit(last())).toBe(0);
+  });
+
+  it("is rung by a click: one ring from where it was", async () => {
+    const { last } = await kept();
+    seconds(1);
+    click(200, 150);
+    expect(rung(last())).toBe(1);
+    expect(Array.from(last().hand.rings.subarray(0, 2))).toEqual([200, 150]);
+  });
+
+  it("is neither stirred nor rung through a control or the book", async () => {
+    const { last } = await kept();
+    seconds(1);
+    for (const on of ["button", ".closed-book-cover"]) {
+      sweep(on);
+      click(200, 150, on);
+      expect(lit(last()), on).toBe(0);
+      expect(rung(last()), on).toBe(0);
+    }
+  });
+
+  it("is left alone under the open book, which has no element of its own to be over", async () => {
+    const { last } = await kept();
+    const book = document.querySelector("main")!.appendChild(document.createElement("div"));
+    book.setAttribute("data-book", "");
+    vi.spyOn(book, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, right: 600, bottom: 600 } as DOMRect);
+    seconds(1);
+    sweep("main", 300);
+    click(300, 300);
+    expect(lit(last())).toBe(0);
+    expect(rung(last())).toBe(0);
+    sweep("main", 700);
+    expect(lit(last())).toBeGreaterThan(0.6);
+  });
+
+  it("is not stirred by a pointer that holds what it took up elsewhere", async () => {
+    const { last } = await kept();
+    seconds(1);
+    pointer("pointerdown", 100, 100, "button");
+    sweep();
+    expect(lit(last())).toBe(0);
+    pointer("pointerup", 400, 300);
+    run(2);
+    expect(rung(last())).toBe(0);
+    sweep();
+    expect(lit(last())).toBeGreaterThan(0.6);
+  });
+
+  it("rings nothing for a drag across it", async () => {
+    const { last } = await kept();
+    seconds(1);
+    pointer("pointerdown", 100, 100);
+    pointer("pointermove", 300, 100);
+    pointer("pointerup", 300, 100);
+    run(2);
+    expect(rung(last())).toBe(0);
+  });
+
+  it("is left alone while the visitor writes", async () => {
+    const { last } = await kept();
+    seconds(1);
+    const field = document.body.appendChild(document.createElement("input"));
+    field.focus();
+    sweep();
+    click(200, 150);
+    expect(lit(last())).toBe(0);
+    expect(rung(last())).toBe(0);
+  });
+
+  it("is left alone while stars are being joined", async () => {
+    const { made: sky, last } = await kept();
+    seconds(1);
+    sky.hold(true);
+    sweep();
+    click(200, 150);
+    expect(lit(last())).toBe(0);
+    expect(rung(last())).toBe(0);
+  });
+
+  it("is not rung by the click that closes something", async () => {
+    const { last } = await kept();
+    seconds(1);
+    const dialog = document.body.appendChild(document.createElement("dialog"));
+    dialog.setAttribute("open", "");
+    click(200, 150);
+    expect(rung(last())).toBe(0);
+  });
+
+  it("answers more softly behind the open book", async () => {
+    const { made: sky, last } = await kept();
+    seconds(1);
+    sky.hold(true);
+    sky.dim(1);
+    seconds(1);
+    sweep();
+    expect(lit(last())).toBeGreaterThan(0.3);
+    expect(lit(last())).toBeLessThanOrEqual(0.5);
+    expect(bent(last())).toBeLessThanOrEqual(8);
+  });
+
+  it.each(["reduced motion", "held still"])("only brightens with %s, and then stands again", async (how) => {
+    if (how === "reduced motion") matching = { "reduced-motion": true, "hover: hover": true };
+    const { last, canvas } = await kept();
+    if (how === "held still") await attribute("data-sky-still", "");
+    seconds(5);
+    expect(frames).toHaveLength(0);
+    const time = last().time;
+    const draws = canvas.draw.mock.calls.length;
+    sweep();
+    click(200, 150);
+    seconds(1.5);
+    expect(canvas.draw.mock.calls.length).toBeGreaterThan(draws);
+    expect(lit(last())).toBeGreaterThan(0.6);
+    expect(bent(last())).toBe(0);
+    expect(rung(last())).toBe(0);
+    expect(last().time).toBe(time);
+    expect(frames).toHaveLength(0);
+  });
+
+  it("follows a finger drawn over it, closer, and is rung by a tap", async () => {
+    matching = {};
+    const { last } = await kept();
+    seconds(1);
+    touch("touchstart", 100, 300);
+    for (let i = 1; i <= 10; i++) {
+      touch("touchmove", 100 + i * 30, 300);
+      run(1);
+    }
+    expect(lit(last())).toBeGreaterThan(0.6);
+    expect(last().hand.reach).toBe(120);
+    touch("touchend", 400, 300);
+    seconds(1.2);
+    expect(lit(last())).toBe(0);
+    click(200, 150, "main", "touch");
+    expect(rung(last())).toBe(1);
   });
 });
