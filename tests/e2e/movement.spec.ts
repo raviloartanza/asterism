@@ -1,7 +1,7 @@
 // The opening as one unbroken movement (DESIGN.md, Effects: Cover open), at the size of a phone,
 // where one page fills the window. Once.
 import { expect, test, type Page } from "@playwright/test";
-import { joinStars, openButton } from "./helpers";
+import { openButton, star } from "./helpers";
 
 test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
 test.beforeEach(({}, info) => test.skip(info.project.name !== "laptop"));
@@ -141,8 +141,13 @@ test.describe("under a finger", () => {
 
   test("opens as one book: nothing jumps, the pages lie still, and no second book is left", async ({ page }) => {
     await page.clock.install();
-    await page.goto("/");
-    await joinStars(page);
+    await page.goto("/", { waitUntil: "networkidle" });
+    // Three stars joined by hand, not a figure drawn on request: that one is another at each
+    // run, and the rays of each of its stars add to what is read in FIGURE below. These three
+    // read under 0.008; a figure that goes at a stroke reads 0.03.
+    await expect(page.getByRole("button", { name: /^Star / })).toHaveCount(16);
+    for (const n of [1, 5, 8]) await star(page, n).tap();
+    await expect(page.locator(".joining [role=status]")).toHaveText("3 stars joined.");
     // What the closed book looks like to the eye in the very task in which the movement is over.
     await page.evaluate(() => {
       const stage = document.querySelector("main")!;
