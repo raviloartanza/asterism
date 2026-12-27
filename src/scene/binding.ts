@@ -388,9 +388,6 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
           -side * end * (Math.PI / 4),
         );
       }
-      // At the hinge, a groove.
-      still.put(new PlaneGeometry(0.0026, 2 * TOP - 0.01), crease, of, side * 0.055, 0, DEPTH.endpaper + 0.002);
-      still.put(new PlaneGeometry(0.0016, 2 * TOP - 0.01), lip, of, side * 0.0528, 0, DEPTH.endpaper + 0.0022);
     }
 
     // The flat of the spine between the boards.
@@ -398,7 +395,8 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
     const at = spine.getAttribute("position");
     const uvs = spine.getAttribute("uv");
     for (let i = 0; i < at.count; i++) uvs.setXY(i, (at.getX(i) + 0.058) * (0.42 / 0.116), at.getY(i));
-    boarded.put(spine, boards, "seam", 0, 0, DEPTH.endpaper + 0.0016);
+    // Under the endpapers: where nothing lies on one, its print runs to the fold.
+    boarded.put(spine, boards, "seam", 0, 0, DEPTH.endpaper - 0.0006);
     // The book's shade on the table. The light is from the upper left, so it lies lower right.
     still.put(new PlaneGeometry((2 * reach) / 0.86, (2 * TOP) / 0.86), underBook, "rightBoard", 0.014, -0.02, -0.055);
     still.put(new PlaneGeometry(2 * gutter + 0.008, HEIGHT - 0.002), fold, "seam", 0, 0, DEPTH.gutter);
