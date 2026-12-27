@@ -1,16 +1,15 @@
 /**
  * The opening and the closing of the book, in the open book's stage: the shut book lent to it,
- * the two leaves that lift with the cover, the light from between the pages, the flecks of
- * leaf, and the camera that goes from where the shut book is seen to straight down
- * (docs/ARCHITECTURE.md, "Motion"). It is stood at a moment of the timeline (opening.ts);
- * nothing is made while it plays.
+ * the open book under it, taken apart so that what lies on the left rides the front board, the
+ * light from between the pages, the flecks of leaf, and the camera that goes from where the
+ * shut book is seen to straight down (docs/ARCHITECTURE.md, "Motion"). It is one book from the
+ * first frame to the last: nothing takes another's place on the way. It is stood at a moment
+ * of the timeline (opening.ts); nothing is made while it plays.
  */
 import {
   DoubleSide,
   InstancedMesh,
   Matrix4,
-  Mesh,
-  PlaneGeometry,
   Quaternion,
   Shape,
   ShapeGeometry,
@@ -22,32 +21,20 @@ import {
   Vector2,
   type Object3D,
 } from "three/webgpu";
-import { lights } from "three/tsl";
+import { CLOSED_BOOK } from "@/book/closed-book";
 import type { Constellation, Point } from "@/book/constellation";
 import { gildingPath, headAt, type GildingPath } from "@/book/gilding";
-import { BOARD_TOP, endpaperUv, HEIGHT, reachOf, TURNED_IN } from "./binding";
-import { CLOSED_Z, type ClosedStage } from "./closed";
-import { foldFor, newFold, pathAt, type Sheet, type Target } from "./curl";
+import { PAGE_WIDTH } from "@/book/types";
+import { boardBox } from "./binding";
+import { CLOSED_Z, eased, flattened, type ClosedStage } from "./closed";
 import { createFlecks, flashOf, fleckPose, onCover } from "./flecks";
 import { aim, between, closedFraming, framing, openFraming, spread, widen } from "./framing";
 import { glowSheets } from "./light";
-import { paperPage } from "./materials";
 import type { Lent, View } from "./open";
 import type { Moment } from "./opening";
-import { sheetMesh } from "./sheet";
 import { colourOf } from "./tokens";
-import { BOOK } from "./view";
-
-/** The pictures of the two leaves that lift with the cover (src/page/leaf-pictures.ts). */
-export type Lifted = {
-  first: { front: HTMLCanvasElement; back: HTMLCanvasElement };
-  second: { front: HTMLCanvasElement; back: HTMLCanvasElement };
-  /** What lies on the right while the second leaf is up. */
-  under: HTMLCanvasElement;
-};
 
 export type MovementView = View & {
-  leaves: Lifted;
   /** The star chart the endpapers are printed with. */
   chart: HTMLCanvasElement;
   /** Where the shut book stands on the page. */
@@ -56,20 +43,17 @@ export type MovementView = View & {
   gilding: { figure: Constellation; wave: HTMLCanvasElement } | null;
 };
 
-/** A passing leaf is drawn coarser than a page turned by hand. */
-const LEAF: [number, number] = [44, 30];
-/** How far over the pages each leaf lies flat, the first on top. */
-const LAID = [0.0009, 0.0005];
 /** How much further off the book is seen at the height of the swing, which would else leave the window. */
 const STEP_BACK = 0.2;
-/** How far open the cover is when the open book's right side takes the shut one's place. */
-const TAKEN = 0.75;
-/** And when the whole of it has: the cover is within a few degrees of flat, and still moving. */
-const LANDED = 0.985;
-/** How far out the pages wait under the shut cover, so that none shows past the spine's shoulder. */
-const WAITING = 0.03;
-/** Of a turned corner's rise, what a lifted leaf's foot has. */
-const AHEAD = 0.25;
+/** Where the seam of the open book waits, from its place: across, into the shut spine, and down. */
+const WAITS = { x: 0.06, z: -0.06 };
+/**
+ * How far from the spine what lies on the left starts, under the shut cover's front board: the
+ * round of the shut spine dips below it, and it would show through.
+ */
+const CLEAR = CLOSED_BOOK.spine.joint[1] / PAGE_WIDTH + 0.008;
+/** How far from the spine the paper on the right starts to show while the shut spine stands. */
+const CUT = 0.03;
 /** The outline of a fleck of leaf, in scene units: about a fiftieth of a page across. */
 const TORN: [number, number][] = [
   [-0.012, 0.003],
@@ -82,62 +66,41 @@ const TORN: [number, number][] = [
   [-0.008, -0.006],
 ];
 
-/** Where on its way over the first leaf is let go of, and by where it falls on its own. */
-const LETS_GO = { from: 0.35, to: 0.7 };
-
 /** `gilding` is how long the wave takes, in milliseconds. */
 export function createMovement(closed: ClosedStage, open: Lent, gilding: number) {
-  const { stage, camera, binding, table, fibre, exact, lamp, key, pictureOf } = open;
+  const { stage, camera, binding, table, exact, lamp, pictureOf } = open;
   const laptop = window.innerWidth >= 1024;
 
-  // ——— The leaves ———
+  // ——— The open book, under the shut one ———
 
-  const blank = document.createElement("canvas");
-  blank.width = blank.height = 2;
-  const leaves = [0, 1].map((leaf) => {
-    const front = paperPage({ picture: pictureOf(blank), normals: fibre, exact, face: "front" });
-    const back = paperPage({ picture: pictureOf(blank), normals: fibre, exact, face: "back" });
-    const mesh = sheetMesh(front.material, back.material, LEAF);
-    // The light from the gap is not for a leaf that passes right by it: it would burn a spot.
-    front.material.lightsNode = back.material.lightsNode = lights([key]);
-    for (const face of mesh.faces) {
-      // Lying almost flat, a leaf would shade itself in stripes.
-      face.receiveShadow = false;
-      face.position.set(0, -HEIGHT / 2, LAID[leaf]);
-      face.visible = false;
-      stage.add(face);
-    }
-    return { front, back, mesh, bent: -1 };
-  });
-
-  // ——— The inside of the cover, printed as the open book's endpapers are ———
-
-  const inside = new Mesh(new PlaneGeometry(1, 1), binding.endpaper);
-  inside.visible = false;
-  inside.receiveShadow = true;
-  closed.cover.add(inside);
-  let insideFor = -1;
-  /** Over the inside of the front board, turned in from its three outer edges, to lie as the left endpaper does once over. */
-  const layInside = (gutter: number) => {
-    if (insideFor === gutter) return;
-    insideFor = gutter;
-    // Right up to the hinge, so that nothing of the spine is seen between it and the pages.
-    const [from, to] = [0, BOOK.width - TURNED_IN];
-    const half = BOARD_TOP - TURNED_IN;
-    const geometry = new PlaneGeometry(to - from, 2 * half);
-    geometry.rotateY(Math.PI);
-    geometry.translate((from + to) / 2, 0, -BOOK.board - 0.0004);
-    const at = geometry.getAttribute("position");
-    const uv = geometry.getAttribute("uv");
-    const spot = new Vector2();
-    for (let i = 0; i < at.count; i++) {
-      endpaperUv(-at.getX(i), at.getY(i), -1, reachOf(gutter), spot);
-      uv.setXY(i, spot.x, spot.y);
-    }
-    // The cover's parts are placed from its hinge.
-    geometry.translate(-closed.hinge.x, 0, -closed.hinge.z);
-    inside.geometry.dispose();
-    inside.geometry = geometry;
+  const { rightBoard, leftBoard, rightLeaves, leftLeaves, seam } = binding.parts;
+  const parts = [rightBoard, leftBoard, rightLeaves, leftLeaves, seam];
+  const within = new Matrix4();
+  /**
+   * A board drawn smaller by `share` of its inset on each side: its bevel stands out past the
+   * shut book, under which it lies and whose size it is until that has moved off it. Its edge
+   * by the spine comes no nearer to the spine than `clear`.
+   */
+  const held = (out: Matrix4, gutter: number, side: -1 | 1, share: number, clear = 0) => {
+    const { x, width, height, inset } = boardBox(gutter, side);
+    const from = x - width / 2;
+    const near = from + inset * share;
+    const far = Math.min(from + width - inset * share, side < 0 ? -clear : Infinity);
+    const across = (far - near) / width;
+    return out.makeScale(across, 1 - (2 * inset * share) / height, 1).setPosition(near - across * from, 0, 0);
+  };
+  /**
+   * The seam waiting in the shut spine, by `share` of the way there: across, down, and drawn in
+   * at head and tail as the boards are.
+   */
+  const waiting = (out: Matrix4, gutter: number, share: number) => {
+    const { height, inset } = boardBox(gutter, 1);
+    return out.makeScale(1, 1 - (2 * inset * share) / height, 1).setPosition(WAITS.x * share, 0, WAITS.z * share);
+  };
+  /** The left hand's leaves, held as far from the spine as their board is. */
+  const drawnIn = (out: Matrix4, gutter: number, clear: number) => {
+    const { x, width } = boardBox(gutter, -1);
+    return out.makeScale(1 - clear / (width / 2 - x), 1, 1).setPosition(-clear, 0, 0);
   };
 
   let chart: { picture: HTMLCanvasElement; texture: CanvasTexture } | null = null;
@@ -175,38 +138,15 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
   // ——— What a view brings ———
 
   let view: MovementView | null = null;
-  /** Which of the pages were last laid flat, so that a frame lays them only where that changes. */
-  let laid = -1;
   let path: GildingPath | null = null;
   let flecks: ReturnType<typeof createFlecks> | null = null;
   const [wide, straight, now, small] = [framing(), framing(), framing(), framing()];
-  const shape: Sheet = { width: 1, height: HEIGHT, gutter: 0.008 };
-  const fold = newFold();
-  const corner: Target = { x: 0, y: 0 };
+  let gutter = 0;
   const head: Point = { x: 0, y: 0 };
   const onBoard: Point = { x: 0, y: 0 };
 
-  /**
-   * Bends a leaf as far over as `progress`: turned by its foot corner, as a hand turns it, or
-   * lifted by its whole edge, as the air takes it, the foot a little ahead. A leaf that is
-   * left to `falls` comes down through the air, bent and lagging at its free edge.
-   */
-  const bend = (leaf: (typeof leaves)[number], progress: number, lifted = false, falls = false) => {
-    if (leaf.bent === progress) return;
-    leaf.bent = progress;
-    pathAt(shape, 0, progress, corner);
-    if (lifted) corner.y *= AHEAD;
-    // The hand lets go on the way over: the turn by the corner gives way to the fall.
-    const loose = falls ? Math.min(1, Math.max(0, (progress - LETS_GO.from) / (LETS_GO.to - LETS_GO.from))) : 0;
-    leaf.mesh.bend(shape, foldFor(shape, 0, corner, fold), progress, loose * loose * (3 - 2 * loose));
-  };
-
-  const show = (leaf: (typeof leaves)[number], visible: boolean) => {
-    for (const face of leaf.mesh.faces) face.visible = visible;
-  };
-
   return {
-    /** Lays out the movement for this view; the closed book is not yet lent. */
+    /** Lays out the movement for this view; also while it plays, where the window changes. */
     set(next: MovementView, share = 1) {
       view = next;
       const { layout } = next;
@@ -216,19 +156,11 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
       small.plane += CLOSED_Z;
       spread(small, box, { width: layout.viewport.width, height: layout.viewport.height }, wide);
       openFraming(layout, straight);
-      shape.gutter = (layout.gutter * layout.viewport.dpr) / layout.page.width;
-      layInside(shape.gutter);
+      gutter = (layout.gutter * layout.viewport.dpr) / layout.page.width;
       print(next.chart);
-      binding.shape(shape.gutter, next.read);
-      laid = -1;
-      const pictures = [next.leaves.first, next.leaves.second];
-      leaves.forEach((leaf, i) => {
-        leaf.front.sample.value = pictureOf(pictures[i].front);
-        leaf.back.sample.value = pictureOf(pictures[i].back);
-        leaf.bent = -1;
-        bend(leaf, 0);
-      });
-      pictureOf(next.leaves.under);
+      binding.shape(gutter, next.read);
+      // The pages lie where they will lie, from the first frame.
+      open.lay(next.pages);
       path = next.gilding && gildingPath(next.gilding.figure);
       flecks = next.gilding && createFlecks(next.gilding.figure, Math.round(count * share), gilding);
       closed.waveMap(next.gilding?.wave ?? null);
@@ -237,28 +169,25 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
     /** Every picture the movement shows that the graphics card has to have first. */
     textures() {
       if (!view) return [];
-      const { leaves: lifted, pages } = view;
-      const of = [lifted.first.front, lifted.first.back, lifted.second.front, lifted.second.back, lifted.under, pages.left, pages.right];
-      return [...of.flatMap((picture) => (picture ? [pictureOf(picture)] : [])), chart!.texture, ...closed.textures()];
+      const { left, right } = view.pages;
+      const pages = [left, right].flatMap((picture) => (picture ? [pictureOf(picture)] : []));
+      return [...pages, chart!.texture, ...closed.textures()];
     },
 
     /** Everything of its own that has a program to be built. */
     meshes(): Object3D[] {
-      return [...leaves.flatMap(({ mesh }) => mesh.faces), inside, flying, ...sheets.meshes];
+      return [flying, ...sheets.meshes];
     },
 
-    /** The shut book comes over, and its pages wait under its cover. */
+    /** The shut book comes over, and the open one is taken apart under it. */
     start() {
       closed.lift(stage);
-      // The endpaper lies flat on its board, which throws the only shadow of the two: its own
-      // would be a draw per light for nothing, and the opening has 40 to spend at its peak.
-      inside.castShadow = false;
+      binding.apart(true);
     },
 
     /** Stands everything at a moment, `time` milliseconds from the first star. */
     pose(moment: Moment, time: number) {
       if (!view) return;
-      const { layout, pages, leaves: lifted } = view;
       between(wide, straight, moment.camera, now);
       widen(now, 1 + STEP_BACK * Math.sin(Math.PI * moment.cover));
       aim(camera, now);
@@ -266,37 +195,23 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
       if (path) onCover(headAt(path, Math.min(1, moment.wave), head), onBoard);
       closed.pose(moment, time, onBoard, !!path);
 
-      const opening = moment.cover > 0;
-      const arrived = moment.camera >= 1;
-      const coverDown = moment.cover >= LANDED;
-      // Until the cover stands well open, the shut book's own back board and block are what
-      // lies there: the open book's would stand out past its spine. They change places while
-      // the cover is at its fastest, which the eye follows.
-      const taken = moment.cover >= TAKEN;
-      binding.group.visible = taken;
-      binding.stage(coverDown ? 1 : 0);
-      closed.show(!coverDown, !taken, !arrived);
+      // What lies on the left goes with the front board; the boards grow to their size as it
+      // moves off them, and the seam comes up out of the spine as that flattens.
+      const flat = flattened(moment.cover);
+      const smaller = 1 - flat;
+      // Let out again while the cover still shows its face, so that no one sees it.
+      const clear = CLEAR * (1 - eased((moment.cover - 0.15) / 0.35));
+      closed.carried(leftBoard.matrix);
+      leftLeaves.matrix.multiplyMatrices(leftBoard.matrix, drawnIn(within, gutter, clear));
+      leftBoard.matrix.multiply(held(within, gutter, -1, smaller, clear));
+      held(rightBoard.matrix, gutter, 1, smaller);
+      waiting(seam.matrix, gutter, smaller);
+      for (const part of parts) part.matrixWorldNeedsUpdate = true;
+      binding.margin.value = CUT * smaller;
+
       binding.shade(moment.arrive);
       table.fade(moment.arrive);
       exact.value = moment.exact;
-      inside.visible = opening && !coverDown;
-
-      // Two pages: the first leaf goes over to the left, the second lifts and falls back.
-      // One page: both lift and fall back.
-      const two = layout.shown === 2;
-      const landed = two && moment.turned >= 1;
-      bend(leaves[0], two ? moment.turned : moment.lift * 1.25, !two, two);
-      bend(leaves[1], two ? moment.lift : moment.lift * 0.7, true);
-      show(leaves[0], opening && !landed && !arrived);
-      show(leaves[1], opening && !arrived);
-      const lying = (landed ? 1 : 0) + (arrived ? 2 : 0);
-      if (lying !== laid) {
-        laid = lying;
-        open.lay({ left: landed ? pages.left : null, right: arrived ? pages.right : lifted.under });
-      }
-      const waiting = WAITING * (1 - moment.cover);
-      open.shift(waiting);
-      for (const { mesh } of leaves) for (const face of mesh.faces) face.position.x = waiting;
 
       sheets.set(moment.glow, lamp, moment.cover);
       binding.glow.value = moment.glow * 0.7;
@@ -324,31 +239,20 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
 
     /** Puts everything of the movement away: the open book at rest, the shut one at home. */
     end() {
-      closed.show(true, true, true);
       closed.settle();
-      binding.group.visible = true;
-      binding.stage(1);
+      binding.apart(false);
+      binding.margin.value = 0;
       binding.shade(1);
       table.fade(1);
       exact.value = 1;
-      inside.visible = false;
       flying.visible = false;
-      for (const leaf of leaves) show(leaf, false);
       sheets.set(0, lamp);
       binding.glow.value = 0;
-      open.shift(0);
-      if (view) open.lay(view.pages);
     },
 
     theme: () => sheets.theme(),
 
     dispose() {
-      for (const leaf of leaves) {
-        leaf.mesh.dispose();
-        leaf.front.material.dispose();
-        leaf.back.material.dispose();
-      }
-      inside.geometry.dispose();
       chart?.texture.dispose();
       sheets.dispose();
       scrap.dispose();

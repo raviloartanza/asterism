@@ -26,6 +26,7 @@ type Played = {
   finish: ReturnType<typeof vi.fn>;
   hurry: ReturnType<typeof vi.fn>;
   turn: ReturnType<typeof vi.fn>;
+  lay: ReturnType<typeof vi.fn>;
 };
 let played: Played[] = [];
 
@@ -44,6 +45,7 @@ function play(way: Way, view: MovementView, told: Told) {
     // The rest of it then runs by in the scene, which says when it is over.
     hurry: vi.fn(),
     turn: vi.fn((next: Way) => void (made.going = next)),
+    lay: vi.fn(),
   };
   played.push(made);
   return made;
@@ -107,6 +109,10 @@ beforeAll(() => {
 });
 afterAll(() => void vi.restoreAllMocks());
 beforeEach(() => {
+  window.innerWidth = 1440;
+  window.innerHeight = 900;
+  vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1440);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(900);
   storage = createMemoryStorage();
   locks = createMemoryLocks();
   window.history.replaceState(null, "");
@@ -151,6 +157,15 @@ async function reopen() {
   await waitFor(() => expect(openButton()).toBeDefined());
   fireEvent.click(openButton());
   await waitFor(() => expect(played).toHaveLength(1));
+}
+
+/** The window is given another size, as a turned device or a phone's browser bars give it. */
+function resize({ width = 1440, height = 900 }) {
+  vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(width);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(height);
+  window.innerWidth = width;
+  window.innerHeight = height;
+  act(() => void fireEvent(window, new Event("resize")));
 }
 
 const done = async (way: Way) => act(async () => movement().told.done(way));
@@ -231,10 +246,17 @@ describe("the opening", () => {
     expect(movement().hurry).not.toHaveBeenCalled();
   });
 
-  it("ends at once when the window changes its size, as it was laid out for the old one", async () => {
+  it("ends at once when the window is given another width, as it was laid out for the old one", async () => {
     await reopen();
-    await act(async () => void fireEvent(window, new Event("resize")));
+    resize({ width: 900 });
     expect(movement().finish).toHaveBeenCalled();
+  });
+
+  it("goes on when only the height changes, as a phone's bars come and go, laid out anew", async () => {
+    await reopen();
+    resize({ height: 700 });
+    expect(movement().finish).not.toHaveBeenCalled();
+    await waitFor(() => expect(movement().lay).toHaveBeenLastCalledWith(expect.objectContaining({ viewport: expect.objectContaining({ height: 700 }) })));
   });
 
   it("turns into a closing when Back is taken, and ends at the closed book", async () => {

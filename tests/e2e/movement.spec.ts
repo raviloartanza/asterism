@@ -1,0 +1,169 @@
+// The opening as one unbroken movement (DESIGN.md, Effects: Cover open), at the size of a phone,
+// where one page fills the window. Once.
+import { expect, test, type Page } from "@playwright/test";
+import { joinStars, openButton } from "./helpers";
+
+test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+test.beforeEach(({}, info) => test.skip(info.project.name !== "laptop"));
+// Every frame is drawn in software, and most of them are looked at.
+test.describe.configure({ timeout: 420_000 });
+
+/** One frame of the page's clock. */
+const FRAME = 16;
+/** The first frame looked at: the cover is in the air, a little past a third of its way. */
+const FROM = 92;
+/** By this one its edge has swept out of the upper left, which is a large step by rights. */
+const SWUNG = FROM + 12;
+/** By this frame the cover is well over and the right page is in full view. */
+const LAID = 120;
+/** A part of the right page that nothing is written on, in CSS pixels. */
+const BARE = { x: 200, y: 420, width: 110, height: 100 };
+/** The shut book's spine, left of its front board. */
+const SPINE = { x: 60, y: 200, width: 20, height: 200 };
+/** Bare leather low on the shut cover, where the clasp's lamp would fall. */
+const LEATHER = { x: 120, y: 320, width: 170, height: 150 };
+/** The upper left of the open book: its board, its spine, and what lies before its place. */
+const UPPER_LEFT = { x: 0, y: 120, width: 80, height: 200 };
+
+type Box = typeof BARE;
+
+const moving = (page: Page) => page.evaluate(() => document.querySelector('.open-book[data-moving="true"]') !== null);
+
+/** The mean difference of two pictures within a box, and the share of its pixels far off. */
+async function difference(page: Page, a: Buffer, b: Buffer, box: Box | null) {
+  return page.evaluate(
+    async ({ shots, box }) => {
+      const [x, y] = await Promise.all(
+        shots.map(async (data) => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${data}`;
+          await image.decode();
+          const part = box ?? { x: 0, y: 0, width: image.width, height: image.height };
+          const canvas = new OffscreenCanvas(part.width, part.height);
+          const context = canvas.getContext("2d")!;
+          context.drawImage(image, -part.x, -part.y);
+          return context.getImageData(0, 0, part.width, part.height).data;
+        }),
+      );
+      let sum = 0;
+      let far = 0;
+      for (let at = 0; at < x.length; at += 4) {
+        let most = 0;
+        for (let channel = 0; channel < 3; channel++) {
+          const off = Math.abs(x[at + channel] - y[at + channel]);
+          sum += off;
+          most = Math.max(most, off);
+        }
+        if (most > 24) far++;
+      }
+      return { mean: sum / ((3 * x.length) / 4), far: far / (x.length / 4) };
+    },
+    { shots: [a.toString("base64"), b.toString("base64")], box },
+  );
+}
+
+/** A step much larger than the ones beside it: something jumped. */
+const spike = (steps: number[]) => Math.max(...steps.slice(1, -1).map((step, at) => step - Math.max(steps[at], steps[at + 2])));
+
+test.describe("under a finger", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("opens as one book: nothing jumps, the pages lie still, and no second book is left", async ({ page }) => {
+    await page.clock.install();
+    await page.goto("/");
+    await joinStars(page);
+    // What the closed book looks like to the eye in the very task in which the movement is over.
+    await page.evaluate(() => {
+      const stage = document.querySelector("main")!;
+      new MutationObserver(() => {
+        if (stage.hasAttribute("data-moving")) return;
+        const style = getComputedStyle(stage.querySelector(".closed-book")!);
+        document.body.dataset.left = style.visibility === "hidden" || style.opacity === "0" ? "none" : "a second book";
+      }).observe(stage, { attributes: true, attributeFilter: ["data-moving"] });
+    });
+    // The 3D book stands behind the drawing.
+    await page.locator(".closed-book[data-scene]").waitFor({ timeout: 180_000 });
+    // Far enough ahead to be still ahead when it arrives, on a machine drawing in software.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 5000);
+    const shut = await page.screenshot();
+    await openButton(page).click();
+    // What the movement is played with takes real time to come, and the page's own to run.
+    await expect(async () => {
+      await page.clock.runFor(FRAME);
+      expect(await moving(page)).toBe(true);
+    }).toPass({ intervals: [30], timeout: 180_000 });
+
+    const spine = (await difference(page, shut, await page.screenshot(), SPINE)).far;
+
+    // To the first frame looked at. Every frame on the way is drawn: a clock that leaps would
+    // leave the movement behind, which lets no one frame stand for more than a second.
+    await page.clock.runFor(FRAME * FROM);
+    const whole: number[] = [];
+    const corner: number[] = [];
+    let before = await page.screenshot();
+    let laid = before;
+    for (let frame = FROM + 1; ; frame++) {
+      await page.clock.runFor(FRAME);
+      if (!(await moving(page))) break;
+      const now = await page.screenshot();
+      whole.push((await difference(page, before, now, null)).mean);
+      if (frame > SWUNG) corner.push((await difference(page, before, now, UPPER_LEFT)).mean);
+      if (frame === LAID) laid = now;
+      before = now;
+      expect(frame, "the movement ends").toBeLessThan(400);
+    }
+    const rest = await page.screenshot();
+    const bare = await difference(page, laid, rest, BARE);
+    const found = JSON.stringify({ spine, whole: spike(whole), corner: spike(corner), bare: bare.far, frames: whole.length });
+
+    // The first frame is the shut book as it stood: nothing of the open one shows round it. The
+    // spine's highlight, a pixel wide, is sampled anew by the movement's camera.
+    expect(spine, found).toBeLessThan(0.03);
+
+    // No part of the book takes another's place.
+    expect(spike(whole), found).toBeLessThan(1.5);
+    expect(spike(corner), found).toBeLessThan(2.5);
+    // Nothing lifts off the right page.
+    expect(bare.far, found).toBeLessThan(0.01);
+    // And the closed book is not seen behind the open one.
+    await expect(page.locator("body")).toHaveAttribute("data-left", "none");
+  });
+});
+
+// A mouse, not a finger: under a finger the shut book sways by itself, and no two pictures of it
+// could be compared.
+test("leaves the shut book as it was when the movement is made ready unseen", async ({ page }) => {
+  // What is made ready shows only in how much the book's canvas has been drawn on. The test's
+  // clock is not used here: under it the fault this looks for does not show.
+  await page.addInitScript(() => {
+    const seen = window as unknown as { __draws: number };
+    seen.__draws = 0;
+    const proto = WebGL2RenderingContext.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
+    for (const name of ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced"]) {
+      const real = proto[name];
+      proto[name] = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+        if ((this.canvas as HTMLCanvasElement).className !== "sky-canvas") seen.__draws++;
+        return real.apply(this, args);
+      };
+    }
+  });
+  const draws = () => page.evaluate(() => (window as unknown as { __draws: number }).__draws);
+  const stands = () => page.locator(".closed-book[data-scene]").waitFor({ timeout: 180_000 });
+
+  // Where less motion is asked for nothing is made ready: the shut book as it is drawn.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await stands();
+  await page.waitForTimeout(3000);
+  const drawn = await draws();
+  const kept = await page.screenshot();
+
+  // Elsewhere the movement is built, and frames of it are drawn and drawn over.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.reload();
+  await stands();
+  await page.keyboard.press("Shift");
+  await expect.poll(draws, { timeout: 180_000, message: "the movement is made ready" }).toBeGreaterThan(drawn + 150);
+  await page.waitForTimeout(3000);
+  expect((await difference(page, kept, await page.screenshot(), LEATHER)).mean).toBeLessThan(3);
+});

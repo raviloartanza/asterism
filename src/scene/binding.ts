@@ -21,9 +21,10 @@ import {
   Vector2,
   Vector3,
   type Material,
+  type Node,
   type Texture,
 } from "three/webgpu";
-import { float, smoothstep, uniform, uv } from "three/tsl";
+import { float, positionGeometry, smoothstep, uniform, uv } from "three/tsl";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { BINDING } from "@/book/open-book";
 import { PAGE_HEIGHT, PAGE_WIDTH } from "@/book/types";
@@ -31,6 +32,7 @@ import { leather, type Skin } from "./leather";
 import { card } from "./materials";
 import { gilt as giltEdge } from "./metals";
 import { contactPicture, cut, gutterPicture, seeded, sheetPicture, type Colour } from "./textures";
+import { BOOK } from "./view";
 
 export const HEIGHT = PAGE_HEIGHT / PAGE_WIDTH;
 const HALF = HEIGHT / 2;
@@ -54,24 +56,39 @@ const LAYERS = 4;
 const SIDES = [-1, 1] as const;
 
 /**
- * What of the binding shows: 0, the right hand side alone, which takes the shut book's place
- * under the cover once that stands open; 1, the whole of it, once the cover has landed.
+ * What a piece of the binding moves with while the cover swings (movement.ts): the board of a
+ * side, the leaves that lie on it, or the seam between them.
  */
-export type Stage = 0 | 1;
+const PARTS = ["rightBoard", "leftBoard", "rightLeaves", "leftLeaves", "seam"] as const;
+export type Part = (typeof PARTS)[number];
 
 /**
  * Where a point of an endpaper lies on its picture: from its left edge to its right, and from
  * its foot to its head, `side` -1 the left hand's and 1 the right's, in boards `reach` broad.
  */
-export function endpaperUv(x: number, y: number, side: -1 | 1, reach: number, out = new Vector2()) {
+function endpaperUv(x: number, y: number, side: -1 | 1, reach: number, out = new Vector2()) {
   const [lo, hi] = side < 0 ? [TURN_IN - reach, 0.001] : [-0.001, reach - TURN_IN];
   return out.set((x - lo) / (hi - lo), (y + TOP - TURN_IN) / (2 * (TOP - TURN_IN)));
 }
 
 /** The broadest a pair of boards reaches from the spine, for a channel `gutter` broad. */
-export const reachOf = (gutter: number) => gutter + 1 + BLOCK + COVER;
-export const TURNED_IN = TURN_IN;
-export const BOARD_TOP = TOP;
+const reachOf = (gutter: number) => gutter + 1 + BLOCK + COVER;
+
+/**
+ * How large a board is as it lies, leather and all, and by how much it is drawn smaller on each
+ * side to hide within the shut book: by its bevel, which stands out past it, by the squares,
+ * within which the shut book's gilt edges stand, and a hair over for the eye's slant. `side`
+ * -1 the left hand's and 1 the right's.
+ */
+export function boardBox(gutter: number, side: -1 | 1) {
+  const reach = reachOf(gutter);
+  return {
+    x: (side * (reach - 0.002)) / 2,
+    width: reach + 0.002 + 2 * BEVEL,
+    height: 2 * (TOP + BEVEL),
+    inset: BEVEL + BOOK.squares + 0.004,
+  };
+}
 
 const placeOf = (vertices: number[], i: number) => new Vector2(vertices[3 * i], vertices[3 * i + 1]);
 
@@ -116,15 +133,23 @@ export type Binding = {
   group: Group;
   /** Where the open pages hang. */
   leaves: { left: Object3D; right: Object3D };
-  /** The endpapers' own material: the leaf of the shut cover's inside is made of it too. */
-  endpaper: Material;
+  /** What it is taken apart into: each lies where the book has it until it is placed. */
+  parts: Record<Part, Group>;
+  /** Takes it apart for a movement of the cover, or puts it together again. */
+  apart(taken: boolean): void;
+  /**
+   * While the shut spine stands before the right hand: how far from the spine its paper starts
+   * to show, 0 as the book lies open. `past` is the mask that cuts it off there, of a place `x`
+   * across the open book.
+   */
+  margin: { value: number };
+  past(x: Node<"float">): Node<"bool">;
   /** How much of the light from between the pages lies on the endpapers, 0 to 1. */
   glow: { value: number };
   /** Half the channel between the pages, and how far through the book, 0 to 1. */
   shape(gutter: number, read: number): void;
   /** The star chart the endpapers are printed with. */
   print(chart: Texture): void;
-  stage(to: Stage): void;
   /** How much of the book's shade on the table shows, 0 to 1. */
   shade(strength: number): void;
   dispose(): void;
@@ -160,6 +185,12 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
   const endMap = own(sheetPicture(colour, "ivory", 47));
   endMap.repeat.set(2.5, 3.3);
   const endpaper = stuff({ map: endMap, normals: laid, relief: 0.55 });
+  // What lies on the right is deeper than the face of the shut book and nearer the eye than
+  // its spine: the edge of its paper would show left of that spine.
+  const margin = uniform(0);
+  // The cut reaches a little past the spine as well, where the torn outlines of the right
+  // hand's paper run; it is nothing at all as the book lies open.
+  const past = (x: Node<"float">) => x.lessThan(margin.mul(-0.2)).or(x.greaterThan(margin)) as unknown as Node<"bool">;
   const glow = uniform(0);
   // Warm light from between the pages, strongest toward them.
   const warm = colour("gold").clone().lerp(colour("white"), 0.45);
@@ -169,6 +200,9 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
   );
   // The leaves are gilt: a hair of gold shows where one lies beyond the next.
   const gilt = own(giltEdge(colour, skin.mottle));
+  // By where each piece lies in the book, not where it has been carried: nothing of the left
+  // hand's is cut as it swings over.
+  for (const material of [endpaper, gilt, ...sheets]) material.maskNode = past(positionGeometry.x);
   const fold = stuff({ map: own(gutterPicture(colour)), normals: fibres, relief: 0.25 });
   const thread = stuff({ colour: tint("ivory", 0.8).lerp(colour("ochre"), 0.3), roughness: 0.55 });
   const hollow = stuff({ colour: tint("black"), roughness: 1 });
@@ -215,44 +249,68 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
 
   const group = new Group();
   const leaves = { left: new Object3D(), right: new Object3D() };
-  group.add(leaves.left, leaves.right);
+  const parts = Object.fromEntries(PARTS.map((name) => [name, new Group()])) as Record<Part, Group>;
+  for (const part of Object.values(parts)) {
+    part.matrixAutoUpdate = false;
+    group.add(part);
+  }
+  parts.leftLeaves.add(leaves.left);
+  parts.rightLeaves.add(leaves.right);
 
   /**
-   * Pieces of one material, drawn at once: those of each stage in turn, so that the first so
-   * many of its corners are what shows at a stage.
+   * Pieces of one material, drawn at once as the book lies open. While it is apart, each part's
+   * share of them is drawn by itself, from the same corners.
    */
   const drawn = (casts: boolean) => {
-    const pieces = new Map<Material, BufferGeometry[][]>();
-    const meshes: { mesh: Mesh; counts: number[] }[] = [];
+    const pieces = new Map<Material, Record<Part, BufferGeometry[]>>();
+    const meshes: { whole: Mesh; shares: Mesh[] }[] = [];
+    const add = (geometry: BufferGeometry, material: Material, into: Group) => {
+      const mesh = new Mesh(geometry, material);
+      mesh.castShadow = casts;
+      mesh.receiveShadow = true;
+      into.add(mesh);
+      return mesh;
+    };
     return {
       meshes,
       /** A piece, placed; it is taken in and let go of. */
-      put(source: BufferGeometry, material: Material, x = 0, y = 0, z = 0, at: Stage = 0, turned = 0) {
+      put(source: BufferGeometry, material: Material, part: Part, x = 0, y = 0, z = 0, turned = 0) {
         const piece = source.index ? source.toNonIndexed() : source;
         if (piece !== source) source.dispose();
         piece.rotateZ(turned).translate(x, y, z);
         let of = pieces.get(material);
-        if (!of) pieces.set(material, (of = [[], []]));
-        of[at].push(piece);
+        if (!of) pieces.set(material, (of = { rightBoard: [], leftBoard: [], rightLeaves: [], leftLeaves: [], seam: [] }));
+        of[part].push(piece);
       },
       /** Makes the meshes of what was put. */
       make() {
-        for (const [material, stages] of pieces) {
-          const all = stages.flat();
-          const corners = stages.map((list) => list.reduce((sum, piece) => sum + piece.getAttribute("position").count, 0));
-          const mesh = new Mesh(mergeGeometries(all), material);
+        for (const [material, of] of pieces) {
+          const all = PARTS.flatMap((part) => of[part]);
+          const whole = add(mergeGeometries(all), material, group);
+          let start = 0;
+          const shares = PARTS.flatMap((part) => {
+            const count = of[part].reduce((sum, piece) => sum + piece.getAttribute("position").count, 0);
+            if (!count) return [];
+            const share = new BufferGeometry();
+            for (const [name, attribute] of Object.entries(whole.geometry.attributes)) share.setAttribute(name, attribute);
+            share.setDrawRange(start, count);
+            start += count;
+            const mesh = add(share, material, parts[part]);
+            // Its bounds would be those of the whole, which lies elsewhere.
+            mesh.frustumCulled = false;
+            return [mesh];
+          });
           all.forEach((piece) => piece.dispose());
-          mesh.castShadow = casts;
-          mesh.receiveShadow = true;
-          group.add(mesh);
-          meshes.push({ mesh, counts: [corners[0], corners[0] + corners[1]] });
+          meshes.push({ whole, shares });
         }
         pieces.clear();
       },
       clear() {
-        for (const { mesh } of meshes) {
-          mesh.removeFromParent();
-          mesh.geometry.dispose();
+        for (const { whole, shares } of meshes) {
+          for (const mesh of [whole, ...shares]) {
+            mesh.removeFromParent();
+            mesh.geometry.dispose();
+          }
         }
         meshes.length = 0;
       },
@@ -264,12 +322,12 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
   const blocks = drawn(false);
   let builtFor = -1;
   let thick: [number, number] = [0, 0];
-  let showing: Stage = 1;
+  let taken = false;
 
   const show = () => {
-    for (const { mesh, counts } of [...still.meshes, ...boarded.meshes, ...blocks.meshes]) {
-      mesh.geometry.setDrawRange(0, counts[showing]);
-      mesh.visible = counts[showing] > 0;
+    for (const { whole, shares } of [...still.meshes, ...boarded.meshes, ...blocks.meshes]) {
+      whole.visible = !taken;
+      for (const mesh of shares) mesh.visible = taken;
     }
   };
 
@@ -283,8 +341,7 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
     for (const side of SIDES) {
       const [x0, x1] = side > 0 ? [-0.002, reach] : [-reach, 0.002];
       const spineSide = side > 0 ? "left" : "right";
-      /** When this side's things come to be seen, and its board. */
-      const at: Stage = side > 0 ? 0 : 1;
+      const of: Part = side > 0 ? "rightBoard" : "leftBoard";
       // The board, covered, its outer face at BACK however soft its edges.
       const board = new ExtrudeGeometry(cut(x0, -TOP, x1, TOP, CORNER, 0.0022, side > 0 ? 5 : 6, spineSide), {
         depth,
@@ -295,7 +352,7 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
         curveSegments: 6,
         UVGenerator: wrapped(depth),
       });
-      boarded.put(board, boards, 0, 0, BACK + BEVEL, at);
+      boarded.put(board, boards, of, 0, 0, BACK + BEVEL);
       // The line pressed round on what is turned in over the edges.
       for (const [material, shift] of [
         [crease, 0],
@@ -303,8 +360,8 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
       ] as const) {
         const off = TURN_IN / 2 + shift;
         const z = DEPTH.endpaper - 0.0001;
-        for (const end of SIDES) still.put(new PlaneGeometry(reach - 0.02, 0.0028), material, (side * reach) / 2, end * (TOP - off), z, at);
-        still.put(new PlaneGeometry(0.0028, 2 * TOP - 0.02), material, side * (reach - off), 0, z, at);
+        for (const end of SIDES) still.put(new PlaneGeometry(reach - 0.02, 0.0028), material, of, (side * reach) / 2, end * (TOP - off), z);
+        still.put(new PlaneGeometry(0.0028, 2 * TOP - 0.02), material, of, side * (reach - off), 0, z);
       }
       const [e0, e1] = side > 0 ? [-0.001, turned] : [-turned, 0.001];
       const paper = new ShapeGeometry(cut(e0, -TOP + TURN_IN, e1, TOP - TURN_IN, 0.006, 0.0022, side > 0 ? 9 : 10, spineSide));
@@ -315,16 +372,16 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
         endpaperUv(place.getX(i), place.getY(i), side, reach, spot);
         laidOn.setXY(i, spot.x, spot.y);
       }
-      still.put(paper, endpaper, 0, 0, DEPTH.endpaper, at);
+      still.put(paper, endpaper, of, 0, 0, DEPTH.endpaper);
       // At each corner the turned leather is folded over itself: a crease.
       for (const end of SIDES) {
         still.put(
           new PlaneGeometry(0.0014, TURN_IN * 1.25),
           crease,
+          of,
           side * (reach - TURN_IN * 0.64),
           end * (TOP - TURN_IN * 0.64),
           DEPTH.endpaper + 0.0006,
-          at,
           -side * end * (Math.PI / 4),
         );
       }
@@ -332,14 +389,14 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
       still.put(
         new PlaneGeometry((1 + BLOCK + gutter) / 0.82, (HEIGHT + 2 * BLOCK) / 0.82),
         underBlock,
+        of,
         side * ((1 + BLOCK + gutter) / 2) + 0.005,
         -0.008,
         DEPTH.endpaper + 0.0008,
-        at,
       );
       // At the hinge, a groove.
-      still.put(new PlaneGeometry(0.0026, 2 * TOP - 0.01), crease, side * 0.055, 0, DEPTH.endpaper + 0.002, at);
-      still.put(new PlaneGeometry(0.0016, 2 * TOP - 0.01), lip, side * 0.0528, 0, DEPTH.endpaper + 0.0022, at);
+      still.put(new PlaneGeometry(0.0026, 2 * TOP - 0.01), crease, of, side * 0.055, 0, DEPTH.endpaper + 0.002);
+      still.put(new PlaneGeometry(0.0016, 2 * TOP - 0.01), lip, of, side * 0.0528, 0, DEPTH.endpaper + 0.0022);
     }
 
     // The flat of the spine between the boards.
@@ -347,17 +404,16 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
     const at = spine.getAttribute("position");
     const uvs = spine.getAttribute("uv");
     for (let i = 0; i < at.count; i++) uvs.setXY(i, (at.getX(i) + 0.058) * (0.42 / 0.116), at.getY(i));
-    boarded.put(spine, boards, 0, 0, DEPTH.endpaper + 0.0016, 1);
+    boarded.put(spine, boards, "seam", 0, 0, DEPTH.endpaper + 0.0016);
     // The book's shade on the table. The light is from the upper left, so it lies lower right.
-    still.put(new PlaneGeometry((2 * reach) / 0.86, (2 * TOP) / 0.86), underBook, 0.014, -0.02, -0.055, 0);
-    still.put(new PlaneGeometry(2 * gutter + 0.008, HEIGHT - 0.002), fold, 0, 0, DEPTH.gutter, 1);
+    still.put(new PlaneGeometry((2 * reach) / 0.86, (2 * TOP) / 0.86), underBook, "rightBoard", 0.014, -0.02, -0.055);
+    still.put(new PlaneGeometry(2 * gutter + 0.008, HEIGHT - 0.002), fold, "seam", 0, 0, DEPTH.gutter);
 
     // The cord of the head bands lies across the channel.
     const span = gutter + 0.03;
     for (const end of SIDES) {
       for (let k = 0, x = -span; x <= span; x += 0.0035, k++) {
-        // Seen from the first, as the shut book's own are.
-        sew(wind, silks[k % 4 < 2 ? 0 : 1], x, end * (HALF + BLOCK * 0.62), -0.006, { flipY: end, at: 0 });
+        sew(wind, silks[k % 4 < 2 ? 0 : 1], x, end * (HALF + BLOCK * 0.62), -0.006, { flipY: end });
       }
     }
     const random = seeded(71);
@@ -378,12 +434,12 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
     x: number,
     y: number,
     z: number,
-    { flipX = 1, flipY = 1, lean = 0, at = 1 as Stage } = {},
+    { flipX = 1, flipY = 1, lean = 0 } = {},
   ) => {
     const piece = source.index ? source.toNonIndexed() : source.clone();
     piece.scale(flipX, flipY, 1);
     if (flipX * flipY < 0) reverse(piece);
-    still.put(piece, material, x, y, z, at, lean);
+    still.put(piece, material, "seam", x, y, z, lean);
   };
 
   /** The page blocks: a few sheets under each page, each a little wider than the one above. */
@@ -397,9 +453,10 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
         const z = -DEPTH.layer * (layer + 1) + 0.001;
         const seed = 40 + layer * 3 + side;
         const rim = new ShapeGeometry(cut(a - 0.0018, -HALF - out - 0.0022, b + 0.0018, HALF + out + 0.0018, 0.006, 0.0009, seed));
-        blocks.put(rim, gilt, 0, 0, z - 0.0009, side > 0 ? 0 : 1);
+        const of: Part = side > 0 ? "rightLeaves" : "leftLeaves";
+        blocks.put(rim, gilt, of, 0, 0, z - 0.0009);
         const leaf = new ShapeGeometry(cut(a, -HALF - out, b, HALF + out, 0.005, 0.0009, seed));
-        blocks.put(leaf, sheets[layer], 0, 0, z, side > 0 ? 0 : 1);
+        blocks.put(leaf, sheets[layer], of, 0, 0, z);
       }
     }
     blocks.make();
@@ -408,7 +465,18 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
   return {
     group,
     leaves,
-    endpaper,
+    parts,
+    margin,
+    past,
+    apart(next) {
+      taken = next;
+      show();
+      if (taken) return;
+      for (const part of Object.values(parts)) {
+        part.matrix.identity();
+        part.matrixWorldNeedsUpdate = true;
+      }
+    },
     glow,
     shape(gutter, read) {
       // The block moves from the right hand to the left as the book is read.
@@ -423,10 +491,6 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
     },
     print(chart) {
       endpaper.map = chart;
-    },
-    stage(to) {
-      showing = to;
-      show();
     },
     shade(strength) {
       underBook.opacity = underShade * strength;

@@ -197,8 +197,12 @@ export function useMovement({
       event.preventDefault();
       cut("hurry");
     };
-    // It was laid out for the window as it was.
-    const resized = () => cut("finish");
+    // Another width, or a turned device, is another layout from the ground up: it ends at once.
+    // The bars and the keyboard of a phone's browser only change the height: it goes on.
+    const width = document.documentElement.clientWidth;
+    const resized = () => {
+      if (document.documentElement.clientWidth !== width) cut("finish");
+    };
     window.addEventListener("pointerdown", press, true);
     window.addEventListener("keydown", key, true);
     window.addEventListener("resize", resized);
@@ -208,6 +212,11 @@ export function useMovement({
       window.removeEventListener("resize", resized);
     };
   }, [waiting, cut]);
+
+  // A movement under way follows the window's new height.
+  useEffect(() => {
+    if (layout) movement.current?.made.lay(layout);
+  }, [layout]);
 
   /** Whether there is a movement to turn back: one under way, or a closing about to be. */
   const underway = useCallback(() => movement.current !== null || (due === "close" && !spent.current), [due]);

@@ -157,10 +157,6 @@
     display: none;
   }
 
-  html[data-figure="gilding"] .closed-stage > .joining {
-    visibility: hidden;
-  }
-
   @media (max-width: 47.999rem) {
     .joining-line {
       font-size: 2.125rem;
@@ -1326,12 +1322,31 @@
  * both books gives way with the movement. Outside the layers, so that it holds over the
  * utilities of the two views.
  */
+/* What the drawing lays over the leather, the stars not used and the thread's own gold, crosses
+   over to the scene's rather than going at a stroke. Seen through, too: the fade further below
+   then sets off from nothing as the movement ends, and no second book shows behind the open
+   one. */
 .closed-stage[data-moving] > .closed-book {
   visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--duration-panel-open) var(--ease-panel-open),
+    visibility 0s linear var(--duration-panel-open);
 }
 
 .closed-stage[data-moving] > :is(.sky-name, .quiet-row, .book-words, .joining) {
   opacity: calc(1 - var(--leave, 0));
+}
+
+/* The words and buttons of joining leave as the figure is taken up. */
+html[data-figure="gilding"] .closed-stage > .joining {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--duration-panel-close) var(--ease-panel-close),
+    visibility 0s linear var(--duration-panel-close);
 }
 
 /*

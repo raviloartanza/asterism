@@ -1,7 +1,7 @@
 /**
- * What a movement of the cover is played with, made ready ahead of it: the pages it shows and
- * lifts, the chart its endpapers are printed with, where the shut book stands, and, for the
- * first opening, the map of the wave over the figure.
+ * What a movement of the cover is played with, made ready ahead of it: the pages it shows, the
+ * chart its endpapers are printed with, where the shut book stands, and, for the first opening,
+ * the map of the wave over the figure.
  */
 import type { Layout } from "@/book/open-book";
 import type { Constellation } from "@/book/constellation";

@@ -19,7 +19,6 @@ import {
 } from "@/book/open-book";
 import type { Book } from "@/book/types";
 import { invited } from "@/page/invitation";
-import { leafPictures } from "@/page/leaf-pictures";
 import { createPictures, type Pictures } from "@/page/pictures";
 import { whenIdle } from "@/page/when-idle";
 import type { Scene, SheetSpec, TurnHandle } from "@/scene";
@@ -74,15 +73,11 @@ async function sheetOf(
   };
 }
 
-/**
- * The pages a movement of the cover shows and lifts, painted ahead of it: those that rest
- * under it, and the two leaves it takes with it.
- */
+/** The pages a movement of the cover shows, painted ahead of it: those that rest under it. */
 export async function paintAhead(picture: Pictures, book: Book, layout: Layout, at: number) {
   const { first } = viewOf(at, layout.shown, book.pages.length);
   const pages = await pair(picture, book, layout, restingSides(first, layout.shown, book.pages.length));
-  const leaves = await leafPictures(picture, book.pages, layout, first, pages);
-  return { pages, read: readAt(first, book, layout), leaves };
+  return { pages, read: readAt(first, book, layout) };
 }
 
 export function useTurning({

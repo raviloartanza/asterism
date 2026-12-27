@@ -18,6 +18,7 @@ import {
   type SpotLight,
   type WebGPURenderer,
 } from "three/webgpu";
+import { positionWorld } from "three/tsl";
 import type { Layout } from "@/book/open-book";
 import { HEIGHT, openBinding } from "./binding";
 import { foldFor, follow, newFold, pathAt, progressAt, type Sheet, type Target } from "./curl";
@@ -61,14 +62,9 @@ export type Lent = {
   camera: PerspectiveCamera;
   binding: ReturnType<typeof openBinding>;
   table: ReturnType<typeof tableSheet>;
-  fibre: ReturnType<typeof fibreNormals>;
   exact: ReturnType<typeof exactness>;
   /** The lamp in the gap, on a screen broad enough to have one. */
   lamp: SpotLight | null;
-  /** The open book's key. */
-  key: DirectionalLight;
-  /** Sets the resting right page `by` scene units further from the spine. */
-  shift(by: number): void;
   pictureOf(picture: HTMLCanvasElement): CanvasTexture;
   /** Lays these pictures on the resting pages. */
   lay(pages: Sides): void;
@@ -166,6 +162,8 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, c
   });
   binding.leaves.left.add(resting[0]);
   binding.leaves.right.add(resting[1]);
+  // The right hand's page never moves.
+  flat[1].material.maskNode = binding.past(positionWorld.x);
 
   const front = paperPage({ picture: pictureOf(blank), normals: fibre, exact, face: "front" });
   const back = paperPage({ picture: pictureOf(blank), normals: fibre, exact, face: "back" });
@@ -466,13 +464,10 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, c
       binding,
       turned: sheet.faces,
       table,
-      fibre,
       exact,
       lamp,
-      key,
       pictureOf,
       lay,
-      shift: (by) => void (resting[1].position.x = shape.gutter + 0.5 + by),
     }),
 
     /** The canvas over the window for a movement, at the pixels it can move at. */

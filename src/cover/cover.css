@@ -330,18 +330,19 @@
     display: none;
   }
 
-  /* Until the wave reaches them, line and star are thread and a dull stamp: what the wave
-     leaves behind it is the foil. */
-  html[data-figure="gilding"] .laid .line-gold {
+  /* Where the drawing runs the wave: until it reaches them, line and star are thread and a dull
+     stamp, and what the wave leaves behind it is the foil. Over the 3D book the drawing keeps
+     its gold, and crosses over to the scene's thread as the movement takes the book. */
+  html[data-figure="gilding"] .closed-book:not([data-scene]) .laid .line-gold {
     stroke: color-mix(in oklab, var(--color-brass) 62%, var(--color-silver));
     stroke-width: 3.4;
   }
 
-  html[data-figure="gilding"] .laid :is(.line-shine, .line-lip) {
+  html[data-figure="gilding"] .closed-book:not([data-scene]) .laid :is(.line-shine, .line-lip) {
     display: none;
   }
 
-  html[data-figure="gilding"] .cover-star[data-lit] {
+  html[data-figure="gilding"] .closed-book:not([data-scene]) .cover-star[data-lit] {
     --wall-lit: color-mix(in oklab, var(--color-brass) 55%, var(--color-silver));
     --wall-half: color-mix(in oklab, var(--color-brass) 70%, var(--color-leather));
     --wall-shade: color-mix(in oklab, var(--color-brass) 40%, var(--color-black));

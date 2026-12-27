@@ -10,7 +10,7 @@ const at = (ms: number) => copy(score.at(ms));
 
 describe("the opening", () => {
   it("begins as the closed book, nothing of the figure in gold", () => {
-    expect(at(0)).toEqual({ wave: 0, clasp: 0, cover: 0, camera: 0, turned: 0, lift: 0, glow: 0, arrive: 0, leave: 0, exact: 0, dim: 0 });
+    expect(at(0)).toEqual({ wave: 0, clasp: 0, cover: 0, camera: 0, glow: 0, arrive: 0, leave: 0, exact: 0, dim: 0 });
   });
 
   it("runs the wave from the first star to the last before anything else moves", () => {
@@ -32,7 +32,7 @@ describe("the opening", () => {
   it("takes the clasp and the cover 1,500 ms together, and the hand-over after them", () => {
     expect(score.total).toBe(start + times.cover + times.handover);
     const arrived = at(score.total - times.handover);
-    expect(arrived).toMatchObject({ clasp: 1, cover: 1, camera: 1, turned: 1, lift: 0, glow: 0, arrive: 1, exact: 0 });
+    expect(arrived).toMatchObject({ clasp: 1, cover: 1, camera: 1, glow: 0, arrive: 1, exact: 0 });
     expect(at(score.total).exact).toBe(1);
   });
 
@@ -64,19 +64,11 @@ describe("the opening", () => {
     expect(Math.abs((when - open) / (shut - open) - 1 / 3)).toBeLessThan(0.08);
   });
 
-  it("lifts the second leaf and lets it fall back", () => {
-    let high = 0;
-    for (let ms = start; ms <= score.total; ms += 10) high = Math.max(high, score.at(ms).lift);
-    expect(high).toBeGreaterThan(0.15);
-    expect(high).toBeLessThan(0.4);
-    expect(at(score.total).lift).toBe(0);
-  });
-
   it("never goes back on itself while it opens", () => {
     let before = at(0);
     for (let ms = 10; ms <= score.total; ms += 10) {
       const now = at(ms);
-      for (const key of ["wave", "clasp", "cover", "camera", "turned", "arrive", "leave", "exact", "dim"] as const) {
+      for (const key of ["wave", "clasp", "cover", "camera", "arrive", "leave", "exact", "dim"] as const) {
         expect(now[key], `${key} at ${ms}`).toBeGreaterThanOrEqual(before[key] - 1e-9);
       }
       before = now;

@@ -21,7 +21,7 @@ import { createRenewal } from "./renewal";
 import { risingScore, type Rising } from "./rising";
 
 export type { SheetSpec, Sides, TurnHandle, View } from "./open";
-export type { Lifted, MovementView } from "./movement";
+export type { MovementView } from "./movement";
 export type { Moment, Way } from "./opening";
 export type { Rising } from "./rising";
 
@@ -46,6 +46,8 @@ export type Movement = {
   finish(): void;
   /** Goes the other way from where it stands. */
   turn(way: Way): void;
+  /** The window changed its height: it goes on from where it stands, laid out anew. */
+  lay(layout: View["layout"]): void;
 };
 
 /** Told each moment as it is drawn, and at the end which way it went. */
@@ -246,23 +248,31 @@ export async function createScene(onLost: () => void): Promise<Scene> {
           end();
         }
       },
+      lay(layout) {
+        if (playing !== own) return;
+        own.view = { ...own.view, layout };
+        open.hold(layout);
+        moving.set(own.view, QUALITY[step].flecks);
+        // A canvas given another size is empty until it is drawn: at once, then.
+        render();
+      },
     };
   };
+
+  /** The quality step the movement's programs were last built and drawn at, or -1. */
+  let readied = -1;
+  let building: Promise<void> | null = null;
 
   /**
    * Every program of the movement built, a mesh at a time, and then one frame of it drawn and at
    * once drawn over, so that shadows and pictures are ready too and nothing of it is seen.
    */
-  const ready = async (view: MovementView) => {
+  const build = async () => {
     const open = openStage();
     const moving = moves();
     const { stage, camera, table, binding, turned } = open.lend();
     const busy = () => gone || playing !== null || mode !== "closed" || !drawable;
-    if (busy()) return;
-    moving.set(view);
-    for (const texture of moving.textures()) renderer.initTexture(texture);
     await breathe();
-    binding.shape((view.layout.gutter * view.layout.viewport.dpr) / view.layout.page.width, view.read);
     // The sheet that turns too: the open book shows itself at the movement's end.
     const meshes: Object3D[] = [...moving.meshes(), table.mesh, ...turned];
     binding.group.traverse((thing) => void ((thing as Mesh).isMesh && meshes.push(thing)));
@@ -284,14 +294,32 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     }
     if (busy()) return;
     // One frame in the thick of it and the one it ends on: some things are drawn only at one of
-    // the two, and what is first drawn during the movement is built during it.
+    // the two, and what is first drawn during the movement is built during it. The shut one is
+    // drawn before them: the two stages share the shut book's lights, which are sent once in a
+    // frame of the browser's, so the first draw's are what the closed book's own draw, at the
+    // end of this one, still has.
     moving.start();
-    for (const at of [scored().clasp + 700, scored().total]) {
+    for (const at of [0, scored().clasp + 700, scored().total]) {
       moving.pose(scored().at(at), at);
       open.draw();
     }
     moving.end();
     redraw();
+    readied = step;
+  };
+
+  /**
+   * The pictures of this view are sent, and what draws them is built, once: after that a view
+   * is ready as soon as it is set.
+   */
+  const ready = async (view: MovementView) => {
+    openStage();
+    const moving = moves();
+    if (gone || playing !== null || mode !== "closed" || !drawable) return;
+    moving.set(view);
+    for (const texture of moving.textures()) renderer.initTexture(texture);
+    if (readied === step) return;
+    await (building ??= build().finally(() => (building = null)));
   };
 
   // ——— A new book: the gold rises ———

@@ -9,6 +9,7 @@ import {
   Color,
   CanvasTexture,
   DirectionalLight,
+  Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
   MeshStandardNodeMaterial,
@@ -18,7 +19,9 @@ import {
   PlaneGeometry,
   PMREMGenerator,
   PointLight,
+  Quaternion,
   Scene as Stage,
+  Vector3,
   type WebGPURenderer,
 } from "three/webgpu";
 import { color, float, fract, lights, mix, step, texture, uniform, uv } from "three/tsl";
@@ -46,17 +49,20 @@ const night = () => document.documentElement.dataset.theme !== "light";
 export const CLOSED_Z = BOOK.board + 0.002;
 
 /**
- * Where its parts come to lie when it has been opened, so that each stands where the open
- * book has its like (binding.ts): the hinge of the cover, which leaves the joint for the fold;
- * and the back board, the block, and the spine, each by its depth's scale and shift.
+ * Where its parts come to lie when it has been opened, each a hair behind its like in the open
+ * book (binding.ts), which lies over it from the first frame to the last: the hinge of the
+ * cover, which leaves the joint for the fold; and the back board, the block with its bands, and
+ * the spine, each by its depth's scale and shift.
  */
 const HINGE = CLOSED_BOOK.spine.joint[1] / PAGE_WIDTH;
 const OPENED = {
   // The joint comes over to the other side of the spine, and the board down to where the open
   // book's left board lies, endpaper to endpaper.
-  hinge: { x: -HINGE, z: -0.045 - CLOSED_Z },
-  back: { scale: 1.1765, z: 0.1202 },
+  hinge: { x: -HINGE, z: -0.0475 - CLOSED_Z },
+  back: { scale: 1.1765, z: 0.1177 },
   block: { scale: 0.171, z: -0.0312, across: 0.983, up: 0.977 },
+  // Lower than the block they belong to, under the board that comes to lie over them.
+  bands: { z: -0.062 },
   // Low enough that its bands stay under the two endpapers.
   spine: { scale: 0.186, z: -0.078, x: -0.09, broad: 1.4 },
   /** The clasp falls this far, goes on round under the board, and draws in beneath it. */
@@ -75,10 +81,22 @@ const CLASP_LAMP = 0.8;
 const UNLATCHED = 0.55;
 
 const between = (from: number, to: number, share: number) => from * (1 - share) + to * share;
-const eased = (share: number) => {
+export const eased = (share: number) => {
   const at = Math.min(1, Math.max(0, share));
   return at * at * (3 - 2 * at);
 };
+
+/** How far the spine has flattened, the cover `open` of its way over. */
+export const flattened = (open: number) => eased((open - 0.1) / 0.8);
+
+/** The way back from where the cover lies once it is over. */
+const LANDED = new Matrix4()
+  .compose(
+    new Vector3(OPENED.hinge.x, 0, OPENED.hinge.z + CLOSED_Z),
+    new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -Math.PI),
+    new Vector3(1, 1, OPENED.back.scale),
+  )
+  .invert();
 
 const goldTexture = (canvas: HTMLCanvasElement) => {
   const made = new CanvasTexture(canvas);
@@ -249,14 +267,14 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   const left = { x: 0, y: 0, lampX: 0, lampY: 0, lamp: 0 };
   let lent = false;
 
-  /** Its parts as far opened as these say, the camera's way counted in `arrived`. */
-  const unfold = (open: number, turned: number, arrived: number) => {
-    const to = eased(turned);
+  /** Its parts as far opened as the cover is, the camera's way counted in `arrived`. */
+  const unfold = (open: number, arrived: number) => {
+    const to = eased(open);
     cover.position.set(between(HINGE, OPENED.hinge.x, to), 0, between(-BOOK.board / 2, OPENED.hinge.z, to));
     cover.rotation.y = -Math.PI * open;
     cover.scale.z = between(1, OPENED.back.scale, to);
 
-    const flat = eased((turned - 0.1) / 0.8);
+    const flat = flattened(open);
     spine.position.set(between(0, OPENED.spine.x, flat), 0, between(0, OPENED.spine.z, flat));
     spine.scale.set(between(1, 1 + OPENED.spine.broad, flat), 1, between(1, OPENED.spine.scale, flat));
 
@@ -269,6 +287,7 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       part.position.z = between(0, OPENED.block.z, settled);
       part.scale.set(between(1, OPENED.block.across, settled), between(1, OPENED.block.up, settled), between(1, OPENED.block.scale, settled));
     }
+    bands.position.z = between(0, OPENED.bands.z, settled);
   };
 
   /** The clasp falls, and then goes on round, under the board. */
@@ -277,16 +296,6 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
     const { fallen: most, under: round, z, in: inward } = OPENED.clasp;
     clasp.rotation.y = fallen * most + tucked * (round - most);
     clasp.position.set(CLASP.hinge.x - tucked * inward, 0, between(CLASP.hinge.z, z, tucked));
-  };
-
-  /**
-   * Which of its parts are still seen, the rest being the open book's by now: the cover and the
-   * spine; the back board and the block; the clasp.
-   */
-  const show = (front: boolean, boards: boolean, buckle: boolean) => {
-    cover.visible = spine.visible = front;
-    rear.visible = block.visible = bands.visible = boards;
-    clasp.visible = buckle;
   };
 
   const movable = [key, lamp];
@@ -306,10 +315,14 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   return {
     stage,
     camera,
-    /** The front board, which what is printed inside the cover moves with. */
-    cover,
-    /** Where the cover's hinge stands while the book is shut: its parts are placed from it. */
-    hinge: { x: HINGE, z: -BOOK.board / 2 },
+    /**
+     * Where what rides the front board is to be placed, lent and posed: from where it lies once
+     * the cover is over to where the cover is now.
+     */
+    carried(out: Matrix4) {
+      cover.updateWorldMatrix(true, false);
+      return out.multiplyMatrices(cover.matrixWorld, LANDED);
+    },
 
     /** The gilding's map (src/cover/gold.ts), or none. */
     waveMap(canvas: HTMLCanvasElement | null) {
@@ -427,12 +440,10 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       for (const material of lit3d) material.envMapIntensity = between(full.room, OPEN_ROOM, handed);
       shaded.value = 1 - moment.leave;
       under.visible = !night() && moment.leave < 1;
-      unfold(moment.cover, moment.cover, moment.camera);
+      unfold(moment.cover, moment.camera);
       fall(moment.clasp, moment.camera);
       for (const light of [key, lamp, landing]) light.updateMatrixWorld();
     },
-
-    show,
 
     /** Back in its own stage, shut, and as it was before it was lent. */
     settle() {
@@ -441,9 +452,8 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       stage.add(...lifted);
       for (const thing of [...lifted, ...movable]) thing.position.z -= CLOSED_Z;
       cover.traverse((thing) => void (thing.castShadow = false));
-      unfold(0, 0, 0);
+      unfold(0, 0);
       fall(0, 0);
-      show(true, true, true);
       held.rotation.set(0, 0, 0);
       lamp.position.set(BOOK.width / 2, 0, 0.55);
       lamp.intensity = 0;

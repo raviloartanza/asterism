@@ -1,6 +1,6 @@
 /**
  * The opening of the book as one timeline with one clock (docs/ARCHITECTURE.md, Motion): the
- * gilding, then the clasp, then the cover with its leaves, its light and the camera, then the
+ * gilding, then the clasp, then the cover, its light and the camera, then the
  * hand-over to the flat pages. Every value is a function of the time alone, so that the
  * movement can be placed at any moment, cut short, or played backwards. No Three.js and no
  * page, so that it is tested by itself.
@@ -17,10 +17,6 @@ export type Moment = {
   cover: number;
   /** The camera, from where the closed book is seen to straight down. */
   camera: number;
-  /** How far the first leaf has turned over. */
-  turned: number;
-  /** How far the second leaf is lifted: it falls back. */
-  lift: number;
   /** The light from between the pages. */
   glow: number;
   /** The table and the interface of the open book. */
@@ -53,8 +49,6 @@ export type Way = "open" | "close";
 const BREATH = 80;
 /** How far past the last star the wave runs, so that the last of the foil is wholly laid. */
 const PAST = 1.1;
-/** How high the second leaf goes, as a share of a whole turn. */
-const LIFT = 0.24;
 const waved: Ease = (share) => 1 - (1 - share) ** 1.5;
 const straight: Ease = (share) => share;
 const soft: Ease = (share) => share * share * (3 - 2 * share);
@@ -70,7 +64,7 @@ export function openingScore(times: Times, curves: Curves = { clasp: straight, c
   /** A moment within the clasp and cover, by the share of their time. */
   const within = (share: number) => clasp + share * times.cover;
 
-  const state: Moment = { wave: 0, clasp: 0, cover: 0, camera: 0, turned: 0, lift: 0, glow: 0, arrive: 0, leave: 0, exact: 0, dim: 0 };
+  const state: Moment = { wave: 0, clasp: 0, cover: 0, camera: 0, glow: 0, arrive: 0, leave: 0, exact: 0, dim: 0 };
   // GSAP keeps its own things on what it moves: the moment that is handed out stays plain.
   const out: Moment = { ...state };
   const keys = Object.keys(out) as (keyof Moment)[];
@@ -95,10 +89,6 @@ export function openingScore(times: Times, curves: Curves = { clasp: straight, c
   move("glow", 0, 1, opens, peak, soft);
   move("glow", 1, 0, peak, arrives, soft);
   move("camera", 0, 1, within(0.23), arrives, curves.camera);
-  move("turned", 0, 1, within(0.37), within(0.98), curves.cover);
-  const [rises, falls] = [within(0.43), within(0.96)];
-  move("lift", 0, LIFT, rises, (rises + falls) / 2, soft);
-  move("lift", LIFT, 0, (rises + falls) / 2, falls, soft);
   move("arrive", 0, 1, within(0.57), arrives, soft);
   move("exact", 0, 1, arrives, total, straight);
 
