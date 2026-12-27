@@ -124,7 +124,8 @@ export function Stage({ nonce }: { nonce?: string }) {
   });
   /** Painted pages, for the movement made ready ahead and for the open book alike. */
   const [pictures] = useState(() => lazyPictures(16));
-  useWarmUp(scene, at === "closed", { cover, book: () => visitor.book() ?? blankBook(), pictures });
+  // Not while a new book takes the old one's place: nothing is to be built amid that movement.
+  useWarmUp(scene, at === "closed" && !renewal.held, { cover, book: () => visitor.book() ?? blankBook(), pictures });
   /** The gilding runs in the leather of the 3D book, where there is, or may yet be, one. */
   const inScene = useCallback(() => graphics !== "none" && !calm(), [graphics]);
   const skyHost = useRef<HTMLDivElement>(null);

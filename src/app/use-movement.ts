@@ -252,7 +252,8 @@ const IDLE = 2000;
  * While the book waits closed, the pages its cover will show are painted, and the scene gets
  * everything built and sent, so that one click opens it at once. The first time, not before
  * the visitor does something or has been quiet a while: the first load owes that nothing, and
- * on a touch screen the first thing done may be the tap that opens. After a closing, at once.
+ * on a touch screen the first thing done may be the tap that opens. Once the closed book has
+ * been away, opened or giving way to a new one, at once as it stands there again.
  */
 export function useWarmUp(
   scene: Scene | null,
@@ -263,10 +264,11 @@ export function useWarmUp(
   useLayoutEffect(() => {
     latest.current = { book };
   });
-  /** It has been made ready once. */
+  /** It has been made ready once, or has been away. */
   const warmed = useRef(false);
 
   useEffect(() => {
+    if (!waiting) warmed.current = true;
     if (!scene || !waiting || calm()) return;
     let gone = false;
     let idle = 0;

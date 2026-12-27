@@ -214,6 +214,17 @@ describe("the opening", () => {
     vi.useRealTimers();
   });
 
+  it("is made ready again at once after a closing, also where opening was the first thing done", async () => {
+    await reopen();
+    await done("open");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Close the book" })));
+    await waitFor(() => expect(played).toHaveLength(2));
+    fake.ready.mockClear();
+    await done("close");
+    // With nothing done since, and well inside the quiet the first load is left.
+    await waitFor(() => expect(fake.ready).toHaveBeenCalled());
+  });
+
   it("has no gilding for a book that has its gold", async () => {
     await reopen();
     expect(movement().view.gilding).toBeNull();

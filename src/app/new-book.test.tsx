@@ -21,6 +21,8 @@ type Played = { leaving: Leaving; told: { moment(moment: Rising): void; done(): 
 let played: Played[] = [];
 /** The scene, or none where the device cannot draw the book (PRD NFR-09). */
 let scene: unknown = null;
+/** The pictures of a movement are painted on a canvas, which jsdom has not. */
+vi.mock("./movement-view", () => ({ movementView: vi.fn(async () => ({})) }));
 const fake = {
   stand: vi.fn(async () => {}),
   dress: vi.fn(),
@@ -128,6 +130,21 @@ async function expectNewBook() {
 }
 
 describe("Start a new book", () => {
+  it("makes the new book's opening ready once it stands in the old one's place", async () => {
+    scene = fake;
+    fake.ready.mockClear();
+    await arrive();
+    // The first thing done has the old book's opening made ready.
+    fireEvent.pointerMove(window);
+    await waitFor(() => expect(fake.ready).toHaveBeenCalled());
+    await ask();
+    await confirm();
+    await waitFor(() => expect(played).toHaveLength(1));
+    fake.ready.mockClear();
+    await act(async () => played[0].told.done());
+    await waitFor(() => expect(fake.ready).toHaveBeenCalled());
+  });
+
   it("stands below a closed book that has its figure", async () => {
     await arrive();
     expect(startButton()).not.toBeNull();
