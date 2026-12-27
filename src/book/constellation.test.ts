@@ -38,10 +38,11 @@ describe("the stars an unopened cover offers", () => {
     }
   });
 
-  it("are at least 44 px apart on a phone 360 px wide or wider", () => {
+  // DESIGN.md, Accessibility: closer than a control may stand, since the nearest one answers.
+  it("are at least 38 px apart on a phone 360 px wide or wider", () => {
     for (const [i, a] of COVER_STARS.entries()) {
       for (const b of COVER_STARS.slice(i + 1)) {
-        expect(ofCover(apart(a, b)) * CLOSED_BOOK.widthShare * 360).toBeGreaterThanOrEqual(44);
+        expect(ofCover(apart(a, b)) * CLOSED_BOOK.widthShare * 360).toBeGreaterThanOrEqual(38);
       }
     }
   });

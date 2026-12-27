@@ -5,6 +5,7 @@ import {
   pagesShown,
   panelPlace,
   turnOf,
+  BINDING,
   viewOf,
   type Viewport,
   restingSides,
@@ -68,11 +69,21 @@ describe("where the open book lies", () => {
     expect(layout.right.y).toBe(layout.left!.y);
   });
 
-  it("gives a phone's one page nearly the whole width", () => {
-    const layout = openBookLayout(phone);
+  /** From the sliver of the page before, left of the spine, to the far board. */
+  const across = ({ right, spine, scale }: ReturnType<typeof openBookLayout>) =>
+    right.x + right.width + (BINDING.block + BINDING.cover) * scale - (spine - BINDING.sliver * scale);
+
+  it.each([
+    ["a phone", phone, 0.9],
+    ["a tablet held upright", tablet, 0.92],
+  ] as const)("shows %s one page, the book most of the width, with sky on every side", (_, viewport, share) => {
+    const layout = openBookLayout(viewport);
     expect(layout.left).toBeNull();
-    expect(layout.right.width).toBeGreaterThan(phone.width * 0.87);
-    expect(layout.spine).toBeGreaterThan(0);
+    expect(across(layout) / viewport.width).toBeCloseTo(share, 2);
+    const left = layout.spine - BINDING.sliver * layout.scale;
+    expect(left).toBeCloseTo(viewport.width - left - across(layout), 0);
+    expect(layout.right.y).toBeGreaterThan(40);
+    expect(viewport.height - layout.right.y - layout.right.height).toBeGreaterThan(40);
   });
 
   it("leaves room for the controls below the book", () => {

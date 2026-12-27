@@ -68,7 +68,9 @@ export function openBookLayout(viewport: Viewport, panel = false): Layout {
   const rim = BINDING.block + BINDING.cover;
   const half = BINDING.gutter + PAGE_WIDTH + rim;
   const bookWidth = shown === 2 ? half * 2 : half + BINDING.sliver;
-  const margin = shown === 2 ? Math.max(16, width * 0.03) : 0;
+  // Sky is seen on every side (DESIGN.md, Layout): beside two pages 3% of the width, and beside
+  // one page 4% on a tablet and 5% on a phone.
+  const margin = shown === 2 ? Math.max(16, width * 0.03) : width * (width < 768 ? 0.05 : 0.04);
   const room = height - KEPT_ABOVE - keptUnder;
   const fit = Math.min((width - margin * 2) / bookWidth, room / (PAGE_HEIGHT + rim * 2));
 

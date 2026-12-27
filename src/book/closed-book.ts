@@ -18,10 +18,12 @@ const BETWEEN = 25;
 export const CLOSED_BOOK = {
   width: WIDTH,
   height: HEIGHT,
-  /** DESIGN.md, Layout: its share of the window's height on a laptop and a tablet... */
+  /** DESIGN.md, Layout: its share of the window's height on a laptop... */
   heightShare: 0.68,
+  /** ...on a tablet, and on a larger one with touch, for the sky round it... */
+  tabletShare: 0.6,
   /** ...and of its width on a phone, where it stands in the upper two thirds. */
-  widthShare: 0.82,
+  widthShare: 0.72,
   /**
    * The square the figure's stars stand in (`SQUARE` units each way): in the upper part of
    * the board, to the right of the hinge.

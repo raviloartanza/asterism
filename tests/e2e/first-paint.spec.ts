@@ -19,13 +19,14 @@ test("the first paint shows the closed book, and says what this is", async ({ pa
   );
   expect(sideways).toBe(0);
 
-  // 68% of the window's height; on a phone 82% of its width, in the upper two thirds.
+  // 68% of the window's height, on a tablet 60%; on a phone 72% of its width, in the upper two
+  // thirds.
   const window_ = page.viewportSize()!;
   const book = await box(cover(page));
   if (info.project.name === "phone") {
-    expect(book.width).toBeCloseTo(window_.width * 0.82, -1);
+    expect(book.width).toBeCloseTo(window_.width * 0.72, -1);
     expect(book.y + book.height).toBeLessThanOrEqual((window_.height * 2) / 3 + 1);
-  } else expect(book.height).toBeCloseTo(window_.height * 0.68, -1);
+  } else expect(book.height).toBeCloseTo(window_.height * (info.project.name === "tablet" ? 0.6 : 0.68), -1);
   // In the middle, with what to do below it.
   expect(book.x + book.width / 2).toBeCloseTo(window_.width / 2, -1);
   expect((await box(page.getByText("Join the stars to open it."))).y).toBeGreaterThanOrEqual(book.y + book.height);

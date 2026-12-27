@@ -60,7 +60,8 @@ const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").match
 /** The closed book's measure, for the styles: the book and the sky are both placed by it. */
 const MEASURE = {
   "--cover-ratio": CLOSED_BOOK.width / CLOSED_BOOK.height,
-  "--height-share": CLOSED_BOOK.heightShare,
+  "--laptop-share": CLOSED_BOOK.heightShare,
+  "--tablet-share": CLOSED_BOOK.tabletShare,
   "--width-share": CLOSED_BOOK.widthShare,
 } as CSSProperties;
 

@@ -26,6 +26,7 @@
   .closed-stage {
     /* The frame round the book may reach past a narrow window: nothing is scrolled for it. */
     overflow-x: clip;
+    --height-share: var(--laptop-share);
     /* On a window too low for it, the book gives way to what stands below it. */
     --book-w: min(
       calc(var(--height-share) * var(--cover-ratio) * 100dvh),
@@ -42,6 +43,13 @@
     justify-items: center;
     min-height: 100dvh;
     background: var(--color-surface);
+  }
+
+  /* A tablet, and a larger one with touch: the book a little smaller, for the sky round it. */
+  @media (min-width: 48rem) and (max-width: 63.999rem), (min-width: 64rem) and (hover: none) and (pointer: coarse) {
+    .closed-stage {
+      --height-share: var(--tablet-share);
+    }
   }
 
   .closed-stage > .closed-book {
