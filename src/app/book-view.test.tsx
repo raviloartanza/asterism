@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createRef } from "react";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { newBook } from "@/book/new";
 import { coverRect, openBookLayout } from "@/book/open-book";
 import type { Book } from "@/book/types";
@@ -164,6 +164,25 @@ describe("the open book without graphics", () => {
     const said = [book.style.left, book.style.top, book.style.width, book.style.height].map((n) => Number.parseFloat(n));
     [x, y, width, height].forEach((n, at) => expect(said[at]).toBeCloseTo(n, 1));
     expect(book.className).toContain("pointer-events-none");
+  });
+
+  // One page at a time, the page before runs on to the left: it gives way to the sky at the
+  // book's own edge (globals.css), so that sky is seen on every side (DESIGN.md, Layout).
+  it("says where its left edge is while one page lies open, and not for two", () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(390);
+    const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(844);
+    onTestFinished(() => {
+      width.mockReturnValue(1440);
+      height.mockReturnValue(900);
+    });
+    const phone = open().container.querySelector<HTMLElement>(".open-book")!;
+    expect(phone.hasAttribute("data-one")).toBe(true);
+    const { x } = coverRect(openBookLayout({ width: 390, height: 844, dpr: 1 }));
+    expect(Number.parseFloat(phone.style.getPropertyValue("--book-edge"))).toBeCloseTo(x, 1);
+    cleanup();
+    width.mockReturnValue(1440);
+    height.mockReturnValue(900);
+    expect(open().container.querySelector(".open-book")!.hasAttribute("data-one")).toBe(false);
   });
 
   it("says whether the last change is saved", () => {

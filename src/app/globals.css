@@ -394,6 +394,13 @@
     transition: opacity var(--duration-panel-open) var(--ease-panel-open);
   }
 
+  /* One page at a time: what runs on to the left of it gives way to the sky a little short of
+     the window's edge, so that sky is seen on every side of the book (DESIGN.md, Layout). */
+  .open-book[data-one] > [data-scene-host],
+  .open-book[data-one] [data-frame] {
+    mask-image: linear-gradient(to right, transparent calc(var(--book-edge) - 12px), black calc(var(--book-edge) + 6px));
+  }
+
   /* The open book drawn flat: boards, page blocks, and the fold at the spine. */
   .flat-cover,
   .flat-block,

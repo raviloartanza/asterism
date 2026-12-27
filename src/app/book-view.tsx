@@ -10,7 +10,7 @@ import ArrowLeft from "lucide-react/icons/arrow-left";
 import File from "lucide-react/icons/file";
 import LayoutGrid from "lucide-react/icons/layout-grid";
 import SquarePen from "lucide-react/icons/square-pen";
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { coverRect, footShape, panelPlace, viewOf, type Layout, type Viewport } from "@/book/open-book";
 import { createPictures, type Pictures } from "@/page/pictures";
@@ -310,6 +310,10 @@ export function BookView({
       data-moving={playing}
       // Still on view while the closing is made ready.
       data-held={due === "close" && !playing}
+      // One page at a time: the page before runs on to the left, and gives way to the sky at
+      // the book's own edge (globals.css).
+      data-one={layout?.shown === 1 || undefined}
+      style={layout?.shown === 1 ? ({ "--book-edge": `${coverRect(layout).x}px` } as CSSProperties) : undefined}
       inert={!live}
       className="open-book fixed inset-0 touch-pinch-zoom overflow-hidden outline-none select-none"
       {...input}
