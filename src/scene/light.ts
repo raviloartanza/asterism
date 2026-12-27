@@ -17,8 +17,8 @@ const SPILL = 1.16;
 const REACH = 0.62;
 /** How far toward the fore edge the light on the sky starts. */
 const GAP = 1;
-/** The lamp's strength at the light's height. */
-const LAMP = 0.9;
+/** The lamp's strength at the light's height: white paper, near it, is warmed and not burnt out. */
+const LAMP = 0.5;
 /** The sheet of light on the sky: far past the window, so that no edge of it is ever seen. */
 const SKY = { width: 16, height: 10 };
 /** Half the breadth and height of the oval round the book in which the sky is lit. */
