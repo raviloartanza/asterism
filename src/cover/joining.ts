@@ -122,6 +122,20 @@ export function createCover(
     return parseFloat(token) * (token.endsWith("ms") ? 1 : 1000) || 0;
   };
 
+  /**
+   * Lays `element` over the window where the cover stands, and lets it go out from `opacity`: all
+   * but gone before even a hurried movement has the cover in the air.
+   */
+  const seeOut = (element: HTMLElement, opacity: string) => {
+    if (!element.animate) return;
+    const { left, top, width, height } = host.getBoundingClientRect();
+    Object.assign(element.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+    document.body.append(element);
+    const gone = () => element.remove();
+    const easing = getComputedStyle(root).getPropertyValue("--ease-panel-open").trim() || "ease";
+    void element.animate([{ opacity }, { opacity: 0 }], { duration: duration("panel-open"), easing, fill: "forwards" }).finished.then(gone, gone);
+  };
+
   const coloured = () => root.dataset.figure !== undefined;
   /** Pixels of the sheet of gold to a page unit: as fine as the screen shows the cover, and no finer than a phone can hold. */
   const fineness = () => {
@@ -637,23 +651,28 @@ export function createCover(
     },
 
     /**
-     * The movement of the book begins: the waiting light goes out over its first moments, where
-     * it stood, above what takes the cover's place.
+     * The movement of the book begins: what of the cover the movement does not have goes out over
+     * its first moments, where it stood, above what takes the cover's place.
      */
     passOn() {
+      // At the first gilding the scene's leather has neither the figure nor the stars as they
+      // are drawn: a copy of the drawing crosses over to it.
+      if (root.dataset.figure === "gilding" && host.dataset.scene === "blind") {
+        const drawing = document.createElement("div");
+        drawing.className = "cover-drawing-out";
+        drawing.style.cssText = host.style.cssText;
+        drawing.append(find<HTMLElement>(".closed-book-cover").cloneNode(true));
+        seeOut(drawing, "1");
+      }
+      // And the waiting light, where it is lit at all.
       const { opacity, transform } = getComputedStyle(glint);
-      // Lit at all, it is there to be seen out.
-      if (!glint.animate || !(parseFloat(opacity) > 0.01)) return still();
+      if (!(parseFloat(opacity) > 0.01)) return still();
       const out = document.createElement("div");
       out.className = "cover-glint-out";
-      const { left, top, width, height } = host.getBoundingClientRect();
-      Object.assign(out.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
       const light = glint.cloneNode() as HTMLElement;
       light.style.transform = transform;
       out.append(light);
-      document.body.append(out);
-      const gone = () => out.remove();
-      void out.animate([{ opacity }, { opacity: 0 }], { duration: duration("panel-open"), fill: "forwards" }).finished.then(gone, gone);
+      seeOut(out, opacity);
       still();
     },
 

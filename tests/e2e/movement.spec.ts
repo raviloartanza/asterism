@@ -28,6 +28,8 @@ const INSIDE = { x: 28, y: 220, width: 30, height: 240 };
 const FOLD = { x: 18, y: 220, width: 42, height: 240 };
 /** A part of the right page that nothing is written on, in CSS pixels. */
 const BARE = { x: 200, y: 420, width: 110, height: 100 };
+/** The part of the shut cover its stars are pressed into, clear of the spine and the clasp. */
+const FIGURE = { x: 90, y: 110, width: 200, height: 200 };
 /** The shut book's spine, left of its front board. */
 const SPINE = { x: 60, y: 200, width: 20, height: 200 };
 /** Bare leather low on the shut cover, where the clasp's lamp would fall. */
@@ -155,6 +157,11 @@ test.describe("under a finger", () => {
     // Far enough ahead to be still ahead when it arrives, on a machine drawing in software.
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 5000);
     const shut = await page.screenshot();
+    // The styles' own transitions run on real time, which the faked clock does not hold: they
+    // are held here, so that the first frame is seen as the eye gets it.
+    const styles = await page.context().newCDPSession(page);
+    await styles.send("Animation.enable");
+    await styles.send("Animation.setPlaybackRate", { playbackRate: 0.0001 });
     await openButton(page).click();
     // What the movement is played with takes real time to come, and the page's own to run.
     await expect(async () => {
@@ -162,7 +169,10 @@ test.describe("under a finger", () => {
       expect(await moving(page)).toBe(true);
     }).toPass({ intervals: [30], timeout: 180_000 });
 
-    const spine = (await difference(page, shut, await page.screenshot(), SPINE)).far;
+    const first = await page.screenshot();
+    const spine = (await difference(page, shut, first, SPINE)).far;
+    const figure = (await difference(page, shut, first, FIGURE)).far;
+    await styles.send("Animation.setPlaybackRate", { playbackRate: 1 });
 
     // To the first frame looked at. Every frame on the way is drawn: a clock that leaps would
     // leave the movement behind, which lets no one frame stand for more than a second.
@@ -190,11 +200,13 @@ test.describe("under a finger", () => {
     const rest = await page.screenshot();
     const bare = await difference(page, laid, rest, BARE);
     const hand = await difference(page, before, rest, FOLD);
-    const found = JSON.stringify({ spine, whole: spike(whole), corner: spike(corner), bare: bare.far, channel, leather, hand: hand.far, frames: whole.length });
+    const found = JSON.stringify({ spine, figure, whole: spike(whole), corner: spike(corner), bare: bare.far, channel, leather, hand: hand.far, frames: whole.length });
 
     // The first frame is the shut book as it stood: nothing of the open one shows round it. The
     // spine's highlight, a pixel wide, is sampled anew by the movement's camera.
     expect(spine, found).toBeLessThan(0.03);
+    // Nor does what was drawn on the leather go at a stroke: the figure and the stars cross over.
+    expect(figure, found).toBeLessThan(0.01);
 
     // No part of the book takes another's place.
     expect(spike(whole), found).toBeLessThan(1.5);

@@ -474,6 +474,26 @@
     opacity: 1;
   }
 
+  /* At the first gilding, the drawing on its way out (joining.ts). Its thread lies still. */
+  .cover-drawing-out {
+    position: fixed;
+    z-index: 11;
+    container-type: inline-size;
+    isolation: isolate;
+    pointer-events: none;
+  }
+
+  /* Whatever gave a line its way of coming: put in the page anew, it would come again. */
+  .cover-drawing-out * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* As it stood before the figure was taken up: the stars not used are still there to sink. */
+  html[data-figure] .cover-drawing-out .cover-star:not([data-lit]) use[href^="#as-cut"]:not(.answer) {
+    opacity: 1;
+  }
+
   /* The light on the leather and its gold goes with the pointer; the 3D book has its own. */
   .cover-light {
     z-index: 2;
