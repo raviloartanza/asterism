@@ -331,9 +331,10 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
   };
 
   const follow = (event: PointerEvent) => {
-    if (event.pointerType === "touch") return;
+    // Hovering is for a screen that has it; a finger is followed by its own events (`touched`).
+    if (event.pointerType === "touch" || !fine.matches) return;
     stir(event.target, event.clientX, event.clientY);
-    if (!fine.matches || calm.matches) return;
+    if (calm.matches) return;
     toX = event.clientX / innerWidth - 0.5;
     toY = event.clientY / innerHeight - 0.5;
     wake();

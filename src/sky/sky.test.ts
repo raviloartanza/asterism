@@ -483,6 +483,16 @@ describe("the hand on the sky", () => {
     expect(lit(last())).toBe(0);
   });
 
+  it("is not stirred by a pen or a mouse hovering over a screen that has no hover", async () => {
+    matching = {};
+    const { last } = await kept();
+    seconds(1);
+    sweep("main", 300);
+    expect(lit(last())).toBe(0);
+    click(200, 150);
+    expect(rung(last())).toBe(1);
+  });
+
   it("is rung by a click: one ring from where it was", async () => {
     const { last } = await kept();
     seconds(1);
