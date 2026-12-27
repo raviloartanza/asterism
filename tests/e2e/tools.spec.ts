@@ -87,11 +87,10 @@ test("the page the book lies open at still shows when the keyboard is on it", as
   await page.keyboard.press("Enter");
   const current = page.getByRole("dialog", { name: "Pages" }).getByRole("button", { name: "Go to page 1", exact: true });
   const ring = () => current.evaluate((element) => getComputedStyle(element).outlineColor);
-  await expect(current).toBeVisible();
-  const resting = await ring();
-  await expect(async () => {
-    await page.keyboard.press("Tab");
-    await expect(current).toBeFocused({ timeout: 100 });
-  }).toPass();
-  expect(await ring()).not.toBe(resting);
+  // The overview opens with the keyboard on it: that ring is not the one it wears at rest.
+  await expect(current).toBeFocused();
+  const focused = await ring();
+  await page.keyboard.press("Tab");
+  await expect(current).not.toBeFocused();
+  expect(await ring()).not.toBe(focused);
 });

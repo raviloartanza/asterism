@@ -134,6 +134,8 @@ for (const { id, name } of TYPEFACES) {
     await page.addStyleTag({ content: ":root{--color-paper-rule:white!important;--color-rubric:white!important}" });
     for (const kind of ["lined", "squared"]) {
       await page.getByRole("button", { name: `${kind} paper` }).click();
+      // The button lies below the two pages: they are brought back to the top of the window.
+      await page.evaluate(() => window.scrollTo(0, 0));
       await expect(page.locator(`[data-paper=${kind}]`)).toBeAttached();
 
       // Every line of every upright box has its baseline 6 units above a line of the paper.
