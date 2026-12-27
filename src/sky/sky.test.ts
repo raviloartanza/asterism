@@ -566,9 +566,9 @@ describe("the sky's own frames", () => {
     // Awake, and not long judged: the frames before the sky has woken do not count.
     seconds(2.1);
     expect(slow.canvas.lower).not.toHaveBeenCalled();
-    for (let i = 0; i < 160; i++) run(1, i % 3 ? 24 : 60);
+    for (let i = 0; i < 70; i++) run(1, i % 3 ? 24 : 60);
     expect(slow.canvas.lower).toHaveBeenCalledTimes(1);
-    for (let i = 0; i < 80; i++) run(1, i % 3 ? 24 : 60);
+    for (let i = 0; i < 60; i++) run(1, i % 3 ? 24 : 60);
     expect(slow.canvas.lower).toHaveBeenCalledTimes(2);
     slow.made.dispose();
 
@@ -577,6 +577,14 @@ describe("the sky's own frames", () => {
     const capped = await kept();
     seconds(20, 33);
     expect(capped.canvas.lower).not.toHaveBeenCalled();
+  });
+
+  it("does not wait for a full stretch of frames on a machine that hardly draws", async () => {
+    const { canvas } = await kept();
+    seconds(2.1);
+    // Four frames a second: two seconds of them say enough.
+    for (let i = 0; i < 9; i++) run(1, 250);
+    expect(canvas.lower).toHaveBeenCalledTimes(1);
   });
 
   it("does not judge itself while the book moves", async () => {

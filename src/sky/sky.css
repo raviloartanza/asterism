@@ -160,6 +160,13 @@
     }
   }
 
+  /* Under the canvas it stands, a tenth less, and the canvas breathes the tenth: a layer
+     that changes under another is costly where there is no graphics chip. */
+  .sky[data-live] .sky-light > div {
+    animation: none;
+    opacity: 0.9;
+  }
+
   :root[data-sky-still] .sky-light > div {
     animation-play-state: paused;
   }

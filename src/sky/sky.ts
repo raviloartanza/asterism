@@ -95,8 +95,10 @@ const DIMS = 300;
 const SLOWED = 0.5;
 /** Half the frames of a screen: enough while the book moves, and at rest behind it, ms. */
 const HALF = 1000 / 30;
-/** How many of its own frames the sky judges itself by. */
+/** How many of its own frames the sky judges itself by; where they come so slowly that this
+    takes long, as few as will say enough, once this much time is in them, ms. */
 const JUDGED = 120;
+const ENOUGH = { frames: 8, time: 2000 };
 /** A change of the dimming this great in one step is a jump, not a movement to surge with. */
 const JUMP = 0.2;
 /** A closing surges this much as strongly as an opening. */
@@ -182,6 +184,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
   let drawnDim = 0;
   const intervals = new Float32Array(JUDGED);
   let judged = 0;
+  let spent = 0;
 
   // What happens on the sky: the comets, the flashes of the races, the light after the gilding.
   let due = FIRST_COMET;
@@ -277,13 +280,14 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
   /** Slow for a stretch: one step down, and never up again. A steady thirty is the screen's. */
   const judge = (interval: number) => {
     // While the book moves, or the sky rests behind it, the frames are not the sky's own.
-    if (state.busy || state.dim > 0 || state.woken < 1) return (judged = 0);
+    if (state.busy || state.dim > 0 || state.woken < 1) return (judged = spent = 0);
     intervals[judged++] = interval;
-    if (judged < JUDGED) return;
-    judged = 0;
-    const sorted = intervals.sort();
-    const median = sorted[JUDGED >> 1];
-    const capped = Math.abs(median - HALF) < 2 && sorted[Math.floor(JUDGED * 0.9)] < HALF + 3;
+    spent += interval;
+    if (judged < JUDGED && (judged < ENOUGH.frames || spent < ENOUGH.time)) return;
+    const sorted = intervals.subarray(0, judged).sort();
+    const median = sorted[judged >> 1];
+    const capped = Math.abs(median - HALF) < 2 && sorted[Math.floor(judged * 0.9)] < HALF + 3;
+    judged = spent = 0;
     if (median > 20 && !capped) canvas!.lower();
   };
 

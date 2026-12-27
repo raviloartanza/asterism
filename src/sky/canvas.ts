@@ -9,19 +9,11 @@ import { WAKE } from "./hand";
 import { COMET, cometGap, startComet, startRace, type Laps, type Sight } from "./laps";
 import { DUST as GRAIN_OF_DUST, dust, grain, LAP, packLaps, packStars, STAR } from "./pack";
 import { COMETS, DUST, FLASH, HAZE, HEADS, LAY, SEGMENTS, SHED, SPARKS, TRAILS } from "./shaders";
+import { startingStep, STEPS } from "./quality";
 import type { Frame, SkyCanvas, Told } from "./sky";
 import { cloudsAt, SHIFT, twoClouds, type Box } from "./time";
 import { farAway, makeTrails, shownTrails, starsFor, type View } from "./trails";
 
-/** Each step of quality: how much smaller than the canvas the haze is, the share of the dust
-    drawn, and the most pixels to a CSS px. The haze gives way first, then the dust. */
-const STEPS = [
-  { small: 4, dust: 1, ratio: 2 },
-  { small: 6, dust: 1, ratio: 2 },
-  { small: 8, dust: 0.65, ratio: 2 },
-  { small: 8, dust: 0.45, ratio: 1.25 },
-  { small: 8, dust: 0.45, ratio: 1 },
-];
 /** The most pixels the canvas is drawn at, for its memory's sake: a laptop, and a touch screen. */
 const MOST = { fine: 2.9e6, touch: 1.7e6 };
 /** Grains of dust for each number of stars a screen draws (trails.ts). */
@@ -101,7 +93,8 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
 
   const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
   const grains = grain(GRAIN);
-  let level = 0;
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  let level = startingStep(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
   let made: Record<Name, Program>;
   let arrays: { stars: WebGLVertexArrayObject; dust: WebGLVertexArrayObject; none: WebGLVertexArrayObject };
   let buffers: { stars: WebGLBuffer; laps: WebGLBuffer; dust: WebGLBuffer };
@@ -191,10 +184,12 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   const washes = new Float32Array(16);
   /** The light under the hand, the gold of the wave, the dust and its glint, the haze at its
       thinnest, middling, and thickest, and a cloud's shadow. */
-  const TONES = ["lit", "gold", "dust", "glint", "haze-low", "haze", "haze-high", "cloud"] as const;
+  const TONES = ["lit", "gold", "dust", "glint", "haze-low", "haze", "haze-high", "cloud", "light"] as const;
   const tones = new Float32Array(TONES.length * 4);
   const tone = (name: (typeof TONES)[number]) => TONES.indexOf(name) * 4;
   let day = false;
+  /** How long the light behind the book takes to breathe once, s. */
+  let breath = 0;
 
   // ——— The place ———
 
@@ -212,6 +207,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     ["blue", "white", "yellow", "orange"].forEach((name, at) => read(`--sky-star-${name}`, inks, at * 4));
     for (let at = 0; at < 4; at++) read(`--sky-wash-${at}`, washes, at * 4);
     TONES.forEach((name, at) => read(`--sky-${name}`, tones, at * 4));
+    breath = parseFloat(getComputedStyle(probe).getPropertyValue("--duration-sky-breath"));
     probe.remove();
   };
 
@@ -220,7 +216,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     const far = farAway(view);
     const number = starsFor(width, height, !fine);
     phone = number < 500;
-    const list = shownTrails(trails, far, number);
+    const list = shownTrails(trails, far, Math.min(number, STEPS[level].stars));
     if (list.length !== drawn.length || list.some((at, slot) => at !== drawn[slot])) {
       drawn = list;
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers.stars);
@@ -257,8 +253,8 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     view = { x: chart.left - from.left - CHART_BOX.left * scale, y: chart.top - from.top - CHART_BOX.top * scale, scale, width, height };
     if (scale) stars();
 
-    const smallAcross = Math.ceil(across / STEPS[level].small);
-    const smallDown = Math.ceil(down / STEPS[level].small);
+    const smallAcross = Math.ceil(across / (STEPS[level].small || 8));
+    const smallDown = Math.ceil(down / (STEPS[level].small || 8));
     if (small.width !== smallAcross || small.height !== smallDown) {
       small.width = smallAcross;
       small.height = smallDown;
@@ -408,8 +404,10 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, lapData);
     }
 
-    // The haze is drawn every other frame, and not at all while the book moves.
-    if (stale || (!frame.busy && (count++ & 1) === 0)) {
+    // The haze is drawn every other frame, and not at all while the book moves. By day the
+    // same pass lays the shadows of the clouds, which stay.
+    const hazy = STEPS[level].small > 0 || day;
+    if (hazy && (stale || (!frame.busy && (count++ & 1) === 0))) {
       stale = false;
       haze(frame);
     }
@@ -420,18 +418,26 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-    // The haze, or by day the clouds' shadows.
-    const veil = level_ * Math.min(1, frame.woken * 1.5);
-    for (let at = 0; at < tones.length; at++) scaled[at] = tones[at] * veil;
-    gl.useProgram(made.lay.program);
-    gl.bindTexture(gl.TEXTURE_2D, small.texture);
-    gl.uniform2f(made.lay.at.u_res, element.width, element.height);
-    gl.uniform1f(made.lay.at.u_day, day ? 1 : 0);
-    four(made.lay.at.u_low, scaled, tone(day ? "cloud" : "haze-low"));
-    four(made.lay.at.u_mid, scaled, tone("haze"));
-    four(made.lay.at.u_high, scaled, tone("haze-high"));
-    gl.bindVertexArray(arrays.none);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (hazy) {
+      // The haze, or by day the clouds' shadows.
+      const veil = level_ * Math.min(1, frame.woken * 1.5);
+      for (let at = 0; at < tones.length; at++) scaled[at] = tones[at] * veil;
+      gl.useProgram(made.lay.program);
+      gl.bindTexture(gl.TEXTURE_2D, small.texture);
+      gl.uniform2f(made.lay.at.u_res, element.width, element.height);
+      gl.uniform1f(made.lay.at.u_day, day ? 1 : 0);
+      four(made.lay.at.u_low, scaled, tone(day ? "cloud" : "haze-low"));
+      four(made.lay.at.u_mid, scaled, tone("haze"));
+      four(made.lay.at.u_high, scaled, tone("haze-high"));
+      // The light behind the book breathes: the styles' share of it stands, and a tenth more
+      // comes and goes here.
+      const lightness = (0.05 + 0.05 * Math.cos((2 * Math.PI * frame.time) / breath)) * (1 - frame.dim);
+      four(made.lay.at.u_light, tones, tone("light"));
+      const reach = Math.max(view.x, width - view.x, view.y, height - view.y);
+      gl.uniform4f(made.lay.at.u_at, view.x * ratio, element.height - view.y * ratio, reach * ratio, lightness);
+      gl.bindVertexArray(arrays.none);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
 
     // By night light is added to light, and never burns past white; by day ink lies on ink.
     if (!day) gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

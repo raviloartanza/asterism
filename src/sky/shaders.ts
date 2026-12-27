@@ -7,7 +7,7 @@
 import { WAKE } from "./hand";
 
 /** The segments of a trail's ribbon, and one more round its head. */
-export const SEGMENTS = 40;
+export const SEGMENTS = 32;
 /** Sparks to a comet, and how many comets shed them at once. */
 export const SPARKS = 160;
 export const COMETS = 3;
@@ -170,7 +170,7 @@ void main() {
   // The brighter ones glow a little along their way, and one that runs, more.
   float glow = u_day > 0.5 ? 0.0 : mix(0.3 * smoothstep(0.45, 1.0, strength), 0.55, s.lapping) + 0.25 * s.comet;
   float washed = u_day > 0.5 && a_look.z >= 0.0 ? 1.0 : 0.0;
-  float margin = (glow > 0.0 ? 4.0 + 10.0 * s.comet : washed > 0.0 ? 3.0 : 1.0) * u_ratio;
+  float margin = (glow > 0.0 ? 4.0 + 10.0 * s.comet : washed > 0.0 ? 3.0 : 0.75) * u_ratio;
 
   // The first pair lies beyond the head, for its round end.
   float u = k == 0 ? -(half0 + margin) / arc : float(k - 1) / ${SEGMENTS.toFixed(1)};
@@ -548,6 +548,8 @@ uniform sampler2D u_mist;
 uniform vec2 u_res;
 uniform vec4 u_low, u_mid, u_high; // the colours at its thinnest and thickest
 uniform float u_day;
+uniform vec4 u_light; // the light behind the book
+uniform vec4 u_at;    // its middle and reach, px from the bottom left, and how much of it
 out vec4 color;
 void main() {
   vec2 found = texture(u_mist, gl_FragCoord.xy / u_res).rg;
@@ -556,6 +558,13 @@ void main() {
     smoothstep(0.45, 1.0, d) * smoothstep(0.3, 0.7, found.g));
   vec4 laid = tone * d;
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  color = max(laid + (dither - 0.5) / 255.0 * step(0.0005, laid.a), 0.0);
+  laid = max(laid + (dither - 0.5) / 255.0 * step(0.0005, laid.a), 0.0);
+  // Under the haze, falling off as the styles' light does (sky.css).
+  float far = length(gl_FragCoord.xy - u_at.xy) / u_at.z;
+  float glow = far < 0.36 ? mix(1.0, 0.55, clamp((far - 0.08) / 0.28, 0.0, 1.0))
+    : mix(0.55, 0.0, clamp((far - 0.36) / 0.32, 0.0, 1.0));
+  color = laid + u_light * glow * u_at.w * (1.0 - laid.a);
+  // Where there is nothing, nothing is laid: the empty sky costs no more.
+  if (color.a < 0.002) discard;
 }`,
 };
