@@ -523,10 +523,10 @@ const step = (n: number, by: number) => Math.round(Math.round(n / by) * by * 100
  * stays light: under a tenth of a pixel's difference, which the handover does not show.
  */
 const LOOKS = [
-  { upTo: 0.36, strength: 0.32, width: 1.25 },
-  { upTo: 0.5, strength: 0.44, width: 1.25 },
-  { upTo: 0.72, strength: 0.6, width: 1.5 },
-  { upTo: 1, strength: 0.88, width: 1.75 },
+  { upTo: 0.3, strength: 0.26, width: 1.1 },
+  { upTo: 0.48, strength: 0.38, width: 1.3 },
+  { upTo: 0.72, strength: 0.6, width: 1.6 },
+  { upTo: 1, strength: 0.88, width: 1.9 },
 ];
 /** An arc cannot fade: each trail is one or two, the second fainter and thinner. Where each arc
     starts and ends, as a share of the trail. */
@@ -547,12 +547,13 @@ function trailGroup(list: Trail[]) {
     };
     const arc = (from: number, to: number) => `M${point(from)}A${whole(r)} ${whole(r)} 0 0 0 ${point(to)}`;
     const ink = gold ? "tg" : "tp";
-    if (wash !== null) add(`class="tw${wash}"`, arc(0, 0.7));
+    if (wash !== null) add(`class="tw${wash}"`, arc(0, 0.5));
     for (let cut = 1; cut < FADES[at].length; cut++) {
       const mid = (FADES[at][cut - 1] + FADES[at][cut]) / 2;
-      add(stroke(ink, width * (1 - 0.4 * mid), strength * (1 - mid) ** 1.5), arc(FADES[at][cut - 1], FADES[at][cut]));
+      add(stroke(ink, width * (1 - 0.4 * mid), strength * (1 - mid) ** 1.15), arc(FADES[at][cut - 1], FADES[at][cut]));
     }
-    add(stroke(`th ${ink}`, width + 0.7, strength), `M${point(0)}h0`);
+    // The brighter the star, the larger its head (as src/sky/shaders.ts).
+    add(stroke(`th ${ink}`, width + 0.3 + 3 * strength * strength, strength), `M${point(0)}h0`);
     if (!spark) continue;
     const [x, y] = point(0).split(" ").map(Number);
     add(
@@ -595,7 +596,7 @@ const sky = {
     figure("sickle", starred(sickle)),
     figure("post", starred(post)),
     // On a tall phone the quill lies at the foot, below every word, as a pen is laid by a diary.
-    `<g class="ph"><use href="#sky-quill" transform="translate(-4 1190) rotate(38) scale(0.4) translate(855 -88)"/></g>`,
+    `<g class="ph"><use href="#sky-quill" transform="translate(-4 1360) rotate(38) scale(0.4) translate(855 -88)"/></g>`,
     trailsAt(1),
   ].join(""),
   near: trailsAt(2),

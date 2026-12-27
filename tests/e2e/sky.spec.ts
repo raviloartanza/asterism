@@ -172,7 +172,7 @@ test.describe("the chart as it is drawn", () => {
   test("cuts no engraving at the window's edge, and lays none under the words", async ({ page }, info) => {
     test.skip(info.project.name !== "laptop", "the sizes are set here");
     await page.goto("/");
-    const sizes = [[1440, 900], [1920, 1080], [1366, 768], [1280, 1024], [1024, 768], [390, 664], [360, 740], [390, 844], [430, 932]];
+    const sizes = [[1440, 900], [1920, 1080], [1366, 768], [1280, 1024], [1024, 768], [820, 1180], [768, 1024], [1180, 820], [900, 1000], [390, 664], [360, 740], [390, 844], [430, 932]];
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height });
       const at = await page.evaluate(() => {

@@ -16,7 +16,7 @@ export const TRAIL = 8;
 /** The inks of a trail: silver, gold, and the four washes of the map colours after them. */
 export const TRAIL_INKS = ["trail", "trail-gold", "rose", "verdigris", "ochre", "dusk"] as const;
 /** A wash is this wide, CSS px, and reaches this far back along its trail. */
-export const WASH = { width: 5.5, reach: 0.7 };
+export const WASH = { width: 3.5, reach: 0.7 };
 /** The most tips a star has (scripts/draw-chart.mts), and how many shapes of star there are. */
 const RAYS = 8;
 const SHAPES = 3;

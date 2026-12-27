@@ -92,7 +92,8 @@ void main() {
   float radius = a_trail.x * u_scale;
   float arc = radius * a_trail.z;
   float half0 = 0.5 * a_trail.w * u_ratio;
-  float core = wash > 0.5 ? 0.0 : half0 + 0.35 * u_ratio;
+  // The brighter the star, the larger its head.
+  float core = wash > 0.5 ? 0.0 : half0 + (0.15 + 1.5 * a_look.x * a_look.x) * u_ratio;
   float spark = step(1.0, a_look.w);
   float pad = max(core, spark * ${SPARK.toFixed(1)} * u_scale) + 1.5 * u_ratio;
   // The first pair lies beyond the head, for the star's own room.
@@ -150,7 +151,7 @@ void main() {
   v_spark = spark * ${SPARK.toFixed(1)} * u_scale;
   v_wash = wash;
   v_half = half_;
-  float fade = wash > 0.5 ? 1.0 : pow(max(1.0 - u, 0.0), 1.5);
+  float fade = wash > 0.5 ? 1.0 - smoothstep(0.15, 1.0, u) : pow(max(1.0 - u, 0.0), 1.15);
   v_fade = mix(fade, max(fade, 0.45 * (1.0 - along_ * 0.6)), light);
   vec4 own = u_ink[ink] * a_look.x;
   v_color = mix(own, u_lit[ink], light);

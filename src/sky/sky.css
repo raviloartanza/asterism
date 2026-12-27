@@ -27,8 +27,8 @@
     /* The mist of the living sky at its thinnest and thickest, the fine stars in it, a falling
        star, and by day the shadow of a cloud (canvas.ts). Never stronger than these. */
     --sky-mist-deep: color-mix(in oklab, var(--color-dusk) 12%, transparent);
-    --sky-mist: color-mix(in oklab, var(--color-silver) 13%, transparent);
-    --sky-stipple: color-mix(in oklab, var(--color-silver) 36%, transparent);
+    --sky-mist: color-mix(in oklab, var(--color-silver) 9%, transparent);
+    --sky-stipple: color-mix(in oklab, var(--color-silver) 24%, transparent);
     --sky-mist-edge: color-mix(in oklab, var(--color-silver) 12%, transparent);
     --sky-fall: var(--color-white);
     --sky-cloud: transparent;
@@ -52,10 +52,10 @@
     --sky-trail-gold: color-mix(in oklab, var(--color-brass) 55%, transparent);
     --sky-lit: color-mix(in oklab, var(--color-black) 92%, transparent);
     --sky-lit-gold: color-mix(in oklab, var(--color-brass) 95%, transparent);
-    --sky-rose: color-mix(in oklab, var(--color-rose) 40%, transparent);
-    --sky-verdigris: color-mix(in oklab, var(--color-verdigris) 34%, transparent);
-    --sky-ochre: color-mix(in oklab, var(--color-ochre) 36%, transparent);
-    --sky-dusk: color-mix(in oklab, var(--color-dusk) 28%, transparent);
+    --sky-rose: color-mix(in oklab, var(--color-rose) 34%, transparent);
+    --sky-verdigris: color-mix(in oklab, var(--color-verdigris) 28%, transparent);
+    --sky-ochre: color-mix(in oklab, var(--color-ochre) 34%, transparent);
+    --sky-dusk: color-mix(in oklab, var(--color-dusk) 24%, transparent);
     --sky-engraved: color-mix(in oklab, var(--color-brass) 35%, transparent);
     --sky-figure: color-mix(in oklab, var(--color-brass) 35%, transparent);
     --sky-figure-star: color-mix(in oklab, var(--color-brass) 58%, transparent);
@@ -127,7 +127,7 @@
   }
 
   .sky-chart .trails :is(.tw0, .tw1, .tw2, .tw3) {
-    stroke-width: 5.5px;
+    stroke-width: 3.5px;
   }
 
   .sky-chart .trails .tw0 {
@@ -197,6 +197,24 @@
 
     .sky-chart .fish {
       transform: translate(170px, 165px) scale(0.66);
+    }
+  }
+
+  /* A tablet held upright, and a window as high: the lantern and the fish stand out of sight
+     rather than half in it, and come in with the turning. */
+  @media (min-width: 48rem) and (max-aspect-ratio: 4 / 5) {
+    .sky-chart .lantern {
+      transform: translate(70px, 0);
+    }
+  }
+
+  @media (min-width: 48rem) and (min-aspect-ratio: 4 / 5) and (max-aspect-ratio: 999 / 1000) {
+    .sky-chart .lantern {
+      transform: scale(0.7);
+    }
+
+    .sky-chart .fish {
+      transform: translate(20px, 170px) scale(0.6);
     }
   }
 

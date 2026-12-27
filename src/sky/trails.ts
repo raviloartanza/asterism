@@ -95,14 +95,16 @@ export function makeTrails(): Trail[] {
       starts.push(first);
       const near = starts[Math.max(0, starts.length - 3)];
 
-      owed += (density * Math.PI * (high * high - low * low)) / 1e6;
+      // Some bands hold many and some few: a sky is not ruled like a record.
+      owed += (density * (0.35 + 1.3 * next()) * Math.PI * (high * high - low * low)) / 1e6;
       for (; owed >= 1; owed--) {
-        // The emptiest of a few places: spread evenly, without the look of a grid.
+        // The emptier of a few places: neither a grid nor a heap.
         let best: { r: number; head: number; sweep: number; room: number } | null = null;
-        for (let attempt = 0; attempt < 40 && (attempt < 12 || !best); attempt++) {
+        for (let attempt = 0; attempt < 40 && (attempt < 3 || !best); attempt++) {
           const r = low + GAP / 2 + next() * (high - low - GAP);
           const head = next() * TURN;
-          const sweep = degrees(15 + 55 * next() ** 1.15);
+          // Short ones are the common ones, and a long one stands out.
+          const sweep = degrees(15 + 55 * next() ** 1.8);
           let free = true;
           for (let at = first; free && at < made.length; at++)
             if (Math.abs(made[at].r - r) < GAP && overlaps(head, sweep, made[at])) free = false;
@@ -121,13 +123,13 @@ export function makeTrails(): Trail[] {
         if (index % 5 === 0) goldAt = index + Math.floor(next() * 5);
         if (index % 8 === 0) washAt = index + Math.floor(next() * 8);
         // Many faint and few bright, as stars are.
-        const strength = 0.24 + 0.76 * next() ** 2.4;
+        const strength = 0.22 + 0.78 * next() ** 2.6;
         const share = (index * 0.618034 + 0.1) % 1;
         made.push({
           r,
           head,
           sweep,
-          width: Math.min(2, Math.max(1, 0.95 + 0.9 * strength + (next() - 0.5) * 0.3)),
+          width: Math.min(2, Math.max(1, 0.85 + 1.2 * strength + (next() - 0.5) * 0.3)),
           strength,
           depth,
           gold: index === goldAt,

@@ -85,7 +85,7 @@ describe("the trails packed for the graphics card", () => {
 
   it("lays a wash of its map colour under a trail that has one, before every trail", () => {
     const [wash, first, second] = packed(packTrails([trail(), trail({ wash: 2, r: 700 })], [true, true]));
-    expect(wash).toMatchObject({ r: 700, ink: 4, width: 5.5, strength: 1, spark: false });
+    expect(wash).toMatchObject({ r: 700, ink: 4, width: 3.5, strength: 1, spark: false });
     expect(wash.sweep).toBeCloseTo(0.35, 5);
     expect([first.ink, second.ink]).toEqual([0, 0]);
   });
