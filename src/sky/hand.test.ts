@@ -36,6 +36,20 @@ describe("the hand on the sky", () => {
     for (let i = 0; i < WAKE; i++) expect(into.wake[i * 4 + 2]).toBeGreaterThanOrEqual(0);
   });
 
+  // DESIGN.md: light up to the full at the middle, which is where the pointer is.
+  it("is brightest at the pointer while it moves, and eases to the soft light of rest", () => {
+    const hand = makeHand();
+    draw(hand, 900, 320);
+    at(hand, 320);
+    expect(into.glow[0]).toBeGreaterThan(0.9);
+    at(hand, 620);
+    expect(into.glow[0]).toBeGreaterThan(0.4);
+    expect(at(hand, 620).moving).toBe(true);
+    at(hand, 1300);
+    expect(into.glow[0]).toBeCloseTo(0.35, 2);
+    expect(at(hand, 1300).moving).toBe(false);
+  });
+
   it("leaves a wake, not one spot: places along the way it came", () => {
     const hand = makeHand();
     draw(hand, 900, 320);

@@ -60,7 +60,7 @@ void main() {
 };
 
 /** The segments of a trail's ribbon, and one more round its head. */
-export const SEGMENTS = 40;
+export const SEGMENTS = 56;
 /** Half a sparkle, chart units (scripts/draw-chart.mts). */
 const SPARK = 8;
 
@@ -118,8 +118,9 @@ void main() {
       if (u_glow[i] <= 0.0) continue;
       vec2 from = at - u_wake[i].xy;
       float near = max(0.0, 1.0 - dot(from, from) / (u_reach * u_reach));
+      // The light spreads a little farther than the push.
+      dark *= 1.0 - near * sqrt(near) * u_glow[i];
       near *= near;
-      dark *= 1.0 - near * u_glow[i];
       if (i == 0) continue;
       push += u_wake[i].zw * near;
       weight += near;
@@ -140,6 +141,10 @@ void main() {
     }
   }
   float light = 1.0 - dark;
+  // Lit, a trail swells with its star.
+  core *= 1.0 + 0.2 * light;
+  half_ *= 1.0 + 0.6 * light;
+  reach = max(reach, half_ + u_ratio);
   vec2 px = at + push + way * side * reach;
 
   // Where its star stands, and the line it runs on there, for the star's shape.

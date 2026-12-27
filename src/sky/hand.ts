@@ -74,6 +74,8 @@ export function makeHand(): Hand {
   let present = false;
   let since = -Infinity;
   let left = -Infinity;
+  /** The light under the pointer as it left. */
+  let parting = 0;
   let calm = false;
   let reach = REACH;
   // The pointer's last move, its speed, and where the wake last took a place.
@@ -86,6 +88,12 @@ export function makeHand(): Hand {
   let tookY = 0;
 
   const rings = Array.from({ length: RINGS }, () => ({ x: 0, y: 0, born: -Infinity, far: 0 }));
+
+  /** The light under a pointer that is there: full while it moves, soft once it rests. */
+  const under = (now: number) => {
+    const moved = calm ? 0 : (1 - Math.min(1, (now - lastAt) / LASTS)) ** 2;
+    return Math.max(calm ? CALM : RESTS, moved) * Math.min(1, (now - since) / COMES);
+  };
 
   return {
     over(px, py, now, within = REACH) {
@@ -120,6 +128,7 @@ export function makeHand(): Hand {
 
     off(now) {
       if (!present) return false;
+      parting = under(now);
       present = false;
       left = now;
       return true;
@@ -155,31 +164,31 @@ export function makeHand(): Hand {
       let moving = false;
       into.reach = reach;
 
-      const rested = calm ? CALM : RESTS;
-      let under = 0;
+      let lit = 0;
       if (present) {
-        const come = Math.min(1, (now - since) / COMES);
-        under = rested * come;
-        if (come < 1) moving = true;
+        lit = under(now);
+        if (now - since < COMES || (!calm && now - lastAt < LASTS)) moving = true;
       } else {
         const gone = Math.min(1, (now - left) / LASTS);
-        under = rested * (1 - gone) ** 3;
+        lit = parting * (1 - gone) ** 3;
         if (gone < 1) moving = true;
       }
       into.wake[0] = x[0];
       into.wake[1] = y[0];
       into.wake[2] = into.wake[3] = 0;
-      into.glow[0] = under * light;
+      into.glow[0] = lit * light;
 
       for (let i = 1; i < WAKE; i++) {
         const age = Math.max(0, now - born[i]);
-        const left_ = age < LASTS ? Math.min(1, (age + RISES / 2) / RISES) * (1 - age / LASTS) ** 3 : 0;
-        if (left_) moving = true;
+        // The light stays a little longer than the bend: the long soft end.
+        const lighted = age < LASTS ? Math.min(1, (age + RISES / 2) / RISES) * (1 - age / LASTS) ** 2 : 0;
+        const bent = lighted ? lighted * (1 - age / LASTS) : 0;
+        if (lighted) moving = true;
         into.wake[i * 4] = x[i];
         into.wake[i * 4 + 1] = y[i];
-        into.wake[i * 4 + 2] = dx[i] * left_ * bend;
-        into.wake[i * 4 + 3] = dy[i] * left_ * bend;
-        into.glow[i] = left_ * light;
+        into.wake[i * 4 + 2] = dx[i] * bent * bend;
+        into.wake[i * 4 + 3] = dy[i] * bent * bend;
+        into.glow[i] = lighted * light;
       }
 
       for (let i = 0; i < RINGS; i++) {
