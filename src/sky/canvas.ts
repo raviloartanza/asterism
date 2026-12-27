@@ -408,9 +408,9 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, lapData);
     }
 
-    // The haze is drawn every other frame, and not at all while the book moves. By day the
-    // same pass lays the shadows of the clouds, which stay.
-    const hazy = STEPS[level].small > 0 || day;
+    // The haze, or by day the clouds' shadows, is drawn every other frame, and not at all while
+    // the book moves; at the lightest step it is left out.
+    const hazy = STEPS[level].small > 0;
     if (hazy && (stale || (!frame.busy && (count++ & 1) === 0))) {
       stale = false;
       haze(frame);
