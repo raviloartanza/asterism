@@ -275,8 +275,11 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
     cover.scale.z = between(1, OPENED.back.scale, to);
 
     const flat = flattened(open);
-    spine.position.set(between(0, OPENED.spine.x, flat), 0, between(0, OPENED.spine.z, flat));
-    spine.scale.set(between(1, 1 + OPENED.spine.broad, flat), 1, between(1, OPENED.spine.scale, flat));
+    // Past upright the cover is over the spine's side, and what of the spine is still in sight
+    // lies at the fold: it goes down under the paper there, so that no raised band comes through.
+    const sunk = between(flat, 1, eased((open - 0.45) / 0.15));
+    spine.position.set(between(0, OPENED.spine.x, flat), 0, between(0, OPENED.spine.z, sunk));
+    spine.scale.set(between(1, 1 + OPENED.spine.broad, flat), 1, between(1, OPENED.spine.scale, sunk));
 
     const settled = eased(arrived);
     for (const part of boarded) {

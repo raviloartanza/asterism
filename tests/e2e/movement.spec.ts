@@ -18,6 +18,10 @@ const SWUNG = FROM + 12;
 const FACE = 108;
 /** By this frame the cover is well over and the right page is in full view. */
 const LAID = 120;
+/** By this frame the fold is coming out from under the cover. */
+const BARED = 104;
+/** The fold from then on: paper and thread, and nothing of the blue leather. */
+const AT_FOLD = { x: 54, y: 200, width: 22, height: 250 };
 /** A part of the cover's inside at FACE, clear of the faded edge of the window. */
 const INSIDE = { x: 28, y: 220, width: 30, height: 240 };
 /** Where the endpaper on the left meets the page, from the cover's landing to the rest. */
@@ -106,6 +110,27 @@ async function dark(page: Page, shot: Buffer, box: Box) {
   );
 }
 
+/** The share of a box's pixels that are the dark blue of the leather. */
+async function navy(page: Page, shot: Buffer, box: Box) {
+  return page.evaluate(
+    async ({ data, box }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const context = new OffscreenCanvas(box.width, box.height).getContext("2d")!;
+      context.drawImage(image, -box.x, -box.y);
+      const pixels = context.getImageData(0, 0, box.width, box.height).data;
+      let count = 0;
+      for (let at = 0; at < pixels.length; at += 4) {
+        const light = 0.3 * pixels[at] + 0.6 * pixels[at + 1] + 0.1 * pixels[at + 2];
+        if (light < 90 && pixels[at + 2] - pixels[at] > 12) count++;
+      }
+      return count / (pixels.length / 4);
+    },
+    { data: shot.toString("base64"), box },
+  );
+}
+
 /** A step much larger than the ones beside it: something jumped. */
 const spike = (steps: number[]) => Math.max(...steps.slice(1, -1).map((step, at) => step - Math.max(steps[at], steps[at + 2])));
 
@@ -148,6 +173,7 @@ test.describe("under a finger", () => {
     let laid = before;
     let face = before;
     let channel = 0;
+    let leather = 0;
     for (let frame = FROM + 1; ; frame++) {
       await page.clock.runFor(FRAME);
       if (!(await moving(page))) break;
@@ -157,13 +183,14 @@ test.describe("under a finger", () => {
       if (frame === FACE) face = now;
       if (frame === LAID) laid = now;
       if (frame >= LAID) channel = Math.max(channel, await dark(page, now, FOLD));
+      if (frame >= BARED) leather = Math.max(leather, await navy(page, now, AT_FOLD));
       before = now;
       expect(frame, "the movement ends").toBeLessThan(400);
     }
     const rest = await page.screenshot();
     const bare = await difference(page, laid, rest, BARE);
     const hand = await difference(page, before, rest, FOLD);
-    const found = JSON.stringify({ spine, whole: spike(whole), corner: spike(corner), bare: bare.far, channel, hand: hand.far, frames: whole.length });
+    const found = JSON.stringify({ spine, whole: spike(whole), corner: spike(corner), bare: bare.far, channel, leather, hand: hand.far, frames: whole.length });
 
     // The first frame is the shut book as it stood: nothing of the open one shows round it. The
     // spine's highlight, a pixel wide, is sampled anew by the movement's camera.
@@ -174,8 +201,10 @@ test.describe("under a finger", () => {
     expect(spike(corner), found).toBeLessThan(2.5);
     // The first place in the book has nothing before it: the chart on the cover's inside is seen.
     expect(await printed(page, face, INSIDE), found).toBeGreaterThan(0.1);
-    // Paper runs from the cover's inside to the page: no channel of leather opens and shuts there.
+    // Paper runs from the cover's inside to the page: no channel of leather opens and shuts there,
     expect(channel, found).toBeLessThan(0.02);
+    // and nothing of the shut spine, its raised bands least of all, comes up through it.
+    expect(leather, found).toBeLessThan(0.001);
     // Nor does anything there move as the movement hands over to the book at rest.
     expect(hand.far, found).toBeLessThan(0.01);
     // Nothing lifts off the right page.
