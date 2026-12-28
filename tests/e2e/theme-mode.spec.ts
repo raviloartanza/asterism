@@ -50,6 +50,8 @@ test("makes theme a state of the dock, which a press elsewhere only brings back"
   const fading = page.locator(".dock-ghosts .piece:has(input:checked)");
   await expect(fading).toHaveText("Light");
   expect(await fading.evaluate((piece) => getComputedStyle(piece).borderImageSource)).not.toBe("none");
+  // And its icon is whole: a copy has not just come into use, to draw its stroke again.
+  await expect(fading.locator(".icon-anew")).toHaveCSS("animation-name", "none");
   await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
   await page.evaluate(() => document.querySelector(".dock")!.getAnimations({ subtree: true }).forEach((each) => each.finish()));
   await dockAtRest(page);

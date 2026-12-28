@@ -271,6 +271,11 @@
     input:checked ~ .icon > .icon-anew {
       animation: var(--anew) var(--duration-feedback) var(--ease-feedback);
     }
+
+    /* A copy that fades where its piece stood has not just come into use. */
+    .dock-ghosts .piece > .icon > .icon-anew {
+      animation: none;
+    }
   }
 
   @keyframes anew-r {
