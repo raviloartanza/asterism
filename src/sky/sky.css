@@ -1,22 +1,20 @@
 /*
  * The sky behind the closed book (DESIGN.md, Theme and Art Direction): a night of stars
  * exposed for hours, running clockwise round one pole, with the dust of them whirling round
- * the book; by day ink and gold leaf on ivory. It has no border. The stars of the first paint
- * are in chart-data.ts, placed by the book: the pole at its middle, 1000 units to its height
- * (`--book-h`, `--book-y`). The canvas draws the rest (canvas.ts), with the colours said here.
+ * the book; by day a sky at dawn, the sun behind the book. It has no border. The stars of the
+ * first paint are in chart-data.ts, placed by the book: the pole at its middle, 1000 units to
+ * its height (`--book-h`, `--book-y`). The canvas draws the rest (canvas.ts), with the colours
+ * said here.
  */
 
 @layer components {
   .sky {
-    /* All from the tokens. The stars in the colours of real ones; no washes by night. */
+    /* All from the tokens. The night's: the stars in the colours of real ones. They are its
+       own whichever plate the interface wears, for the sun rises over them. */
     --sky-star-blue: var(--color-star-blue);
     --sky-star-white: var(--color-star-white);
     --sky-star-yellow: var(--color-star-yellow);
     --sky-star-orange: var(--color-star-orange);
-    --sky-wash-0: transparent;
-    --sky-wash-1: transparent;
-    --sky-wash-2: transparent;
-    --sky-wash-3: transparent;
     /* Lit by the hand; and the gold of the light that runs out over them, of a race's flash,
        and of a comet's sparks. */
     --sky-lit: color-mix(in oklab, var(--color-gold) 35%, var(--color-star-white));
@@ -28,13 +26,39 @@
     --sky-haze-low: color-mix(in oklab, var(--color-dusk) 22%, transparent);
     --sky-haze: color-mix(in oklab, color-mix(in oklab, var(--color-dusk) 72%, var(--color-silver)) 20%, transparent);
     --sky-haze-high: color-mix(in oklab, color-mix(in oklab, var(--color-silver) 70%, var(--color-dusk)) 20%, transparent);
-    --sky-cloud: transparent;
     /* The light behind the book, and the warm rim right round it. */
     --sky-light: var(--color-night-light);
     --sky-rim: color-mix(in oklab, var(--color-gold) 14%, transparent);
     /* The page stars' own star before it turns gold. */
-    --sky-star: color-mix(in oklab, var(--color-white) 58%, var(--color-surface));
-    --sky-shade: var(--color-surface-dim);
+    --sky-star: color-mix(in oklab, var(--color-white) 58%, var(--color-midnight));
+
+    /* The day's. The dawn outward from the sun, golden at one end of its drift and a bluer
+       morning at the other (dawn.ts has where each stands). */
+    --sky-dawn-0: var(--color-dawn-gold);
+    --sky-dawn-1: var(--color-dawn-gold);
+    --sky-dawn-2: var(--color-dawn-peach);
+    --sky-dawn-3: var(--color-dawn-rose);
+    --sky-dawn-4: var(--color-dawn-blue);
+    --sky-dawn-5: var(--color-dawn-deep);
+    --sky-morning-0: color-mix(in oklab, var(--color-dawn-gold) 45%, var(--color-cloud));
+    --sky-morning-1: color-mix(in oklab, var(--color-dawn-gold) 55%, var(--color-dawn-blue));
+    --sky-morning-2: color-mix(in oklab, var(--color-dawn-peach) 40%, var(--color-dawn-blue));
+    --sky-morning-3: color-mix(in oklab, var(--color-dawn-blue) 80%, var(--color-dawn-rose));
+    --sky-morning-4: color-mix(in oklab, var(--color-dawn-blue) 45%, var(--color-dawn-deep));
+    --sky-morning-5: color-mix(in oklab, var(--color-dawn-deep) 84%, var(--color-midnight));
+    /* The clouds, their shade, and their rims toward the sun; the sun's light; the rose a
+       sunrise passes through; and the haze behind the open book. */
+    --sky-cloud: var(--color-cloud);
+    --sky-cloud-shade: var(--color-cloud-shade);
+    --sky-cloud-rim: color-mix(in oklab, var(--color-dawn-gold) 62%, var(--color-cloud));
+    --sky-ray: color-mix(in oklab, var(--color-dawn-gold) 45%, var(--color-cloud));
+    --sky-rose: color-mix(in oklab, var(--color-dawn-rose) 45%, var(--color-dusk));
+    --sky-haze-day: color-mix(in oklab, var(--color-day-dim) 60%, var(--color-cloud-shade));
+    /* The birds, dark against the dawn; and the seeds' hairs, their shade, and their grain. */
+    --sky-bird: color-mix(in oklab, color-mix(in oklab, var(--color-dusk) 45%, var(--color-black)) 92%, transparent);
+    --sky-seed: var(--color-cloud);
+    --sky-seed-shade: var(--color-dusk);
+    --sky-seed-grain: color-mix(in oklab, var(--color-brass) 45%, var(--color-black));
 
     position: absolute;
     z-index: -1;
@@ -43,42 +67,65 @@
     pointer-events: none;
     background: radial-gradient(
       farthest-corner at 50% var(--book-y),
-      var(--color-surface) 30%,
-      var(--sky-shade) 96%
+      var(--color-midnight) 30%,
+      var(--color-night-dim) 96%
     );
   }
 
-  /* By day a printed sheet: black and brass ink, washes of the map colours, gold leaf for
-     the dust, and the edges browned a little by age. */
-  :root[data-theme="light"] .sky {
-    --sky-star-blue: color-mix(in oklab, var(--color-black) 70%, transparent);
-    --sky-star-white: color-mix(in oklab, var(--color-black) 70%, transparent);
-    --sky-star-yellow: color-mix(in oklab, color-mix(in oklab, var(--color-brass) 75%, var(--color-black)) 70%, transparent);
-    --sky-star-orange: color-mix(in oklab, color-mix(in oklab, var(--color-brass) 75%, var(--color-black)) 70%, transparent);
-    --sky-wash-0: color-mix(in oklab, var(--color-rose) 30%, transparent);
-    --sky-wash-1: color-mix(in oklab, var(--color-verdigris) 24%, transparent);
-    --sky-wash-2: color-mix(in oklab, var(--color-ochre) 30%, transparent);
-    --sky-wash-3: color-mix(in oklab, var(--color-dusk) 20%, transparent);
-    --sky-lit: color-mix(in oklab, var(--color-black) 92%, transparent);
-    --sky-gold: color-mix(in oklab, var(--color-brass) 95%, transparent);
-    --sky-dust: color-mix(in oklab, var(--color-brass) 92%, transparent);
-    --sky-glint: color-mix(in oklab, var(--color-gold) 75%, var(--color-brass));
-    --sky-haze-low: transparent;
-    --sky-haze: transparent;
-    --sky-haze-high: transparent;
-    --sky-cloud: color-mix(in oklab, var(--color-black) 6%, transparent);
-    --sky-light: var(--color-surface-raised);
-    --sky-rim: color-mix(in oklab, var(--color-brass) 14%, transparent);
-    --sky-star: color-mix(in oklab, var(--color-black) 82%, transparent);
-    --sky-shade: color-mix(in oklab, var(--color-surface-dim) 84%, var(--color-brass));
+  /* By day the dawn's colours, as the canvas lays them before its clouds come, so that nothing
+     shifts when it does. While the sun rises the night is kept under the canvas. */
+  :root[data-theme="light"] .sky:not([data-sun]) {
+    --sky-light: transparent;
+    --sky-rim: transparent;
+    background: radial-gradient(
+      circle farthest-corner at 50% var(--book-y) in srgb,
+      var(--sky-dawn-0) 0%,
+      var(--sky-dawn-1) 18%,
+      var(--sky-dawn-2) 36%,
+      var(--sky-dawn-3) 52%,
+      var(--sky-dawn-4) 74%,
+      var(--sky-dawn-5) 100%
+    );
   }
 
-  /* The sheet's fibre (scripts/draw-chart.mts). */
-  :root[data-theme="light"] .sky::before {
-    content: "";
+  /* The clouds as one still picture (scripts/draw-clouds.mts), centred on the sun: where there
+     is no WebGL 2, and, turning as a whole, where there is no graphics chip to draw them. */
+  .sky-clouds {
+    display: none;
     position: absolute;
-    inset: 0;
-    background-image: url("/sky/paper.svg");
+    top: var(--book-y);
+    left: 50%;
+    width: max(var(--book-h) * 3, 162vmax);
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    background: center / contain no-repeat;
+  }
+
+  :root[data-theme="light"][data-sky="none"] .sky-clouds,
+  :root[data-theme="light"] .sky[data-clouds] .sky-clouds {
+    display: block;
+    background-image: url("/sky/clouds.avif");
+  }
+
+  /* Ten steps a second, which no eye tells from smooth at this pace. */
+  :root[data-theme="light"] .sky[data-clouds] .sky-clouds {
+    animation: sky-turn 420s steps(4200) infinite;
+  }
+
+  :root[data-sky-still] .sky-clouds {
+    animation-play-state: paused;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root[data-theme="light"] .sky[data-clouds] .sky-clouds {
+      animation: none;
+    }
+  }
+
+  @keyframes sky-turn {
+    to {
+      rotate: 1turn;
+    }
   }
 
   /* A depth is painted once and then only moved; the margin is what it may move by. */
@@ -183,17 +230,35 @@
   /* ——— The page stars: gold, told apart at once from the chart's own ——— */
 
   /* Their walls take the gold of the cover's (cover.css). The edge parts them from the lines
-     they lie on; on ivory it is the brass that gold needs there. */
+     they lie on. */
   .page-star-edge {
     fill: none;
-    stroke: var(--color-surface);
+    stroke: var(--color-midnight);
     stroke-width: 18;
     stroke-linejoin: round;
   }
 
-  :root[data-theme="light"] .page-star-edge {
-    stroke: var(--color-brass);
-    stroke-width: 9;
+  /* By day each is a bird of the flock, which the canvas draws, and no star is there. Where
+     there is no canvas to fly them, each is drawn as a bird in its place. */
+  .page-bird {
+    display: none;
+    fill: var(--sky-bird);
+  }
+
+  :root[data-theme="light"] .sky:not([data-sun]) .sky-pages {
+    visibility: hidden;
+  }
+
+  :root[data-theme="light"][data-sky="none"] .sky:not([data-sun]) .sky-pages {
+    visibility: visible;
+  }
+
+  :root[data-theme="light"][data-sky="none"] .page-star :not(.page-bird) {
+    display: none;
+  }
+
+  :root[data-theme="light"][data-sky="none"] .page-bird {
+    display: inline;
   }
 
   .page-star-body,
@@ -216,10 +281,6 @@
     transform-box: fill-box;
     transform-origin: center;
     vector-effect: non-scaling-stroke;
-  }
-
-  :root[data-theme="light"] .page-star-ring {
-    stroke: var(--color-brass);
   }
 
   /* One after another: each turns gold, and one ring widens from it and fades. */
@@ -311,12 +372,12 @@
   .sky-dim {
     position: absolute;
     inset: 0;
-    background: var(--color-surface-dim);
+    background: var(--color-night-dim);
     opacity: var(--sky-dim, 0);
   }
 
-  :root[data-theme="light"] .sky-dim {
-    background: url("/sky/paper.svg"), var(--color-surface-dim);
+  :root[data-theme="light"] .sky:not([data-sun]) .sky-dim {
+    background: var(--sky-haze-day);
   }
 
   .sky:not([data-live]) .sky-depth:not(.sky-pages) {
@@ -328,7 +389,7 @@
   }
 
   .sky-pages {
-    opacity: calc(1 - var(--sky-dim, 0) * 2 / 3);
+    opacity: calc((1 - var(--sky-dim, 0) * 2 / 3) * (1 - var(--sky-sun, 0)));
   }
 
   /* The sky is quieter under what is written below the book. */
@@ -344,6 +405,11 @@
       color-mix(in oklab, var(--color-surface) 30%, transparent) 66%,
       transparent
     );
+  }
+
+  /* By day the words are dark on a light sky, and need no more than a breath of cloud. */
+  :root[data-theme="light"] .sky-quiet {
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--color-cloud) 34%, transparent), transparent);
   }
 
   /* ——— The name, in the upper left corner of the sky ——— */
@@ -398,7 +464,7 @@
   /* With forced colours the sky gives way to the system's own ground: it says nothing that
      is not said in words. The logo follows that ground. */
   @media (forced-colors: active) {
-    .sky::before,
+    .sky-clouds,
     .sky-light,
     .sky-depth:not(.sky-pages),
     .sky-canvas,

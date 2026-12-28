@@ -2,7 +2,8 @@
  * The sky's programs (WebGL 2). Trails, heads, and dust are geometry moved in the vertex
  * shader and cut to shape by their distance from the edge, so they are smooth at 1 px without
  * multisampling. The haze is one shader on a small buffer. Every colour comes in premultiplied,
- * from the styles (sky.css). Where a star stands is reckoned as motion.ts says.
+ * from the styles (sky.css). Where a star stands is reckoned as motion.ts says, and how far the
+ * sunrise has paled it as dawn.ts does.
  */
 import { WAKE } from "./hand";
 
@@ -30,8 +31,18 @@ float lapWay(float s) { return s * s * (6.0 + s * (-8.0 + 3.0 * s)); }
 float lapSpeed(float s) { return 6.75 * s * (1.0 - s) * (1.0 - s); }
 `;
 
+/** How much the sunrise leaves of a star (dawn.ts): the middle pales first, and the faint. */
+const PALE = `
+uniform float u_sun, u_far; // 0 by night; and the pole to the farthest corner, canvas px
+float paled(float away, float strength) {
+  if (u_sun <= 0.0) return 1.0;
+  float at = 0.14 + 0.4 * min(away, 1.0) + 0.3 * strength;
+  return 1.0 - smoothstep(at - 0.13, at + 0.13, u_sun);
+}
+`;
+
 /** Where a star is and what it is doing, for the trail and the head alike. */
-const STAR = `${LAPS}
+const STAR = `${LAPS}${PALE}
 layout(location = 0) in vec4 a_trail; // distance, head, sweep, width
 layout(location = 1) in vec4 a_look;  // strength, hue, wash, seed
 layout(location = 2) in vec4 a_move;  // pace, depth, -, flags
@@ -90,6 +101,7 @@ Star star() {
   float woken = u_woken * 1.9;
   s.sweep = sweep * smoothstep(late, late + 0.9, woken);
   s.shown = mod(a_move.w, 2.0) > 0.5 ? 1.0 : smoothstep(late * 0.6, late * 0.6 + 0.5, woken);
+  s.shown *= paled(a_trail.x * u_scale / u_far, a_look.x);
   return s;
 }
 `;
@@ -148,13 +160,13 @@ float touched(vec2 at, out vec2 push) {
 /**
  * One instance to a star: a ribbon along the way it has come, brightest at the star, thinner
  * and fainter to its end, with the small unevenness of light on film, fixed where on the sky
- * it was taken. By day, a wash of a map colour under one in six.
+ * it was taken.
  */
 export const TRAILS = {
   vertex: `${HEAD}${SCREEN}${STAR}${LIGHTS}${HAND}
-uniform vec4 u_ink[4], u_wash[4], u_lit, u_gold;
-uniform float u_day, u_lift;
-out vec4 v_color, v_under;
+uniform vec4 u_ink[4], u_lit, u_gold;
+uniform float u_lift;
+out vec4 v_color;
 out float v_across, v_along, v_half, v_angle, v_glow, v_soft;
 flat out float v_seed;
 
@@ -166,12 +178,10 @@ void main() {
   float radius = a_trail.x * u_scale;
   float arc = max(radius * s.sweep, 1.0);
   float strength = mix(a_look.x, 1.0, s.lapping);
-  // By day a comet has no light of its own: it is laid in gold leaf, broad, in a wash of gold.
-  float half0 = max(0.5 * a_trail.w * mix(1.0, u_lift, 0.5) * (1.0 + 0.6 * s.lapping + 0.5 * s.comet), 1.1 * s.lapping + (u_day > 0.5 ? 2.4 : 1.3) * s.comet) * u_ratio;
+  float half0 = max(0.5 * a_trail.w * mix(1.0, u_lift, 0.5) * (1.0 + 0.6 * s.lapping + 0.5 * s.comet), 1.1 * s.lapping + 1.3 * s.comet) * u_ratio;
   // The brighter ones glow a little along their way, and one that runs, more.
-  float glow = u_day > 0.5 ? 0.0 : mix(0.3 * smoothstep(0.45, 1.0, strength), 0.55, s.lapping) + 0.25 * s.comet;
-  float washed = u_day > 0.5 && (a_look.z >= 0.0 || s.comet > 0.0) ? 1.0 : 0.0;
-  float margin = (glow > 0.0 ? 4.0 + 10.0 * s.comet : washed > 0.0 ? 3.0 + 7.0 * s.comet : 0.75) * u_ratio;
+  float glow = mix(0.3 * smoothstep(0.45, 1.0, strength), 0.55, s.lapping) + 0.25 * s.comet;
+  float margin = (glow > 0.0 ? 4.0 + 10.0 * s.comet : 0.75) * u_ratio;
 
   // The first pair lies beyond the head, for its round end.
   float u = k == 0 ? -(half0 + margin) / arc : float(k - 1) / ${SEGMENTS.toFixed(1)};
@@ -191,7 +201,7 @@ void main() {
   // Bright at the star and gone at the end; lit by the hand, or running, held all along.
   float fade = pow(max(1.0 - u, 0.0), mix(1.35, 1.0, s.lapping));
   fade = mix(fade, max(fade, 0.45 * (1.0 - 0.6 * along)), max(light, 0.5 * s.lapping));
-  float peak = u_day > 0.5 ? 0.34 + 0.66 * strength : 0.05 + 0.8 * strength;
+  float peak = 0.05 + 0.8 * strength;
   peak = mix(min(1.0, peak * u_lift), 1.0, s.lapping);
   vec4 own = u_ink[int(a_look.y)] * peak;
   own = mix(own, u_lit, light);
@@ -199,15 +209,13 @@ void main() {
   float passed = passing(angle, a_trail.x, u_time, u_scale) * (1.0 - s.lapping);
   own = mix(own, u_lit, 0.8 * passed);
   fade = max(fade, 0.55 * passed * (1.0 - 0.6 * along));
-  // A comet's tail warms toward its end; by day it is gold from the head.
-  own = mix(own, u_gold, u_day > 0.5 ? s.comet : 0.8 * s.comet * smoothstep(0.05, 0.7, u));
+  // A comet's tail warms toward its end.
+  own = mix(own, u_gold, 0.8 * s.comet * smoothstep(0.05, 0.7, u));
   float gold = waved(px);
   own = mix(own, u_gold, gold);
   float open_ = hushed(px);
   float seen = u_level * s.shown * mix(mix(0.5, 0.15, s.lapping), 1.0, open_);
   v_color = own * fade * seen;
-  // A comet's wash is the map's ochre, all along its tail.
-  v_under = washed > 0.0 ? mix(u_wash[int(max(a_look.z, 0.0))] * (1.0 - smoothstep(0.3, 0.9, u)), u_wash[2] * 1.8, s.comet) * fade * seen : vec4(0.0);
 
   v_across = side * reach;
   v_along = u * arc;
@@ -220,7 +228,7 @@ void main() {
 }`,
   fragment: `${HEAD}
 uniform float u_ratio;
-in vec4 v_color, v_under;
+in vec4 v_color;
 in float v_across, v_along, v_half, v_angle, v_glow, v_soft;
 flat in float v_seed;
 out vec4 color;
@@ -233,24 +241,21 @@ void main() {
   // Light on film is never quite even: thinner and thicker along the way, where it was taken.
   float film = 1.0 + 0.24 * sin(v_angle * 29.0 + v_seed * 40.0) * sin(v_angle * 71.0 + v_seed * 11.0)
     + 0.12 * sin(v_angle * 167.0 + v_seed * 7.0);
-  vec4 laid = clamp(v_color * (line + halo * (1.0 - line)) * film, 0.0, 1.0);
-  // The wash lies wider than the line it is under, however broad that is.
-  vec4 wash = v_under * clamp(max(3.0 * u_ratio, 2.3 * v_half) + 0.5 - across, 0.0, 1.0) * (1.6 - film * 0.6);
-  color = laid + wash * (1.0 - laid.a);
+  color = clamp(v_color * (line + halo * (1.0 - line)) * film, 0.0, 1.0);
 }`,
 };
 
 /**
  * The star at the head: a small bright point with a fine glow, the few brightest with a cross
- * of two thin rays; by day a point of ink with a fine ring of its own colour.
+ * of two thin rays.
  */
 export const HEADS = {
   vertex: `${HEAD}${SCREEN}${STAR}${LIGHTS}${HAND}
-uniform vec4 u_ink[4], u_wash[4], u_lit, u_gold;
-uniform float u_day, u_twinkle, u_lift;
-out vec4 v_color, v_ring;
+uniform vec4 u_ink[4], u_lit, u_gold;
+uniform float u_twinkle, u_lift;
+out vec4 v_color;
 out vec2 v_at;
-flat out float v_core, v_halo, v_rays, v_round;
+flat out float v_core, v_halo, v_rays;
 
 void main() {
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
@@ -269,39 +274,26 @@ void main() {
   // Each star brightens and dims in its own time.
   float wave = sin(u_time * (1.1 + 2.3 * fract(a_look.w * 5.7)) + a_look.w * 40.0);
   float twinkle = 1.0 - u_twinkle * pow(max(wave, 0.0), 3.0) * (1.0 - s.lapping);
-  float peak = min(1.0, (u_day > 0.5 ? 0.3 + 0.7 * strength : 0.16 + 0.84 * strength) * u_lift);
+  float peak = min(1.0, (0.16 + 0.84 * strength) * u_lift);
   vec4 ink = u_ink[int(a_look.y)];
   vec4 own = mix(mix(ink * peak * twinkle, u_lit, light), u_lit, 0.8 * passed);
   float gold = waved(at);
   own = mix(own, u_gold, gold);
   float seen = u_level * s.shown * mix(mix(0.5, 0.15, s.lapping), 1.0, hushed(at));
   v_color = own * seen;
-  v_ring = vec4(0.0);
-  v_round = 0.0;
-  if (u_day > 0.5 && (strength > 0.55 || gold > 0.2)) {
-    v_ring = mix(a_look.z >= 0.0 ? u_wash[int(a_look.z)] * 2.4 : ink * 0.65, u_gold, gold);
-    v_ring = clamp(v_ring, 0.0, 1.0) * smoothstep(0.5, 0.75, max(strength, gold)) * seen;
-    v_round = core + 2.4 * u_ratio;
-  }
-  // By day a comet's head is a bead of gold in a ring of ink, with fine gilt rays.
-  if (u_day > 0.5 && s.comet > 0.0) {
-    v_color = mix(v_color, u_gold * seen, s.comet);
-    v_ring = mix(v_ring, ink * seen, s.comet);
-    v_round = core + 2.4 * u_ratio;
-  }
 
   v_core = core;
-  v_halo = u_day > 0.5 ? 0.0 : halo;
-  v_rays = u_day > 0.5 ? 20.0 * s.comet * u_ratio : rays;
-  float reach = max(max(core + 1.5 * u_ratio, v_round + 1.5 * u_ratio), max(v_halo * 1.4, v_rays));
+  v_halo = halo;
+  v_rays = rays;
+  float reach = max(core + 1.5 * u_ratio, max(v_halo * 1.4, v_rays));
   v_at = corner * reach;
   gl_Position = onScreen(at + push + v_at);
 }`,
   fragment: `${HEAD}
 uniform float u_ratio;
-in vec4 v_color, v_ring;
+in vec4 v_color;
 in vec2 v_at;
-flat in float v_core, v_halo, v_rays, v_round;
+flat in float v_core, v_halo, v_rays;
 out vec4 color;
 float ray(float along, float across) {
   float thin = across / (0.6 * u_ratio);
@@ -316,12 +308,7 @@ void main() {
     light += (1.0 - light) * 0.42 * exp(-soft * soft);
   }
   if (v_rays > 0.0) light += (1.0 - light) * 0.8 * min(1.0, ray(v_at.x, v_at.y) + ray(v_at.y, v_at.x));
-  vec4 laid = v_color * light;
-  if (v_round > 0.0) {
-    float ring = clamp(0.5 * u_ratio + 0.5 - abs(d - v_round), 0.0, 1.0);
-    laid += v_ring * ring * (1.0 - laid.a);
-  }
-  color = laid;
+  color = v_color * light;
 }`,
 };
 
@@ -340,13 +327,13 @@ float arms(float r, float theta, float t) {
 
 /**
  * The dust: the finest stars, clockwise round the book, faster near and slower far, thick in
- * the arms. By day grains of gold leaf, each flashing as it turns. The hand pushes and turns it.
+ * the arms. The hand pushes and turns it.
  */
 export const DUST = {
-  vertex: `${HEAD}${SCREEN}${ARMS}${LIGHTS}
+  vertex: `${HEAD}${SCREEN}${ARMS}${LIGHTS}${PALE}
 layout(location = 0) in vec4 a_grain; // distance, turn, size, seed
 uniform vec2 u_origin, u_shift;
-uniform float u_scale, u_time, u_level, u_woken, u_day;
+uniform float u_scale, u_time, u_level, u_woken;
 uniform vec4 u_push[${WAKE}]; // place, push, canvas px
 uniform float u_reach, u_awake;
 uniform vec4 u_tone, u_glint, u_gold;
@@ -384,23 +371,14 @@ void main() {
   float own = fract(a_grain.w * 91.7);
   float gold = waved(px);
   float seen = there * u_level * smoothstep(0.1, 0.9, u_woken) * (1.0 - smoothstep(1500.0, 2200.0, r))
-    * mix(0.35, 1.0, hushed(px));
+    * mix(0.35, 1.0, hushed(px)) * paled(r * u_scale / u_far, 0.4 * a_grain.z);
   float size = (0.45 + 0.8 * a_grain.z) * u_ratio;
-  if (u_day > 0.5) {
-    // Gold leaf catches the light as it turns.
-    float flash = pow(max(0.0, sin(theta * 5.0 + a_grain.w * 40.0)), 18.0);
-    v_color = mix(u_tone, u_glint, flash) * (0.6 + 0.4 * own) * (0.45 + 0.55 * thick) * seen;
-    // By day the arms read by the size of their leaf, having no light of their own.
-    float leaf = step(0.965, own) * smoothstep(0.35, 0.8, thick);
-    size *= 1.0 + 0.9 * thick + 1.3 * leaf + 0.8 * flash;
-  } else {
-    v_color = mix(u_tone, u_glint, step(0.6, fract(a_grain.w * 13.3))) * (0.55 + 0.45 * own * own)
-      * (0.45 + 0.75 * thick) * seen;
-    // In the arms a few burn as the young stars of a galaxy do.
-    float young = step(0.975, own) * smoothstep(0.35, 0.8, thick);
-    v_color = min(v_color * (1.5 + 1.5 * young), 1.0);
-    size *= 1.0 + 0.7 * young;
-  }
+  v_color = mix(u_tone, u_glint, step(0.6, fract(a_grain.w * 13.3))) * (0.55 + 0.45 * own * own)
+    * (0.45 + 0.75 * thick) * seen;
+  // In the arms a few burn as the young stars of a galaxy do.
+  float young = step(0.975, own) * smoothstep(0.35, 0.8, thick);
+  v_color = min(v_color * (1.5 + 1.5 * young), 1.0);
+  size *= 1.0 + 0.7 * young;
   v_color = mix(v_color, u_gold * there, gold);
   v_size = size;
   gl_PointSize = size + 1.5;
@@ -421,7 +399,7 @@ void main() {
 export const SHED = {
   vertex: `${HEAD}${SCREEN}${LAPS}
 uniform vec2 u_origin, u_shift[3];
-uniform float u_time, u_level, u_day;
+uniform float u_time, u_level;
 uniform vec4 u_comet[${COMETS}]; // radius px, head before the sky turned, pace, depth
 uniform vec4 u_run[${COMETS}];   // start, length, until
 uniform vec4 u_color;
@@ -452,7 +430,7 @@ void main() {
   float left = 1.0 - age / LIFE;
   v_color = min(u_color * left * (0.5 + lapSpeed(clamp(share, 0.05, 0.9))), 1.0)
     * (1.0 - smoothstep(0.0, 0.9, u_time - run.z)) * u_level;
-  v_size = (1.0 + 2.6 * pow(chance(seed + 3.1), 2.0) * left) * (1.0 + 0.7 * u_day) * u_ratio;
+  v_size = (1.0 + 2.6 * pow(chance(seed + 3.1), 2.0) * left) * u_ratio;
   gl_PointSize = v_size + 1.5;
   gl_Position = onScreen(px);
 }`,
@@ -502,32 +480,18 @@ void main() {
 
 /**
  * How thick the haze lies at each place, on the small buffer: the same arms as the dust, broken
- * into clouds that turn with them. By day the shadows of two clouds.
+ * into clouds that turn with them.
  */
 export const HAZE = {
   vertex: COVER,
   fragment: `${HEAD}${NOISE}${ARMS}
 uniform vec2 u_small, u_res, u_origin;
 uniform float u_scale, u_ratio, u_time, u_coarse;
-uniform vec4 u_cloud[2]; // middle and reach, px
-uniform bool u_day;
 out vec4 color;
-
-float shadow(vec4 cloud, vec2 px, vec2 warp) {
-  float d = length((px - cloud.xy) / cloud.zw + warp);
-  return smoothstep(1.25, 0.15, d);
-}
 
 void main() {
   // The canvas pixel this one of the small buffer stands for, from the top left.
   vec2 px = vec2(gl_FragCoord.x, u_small.y - gl_FragCoord.y) * (u_res / u_small);
-  if (u_day) {
-    vec2 at = px / (u_ratio * 260.0) - vec2(u_time * 0.07, 0.0);
-    vec2 warp = (noise(at).xy - 0.5) * 0.9 + (noise(at * 2.7 + u_time * 0.011).zw - 0.5) * 0.4;
-    float d = max(shadow(u_cloud[0], px, warp), shadow(u_cloud[1], px, warp));
-    color = vec4(d, 0.0, 0.0, 1.0);
-    return;
-  }
   vec2 v = (px - u_origin) / u_scale;
   float r = max(length(v), 1.0);
   float theta = atan(v.y, v.x);
@@ -558,14 +522,13 @@ export const LAY = {
 uniform sampler2D u_mist;
 uniform vec2 u_res;
 uniform vec4 u_low, u_mid, u_high; // the colours at its thinnest and thickest
-uniform float u_day;
 uniform vec4 u_light; // the light behind the book
 uniform vec4 u_at;    // its middle and reach, px from the bottom left, and how much of it
 out vec4 color;
 void main() {
   vec2 found = texture(u_mist, gl_FragCoord.xy / u_res).rg;
   float d = found.r;
-  vec4 tone = u_day > 0.5 ? u_low : mix(mix(u_low, u_mid, smoothstep(0.05, 0.5, d)), u_high,
+  vec4 tone = mix(mix(u_low, u_mid, smoothstep(0.05, 0.5, d)), u_high,
     smoothstep(0.45, 1.0, d) * smoothstep(0.3, 0.7, found.g));
   vec4 laid = tone * d;
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));

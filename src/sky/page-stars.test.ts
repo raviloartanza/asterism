@@ -159,6 +159,12 @@ describe("paintStars", () => {
     expect(stars(sky)[0].querySelector(".page-star-pale")).toBeNull();
   });
 
+  it("holds a bird for each, for the day where no canvas flies them", () => {
+    const sky = stage();
+    paintStars(sky, 3, PLACES, 3, chooseStars);
+    expect(sky.querySelectorAll(".page-star > path.page-bird")).toHaveLength(3);
+  });
+
   it("never paints more than a book has pages", () => {
     expect(paintStars(stage(), 1000, PLACES, 1000, chooseStars)).toBe(MAX_PAGES);
   });

@@ -2,6 +2,23 @@ import { describe, expect, it } from "vitest";
 import { startingStep, STEPS } from "./quality";
 
 describe("the sky's steps of quality", () => {
+  it("give way by day in the clouds' buffer, then how often, then streaks and seeds, and last the still picture", () => {
+    for (let at = 1; at < STEPS.length - 1; at++) {
+      const [more, less] = [STEPS[at - 1].day, STEPS[at].day];
+      expect(less.soft).toBeGreaterThanOrEqual(more.soft);
+      expect(less.every).toBeGreaterThanOrEqual(more.every);
+      expect(less.streaks).toBeLessThanOrEqual(more.streaks);
+      expect(less.seeds).toBeLessThanOrEqual(more.seeds);
+    }
+    // At the last, where checks and machines without a graphics chip begin, no sky of the
+    // card's own is made: the still picture turns as a whole.
+    expect(STEPS[STEPS.length - 1].day.soft).toBe(0);
+    expect(STEPS.slice(0, -1).every((step) => step.day.soft > 0)).toBe(true);
+    // The buffer shrinks before anything else is given up.
+    expect(STEPS[1].day).toEqual({ ...STEPS[0].day, soft: STEPS[1].day.soft });
+    expect(STEPS[1].day.soft).toBeGreaterThan(STEPS[0].day.soft);
+  });
+
   it("never draw more at a lower step: haze, dust, pixels, or stars", () => {
     for (let at = 1; at < STEPS.length; at++) {
       const [more, less] = [STEPS[at - 1], STEPS[at]];

@@ -37,6 +37,7 @@ function fake() {
     layout: vi.fn(),
     race: vi.fn(),
     comet: vi.fn<SkyCanvas["comet"]>(() => 9),
+    ready: vi.fn(() => true),
     // The arrays are written over every frame: kept as they were.
     draw: vi.fn(
       (frame: Frame) =>
@@ -44,6 +45,10 @@ function fake() {
           ...frame,
           flash: frame.flash.slice(),
           hush: frame.hush.slice(),
+          gusts: frame.gusts.slice(),
+          across: frame.across.slice(),
+          flock: { ...frame.flock },
+          flight: { ...frame.flight },
           hand: {
             wake: frame.hand.wake.slice(),
             glow: frame.hand.glow.slice(),
@@ -858,5 +863,160 @@ describe("what the sky tells of its frames, for the staging readout", () => {
     expect(tell).toHaveBeenLastCalledWith("– fps · step 0");
     made.dispose();
     expect(tell).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe("the sky by day", () => {
+  /** A sky that has come to the day, at rest there. */
+  const byDay = async () => {
+    const all = await kept();
+    await attribute("data-theme", "light");
+    seconds(2.5, 100);
+    return all;
+  };
+  const click = (x: number, y: number, type = "mouse") => {
+    for (const kind of ["pointerdown", "pointerup"]) {
+      const event = new MouseEvent(kind, { bubbles: true, clientX: x, clientY: y, button: 0 });
+      Object.assign(event, { isPrimary: true, pointerType: type });
+      document.body.dispatchEvent(event);
+    }
+  };
+
+  it("rises over 2 s when the mode changes, and turns round from where it stands", async () => {
+    const { last } = await kept();
+    seconds(1);
+    expect(last().day).toBe(0);
+    await attribute("data-theme", "light");
+    seconds(1);
+    expect(last().day).toBeGreaterThan(0.45);
+    expect(last().day).toBeLessThan(0.55);
+    await attribute("data-theme", "dark");
+    const turned = last().day;
+    run(1);
+    expect(last().day).toBeLessThanOrEqual(turned);
+    expect(last().day).toBeGreaterThan(turned - 0.02);
+    seconds(1.2);
+    expect(last().day).toBe(0);
+  });
+
+  it("marks the plate while the sun rises, so that the styles keep the night under it", async () => {
+    const { sky } = await kept();
+    await attribute("data-theme", "light");
+    expect(sky.hasAttribute("data-sun")).toBe(true);
+    seconds(2.2);
+    expect(sky.hasAttribute("data-sun")).toBe(false);
+  });
+
+  it("is up at once where the page opens by day", async () => {
+    const sky = page();
+    document.documentElement.setAttribute("data-theme", "light");
+    const spy = fake();
+    made.push(createSky(sky, spy.make));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(spy.last().day).toBe(1);
+    expect(sky.hasAttribute("data-sun")).toBe(false);
+  });
+
+  it("changes at once where the sky is to stand, and leaves the cross-fade to the styles", async () => {
+    media({ "hover: hover": true, "reduced-motion": true });
+    const { sky, last } = await kept();
+    await attribute("data-theme", "light");
+    expect(last().day).toBe(1);
+    expect(sky.hasAttribute("data-sun")).toBe(false);
+  });
+
+  it("holds its waking until its clouds are made", async () => {
+    const sky = page();
+    document.documentElement.setAttribute("data-theme", "light");
+    const spy = fake();
+    spy.canvas.ready.mockReturnValue(false);
+    made.push(createSky(sky, spy.make));
+    await Promise.resolve();
+    await Promise.resolve();
+    seconds(1);
+    expect(spy.last().woken).toBe(0);
+    spy.canvas.ready.mockReturnValue(true);
+    seconds(1);
+    expect(spy.last().woken).toBeGreaterThan(0.3);
+  });
+
+  it("answers a click with a gust where it was, and a tap with a narrower one, and no race", async () => {
+    const { canvas, last } = await byDay();
+    click(300, 200);
+    run(2);
+    expect(canvas.race).not.toHaveBeenCalled();
+    expect([...last().gusts.subarray(0, 2)]).toEqual([300, 200]);
+    expect(last().gusts[2]).toBeGreaterThanOrEqual(0);
+    expect(last().across[0]).toBe(240);
+    click(500, 300, "touch");
+    run(2);
+    expect(last().across[1]).toBe(180);
+    expect(last().calm).toBe(false);
+  });
+
+  it("opens the cloud under a click also in a sky that stands, calmly, until it has closed", async () => {
+    const { last } = await byDay();
+    await attribute("data-sky-still", "");
+    seconds(1);
+    click(300, 200);
+    seconds(1);
+    expect(last().calm).toBe(true);
+    expect(last().gusts[2]).toBeGreaterThan(0.5);
+    seconds(6);
+    expect(frames).toHaveLength(0);
+    expect(last().gusts[2]).toBe(-1);
+  });
+
+  it("sends strangers through now and then, none by night", async () => {
+    const { last } = await kept();
+    seconds(60, 100);
+    expect(last().flight.age).toBeLessThan(0);
+    await attribute("data-theme", "light");
+    let flights = 0;
+    let before = -1;
+    for (let at = 0; at < 1200; at++) {
+      run(1, 100);
+      const { age, seed } = last().flight;
+      if (age >= 0 && seed !== before) {
+        flights++;
+        before = seed;
+      }
+    }
+    // Two minutes: one every 30 to 50 s.
+    expect(flights).toBeGreaterThanOrEqual(2);
+    expect(flights).toBeLessThanOrEqual(5);
+  });
+
+  it("keeps a bird for each filled page; new ones set out from the book as it closes", async () => {
+    const { last, made: living } = await byDay();
+    living.show(3);
+    run(2);
+    expect(last().flock.count).toBe(3);
+    living.light(3, 5);
+    run(2);
+    expect(last().flock).toMatchObject({ count: 5, from: 3, gone: 0 });
+    expect(last().flock.since).toBeGreaterThan(0);
+    expect(last().time - last().flock.since).toBeLessThan(0.1);
+  });
+
+  it("lets them fly off as a new book is started", async () => {
+    const { last, made: living } = await byDay();
+    living.show(3);
+    living.depart(0.5);
+    run(2);
+    expect(last().flock.gone).toBe(0.5);
+    living.depart(0);
+    living.show(0);
+    run(2);
+    expect(last().flock).toMatchObject({ count: 0, gone: 0 });
+  });
+
+  it("keeps the birds from what is written", async () => {
+    const { last } = await byDay();
+    const button = document.querySelector("[data-keep-clear]")!;
+    button.getBoundingClientRect = () => ({ left: 10, top: 20, right: 110, bottom: 50 }) as DOMRect;
+    seconds(1, 100);
+    expect(last().keeps).toEqual([[10, 20, 110, 50]]);
   });
 });

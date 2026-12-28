@@ -1,11 +1,15 @@
 /**
  * The sky of the first paint, made to live (docs/ARCHITECTURE.md, The living sky): a canvas
  * takes the drawn chart's place and runs the sky's clock. This file decides what the sky is
- * doing at each moment: how fast its time goes, where the pointer or a finger has drawn its
- * depths and stirred it, how far behind the open book it is, when it surges with the book,
- * when a race sets off and when a comet is due. All of it is written into one `Frame`, which
- * the canvas draws and nothing else (canvas.ts); its code comes after the first paint.
+ * doing at each moment: how fast its time goes, whether it is night or day or the sun is
+ * between, where the pointer or a finger has drawn its depths and stirred it, how far behind
+ * the open book it is, when it surges with the book, when a race or a gust sets off, and when a
+ * comet or a flight of strangers is due. All of it is written into one `Frame`, which the canvas
+ * draws and nothing else (canvas.ts); its code comes after the first paint.
  */
+import { strangersGap, turnSun } from "./dawn";
+import { aFlock, MOST_BIRDS, STRANGERS_LAST, type Flock } from "./flock";
+import { aGusts, blow, GUSTS, readGusts } from "./gust";
 import { aStirred, makeHand, type Stirred } from "./hand";
 import { aLaps, type Laps } from "./laps";
 import { surgeSpeed, surgeWay } from "./motion";
@@ -41,8 +45,21 @@ export type Frame = {
   wave: number;
   /** The boxes of up to four texts, CSS px: left, top, right, bottom. */
   hush: Float32Array;
-  /** What the hand does to the trails and the dust. */
+  /** What the hand does to the trails and the dust, or to the clouds and the seeds. */
   hand: Stirred;
+  /** 0 by night and 1 by day; between, the sun is rising or setting. */
+  day: number;
+  /** The sky is to stand: by day a click only thins the cloud and brightens it. */
+  calm: boolean;
+  /** The gusts, four numbers each (gust.ts), and how broad each opens, px. */
+  gusts: Float32Array;
+  across: Float32Array;
+  /** The page birds. */
+  flock: Flock;
+  /** The strangers flying through: seconds since they came, below 0 for none, and which flight. */
+  flight: { age: number; seed: number };
+  /** The boxes of the texts, which no bird flies over. */
+  keeps: readonly Box[];
 };
 
 export type SkyCanvas = {
@@ -57,6 +74,8 @@ export type SkyCanvas = {
   /** Makes a comet of one of the running stars, `k` being how many there were, clear of `keeps`;
       gives the seconds until the next is due. */
   comet(laps: Laps, k: number, time: number, surged: number, open: boolean, keeps: readonly Box[]): number;
+  /** Whether all of what it is to draw is made: the day's clouds take a while. */
+  ready(): boolean;
   /** One step less of quality; false when there is none left. */
   lower(): boolean;
   /** The step it draws at, and whether it started there for want of a graphics chip. */
@@ -82,6 +101,8 @@ export type Sky = {
   busy(busy: boolean): void;
   /** Light runs out from the book over all the stars (after the gilding). */
   wave(): void;
+  /** So far the page birds have flown off, 0 to 1, as a new book is started. */
+  depart(share: number): void;
   dispose(): void;
 };
 
@@ -113,6 +134,12 @@ const WAVE = 1.25;
 const FLASH = 400;
 /** The first comet comes this long after the sky wakes, s. */
 const FIRST_COMET = 3;
+/** A gust under a finger is narrower than one under a pointer, px. */
+const TAPPED = 180;
+/** The first strangers come this long after the day does, s. */
+const FIRST_FLIGHT = 8;
+/** How often the texts are looked for again by day, ms: they come and go with the page. */
+const LOOKS = 500;
 /** A pointer or a finger on these is meant for them. */
 const NOT_THE_SKY =
   ".closed-book, .closed-book-cover, .joining, [data-chrome], [data-controls], [data-item], [data-keep-clear], " +
@@ -161,7 +188,15 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     wave: -1,
     hush: new Float32Array(16),
     hand: aStirred(),
+    day: 0,
+    calm: false,
+    gusts: new Float32Array(GUSTS * 4).fill(-1),
+    across: new Float32Array(GUSTS),
+    flock: aFlock(),
+    flight: { age: -1, seed: 0 },
+    keeps: [],
   };
+  const gusts = aGusts();
   let canvas: SkyCanvas | null = null;
   let live = false;
   let gone = false;
@@ -198,17 +233,40 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
   let flashes = 0;
   let waved = -Infinity;
 
+  // By day: the next flight of strangers, and when the texts were last looked for.
+  let flying = FIRST_FLIGHT;
+  let flights = 0;
+  let looked = 0;
+
   let count = 0;
   let relaying = 0;
   let laidX = 0;
   let laidY = 0;
-  /** The dimming last written for the styles. */
+  /** The dimming last written for the styles, and the sun. */
   let shaded = 0;
+  let sunned = 0;
 
   const still = () => calm.matches || root.hasAttribute("data-sky-still");
+  /** 1 where the plate asks for the day. */
+  const sunTo = () => (root.dataset.theme === "light" ? 1 : 0);
+  /** While the sun rises the styles keep the night under the canvas, which fades it out. */
+  const mark = () => {
+    host.toggleAttribute("data-sun", sunTo() === 1 && state.day < 1);
+    // How far the sun is up, for what is the styles' to fade with it.
+    if (state.day === sunned) return;
+    sunned = state.day;
+    host.style.setProperty("--sky-sun", String(Math.round(state.day * 1000) / 1000));
+  };
   /** Whether anything is left to move. */
   const moving = () =>
-    !still() || go > 0 || state.woken < 1 || state.dim !== dimTo || state.stretch > 0 || stirring || state.wave >= 0;
+    !still() ||
+    go > 0 ||
+    state.woken < 1 ||
+    state.dim !== dimTo ||
+    state.stretch > 0 ||
+    stirring ||
+    state.wave >= 0 ||
+    canvas?.ready() === false;
 
   /** The page stars lie in the middle depth, by whole device pixels. */
   const shiftStars = () => {
@@ -236,22 +294,35 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
       return [box.left - from.left, box.top - from.top, box.right - from.left, box.bottom - from.top] as const;
     }).filter(([left, top, right, bottom]) => right > left && bottom > top);
   };
-  /** Where the texts stand: no racing star burns through one. */
+  /** Where the texts stand: no racing star burns through one, and no bird flies over one. */
   const hush = () => {
     state.hush.fill(0);
-    boxes("[data-keep-clear]:not([data-solid])")
-      .slice(0, 4)
-      .forEach((box, at) => state.hush.set(box, at * 4));
+    const texts = boxes("[data-keep-clear]:not([data-solid])");
+    texts.slice(0, 4).forEach((box, at) => state.hush.set(box, at * 4));
+    state.keeps = texts;
   };
 
   /** A comet when one is due: none while stars are being joined, nor in a sky that stands. */
   const comet = (dt: number) => {
-    if (still() || state.busy || (held && dimTo === 0)) return;
+    if (still() || state.busy || (held && dimTo === 0) || state.day > 0) return;
     due -= dt / 1000;
     if (due > 0) return;
     hush();
     const keeps = boxes(".closed-book, .closed-book-cover, [data-keep-clear]");
     due = canvas!.comet(state.laps, comets++, state.time, state.surged, dimTo > 0, keeps);
+  };
+
+  /** A flight of strangers when one is due, by day. */
+  const strangers = (dt: number) => {
+    const { flight } = state;
+    if (!sunTo() || still()) return void (flight.age = -1);
+    if (flight.age >= 0 && (flight.age += dt / 1000) > STRANGERS_LAST) flight.age = -1;
+    flying -= dt / 1000;
+    if (flying > 0 || flight.age >= 0) return;
+    flight.age = 0;
+    flight.seed = ++flights;
+    flying = strangersGap(flights, !fine.matches, dimTo > 0);
+    hush();
   };
 
   /** The surge that goes with the book (motion.ts): ahead for good, and never back. */
@@ -284,6 +355,8 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     }
     state.wave = (now - waved) / 1000;
     if (state.wave > WAVE) state.wave = -1;
+    if (readGusts(gusts, now, state.gusts, state.across)) stirring = true;
+    state.calm = still();
     drawn = now;
     drawnDim = state.dim;
     canvas!.draw(state);
@@ -291,8 +364,10 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
 
   /** Slow for a stretch: one step down, and never up again. A steady thirty is the screen's. */
   const judge = (interval: number) => {
-    // While the book moves, or the sky rests behind it, the frames are not the sky's own.
-    if (state.busy || state.dim > 0 || state.woken < 1) return (judged = spent = 0);
+    // While the book moves, the sky rests behind it, the sun rises or sets, or the day's clouds
+    // are being made, the frames are not the sky's own.
+    if (state.busy || state.dim > 0 || state.woken < 1 || (state.day > 0 && state.day < 1) || !canvas!.ready())
+      return (judged = spent = 0);
     intervals[judged++] = interval;
     spent += interval;
     if (judged < JUDGED && (judged < ENOUGH.frames || spent < ENOUGH.time)) return;
@@ -312,11 +387,19 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     last = now;
 
     go = approach(go, still() ? 0 : 1, dt / STILL);
-    state.woken = approach(state.woken, 1, dt / (still() ? STILL : WAKES));
+    // By day it wakes only once its clouds are made: they part from the middle.
+    if (state.woken > 0 || canvas!.ready()) state.woken = approach(state.woken, 1, dt / (still() ? STILL : WAKES));
+    state.day = still() ? sunTo() : turnSun(state.day, sunTo(), dt);
+    mark();
     const from = state.dim;
     state.dim = approach(state.dim, dimTo, dt / DIMS);
     surge(from, dt);
     comet(dt);
+    strangers(dt);
+    if (state.day > 0 && now - looked >= LOOKS) {
+      looked = now;
+      hush();
+    }
     const rate = smooth(go) * (1 - (1 - SLOWED) * state.dim);
     state.time += (rate * dt) / 1000;
     if (!state.busy) state.mist += (rate * dt) / 1000;
@@ -356,6 +439,9 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     if (!canvas) return;
     // A sky that stands, and one come back to from the open book, has its trails already.
     if (still() || dimTo > 0) state.woken = 1;
+    // The plate is as it is found: the sun neither rises nor sets.
+    state.day = sunTo();
+    mark();
     hush();
     draw(performance.now());
     live = true;
@@ -421,15 +507,19 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
       now - press.at < CLICK.lasts &&
       Math.hypot(event.clientX - press.x, event.clientY - press.y) < CLICK.travels;
     press = null;
-    // In a sky that stands, the hand's light is all the answer (hand.ts).
-    if (!click || !live || still()) return;
+    // In a sky that stands, the hand's light is all the answer at night (hand.ts); by day the
+    // cloud under a click thins all the same.
+    if (!click || !live || (still() && !sunTo())) return;
     const from = host.getBoundingClientRect();
     const [x, y] = [event.clientX - from.left, event.clientY - from.top];
     hush();
-    canvas!.race(state.laps, x, y, state.time, state.surged);
-    const slot = flashes++ % 2;
-    state.flash.set([x, y], slot * 3);
-    lit[slot] = now;
+    if (sunTo()) blow(gusts, x, y, now, event.pointerType === "touch" ? TAPPED : undefined);
+    else {
+      canvas!.race(state.laps, x, y, state.time, state.surged);
+      const slot = flashes++ % 2;
+      state.flash.set([x, y], slot * 3);
+      lit[slot] = now;
+    }
     stirred();
   };
   /** The pointer has left the window. */
@@ -502,6 +592,10 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
   };
   const changed = new MutationObserver((records) => {
     if (records.some((record) => record.attributeName === "data-theme") && live) {
+      // Where the sky is to stand it changes at once, and the styles cross-fade.
+      if (still()) state.day = sunTo();
+      // Before the colours are read again: a rising sun has the night's under it.
+      mark();
       canvas!.layout();
       again();
     }
@@ -557,10 +651,20 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     show(next) {
       count = next;
       paint();
+      state.flock.count = next;
+      state.flock.from = MOST_BIRDS;
+      state.flock.gone = 0;
+      again();
     },
     light(from, to) {
       count = to;
       paint(from);
+      state.flock.count = to;
+      // In a sky that stands they are in their places.
+      state.flock.from = still() ? MOST_BIRDS : from;
+      state.flock.since = state.time;
+      state.flock.gone = 0;
+      again();
     },
     hold(next) {
       held = next;
@@ -582,6 +686,11 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
       waved = performance.now();
       stirred();
     },
+    depart(share) {
+      if (state.flock.gone === share) return;
+      state.flock.gone = share;
+      again();
+    },
     dispose() {
       gone = true;
       removeEventListener("pointermove", follow);
@@ -602,6 +711,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
       canvas = null;
       live = false;
       host.removeAttribute("data-live");
+      host.removeAttribute("data-sun");
       count = 0;
       tell?.(null);
     },

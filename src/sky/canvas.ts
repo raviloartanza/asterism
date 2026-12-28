@@ -1,17 +1,20 @@
 /**
- * The canvas the living sky is drawn on (WebGL 2, no library). Its stars are those of the
- * first paint, from the same list (trails.ts); its place it takes from where that drawing
- * lies; and its colours from the styles. One frame is drawn from what it is told (sky.ts) and
- * nothing else, so that the same moment can be drawn again. Fetched after the first paint.
+ * The canvas the living sky is drawn on (WebGL 2, no library): the night's stars here, the day's
+ * sky in day.ts, and both only while the sun rises or sets. Its stars are those of the first
+ * paint, from the same list (trails.ts); its place it takes from where that drawing lies; and
+ * its colours from the styles. One frame is drawn from what it is told (sky.ts) and nothing
+ * else, so that the same moment can be drawn again. Fetched after the first paint.
  */
 import { CHART_BOX } from "./chart-box";
+import { makeDay, type Day } from "./day";
 import { WAKE } from "./hand";
 import { COMET, cometGap, startComet, startRace, type Laps, type Sight } from "./laps";
 import { DUST as GRAIN_OF_DUST, dust, grain, LAP, packLaps, packStars, STAR } from "./pack";
 import { COMETS, DUST, FLASH, HAZE, HEADS, LAY, SEGMENTS, SHED, SPARKS, TRAILS } from "./shaders";
+import { pause, programs, type Program } from "./programs";
 import { startingStep, STEPS } from "./quality";
 import type { Frame, SkyCanvas, Told } from "./sky";
-import { cloudsAt, SHIFT, twoClouds, type Box } from "./time";
+import { SHIFT, type Box } from "./time";
 import { farAway, isPhone, makeTrails, PHONE_LIFT, shownTrails, starsFor, type View } from "./trails";
 
 /** The most pixels the canvas is drawn at, for its memory's sake: a laptop, and a touch screen. */
@@ -26,47 +29,8 @@ const ACROSS = 1.2;
 /** How much of the sky is left behind the open book. */
 const BEHIND = 1 / 2;
 
-/** A pause, so that what is built does not hold up the page. */
-const pause = (ms = 0) => new Promise((done) => setTimeout(done, ms));
-
-type Program = { program: WebGLProgram; at: Record<string, WebGLUniformLocation | null> };
-
 const SOURCES = { trails: TRAILS, heads: HEADS, dust: DUST, shed: SHED, flash: FLASH, haze: HAZE, lay: LAY };
 type Name = keyof typeof SOURCES;
-
-/** The compiled programs, waited for where the browser can compile beside the page. */
-async function programs(gl: WebGL2RenderingContext) {
-  const beside = gl.getExtension("KHR_parallel_shader_compile");
-  const made = Object.entries(SOURCES).map(([name, source]) => {
-    const program = gl.createProgram();
-    for (const [type, text] of [
-      [gl.VERTEX_SHADER, source.vertex],
-      [gl.FRAGMENT_SHADER, source.fragment],
-    ] as const) {
-      const shader = gl.createShader(type)!;
-      gl.shaderSource(shader, text);
-      gl.compileShader(shader);
-      gl.attachShader(program, shader);
-      gl.deleteShader(shader);
-    }
-    gl.linkProgram(program);
-    return [name, program] as const;
-  });
-  if (beside)
-    while (!gl.isContextLost() && !made.every(([, p]) => gl.getProgramParameter(p, beside.COMPLETION_STATUS_KHR)))
-      await pause(8);
-  const all = {} as Record<Name, Program>;
-  for (const [name, program] of made) {
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
-    const at: Program["at"] = {};
-    for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i++) {
-      const uniform = gl.getActiveUniform(program, i)!.name;
-      at[uniform.replace("[0]", "")] = gl.getUniformLocation(program, uniform);
-    }
-    all[name as Name] = { program, at };
-  }
-  return all;
-}
 
 export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanvas | null> {
   // With forced colours the plate gives way to the system's ground (sky.css).
@@ -109,6 +73,11 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   let lapVersion = -1;
   let grainsMade = 0;
   let grainsFar = 0;
+  // The day's own sky, made when it is first wanted; null too where it will not be made, and
+  // then the picture of the clouds stands in its place.
+  let day: Day | null = null;
+  let without = false;
+  let making: Promise<void> | null = null;
 
   const texture = (wrap: number) => {
     const one = gl.createTexture();
@@ -134,7 +103,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   };
 
   const build = async () => {
-    const compiled = await programs(gl);
+    const compiled = await programs(gl, SOURCES);
     if (!compiled) return false;
     made = compiled;
     buffers = { stars: gl.createBuffer(), laps: gl.createBuffer(), dust: gl.createBuffer() };
@@ -183,13 +152,13 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     into[at + 3] = 1 - (white[1] - black[1]) / 255;
   };
   const inks = new Float32Array(16);
-  const washes = new Float32Array(16);
   /** The light under the hand, the gold of the wave, the dust and its glint, the haze at its
-      thinnest, middling, and thickest, and a cloud's shadow. */
-  const TONES = ["lit", "gold", "dust", "glint", "haze-low", "haze", "haze-high", "cloud", "light"] as const;
+      thinnest, middling, and thickest, and the light behind the book. */
+  const TONES = ["lit", "gold", "dust", "glint", "haze-low", "haze", "haze-high", "light"] as const;
   const tones = new Float32Array(TONES.length * 4);
   const tone = (name: (typeof TONES)[number]) => TONES.indexOf(name) * 4;
-  let day = false;
+  /** The styles ask for the day. */
+  let light = false;
   /** How long the light behind the book takes to breathe once, s. */
   let breath = 0;
 
@@ -205,9 +174,8 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
 
   const colours = () => {
     host.append(probe);
-    day = document.documentElement.dataset.theme === "light";
+    light = document.documentElement.dataset.theme === "light";
     ["blue", "white", "yellow", "orange"].forEach((name, at) => read(`--sky-star-${name}`, inks, at * 4));
-    for (let at = 0; at < 4; at++) read(`--sky-wash-${at}`, washes, at * 4);
     TONES.forEach((name, at) => read(`--sky-${name}`, tones, at * 4));
     breath = parseFloat(getComputedStyle(probe).getPropertyValue("--duration-sky-breath"));
     probe.remove();
@@ -267,6 +235,28 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
     stale = true;
+    // Where the processor draws, the styles turn a picture of the clouds instead.
+    host.toggleAttribute("data-clouds", without || !STEPS[level].day.soft);
+    day?.layout(placed());
+    if (light) void wantDay();
+  };
+
+  const placed = () => ({ view, ratio, across: element.width, down: element.height, level });
+  /** Makes the day's sky, once. */
+  const wantDay = () => {
+    making ??= makeDay(gl, inked, fine).then((made) => {
+      day = made;
+      without = !made;
+      if (without) host.toggleAttribute("data-clouds", true);
+      day?.layout(placed());
+    });
+    return making;
+  };
+  /** A colour of the day's styles, read through the probe in the plate. */
+  const inked = (name: string, into: Float32Array, at: number) => {
+    host.append(probe);
+    read(name, into, at);
+    probe.remove();
   };
 
   // ——— One frame ———
@@ -277,8 +267,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   const pushAt = new Float32Array(WAKE * 4);
   const hushAt = new Float32Array(16);
   const scaled = new Float32Array(tones.length);
-  const clouds = twoClouds();
-  const cloudAt = new Float32Array(8);
+  const softShifts = new Float32Array(6);
   const cometAt = new Float32Array(COMETS * 4);
   const runAt = new Float32Array(COMETS * 4);
   const book = new Float32Array(4);
@@ -286,11 +275,12 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   const four = (at: WebGLUniformLocation | null, list: Float32Array, from: number) =>
     gl.uniform4f(at, list[from], list[from + 1], list[from + 2], list[from + 3]);
 
+  /** From the pole to the window's farthest corner, CSS px. */
+  const farthest = () => Math.hypot(Math.max(view.x, width - view.x), Math.max(view.y, height - view.y));
   /** How far the light over all the stars has come from the book's edge, canvas px. */
   const front = (wave: number) => {
     if (wave < 0 || wave > ACROSS) return -1;
-    const farthest = Math.hypot(Math.max(view.x, width - view.x), Math.max(view.y, height - view.y));
-    return (wave / ACROSS) * (farthest - 370 * view.scale + 80) * ratio;
+    return (wave / ACROSS) * (farthest() - 370 * view.scale + 80) * ratio;
   };
 
   /** What the trails and the heads share. */
@@ -306,10 +296,10 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.uniform1f(of.at.u_stretch, frame.stretch);
     gl.uniform1f(of.at.u_woken, frame.woken);
     gl.uniform1f(of.at.u_level, level_);
-    gl.uniform1f(of.at.u_day, day ? 1 : 0);
+    gl.uniform1f(of.at.u_sun, frame.day);
+    gl.uniform1f(of.at.u_far, farthest() * ratio);
     gl.uniform1f(of.at.u_lift, phone ? PHONE_LIFT : 1);
     gl.uniform4fv(of.at.u_ink, inks);
-    gl.uniform4fv(of.at.u_wash, washes);
     four(of.at.u_lit, tones, tone("lit"));
     four(of.at.u_gold, tones, tone("gold"));
     gl.uniform4fv(of.at.u_book, book);
@@ -335,17 +325,6 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.uniform1f(of.at.u_ratio, ratio);
     gl.uniform1f(of.at.u_time, frame.mist);
     gl.uniform1f(of.at.u_coarse, phone ? 1.4 : 1);
-    gl.uniform1i(of.at.u_day, day ? 1 : 0);
-    if (day) {
-      cloudsAt(frame.mist, width, height, clouds);
-      for (let at = 0; at < 2; at++) {
-        cloudAt[at * 4] = clouds[at].x * ratio;
-        cloudAt[at * 4 + 1] = clouds[at].y * ratio;
-        cloudAt[at * 4 + 2] = clouds[at].rx * ratio;
-        cloudAt[at * 4 + 3] = clouds[at].ry * ratio;
-      }
-      gl.uniform4fv(of.at.u_cloud, cloudAt);
-    }
     gl.bindVertexArray(arrays.none);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -372,8 +351,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.uniform2fv(of.at.u_shift, shifts);
     gl.uniform1f(of.at.u_ratio, ratio);
     gl.uniform1f(of.at.u_time, frame.time);
-    gl.uniform1f(of.at.u_level, level_);
-    gl.uniform1f(of.at.u_day, day ? 1 : 0);
+    gl.uniform1f(of.at.u_level, level_ * (1 - frame.day));
     gl.uniform4fv(of.at.u_comet, cometAt);
     gl.uniform4fv(of.at.u_run, runAt);
     four(of.at.u_color, tones, tone("gold"));
@@ -383,12 +361,25 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
 
   const draw = (frame: Frame) => {
     if (gl.isContextLost() || !view.scale) return;
-    const level_ = 1 - (1 - BEHIND) * frame.dim;
     for (let depth = 0; depth < 3; depth++) {
       // No depth parts from another behind the open book.
-      shifts[depth * 2] = -frame.x * SHIFT[depth] * ratio * (1 - frame.dim);
-      shifts[depth * 2 + 1] = -frame.y * SHIFT[depth] * ratio * (1 - frame.dim);
+      softShifts[depth * 2] = -frame.x * SHIFT[depth] * (1 - frame.dim);
+      softShifts[depth * 2 + 1] = -frame.y * SHIFT[depth] * (1 - frame.dim);
     }
+    gl.viewport(0, 0, element.width, element.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (frame.day > 0) {
+      if (!day) void wantDay();
+      day?.sky(frame, softShifts);
+    }
+    if (frame.day < 1) night(frame);
+    if (frame.day > 0) day?.life(frame, softShifts);
+  };
+
+  const night = (frame: Frame) => {
+    const level_ = 1 - (1 - BEHIND) * frame.dim;
+    for (let depth = 0; depth < 6; depth++) shifts[depth] = softShifts[depth] * ratio;
     let awake = 0;
     for (let at = 0; at < WAKE * 4; at++) wakeAt[at] = frame.hand.wake[at] * ratio;
     for (let at = 0; at < WAKE; at++) if (frame.hand.glow[at] > 0) awake = 1;
@@ -408,8 +399,8 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, lapData);
     }
 
-    // The haze, or by day the clouds' shadows, is drawn every other frame, and not at all while
-    // the book moves; at the lightest step it is left out.
+    // The haze is drawn every other frame, and not at all while the book moves; at the lightest
+    // step it is left out.
     const hazy = STEPS[level].small > 0;
     if (hazy && (stale || (!frame.busy && (count++ & 1) === 0))) {
       stale = false;
@@ -417,25 +408,21 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     }
 
     gl.viewport(0, 0, element.width, element.height);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
     if (hazy) {
-      // The haze, or by day the clouds' shadows.
-      const veil = level_ * Math.min(1, frame.woken * 1.5);
+      const veil = level_ * Math.min(1, frame.woken * 1.5) * (1 - frame.day);
       for (let at = 0; at < tones.length; at++) scaled[at] = tones[at] * veil;
       gl.useProgram(made.lay.program);
       gl.bindTexture(gl.TEXTURE_2D, small.texture);
       gl.uniform2f(made.lay.at.u_res, element.width, element.height);
-      gl.uniform1f(made.lay.at.u_day, day ? 1 : 0);
-      four(made.lay.at.u_low, scaled, tone(day ? "cloud" : "haze-low"));
+      four(made.lay.at.u_low, scaled, tone("haze-low"));
       four(made.lay.at.u_mid, scaled, tone("haze"));
       four(made.lay.at.u_high, scaled, tone("haze-high"));
       // The light behind the book breathes: the styles' share of it stands, and a tenth more
       // comes and goes here.
-      const lightness = (0.05 + 0.05 * Math.cos((2 * Math.PI * frame.time) / breath)) * (1 - frame.dim);
+      const lightness = (0.05 + 0.05 * Math.cos((2 * Math.PI * frame.time) / breath)) * (1 - frame.dim) * (1 - frame.day);
       four(made.lay.at.u_light, tones, tone("light"));
       const reach = Math.max(view.x, width - view.x, view.y, height - view.y);
       gl.uniform4f(made.lay.at.u_at, view.x * ratio, element.height - view.y * ratio, reach * ratio, lightness);
@@ -443,8 +430,8 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
-    // By night light is added to light, and never burns past white; by day ink lies on ink.
-    if (!day) gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    // Light is added to light, and never burns past white.
+    gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
     const speck = made.dust;
     gl.useProgram(speck.program);
@@ -456,7 +443,8 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.uniform1f(speck.at.u_time, frame.mist);
     gl.uniform1f(speck.at.u_level, level_);
     gl.uniform1f(speck.at.u_woken, frame.woken);
-    gl.uniform1f(speck.at.u_day, day ? 1 : 0);
+    gl.uniform1f(speck.at.u_sun, frame.day);
+    gl.uniform1f(speck.at.u_far, farthest() * ratio);
     gl.uniform4fv(speck.at.u_book, book);
     gl.uniform1f(speck.at.u_front, front(frame.wave));
     gl.uniform4fv(speck.at.u_hush, hushAt);
@@ -475,11 +463,11 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     shed(frame, level_);
     gl.bindVertexArray(arrays.stars);
     moving(made.heads, frame, awake, level_);
-    gl.uniform1f(made.heads.at.u_twinkle, day ? 0 : 0.3 * frame.woken);
+    gl.uniform1f(made.heads.at.u_twinkle, 0.3 * frame.woken);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, drawn.length);
 
     for (let at = 0; at < 2; at++) {
-      const strength = frame.flash[at * 3 + 2];
+      const strength = frame.flash[at * 3 + 2] * (1 - frame.day);
       if (strength <= 0) continue;
       const of = made.flash;
       gl.useProgram(of.program);
@@ -506,6 +494,8 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   const restored = () =>
     void build().then((built) => {
       if (!built) return;
+      day = null;
+      making = null;
       layout();
       told.restored();
     });
@@ -513,12 +503,15 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   element.addEventListener("webglcontextrestored", restored);
 
   layout();
+  // Where the page opens by day, its sky is made before the first frame of it.
+  if (light) await wantDay();
 
   return {
     element,
     size: () => ({ width, height }),
     layout,
     draw,
+    ready: () => !light || without || (day ? day.ready() : false),
     race(laps: Laps, x: number, y: number, time: number, surged: number) {
       if (view.scale) startRace(laps, sight(time, surged), x, y);
     },
@@ -538,6 +531,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       element.removeEventListener("webglcontextlost", lost);
       element.removeEventListener("webglcontextrestored", restored);
       gl.deleteTexture(grainTexture);
+      day?.dispose();
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     },
   };

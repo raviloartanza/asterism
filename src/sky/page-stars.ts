@@ -122,6 +122,8 @@ export function paintStars(
     const body = make("g", star, { class: "page-star-body" });
     make("use", body, { class: "page-star-edge", href: "#as-star-1" });
     make("use", body, { class: "gold-star", href: "#as-cut-1" });
+    // Its bird, shown by day where no canvas flies the flock (sky.css).
+    make("path", star, { class: "page-bird", d: "M-62-6Q-30-36 0-2Q30-36 62-6Q30-18 0 16Q-30-18-62-6Z" });
   }
   return at.length / 2;
 }

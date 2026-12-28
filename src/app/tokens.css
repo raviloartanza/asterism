@@ -27,10 +27,22 @@
   --color-star-orange: oklch(0.83 0.09 62);
   /* The deep blue light behind the closed book by night. */
   --color-night-light: oklch(0.36 0.09 245);
+  /* The sky by day: a dawn, from the sun behind the book outward, and its clouds. */
+  --color-dawn-gold: oklch(0.94 0.07 88);
+  --color-dawn-peach: oklch(0.89 0.075 60);
+  --color-dawn-rose: oklch(0.85 0.06 25);
+  --color-dawn-blue: oklch(0.8 0.06 235);
+  --color-dawn-deep: oklch(0.66 0.095 245);
+  --color-cloud: oklch(0.98 0.012 80);
+  --color-cloud-shade: oklch(0.79 0.035 262);
+  /* What lies behind the open book in each mode, whichever the interface wears: while the
+     sun rises the sky is still the night's. */
+  --color-day-dim: oklch(0.88 0.03 85);
+  --color-night-dim: oklch(0.17 0.04 245);
 
   /* Roles, by day. The dark mode overrides them below. */
   --color-surface: var(--color-ivory);
-  --color-surface-dim: oklch(0.88 0.03 85);
+  --color-surface-dim: var(--color-day-dim);
   --color-surface-raised: oklch(0.955 0.018 85);
   --color-text: var(--color-black);
   --color-text-muted: oklch(0.42 0.03 60);
@@ -142,7 +154,7 @@
   :root[data-theme="dark"] {
     color-scheme: dark;
     --color-surface: var(--color-midnight);
-    --color-surface-dim: oklch(0.17 0.04 245);
+    --color-surface-dim: var(--color-night-dim);
     --color-surface-raised: oklch(0.3 0.055 245);
     --color-text: var(--color-white);
     --color-text-muted: oklch(0.78 0.03 245);

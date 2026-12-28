@@ -55,6 +55,8 @@ export function SkyPlate() {
           />
         </div>
       ))}
+      {/* Where the machine cannot draw the day's clouds: a picture of them (sky.css). */}
+      <div className="sky-clouds" />
       <div className="sky-quiet" />
       {/* Filled by the script of the first paint and by the sky: React leaves it be. */}
       <div className="sky-depth sky-pages" data-depth="10">
