@@ -106,6 +106,10 @@ export function shownTrails(trails: readonly Trail[], far: number, count: number
 /** The stars every screen draws that can see them: for the first paint. */
 export const onEveryScreen = (trails: readonly Trail[]) => trails.slice(0, EVERY).map((_, at) => at);
 
+/** A phone's few stars are thin and far between: each is this much stronger. */
+export const PHONE_LIFT = 1.6;
+export const isPhone = (count: number) => count < 500;
+
 /** How many stars a window of this size draws: a phone held either way, a tablet, a laptop. */
 export function starsFor(width: number, height: number, touch: boolean) {
   if (Math.min(width, height) < 600 && (width < 768 || touch)) return EVERY;

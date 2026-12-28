@@ -54,6 +54,31 @@ describe("the standing sky of a browser without WebGL 2", () => {
     expect(arcsIn(host)).toHaveLength(350 * 3);
   });
 
+  it("leaves no trail too faint to see on the day's paper", () => {
+    const [star] = makeTrails();
+    const [head] = arcsIn(parse(drawStars([{ ...star, strength: 0 }], true)));
+    expect(head.opacity).toBeGreaterThanOrEqual(0.3);
+  });
+
+  it("stands a phone's trails as much stronger and wider as the living ones are", () => {
+    const mean = (element: ParentNode, name: string) => {
+      const arcs = [...element.querySelectorAll("path")].flatMap((path) =>
+        Array(path.getAttribute("d")!.split("A").length - 1).fill(Number(path.getAttribute(name))),
+      );
+      return arcs.reduce((sum, value) => sum + value, 0) / arcs.length;
+    };
+    const wide = parse(drawStars(makeTrails().slice(0, 350), true));
+    Object.assign(window, { innerWidth: 390, innerHeight: 844 });
+    standTrails(host, true);
+    const strength = mean(host, "stroke-opacity") / mean(wide, "stroke-opacity");
+    const width = mean(host, "stroke-width") / mean(wide, "stroke-width");
+    // 1.6 times as strong where that stays under full, 1.3 times as wide.
+    expect(strength).toBeGreaterThan(1.35);
+    expect(strength).toBeLessThan(1.65);
+    expect(width).toBeGreaterThan(1.2);
+    expect(width).toBeLessThan(1.4);
+  });
+
   it("runs every trail clockwise up to its star, brightest there and fainter toward its end", () => {
     const [star] = makeTrails();
     const arcs = arcsIn(parse(drawStars([star], true)));

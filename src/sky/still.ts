@@ -4,7 +4,7 @@
  * living sky, the whole standing one with its trails. A star and its trail are given the looks
  * the canvas gives them (shaders.ts), as near as lines and arcs can. Runs in Node too.
  */
-import { makeTrails, shownTrails, starsFor, type Trail } from "./trails.ts";
+import { isPhone, makeTrails, PHONE_LIFT, shownTrails, starsFor, type Trail } from "./trails.ts";
 
 /** The parts a trail is drawn in, from its star back to its end: where each begins and ends,
     as shares of its length, and its share of the trail's strength and width. */
@@ -18,7 +18,7 @@ const PARTS = [
 const step = (n: number, by: number) => Math.round(Math.round(n / by) * by * 100) / 100;
 
 /** The stars as markup: a path for every look, holding every star or arc that has it. */
-export function drawStars(stars: readonly Trail[], trails: boolean): string {
+export function drawStars(stars: readonly Trail[], trails: boolean, lift = 1): string {
   const paths = new Map<string, { d: string; x: number; y: number }>();
   const add = (hue: number, width: number, strength: number, draw: (x: number, y: number) => [string, number, number]) => {
     const look = `class="st${hue}" stroke-width="${step(width, 0.4)}" stroke-opacity="${step(strength, 0.08)}"`;
@@ -33,7 +33,9 @@ export function drawStars(stars: readonly Trail[], trails: boolean): string {
       for (const part of PARTS) {
         const [x0, y0] = at(r, head - sweep * part.to);
         const [x1, y1] = at(r, head - sweep * part.from);
-        add(hue, width * part.width, (0.05 + 0.8 * strength) * part.strength, () => [
+        // As strong as the living sky lays it by day: alone on the page, with no haze and no
+        // dust round it, it needs no less by night.
+        add(hue, (width * part.width * (1 + lift)) / 2, Math.min(1, (0.3 + 0.7 * strength) * lift) * part.strength, () => [
           `M${x0} ${y0}A${Math.round(r)} ${Math.round(r)} 0 0 1 ${x1} ${y1}`,
           x1,
           y1,
@@ -48,7 +50,7 @@ export function drawStars(stars: readonly Trail[], trails: boolean): string {
     ];
     // The brighter ones have a wider, fainter one round them for their glow.
     if (strength > 0.5) add(hue, 4 + 10 * strength * strength, 0.12, point);
-    add(hue, 1 + 2 * strength ** 1.4, 0.16 + 0.84 * strength, point);
+    add(hue, 1 + 2 * strength ** 1.4, Math.min(1, (0.16 + 0.84 * strength) * lift), point);
   }
   return [...paths].map(([look, { d }]) => `<path ${look} d="${d}"/>`).join("");
 }
@@ -56,13 +58,13 @@ export function drawStars(stars: readonly Trail[], trails: boolean): string {
 /** Puts the standing sky in the place of the drawing's points, for a window of this kind. */
 export function standTrails(host: HTMLElement, touch: boolean) {
   const trails = makeTrails();
-  const shown = shownTrails(trails, Infinity, starsFor(window.innerWidth, window.innerHeight, touch)).map(
-    (index) => trails[index],
-  );
+  const count = starsFor(window.innerWidth, window.innerHeight, touch);
+  const shown = shownTrails(trails, Infinity, count).map((index) => trails[index]);
   host.querySelectorAll(".sky-depth:not(.sky-pages) > svg").forEach((svg, depth) => {
     svg.innerHTML = drawStars(
       shown.filter((star) => star.depth === depth),
       true,
+      isPhone(count) ? PHONE_LIFT : 1,
     );
   });
 }

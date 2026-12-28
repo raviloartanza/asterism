@@ -12,14 +12,12 @@ import { COMETS, DUST, FLASH, HAZE, HEADS, LAY, SEGMENTS, SHED, SPARKS, TRAILS }
 import { startingStep, STEPS } from "./quality";
 import type { Frame, SkyCanvas, Told } from "./sky";
 import { cloudsAt, SHIFT, twoClouds, type Box } from "./time";
-import { farAway, makeTrails, shownTrails, starsFor, type View } from "./trails";
+import { farAway, isPhone, makeTrails, PHONE_LIFT, shownTrails, starsFor, type View } from "./trails";
 
 /** The most pixels the canvas is drawn at, for its memory's sake: a laptop, and a touch screen. */
 const MOST = { fine: 2.9e6, touch: 1.7e6 };
 /** Grains of dust for each number of stars a screen draws (trails.ts). */
 const GRAINS: Record<number, number> = { 900: 12000, 500: 7000, 350: 4000 };
-/** How much stronger each star and its trail are on a phone. */
-const LIFT = 1.6;
 /** The stars cut with a cross on a phone, and elsewhere. */
 const CROSSES = { phone: 6, wide: 12 };
 const GRAIN = 256;
@@ -217,7 +215,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   const stars = () => {
     const far = farAway(view);
     const number = starsFor(width, height, !fine);
-    phone = number < 500;
+    phone = isPhone(number);
     const list = shownTrails(trails, far, Math.min(number, STEPS[level].stars));
     if (list.length !== drawn.length || list.some((at, slot) => at !== drawn[slot])) {
       drawn = list;
@@ -307,8 +305,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.uniform1f(of.at.u_woken, frame.woken);
     gl.uniform1f(of.at.u_level, level_);
     gl.uniform1f(of.at.u_day, day ? 1 : 0);
-    // A phone's few stars are thin and far between: each a little stronger.
-    gl.uniform1f(of.at.u_lift, phone ? LIFT : 1);
+    gl.uniform1f(of.at.u_lift, phone ? PHONE_LIFT : 1);
     gl.uniform4fv(of.at.u_ink, inks);
     gl.uniform4fv(of.at.u_wash, washes);
     four(of.at.u_lit, tones, tone("lit"));
