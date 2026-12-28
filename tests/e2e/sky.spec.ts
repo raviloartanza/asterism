@@ -32,15 +32,16 @@ async function filled(page: Page, count: number) {
 }
 
 /** The aura the styles draw: how strong the page says it is, how strongly it is seen, and how
-    far it reaches beside the book, in the book's heights. */
+    far its streamers reach beside the book, in the book's heights. */
 const aura = (page: Page) =>
   page.evaluate(() => {
-    const drawn = document.querySelector(".sky-aura")!.getBoundingClientRect();
     const book = document.querySelector(".closed-book")!.getBoundingClientRect();
+    const streamers = Array.from(document.querySelectorAll(".sky-aura ellipse"), (one) => one.getBoundingClientRect());
     return {
       strength: Number(document.documentElement.style.getPropertyValue("--aura")),
       seen: Number(getComputedStyle(document.querySelector(".sky-aura")!).opacity),
-      reach: (book.left - drawn.left) / book.height,
+      streamers: streamers.length,
+      reach: (book.left - Math.min(book.left, ...streamers.map((one) => one.left))) / book.height,
     };
   });
 
@@ -98,8 +99,9 @@ test.describe("the chart as it is drawn", () => {
     await filled(page, 60);
     await expect(page.getByText("60 filled pages.")).toBeAttached();
     await expect.poll(async () => (await aura(page)).seen).toBeCloseTo(1, 2);
-    // Farther out, too: it grows in reach as in strength.
-    expect((await aura(page)).reach).toBeGreaterThan(faint.reach * 2);
+    // More of it, and farther out: it grows in reach as in strength.
+    await expect.poll(async () => (await aura(page)).streamers).toBeGreaterThan(faint.streamers * 2);
+    expect((await aura(page)).reach).toBeGreaterThan(faint.reach * 1.5);
   });
 
   test("has the aura of the last visit before the application's scripts run", async ({ page }) => {
