@@ -328,8 +328,16 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
     work = null;
   };
 
-  /** The new clouds take the place of the old. */
+  /** The new clouds take the place of the old, which thin out first: theirs may be a smaller
+      sky than the window now shows, and nothing is to appear at once. */
   const swap = () => {
+    if (layers.length) {
+      changing ||= performance.now();
+      // Asked for again until the old are gone.
+      if (performance.now() - changing < FORMS) return void jobs.unshift(swap);
+      formedAt = performance.now();
+      changing = 0;
+    }
     layers.forEach((one) => gl.deleteTexture(one));
     layers = fresh;
     fresh = [];
@@ -368,6 +376,8 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
   let stale = true;
   let tick = 0;
   let touchScreen = !fine;
+  /** When the clouds began to thin out for new ones; 0 while they do not. */
+  let changing = 0;
   /** When the clouds began to thin out for the last step; 0 while they do not. */
   let leaving = 0;
   /** When the birds and the seeds were first drawn, when last, and how many seeds. */
@@ -527,7 +537,9 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
     gl.uniform1f(of.at.u_stretch, frame.stretch);
     // On arrival they part from the middle as the sky wakes; made while it is awake already,
     // as in a sky that stands, they come up.
-    const formed = frame.woken < 1 ? 1 : Math.min(1, (performance.now() - formedAt) / FORMS);
+    const since = (performance.now() - formedAt) / FORMS;
+    const risen = frame.woken < 1 ? 1 : Math.min(1, since);
+    const formed = changing ? Math.max(0, 1 - (performance.now() - changing) / FORMS) : risen;
     gl.uniform1f(of.at.u_form, whole() ? formed : 0);
     gl.uniform1f(of.at.u_breath, 0.5 + 0.5 * Math.cos((TAU * frame.time) / 12));
     // The halo comes of itself, and in full with the wave of gold; never behind the open book.
@@ -600,7 +612,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
     }
     gl.activeTexture(gl.TEXTURE0);
     // Drawn anew every so many frames; at once where the hand, a gust, or the sun is at work.
-    const forming = whole() && performance.now() - formedAt < FORMS + 100;
+    const forming = (whole() && performance.now() - formedAt < FORMS + 100) || changing > 0;
     const urgent =
       frame.hand.glow[0] > 0 || frame.wave >= 0 || (frame.day > 0 && frame.day < 1) || frame.woken < 1 || frame.stretch > 0 || forming;
     if (stale || (!frame.busy && (urgent || tick++ % every === 0))) {

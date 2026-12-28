@@ -271,6 +271,12 @@ uniform vec3 u_cover;          // how much of each height is let be, high, middl
 uniform vec3 u_lit, u_shade, u_rim, u_ray, u_rose, u_haze, u_gilt;
 out vec4 color;
 
+// Past its edge a cloud picture holds nothing: while a turned window's are made, the old
+// ones are smaller than it.
+float held(vec2 uv) {
+  vec2 d = abs(uv - 0.5);
+  return 1.0 - smoothstep(0.48, 0.5, max(d.x, d.y));
+}
 vec2 turned(vec2 c, float a) {
   float s = sin(a), k = cos(a);
   return vec2(k * c.x + s * c.y, k * c.y - s * c.x);
@@ -357,11 +363,12 @@ void main() {
   float strong = 1.0 - 0.42 * u_dim;
 
   vec2 lowAt = turned((from - pull - u_shift[2]) * per, u_turn.z);
-  vec4 low = texture(u_low, lowAt * unit + 0.5);
+  vec4 low = texture(u_low, lowAt * unit + 0.5) * held(lowAt * unit + 0.5);
 
   // The rays, through the gaps of the low cloud between here and the sun.
   float ray = texture(u_rays, vec2((theta - u_turn.w) / TAU, 0.5)).r;
-  float between = texture(u_low, turned(from * per * 0.56, u_turn.z) * unit + 0.5).r;
+  vec2 betweenAt = turned(from * per * 0.56, u_turn.z) * unit + 0.5;
+  float between = texture(u_low, betweenAt).r * held(betweenAt);
   float reach = smoothstep(150.0, 520.0, units) * (1.0 - smoothstep(520.0, 700.0 + 1200.0 * u_woken, units));
   float shaft = ray * reach * (1.0 - 0.85 * smoothstep(u_cover.z, u_cover.z + 0.25, between))
     * smoothstep(0.3, 1.0, u_woken) * smoothstep(0.55, 1.0, u_sun) * (0.82 + 0.18 * u_breath);
@@ -369,7 +376,7 @@ void main() {
 
   // ——— High: veils of ice.
   vec2 highAt = turned((from - pull * 0.3 - u_shift[0]) * per, u_turn.x);
-  vec4 veil = texture(u_high, highAt * unit + 0.5);
+  vec4 veil = texture(u_high, highAt * unit + 0.5) * held(highAt * unit + 0.5);
   float n = texture(u_noise, highAt / 410.0 + vec2(u_time * 0.0017, 0.31)).g;
   float thickness = veil.r + (n - 0.55) * 0.16 * smoothstep(0.02, 0.2, veil.r) - u_cover.x;
   float ice = smoothstep(0.0, 0.66, thickness) * 0.42 * show * strong * (1.0 - hole) * (1.0 - 0.5 * thin);
@@ -402,16 +409,16 @@ void main() {
     float let_, soft, most, vapour;
     if (h == 0) {
       at = turned((from - pull * 0.75 - u_shift[1]) * per, u_turn.y);
-      t = texture(u_mid, at * unit + 0.5);
+      t = texture(u_mid, at * unit + 0.5) * held(at * unit + 0.5);
       // Its picture made small: the breath of vapour round each cloud.
-      vapour = textureLod(u_mid, at * unit + 0.5, 3.2).r;
+      vapour = textureLod(u_mid, at * unit + 0.5, 3.2).r * held(at * unit + 0.5);
       let_ = u_cover.y;
       soft = 0.5;
       most = 0.54;
     } else {
       at = lowAt;
       t = low;
-      vapour = textureLod(u_low, at * unit + 0.5, 3.2).r;
+      vapour = textureLod(u_low, at * unit + 0.5, 3.2).r * held(at * unit + 0.5);
       let_ = u_cover.z;
       soft = 0.44;
       most = 0.97;

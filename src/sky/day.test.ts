@@ -122,20 +122,22 @@ describe("nothing of the day is there all at once", () => {
     expect(day.fading()).toBe(false);
   });
 
-  it("keeps the clouds it has while a turned window's are made", async () => {
+  it("keeps the clouds it has while a turned window's are made, then thins them for those", async () => {
     const day = await aDay();
     make(day);
     now += 2000;
     draw(day);
     day.layout({ ...PLACE, view: { x: 450, y: 700, scale: 0.3, width: 900, height: 1440 }, across: 900, down: 1440 });
-    // Frames are still asked for until the new ones are made.
-    expect(day.ready()).toBe(false);
-    for (let at = 0; at < 500 && !day.ready(); at++) {
+    const formed: number[] = [];
+    // Frames are still asked for until the new ones are made and have come up.
+    for (let at = 0; at < 800 && (!day.ready() || day.fading()); at++) {
       draw(day);
-      expect(told["soft.u_form"]).toBe(1);
+      formed.push(told["soft.u_form"]);
       now += 16;
     }
-    expect(day.ready()).toBe(true);
+    expect(formed.slice(0, 8)).toEqual(Array(8).fill(1));
+    expect(Math.min(...formed)).toBeLessThan(0.1);
+    formed.forEach((form, at) => expect(Math.abs(form - (formed[at - 1] ?? 1))).toBeLessThan(0.1));
     draw(day);
     expect(told["soft.u_form"]).toBe(1);
   });
