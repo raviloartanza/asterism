@@ -1,7 +1,7 @@
 // The sky behind both books (PRD FR-29, FR-41, FR-47, FR-48; DESIGN.md, Theme and Art
 // Direction): what only a real browser can say of it.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { close, cover, open, openBook, showThemes, titlePiece, withoutGraphics, write } from "./helpers";
+import { close, cover, dockAtRest, open, openBook, showThemes, titlePiece, withoutGraphics, write } from "./helpers";
 
 // Firefox and WebKit run what is tagged for them (playwright.config.ts).
 test.beforeEach(({ browserName }, info) => test.skip(browserName !== "chromium" && !info.tags.includes("@engines")));
@@ -170,6 +170,10 @@ test.describe("the chart as it is drawn", () => {
     test.skip(info.project.name !== "laptop", "the control stands in sight, and the change is at its longest");
     await page.goto("/");
     const theme = page.getByRole("button", { name: "Theme", exact: true });
+    // The sky's own piece leaves the dock where the sky gives up, as it does with no graphics:
+    // waited for, since the places of the pieces are read once and pressed later.
+    await expect(page.locator("html")).toHaveAttribute("data-sky", "none");
+    await dockAtRest(page);
     await showThemes(page);
     const middle = async (of: Locator) => {
       const box = (await of.boundingBox())!;
