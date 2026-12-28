@@ -28,6 +28,7 @@ import { JoiningControls } from "./joining-controls";
 import { lazyPictures } from "./lazy-pictures";
 import { NewBookDialog } from "./new-book-dialog";
 import { Notices } from "./notices";
+import { readout } from "./staging-readout";
 import { useBookPath } from "./use-book-path";
 import { useClosedScene } from "./use-closed-scene";
 import { useNewBook } from "./use-new-book";
@@ -149,7 +150,7 @@ export function Stage({ nonce }: { nonce?: string }) {
   }, [visitor]);
 
   useEffect(() => {
-    const made = createSky(skyHost.current!);
+    const made = createSky(skyHost.current!, undefined, (said) => readout("sky", said));
     alive.current = made;
     return () => {
       made.dispose();

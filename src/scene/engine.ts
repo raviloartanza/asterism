@@ -4,7 +4,7 @@
  * with a copy of the last frame left where it stood. A frame is drawn only when something moves.
  */
 import { breathe, closedStage } from "./closed";
-import { createCanvas, stagingReadout } from "./canvas";
+import { createCanvas } from "./canvas";
 import { token } from "./css";
 import { durationOf, easeOf } from "./ease";
 import { aim, closedFraming, framing, spread } from "./framing";
@@ -117,7 +117,8 @@ const tiles = () =>
     worker.postMessage(GRAIN);
   });
 
-export async function createScene(onLost: () => void): Promise<Scene> {
+/** `tell`: the staging readout's line of the book, said as it changes; null once it is gone. */
+export async function createScene(onLost: () => void, tell?: (said: string | null) => void): Promise<Scene> {
   const [{ renderer, canvas, backend, rest, unlisten }, made] = await Promise.all([createRenderer(onLost), tiles()]);
   renderer.setClearColor(0x000000, 0);
   await breathe();
@@ -137,11 +138,10 @@ export async function createScene(onLost: () => void): Promise<Scene> {
   /** The quality step drawn at: the judge's, taken between one movement and the next. */
   let step = 0;
   const judge = createJudge();
-  let readout: HTMLElement | null = null;
 
   const report = () => {
     const pace = judge.pace();
-    if (readout) readout.textContent = `${pace ? Math.round(1000 / pace) : "–"} fps · step ${step} · ${backend}`;
+    tell?.(`${pace ? Math.round(1000 / pace) : "–"} fps · step ${step} · ${backend}`);
   };
 
   /** A frame of a movement, `elapsed` ms after the one before it; none before the first. */
@@ -495,11 +495,7 @@ export async function createScene(onLost: () => void): Promise<Scene> {
       from.prepend(still);
     }
     host.prepend(canvas);
-    readout ??= stagingReadout(host);
-    if (readout) {
-      host.append(readout);
-      report();
-    }
+    report();
   };
 
   async function stand(element: HTMLElement) {
@@ -510,7 +506,6 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     sized.disconnect();
     sized.observe(element);
     Object.assign(canvas.style, { width: "100%", height: "100%" });
-    if (readout) Object.assign(readout.style, { top: "", bottom: "6px" });
     closed.still();
     // The programs are built before the first frame, a few at a time, at the pixels of a
     // movement, so that nothing larger is held for them.
@@ -566,7 +561,6 @@ export async function createScene(onLost: () => void): Promise<Scene> {
       const open = openStage();
       open.settle(step);
       open.enter();
-      if (readout) Object.assign(readout.style, { top: "6px", bottom: "auto" });
     },
 
     show(view) {
@@ -609,7 +603,7 @@ export async function createScene(onLost: () => void): Promise<Scene> {
       renderer.dispose();
       canvas.remove();
       still?.remove();
-      readout?.remove();
+      tell?.(null);
     },
   };
 }

@@ -59,6 +59,8 @@ export type SkyCanvas = {
   comet(laps: Laps, k: number, time: number, surged: number, open: boolean, keeps: readonly Box[]): number;
   /** One step less of quality; false when there is none left. */
   lower(): boolean;
+  /** The step it draws at, and whether it started there for want of a graphics chip. */
+  quality(): { step: number; software: boolean };
   dispose(): void;
 };
 
@@ -137,7 +139,8 @@ const approach = (from: number, to: number, by: number) =>
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
+/** `tell`: the staging readout's line of the sky, said as it changes; null once it is gone. */
+export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (said: string | null) => void): Sky {
   const root = document.documentElement;
   const stars = host.querySelector<HTMLElement>(".sky-pages");
   const fine = matchMedia("(hover: hover) and (pointer: fine)");
@@ -185,6 +188,8 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
   const intervals = new Float32Array(JUDGED);
   let judged = 0;
   let spent = 0;
+  /** The middle frame of the last stretch judged, ms. */
+  let pace = 0;
 
   // What happens on the sky: the comets, the flashes of the races, the light after the gilding.
   let due = FIRST_COMET;
@@ -263,6 +268,13 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
     state.stretch = approach(state.stretch, drawnOut, dt / STRETCHES);
   };
 
+  const report = () => {
+    if (!tell || !canvas) return;
+    const { step, software } = canvas.quality();
+    const rate = still() ? "still" : `${pace ? Math.round(1000 / pace) : "–"} fps`;
+    tell(`${rate} · step ${step}${software ? " · software" : ""}`);
+  };
+
   const draw = (now: number) => {
     stirring = hand.read(now, state.dim, state.hand);
     for (let at = 0; at < 2; at++) {
@@ -288,7 +300,9 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
     const median = sorted[judged >> 1];
     const capped = Math.abs(median - HALF) < 2 && sorted[Math.floor(judged * 0.9)] < HALF + 3;
     judged = spent = 0;
+    pace = median;
     if (median > 20 && !capped) canvas!.lower();
+    report();
   };
 
   const step = (now: number) => {
@@ -346,6 +360,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
     draw(performance.now());
     live = true;
     host.setAttribute("data-live", "");
+    report();
     wake();
   };
 
@@ -482,6 +497,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
       toX = toY = state.x = state.y = 0;
       shiftStars();
     }
+    report();
     again();
   };
   const changed = new MutationObserver((records) => {
@@ -489,6 +505,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
       canvas!.layout();
       again();
     }
+    if (records.some((record) => record.attributeName === "data-sky-still")) report();
     wake();
   });
   changed.observe(root, { attributes: true, attributeFilter: ["data-theme", "data-sky-still"] });
@@ -586,6 +603,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load): Sky {
       live = false;
       host.removeAttribute("data-live");
       count = 0;
+      tell?.(null);
     },
   };
 }

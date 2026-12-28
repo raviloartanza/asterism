@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import type { Scene } from "@/scene";
+import { readout } from "./staging-readout";
 
 /** "none" is a device that cannot draw the book: it keeps the flat pages (PRD NFR-09). */
 export type Graphics = "loading" | Scene["backend"] | "none";
@@ -59,7 +60,7 @@ export function useScene(soon: boolean) {
       if (!gone) setMade({ scene: null, graphics: "none" });
     };
     const coming = canDraw()
-      ? import("@/scene").then(({ createScene }) => createScene(without))
+      ? import("@/scene").then(({ createScene }) => createScene(without, (said) => readout("book", said)))
       : Promise.reject<Scene>(new Error("Nothing here can draw in 3D."));
     coming
       .then((next) => {

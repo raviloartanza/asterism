@@ -53,6 +53,7 @@ function fake() {
         }),
     ),
     lower: vi.fn(() => true),
+    quality: vi.fn(() => ({ step: 0, software: false })),
     dispose: vi.fn(),
   };
   const make: MakeCanvas = async (_host, events) => {
@@ -72,10 +73,11 @@ function page() {
   return document.querySelector<HTMLElement>(".sky")!;
 }
 
-async function live() {
+async function live(tell?: (said: string | null) => void, ready?: (spy: ReturnType<typeof fake>) => void) {
   const sky = page();
   const spy = fake();
-  const made = createSky(sky, spy.make);
+  ready?.(spy);
+  const made = createSky(sky, spy.make, tell);
   await Promise.resolve();
   await Promise.resolve();
   return { sky, made, ...spy };
@@ -804,5 +806,44 @@ describe("the hand on the sky", () => {
     expect(lit(last())).toBe(0);
     click(200, 150, "main", "touch");
     expect(canvas.race).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("what the sky tells of its frames, for the staging readout", () => {
+  it("is there as soon as the canvas runs, and has a rate once its frames are judged", async () => {
+    const tell = vi.fn();
+    await live(tell);
+    expect(tell).toHaveBeenLastCalledWith("– fps · step 0");
+    seconds(6, 20);
+    expect(tell).toHaveBeenLastCalledWith("50 fps · step 0");
+  });
+
+  it("names the step it went down to", async () => {
+    const tell = vi.fn();
+    let step = 0;
+    const { canvas } = await live(tell, (spy) => {
+      spy.canvas.quality.mockImplementation(() => ({ step, software: false }));
+      spy.canvas.lower.mockImplementation(() => !!++step);
+    });
+    seconds(6, 40);
+    expect(canvas.lower).toHaveBeenCalled();
+    expect(tell).toHaveBeenLastCalledWith(`25 fps · step ${step}`);
+  });
+
+  it("says that it started at the software step", async () => {
+    const tell = vi.fn();
+    await live(tell, (spy) => spy.canvas.quality.mockReturnValue({ step: 5, software: true }));
+    expect(tell).toHaveBeenLastCalledWith("– fps · step 5 · software");
+  });
+
+  it("says that it stands still, and takes its line back once it is gone", async () => {
+    const tell = vi.fn();
+    const { made } = await live(tell);
+    await attribute("data-sky-still", "");
+    expect(tell).toHaveBeenLastCalledWith("still · step 0");
+    await attribute("data-sky-still", null);
+    expect(tell).toHaveBeenLastCalledWith("– fps · step 0");
+    made.dispose();
+    expect(tell).toHaveBeenLastCalledWith(null);
   });
 });

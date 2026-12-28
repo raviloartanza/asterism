@@ -95,6 +95,8 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   const grains = grain(GRAIN);
   const info = gl.getExtension("WEBGL_debug_renderer_info");
   let level = startingStep(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+  /** It starts below the first step only where the processor draws. */
+  const software = level > 0;
   let made: Record<Name, Program>;
   let arrays: { stars: WebGLVertexArrayObject; dust: WebGLVertexArrayObject; none: WebGLVertexArrayObject };
   let buffers: { stars: WebGLBuffer; laps: WebGLBuffer; dust: WebGLBuffer };
@@ -531,6 +533,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       layout();
       return true;
     },
+    quality: () => ({ step: level, software }),
     dispose() {
       element.removeEventListener("webglcontextlost", lost);
       element.removeEventListener("webglcontextrestored", restored);
