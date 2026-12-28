@@ -141,17 +141,13 @@ function play(dock: HTMLElement, plate: HTMLElement, body: HTMLElement, ghosts: 
     attributes: true,
     attributeFilter: ["hidden", "data-state", "data-offered"],
   });
-  // A sky that gives up takes its piece with it, by a mark on the page (globals.css). It does so
-  // on a device with no frame to spare, so nothing is eased: where the pieces then stand is read
-  // at the next frame, as the page is laid anew, for the next change to start from.
-  const gaveUp = new MutationObserver(() => requestAnimationFrame(read));
-  gaveUp.observe(document.documentElement, { attributes: true, attributeFilter: ["data-sky"] });
+  // A sky that gives up takes its piece with it, by a mark on the page (globals.css).
+  changes.observe(document.documentElement, { attributes: true, attributeFilter: ["data-sky"] });
   // A window of another size is another layout: nothing is eased into it.
   const sizes = window.ResizeObserver ? new ResizeObserver(read) : null;
   sizes?.observe(document.documentElement);
   return () => {
     changes.disconnect();
-    gaveUp.disconnect();
     sizes?.disconnect();
   };
 }

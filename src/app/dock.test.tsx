@@ -257,25 +257,16 @@ describe("the dock", () => {
     }
   });
 
-  // A sky gives up on a device with no frame to spare: the dock is not moved through that, and
-  // the next change starts from where the pieces then stand.
-  it("eases nothing as the sky gives up, and starts the next change from where it stands then", async () => {
+  it("eases as well when the sky gives up and its piece goes", async () => {
     const { eased, restore } = laidOut();
     try {
       render(<Stage />);
       await unread();
-      const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
-      join(1, 5);
-      // The dock hears of a change just after it: let that of the stars pass first.
-      await frame();
+      const had = bodyWidth();
       eased.length = 0;
       document.documentElement.dataset.sky = "none";
-      await frame();
-      expect(eased).toEqual([]);
-      const had = bodyWidth();
-      join(8);
       await waitFor(() => expect(eased.length).toBeGreaterThan(0));
-      expect(eased.at(-1)!.map((frame) => frame.width)).toEqual([`${had}px`, `${bodyWidth()}px`]);
+      expect(eased.at(-1)!.map((frame) => frame.width)).toEqual([`${had}px`, `${had - 100}px`]);
     } finally {
       restore();
     }
