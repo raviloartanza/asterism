@@ -13,60 +13,75 @@ test.beforeEach(({}, info) => test.skip(info.project.name !== "laptop"));
 const stands = (page: Page, how: "blind" | "gold") =>
   expect(cover(page)).toHaveAttribute("data-scene", how, { timeout: 60_000 });
 
+/** By day the still picture of the clouds comes up out of the haze: compared once it is up. */
+const risen = (page: Page) =>
+  page.waitForFunction(() => {
+    const clouds = document.querySelector(".sky-clouds")!;
+    return getComputedStyle(clouds).display !== "none" && clouds.getAnimations().length === 0;
+  });
+
 /** The book and what stands round it, as it is seen. */
 async function seen(page: Page) {
   const frame = (await page.locator(".closed-book-frame").boundingBox())!;
   return (await page.screenshot({ clip: frame })).toString("base64");
 }
 
-test("takes the picture's place without a step", async ({ page, context }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  await stands(page, "blind");
+// By night, and by day: the book is lit otherwise at each hour, and has a picture for each.
+for (const mode of ["dark", "light"]) {
+  test(`takes the picture's place without a step in ${mode} mode`, async ({ page, context }) => {
+    await context.addInitScript((chosen) => localStorage.setItem("asterism.themeMode", chosen), mode);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await stands(page, "blind");
 
-  const bare = await context.newPage();
-  await bare.emulateMedia({ reducedMotion: "reduce" });
-  await bare.addInitScript(withoutGraphics);
-  await bare.goto("/", { waitUntil: "networkidle" });
-  await expect(bare.locator(".closed-book canvas")).toHaveCount(0);
+    const bare = await context.newPage();
+    await bare.emulateMedia({ reducedMotion: "reduce" });
+    await bare.addInitScript(withoutGraphics);
+    await bare.goto("/", { waitUntil: "networkidle" });
+    await expect(bare.locator(".closed-book canvas")).toHaveCount(0);
+    for (const each of [page, bare]) {
+      await expect(each.locator("html")).toHaveAttribute("data-theme", mode);
+      if (mode === "light") await risen(each);
+    }
 
-  const [picture, scene] = [await seen(bare), await seen(page)];
-  const difference = await page.evaluate(
-    async (shots) => {
-      const [a, b] = await Promise.all(
-        shots.map(async (data) => {
-          const image = new Image();
-          image.src = `data:image/png;base64,${data}`;
-          await image.decode();
-          const canvas = new OffscreenCanvas(image.width, image.height);
-          const context = canvas.getContext("2d")!;
-          context.drawImage(image, 0, 0);
-          return context.getImageData(0, 0, image.width, image.height);
-        }),
-      );
-      let sum = 0;
-      let far = 0;
-      for (let at = 0; at < a.data.length; at += 4) {
-        let most = 0;
-        for (let channel = 0; channel < 3; channel++) {
-          const off = Math.abs(a.data[at + channel] - b.data[at + channel]);
-          sum += off;
-          most = Math.max(most, off);
+    const [picture, scene] = [await seen(bare), await seen(page)];
+    const difference = await page.evaluate(
+      async (shots) => {
+        const [a, b] = await Promise.all(
+          shots.map(async (data) => {
+            const image = new Image();
+            image.src = `data:image/png;base64,${data}`;
+            await image.decode();
+            const canvas = new OffscreenCanvas(image.width, image.height);
+            const context = canvas.getContext("2d")!;
+            context.drawImage(image, 0, 0);
+            return context.getImageData(0, 0, image.width, image.height);
+          }),
+        );
+        let sum = 0;
+        let far = 0;
+        for (let at = 0; at < a.data.length; at += 4) {
+          let most = 0;
+          for (let channel = 0; channel < 3; channel++) {
+            const off = Math.abs(a.data[at + channel] - b.data[at + channel]);
+            sum += off;
+            most = Math.max(most, off);
+          }
+          if (most > 32) far++;
         }
-        if (most > 32) far++;
-      }
-      const pixels = a.width * a.height;
-      return { same: a.width === b.width && a.height === b.height, mean: sum / (3 * pixels), far: far / pixels };
-    },
-    [picture, scene],
-  );
-  // The picture is the scene's own, encoded and scaled: grain may differ by a hair, nothing
-  // may move. A picture left behind by a change of the model fails here: run `npm run cover`.
-  console.log(JSON.stringify(difference));
-  expect(difference.same).toBe(true);
-  expect(difference.mean).toBeLessThan(MEAN);
-  expect(difference.far).toBeLessThan(FAR);
-});
+        const pixels = a.width * a.height;
+        return { same: a.width === b.width && a.height === b.height, mean: sum / (3 * pixels), far: far / pixels };
+      },
+      [picture, scene],
+    );
+    // The picture is the scene's own, encoded and scaled: grain may differ by a hair, nothing
+    // may move. A picture left behind by a change of the model fails here: run `npm run cover`.
+    console.log(JSON.stringify(difference));
+    expect(difference.same).toBe(true);
+    expect(difference.mean).toBeLessThan(MEAN);
+    expect(difference.far).toBeLessThan(FAR);
+  });
+}
 
 test("holds the figure in gold, and opens by it as before", async ({ page }) => {
   // It opens the book and closes it, and drawn in software each movement takes a while.
