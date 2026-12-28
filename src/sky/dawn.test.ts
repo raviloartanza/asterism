@@ -135,3 +135,65 @@ it("lays its colours where the styles lay them before the canvas comes, so nothi
   expect(stops.map(([, at]) => Number(at))).toEqual(DAWN_STOPS.map((_, at) => at));
   expect(stops.map(([, , share]) => Number(share) / 100)).toEqual(DAWN_STOPS);
 });
+
+/* ——— The words that stand on the day's sky ——— */
+
+type Rgb = number[];
+
+const tokens = readFileSync("src/app/tokens.css", "utf8");
+const sheet = readFileSync("src/sky/sky.css", "utf8");
+
+const encoded = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+const luminance = ([r, g, b]: Rgb) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+
+/** A colour token as oklab. */
+function token(name: string): Rgb {
+  const [, L, C, h] = tokens.match(new RegExp(`--color-${name}: oklch\\(([\\d.]+) ([\\d.]+) ([\\d.]+)\\)`))!.map(Number);
+  return [L, C * Math.cos((h * Math.PI) / 180), C * Math.sin((h * Math.PI) / 180)];
+}
+
+/** One of the sky's colours as oklab: a token, or two mixed in oklab, as the styles write them. */
+function day(name: string): Rgb {
+  const value = sheet.match(new RegExp(`--sky-${name}: ([^;]+);`))![1];
+  const one = value.match(/^var\(--color-([a-z-]+)\)$/);
+  if (one) return token(one[1]);
+  const [, first, share, second] = value.match(
+    /^color-mix\(in oklab, var\(--color-([a-z-]+)\) (\d+)%, var\(--color-([a-z-]+)\)\)$/,
+  )!;
+  const [a, b] = [token(first), token(second)];
+  return a.map((v, i) => (v * Number(share) + b[i] * (100 - Number(share))) / 100);
+}
+
+/** Oklab to the red, green, and blue of a screen. */
+function screen([L, a, b]: Rgb): Rgb {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ].map((v) => encoded(Math.min(1, Math.max(0, v))));
+}
+
+it("leaves the words on the day's sky readable at every moment of the drift (DESIGN.md, Accessibility)", () => {
+  const word = luminance(screen(token("black")));
+  const against = (colour: Rgb) => (luminance(colour) + 0.05) / (word + 0.05);
+  const ramp = dawnRamp(
+    DAWN_STOPS.map((_, at) => screen(day(`dawn-${at}`))),
+    DAWN_STOPS.map((_, at) => screen(day(`morning-${at}`))),
+  );
+  let worst = Infinity;
+  for (let time = 0; time <= 240; time += 5) {
+    const morning = morningAt(time);
+    for (let at = 0; at < RAMP; at++) {
+      const colour = [0, 1, 2].map((c) => (ramp[at * 4 + c] * (1 - morning) + ramp[(RAMP + at) * 4 + c] * morning) / 255);
+      worst = Math.min(worst, against(colour));
+    }
+  }
+  // The clouds only lie between these and the sky behind them; the rays, the halo's glow, and a
+  // gilded edge only add light.
+  for (const name of ["cloud", "cloud-shade", "rose", "haze-day"]) worst = Math.min(worst, against(screen(day(name))));
+  expect(worst).toBeGreaterThanOrEqual(4.5);
+});
