@@ -1090,6 +1090,17 @@ describe("the sky by day", () => {
     expect(last().calm).toBe(true);
   });
 
+  it("draws the birds that fly off with its own frames, none besides them", async () => {
+    const { canvas, last, made: living } = await byDay();
+    living.show(3);
+    seconds(1);
+    const before = canvas.draw.mock.calls.length;
+    for (const share of [0.1, 0.2, 0.3]) living.depart(share);
+    expect(canvas.draw.mock.calls.length).toBe(before);
+    run(1);
+    expect(last().flock.gone).toBe(0.3);
+  });
+
   it("keeps the birds from what is written", async () => {
     const { last } = await byDay();
     const button = document.querySelector("[data-keep-clear]")!;

@@ -191,20 +191,21 @@ describe("the strangers", () => {
         expect(flight(STRANGERS_LAST, seed).every(outside)).toBe(true);
         let before = flight(0, seed);
         let seen = 0;
+        const faults: string[] = [];
         for (let age = 0.05; age < STRANGERS_LAST; age += 0.05) {
           const now = flight(age, seed);
           now.forEach((bird, at) => {
             // As strong all the way: nothing fades in or out where it can be seen.
-            expect(bird.alpha).toBeCloseTo(0.85);
-            const gone = Math.hypot(bird.x - before[at].x, bird.y - before[at].y);
-            expect(gone).toBeLessThan(45);
+            if (Math.abs(bird.alpha - 0.85) > 0.001) faults.push(`faint at ${age}`);
+            if (Math.hypot(bird.x - before[at].x, bird.y - before[at].y) >= 45) faults.push(`a jump at ${age}`);
             // It flies the way it is headed.
             const off = Math.atan2(bird.y - before[at].y, bird.x - before[at].x) - bird.angle;
-            expect(Math.cos(off)).toBeGreaterThan(0.9);
+            if (Math.cos(off) <= 0.9) faults.push(`askew at ${age}`);
             if (!outside(bird)) seen++;
           });
           before = now;
         }
+        expect(faults).toEqual([]);
         expect(seen).toBeGreaterThan(before.length * 40);
       }
     }

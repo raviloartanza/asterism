@@ -708,7 +708,9 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     depart(share) {
       if (state.flock.gone === share) return;
       state.flock.gone = share;
-      again();
+      // Said at every frame of the movement: a sky that runs shows it with its own next one.
+      if (moving()) wake();
+      else again();
     },
     dispose() {
       gone = true;
