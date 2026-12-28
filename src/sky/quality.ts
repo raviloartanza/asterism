@@ -25,17 +25,27 @@ export const NIGHT: readonly Night[] = [
     the first frame, so that it takes no time from the book. */
 export const LIGHT: Night = { small: 0, every: 2, ratio: 1, dust: 0.3, stars: 350 };
 
-/** The day: the most pixels to a CSS px, CSS px to a pixel of the buffer the whirl is drawn on
-    (0, none: the still picture of the clouds turns as a whole), and how many frames it stands.
-    A step gives up only what the eye does not miss: how finely and how often the whirl is
-    drawn, and never a ring of it, a cloud, or a bird. A browser with no graphics chip starts at
-    the last, and no other comes to it. */
+/** The day: the most pixels of the canvas to a CSS px, the most pixels to a CSS px of the
+    buffer the whirl is drawn on (0, none: the still picture of the clouds turns as a whole), and
+    how many frames it stands. A step gives up only what the eye does not miss: how finely and
+    how often the whirl is drawn, and never a ring of it, a cloud, or a bird. A browser with no
+    graphics chip starts at the last, and no other comes to it. */
 export const DAY = [
-  { ratio: 2, soft: 1, every: 2 },
-  { ratio: 2, soft: 1.25, every: 2 },
-  { ratio: 1.25, soft: 1.25, every: 3 },
-  { ratio: 1, soft: 0, every: 3 },
+  // As fine as the screen shows it, where `sharpOf` finds the reads for it.
+  { ratio: 2, sharp: 1.5, every: 2 },
+  { ratio: 2, sharp: 1, every: 2 },
+  { ratio: 2, sharp: 0.8, every: 2 },
+  { ratio: 1.25, sharp: 0.8, every: 3 },
+  { ratio: 1, sharp: 0, every: 3 },
 ] as const;
+
+/** Of the canvas's own fineness the whirl's buffer takes this much at most where it is finer
+    than a CSS px: its reads to a canvas pixel then stay under those of the dawn that the phone
+    drew at its full rate. */
+const SPARE = 0.75;
+
+/** Pixels of the whirl's buffer to a CSS px at step `at`, on a canvas of `ratio` to a CSS px. */
+export const sharpOf = (at: number, ratio: number) => Math.min(DAY[at].sharp, Math.max(1, SPARE * ratio));
 
 /** The night's next step that changes anything on a screen that gives `most` pixels to a CSS px,
     from step `at`; -1 where none does. */
@@ -46,9 +56,16 @@ export const nightAfter = (at: number, most: number) =>
       (small !== NIGHT[at].small || every !== NIGHT[at].every || Math.min(most, ratio) !== Math.min(most, NIGHT[at].ratio)),
   );
 
-/** The day's next step on a graphics chip, from step `at`; -1 where none is left. The still
-    picture is not one of them. */
-export const dayAfter = (at: number) => (at + 1 < DAY.length - 1 ? at + 1 : -1);
+/** The day's next step on a graphics chip that changes anything on a screen that gives `most`
+    pixels to a CSS px, from step `at`; -1 where none does. The still picture is not one. */
+export const dayAfter = (at: number, most: number) => {
+  const drawn = (step: number) => {
+    const ratio = Math.min(most, DAY[step].ratio);
+    return `${ratio} ${sharpOf(step, ratio)} ${DAY[step].every}`;
+  };
+  for (let next = at + 1; next < DAY.length - 1; next++) if (drawn(next) !== drawn(at)) return next;
+  return -1;
+};
 
 /** `renderer` is what WebGL says draws. */
 export const byProcessor = (renderer: string) => /swiftshader|llvmpipe|softpipe|software/i.test(renderer);

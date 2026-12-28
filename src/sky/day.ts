@@ -1,23 +1,25 @@
 /**
  * The day's sky on the living sky's canvas (DESIGN.md, Effects; docs/ARCHITECTURE.md, The sky
  * by day): from the same `Frame` as the night's (canvas.ts), the whirl of painted clouds, the
- * sun in its eye, the rainbow halo, the gaps a click tears, and the birds. The clouds are
- * pictures that are only turned, so nothing is made here: one pass over a buffer of its own,
- * which is laid on the canvas in every frame, and the birds over it. Where the machine has no
+ * sun in its eye, the gaps a click tears, the birds, and what comes by itself: shafts of sun,
+ * a sunshower, strangers, and the rainbow halo. The clouds are pictures that are only turned,
+ * so nothing is made here: one pass over a buffer of its own, which is laid on the canvas in
+ * every frame, and the birds and the weather over it. Where the machine has no
  * graphics chip, none of the whirl is drawn: a still picture of it turns behind the canvas
  * (sky.css), and only birds and torn places are drawn here.
  */
-import { BIRDS, SPREAD, TORN, WHIRL } from "./day-shaders";
+import { BIRDS, DROPS, SPREAD, TORN, WHIRL } from "./day-shaders";
 import { BIRD, MOST_BIRDS, placeFlock, placeStrangers, type View } from "./flock";
-import { haloAt } from "./halo";
 import { WAKE } from "./hand";
+import { HALO, momentLevel, SHAFTS, SHOWER } from "./moments";
 import { loadPictures } from "./pictures";
 import { programs, type Program } from "./programs";
-import { DAY } from "./quality";
+import { DAY, sharpOf } from "./quality";
 import { GAPS, RUNS } from "./run";
 import type { Frame } from "./sky";
 import { drawBirds } from "./sprites";
 import { WAVE_BY_DAY } from "./sun";
+import { DROP, layShafts, MOST_DROPS, MOST_SHAFTS, placeMotes, placeShower, sweepShafts } from "./weather";
 import { BOOK, DETAIL_ROUND, DRIFT, eyeOf, periodOf, RINGS, runAt, turnAt } from "./whirl";
 
 /** The clouds, and with them the birds, come up over this long, ms: nothing of the day is
@@ -25,14 +27,21 @@ import { BOOK, DETAIL_ROUND, DRIFT, eyeOf, periodOf, RINGS, runAt, turnAt } from
 const FORMS = 700;
 /** The wave of gold by day: how long its front takes to the window's corner, s. */
 const ACROSS = 1.2;
+/** The shafts of sun fall from the eye to past the window's corner in this long, s. */
+const FALLS = 3;
 const TAU = 2 * Math.PI;
 
 const frac = (x: number) => x - Math.floor(x);
+/** 0 to 1, eased at both ends. */
+const smooth = (x: number) => {
+  const t = Math.min(1, Math.max(0, x));
+  return t * t * (3 - 2 * t);
+};
 
 /** What the sky of a graphics chip draws with, and what that of a processor does. */
-const SOURCES = { whirl: WHIRL, spread: SPREAD, birds: BIRDS };
+const SOURCES = { whirl: WHIRL, spread: SPREAD, birds: BIRDS, drops: DROPS };
 const SOFTWARE = { torn: TORN, birds: BIRDS };
-type Name = "whirl" | "spread" | "torn" | "birds";
+type Name = "whirl" | "spread" | "torn" | "birds" | "drops";
 
 export type Place = {
   /** The pole, and px for one chart unit, CSS px. */
@@ -80,7 +89,7 @@ const TORN_TONES = ["u_sunlight", "u_pale", "u_blue", "u_deep", "u_cloud"] as co
  * where the programs or the pictures cannot be had: the still picture stands then.
  */
 export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boolean, level = 0): Promise<Day | null> {
-  const whole = DAY[level].soft > 0;
+  const whole = DAY[level].sharp > 0;
   const made = await programs<Name>(gl, (whole ? SOURCES : SOFTWARE) as Record<Name, typeof WHIRL>);
   if (!made) return null;
   const pictures = await loadPictures(whole ? ["near", "mid", "far", "detail"] : ["detail"], small && whole);
@@ -126,8 +135,8 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
   const arrays: WebGLVertexArrayObject[] = [];
   const nothing = gl.createVertexArray();
   arrays.push(nothing);
-  const flying = () => {
-    const data = new Float32Array(MOST_BIRDS * BIRD);
+  const instanced = (floats: number) => {
+    const data = new Float32Array(floats);
     const buffer = gl.createBuffer();
     buffers.push(buffer);
     const array = gl.createVertexArray();
@@ -143,8 +152,19 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     gl.bindVertexArray(null);
     return { data, buffer, array };
   };
-  const flock = flying();
-  const strangers = flying();
+  const flock = instanced(MOST_BIRDS * BIRD);
+  const strangers = instanced(MOST_BIRDS * BIRD);
+  // A drop takes as many floats as a bird.
+  const weather = instanced(MOST_DROPS * DROP);
+
+  // ——— The shafts of sun: laid once for their moment, then only swept on ———
+
+  const laid = new Float32Array(MOST_SHAFTS * 4);
+  const shafts = new Float32Array(MOST_SHAFTS * 4);
+  let laidFor = -1;
+  let laidCount = 0;
+  /** How far the shafts have fallen from the pole, CSS px; 0, there are none. */
+  let fallen = 0;
 
   // ——— The place and the colours ———
 
@@ -182,10 +202,10 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     const { view, level } = next;
     eye = eyeOf(view.scale, view.width, view.height);
     far = Math.hypot(Math.max(view.x, view.width - view.x), Math.max(view.y, view.height - view.y));
-    const per = DAY[level].soft;
-    if (per) {
-      const width = Math.max(1, Math.round(view.width / per));
-      const height = Math.max(1, Math.round(view.height / per));
+    if (DAY[level].sharp) {
+      const sharp = sharpOf(level, next.ratio);
+      const width = Math.max(1, Math.round(view.width * sharp));
+      const height = Math.max(1, Math.round(view.height * sharp));
       if (width !== soft.width || height !== soft.height) {
         soft.width = width;
         soft.height = height;
@@ -196,6 +216,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
       }
     }
     stale = true;
+    laidFor = -1;
   };
 
   // ——— What moves in a frame, written over for each ———
@@ -243,8 +264,28 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     }
   };
 
+  /** How strongly the frame's moment stands, if it is of `kind`. */
+  const standing = (frame: Frame, kind: number) =>
+    frame.moment.kind === kind ? momentLevel(kind, frame.moment.age) * frame.moment.strength : 0;
+
+  const light = (frame: Frame) => {
+    const { moment } = frame;
+    if (moment.kind !== SHAFTS) {
+      shafts.fill(0);
+      fallen = 0;
+      return;
+    }
+    if (laidFor !== moment.k) {
+      laidFor = moment.k;
+      laidCount = layShafts(laid, moment.k, place!.view, frame.keeps, small);
+    }
+    sweepShafts(shafts, laid, laidCount, moment.age, standing(frame, SHAFTS));
+    fallen = eye * 0.5 + (far - eye * 0.5 + 200) * smooth(moment.age / FALLS);
+  };
+
   const reckon = (frame: Frame) => {
     ride(frame);
+    light(frame);
     running = false;
     for (let i = 0; i < RUNS; i++) if (frame.flow.runs[i * 4 + 3] > 0) running = true;
     awake = false;
@@ -265,7 +306,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
       the open book. */
   const halo = (frame: Frame) => {
     const waved = frame.wave >= 0 ? Math.min(1, frame.wave / 0.4) * Math.min(1, (WAVE_BY_DAY - frame.wave) / 1.2) : 0;
-    return Math.max(haloAt(frame.time), waved) * (1 - frame.dim) * frame.woken * Math.max(0, frame.day * 2 - 1);
+    return Math.max(standing(frame, HALO), waved) * (1 - frame.dim) * frame.woken * Math.max(0, frame.day * 2 - 1);
   };
 
   const paint = (frame: Frame) => {
@@ -314,6 +355,8 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     gl.uniform1f(of.at.u_around, Math.hypot(BOOK.half, BOOK.tall) * view.scale + BOOK.clear);
     gl.uniform1f(of.at.u_front, front(frame.wave));
 
+    gl.uniform4fv(of.at.u_shaft, shafts);
+    gl.uniform2f(of.at.u_shafts, fallen, frame.moment.age);
     gl.uniform4fv(of.at.u_run, frame.flow.runs);
     gl.uniform1f(of.at.u_done, frame.flow.done);
     gl.uniform1f(of.at.u_running, running ? 1 : 0);
@@ -345,8 +388,8 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
 
   const sky = (frame: Frame) => {
     if (!place || !place.view.scale) return;
-    const { soft: per, every } = DAY[place.level];
-    if (!per) return;
+    const { sharp, every } = DAY[place.level];
+    if (!sharp) return;
     const now = performance.now();
     shown ||= now;
     // Where the sky wakes, its clouds rise from the eye; where it stands awake already, as
@@ -382,7 +425,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
   };
 
-  const fill = (of: ReturnType<typeof flying>, count: number) => {
+  const fill = (of: ReturnType<typeof instanced>, count: number) => {
     if (!count) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, of.buffer);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, of.data, 0, count * BIRD);
@@ -411,6 +454,27 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     }
   };
 
+  /** The sunshower's drops and glitter, or the motes in the shafts. */
+  const fallOf = (frame: Frame, level: number) => {
+    const { view } = place!;
+    const { kind, k, age, strength } = frame.moment;
+    let count = 0;
+    if (kind === SHOWER) count = placeShower(weather.data, k, age, strength, view, eye, frame.keeps, small);
+    else if (kind === SHAFTS) count = placeMotes(weather.data, shafts, laidCount, k, age, view, eye, frame.keeps, small);
+    if (!count || level <= 0) return;
+    fill(weather, count);
+    const of = made.drops;
+    gl.useProgram(of.program);
+    gl.uniform2f(of.at.u_css, view.width, view.height);
+    gl.uniform1f(of.at.u_level, level * (1 - frame.dim));
+    tone(of.at.u_light, "cloud");
+    tone(of.at.u_warm, "sunlight");
+    tone(of.at.u_edge, "day-deep");
+    tone(of.at.u_gilt, "gilt");
+    gl.bindVertexArray(weather.array);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+  };
+
   const life = (frame: Frame) => {
     if (!place || !place.view.scale) return;
     const { view } = place;
@@ -422,7 +486,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     gl.viewport(0, 0, place.across, place.down);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    if (!DAY[place.level].soft) tear(frame);
+    if (!DAY[place.level].sharp) tear(frame);
 
     const count = placeFlock(flock.data, frame.flock, frame.time, view, frame.keeps, frame.hand, frame.wave);
     fill(flock, count);
@@ -431,6 +495,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     // Behind the open book the strangers come by at half light, hazier.
     birds(flock.array, count, there * (1 - 0.55 * frame.dim));
     birds(strangers.array, passing, there * (1 - 0.5 * frame.dim));
+    if (DAY[place.level].sharp) fallOf(frame, there);
     gl.bindVertexArray(null);
   };
 

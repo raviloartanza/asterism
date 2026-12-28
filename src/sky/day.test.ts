@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeDay, type Day, type Place } from "./day";
-import { BIRDS, SPREAD, TORN, WHIRL } from "./day-shaders";
+import { BIRDS, DROPS, SPREAD, TORN, WHIRL } from "./day-shaders";
 import { aFlock } from "./flock";
-import { haloAt } from "./halo";
+import { HALO, SHAFTS, SHOWER } from "./moments";
 import { aStirred } from "./hand";
+import { DAY } from "./quality";
 import { aFlow, GAPS, type Flow } from "./run";
 import type { Frame } from "./sky";
 import { eyeOf, RINGS, turnAt } from "./whirl";
@@ -48,7 +49,7 @@ const gl = new Proxy(
 
 let now = 0;
 const PLACE: Place = { view: { x: 720, y: 450, scale: 0.612, width: 1440, height: 900 }, ratio: 1, across: 1440, down: 900, level: 0 };
-const SOFTWARE = 3;
+const SOFTWARE = DAY.length - 1;
 
 const aFrame = (change: Partial<Frame> = {}) =>
   ({
@@ -69,6 +70,7 @@ const aFrame = (change: Partial<Frame> = {}) =>
     flow: aFlow(),
     flock: aFlock(),
     flight: { age: -1, seed: 0 },
+    moment: { kind: -1, k: 0, age: 0, strength: 0 },
     ...change,
   }) as unknown as Frame;
 
@@ -114,7 +116,7 @@ describe("what the day is made of", () => {
       { names: ["near", "mid", "far", "detail"], small: false },
       { names: ["near", "mid", "far", "detail"], small: true },
     ]);
-    expect(asked).toEqual(["whirl", "spread", "birds"]);
+    expect(asked).toEqual(["whirl", "spread", "birds", "drops"]);
   });
 
   it("is not made where its pictures cannot be had, so that the still picture stands", async () => {
@@ -124,8 +126,9 @@ describe("what the day is made of", () => {
 
   it("tells its programs only what they declare", async () => {
     const hole = flowWith((flow) => flow.gaps.set([200, 200, 1, 240]));
-    for (const level of [0, SOFTWARE]) draw(await aDay({ ...PLACE, level }), aFrame({ flow: hole }));
-    const sources = { whirl: WHIRL, spread: SPREAD, torn: TORN, birds: BIRDS };
+    const moment = { kind: SHOWER, k: 1, age: 3, strength: 1 };
+    for (const level of [0, SOFTWARE]) draw(await aDay({ ...PLACE, level }), aFrame({ flow: hole, moment }));
+    const sources = { whirl: WHIRL, spread: SPREAD, torn: TORN, birds: BIRDS, drops: DROPS };
     const declared = ({ vertex, fragment }: { vertex: string; fragment: string }) =>
       new Set((vertex + fragment).match(/uniform [^;]*;/g)?.flatMap((line) => line.match(/u_\w+/g) ?? []));
     const unknown = Object.keys(told).filter((key) => {
@@ -272,15 +275,60 @@ describe("nothing of the day is there all at once", () => {
 
   it("lets the halo go as the book opens, not at once", async () => {
     const day = await aStandingDay();
-    let time = 0;
-    while (haloAt(time) < 0.999) time += 0.1;
     const halo = (dim: number) => {
-      draw(day, aFrame({ time, dim, stretch: 0.1 }));
+      draw(day, aFrame({ dim, stretch: 0.1, moment: { kind: HALO, k: 0, age: 5, strength: 1 } }));
       return told["whirl.u_halo"][0];
     };
     const whole = halo(0);
     expect(whole).toBeGreaterThan(0.9);
     expect(halo(0.05)).toBeGreaterThan(0.9 * whole);
     expect(halo(1)).toBe(0);
+  });
+});
+
+describe("a moment of the day", () => {
+  const moment = (kind: number, age: number, strength = 1) => aFrame({ moment: { kind, k: 2, age, strength } });
+  /** The whirl is drawn every other frame: two frames, and it has been. */
+  const shown = (day: Day, frame: Frame) => (draw(day, frame), draw(day, frame));
+  /** How strong each shaft the whirl is told of. */
+  const shafts = () => told["whirl.u_shaft"].filter((_, i) => i % 4 === 2).filter((strength) => strength > 0);
+
+  it("raises the halo as it comes and goes, as strongly as it is let", async () => {
+    const day = await aStandingDay();
+    const halo = (frame: Frame) => (shown(day, frame), told["whirl.u_halo"][0]);
+    expect(halo(aFrame())).toBe(0);
+    expect(halo(moment(HALO, 1.5))).toBeCloseTo(0.5);
+    expect(halo(moment(HALO, 5))).toBeCloseTo(1);
+    expect(halo(moment(HALO, 5, 0.4))).toBeCloseTo(0.4);
+    expect(halo(moment(SHOWER, 3))).toBe(0);
+  });
+
+  it("opens the wall for the shafts, which sweep on, and closes it again", async () => {
+    const day = await aStandingDay();
+    shown(day, moment(SHAFTS, 0));
+    expect(shafts()).toEqual([]);
+    shown(day, moment(SHAFTS, 5));
+    expect(shafts().length).toBeGreaterThanOrEqual(3);
+    const [angle] = told["whirl.u_shaft"];
+    shown(day, moment(SHAFTS, 6));
+    expect(told["whirl.u_shaft"][0]).toBeGreaterThan(angle);
+    shown(day, moment(SHAFTS, 10));
+    expect(shafts()).toEqual([]);
+    shown(day, aFrame());
+    expect(shafts()).toEqual([]);
+  });
+
+  it("draws drops for a shower and motes for the shafts, and nothing of either otherwise", async () => {
+    const day = await aStandingDay();
+    expect(draw(day, aFrame())).not.toContain("drops");
+    expect(draw(day, moment(HALO, 5))).not.toContain("drops");
+    expect(draw(day, moment(SHOWER, 3))).toContain("drops");
+    expect(shown(day, moment(SHAFTS, 5))).toContain("drops");
+  });
+
+  it("has no weather where there is no graphics chip", async () => {
+    const day = await aDay({ ...PLACE, level: SOFTWARE });
+    expect(asked).not.toContain("drops");
+    expect(draw(day, moment(SHOWER, 3))).not.toContain("drops");
   });
 });

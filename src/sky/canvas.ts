@@ -252,7 +252,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     }
     stale = true;
     // Where the processor draws, the styles turn a picture of the clouds instead.
-    host.toggleAttribute("data-clouds", without || !DAY[dayStep].soft);
+    host.toggleAttribute("data-clouds", without || !DAY[dayStep].sharp);
     day?.layout(placed());
     if (light) void wantDay();
   };
@@ -514,7 +514,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     if (software) return false;
     const [fromNight, fromDay] = [nightStep, dayStep];
     if (light) {
-      const next = dayAfter(dayStep);
+      const next = dayAfter(dayStep, most);
       if (next < 0) return false;
       dayStep = next;
     } else {

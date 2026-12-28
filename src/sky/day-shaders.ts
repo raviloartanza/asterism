@@ -9,6 +9,7 @@
 import { BEATS } from "./flock";
 import { WAKE } from "./hand";
 import { GAPS, RUN_LASTS, RUNS, SPREADS } from "./run";
+import { MOST_SHAFTS } from "./weather";
 import { DETAIL, DETAIL_ROUND, GROUND, RINGS, SHEETS } from "./whirl";
 
 const HEAD = `#version 300 es
@@ -24,6 +25,15 @@ void main() {
 }`;
 
 const number = (v: number) => v.toFixed(4);
+
+/** The colours of the rainbow, by 0 at its red to 4 at its blue. */
+const BOW = `
+vec3 bow(float t) {
+  return t < 1.0 ? mix(vec3(1.0, 0.56, 0.5), vec3(1.0, 0.74, 0.42), t)
+    : t < 2.0 ? mix(vec3(1.0, 0.74, 0.42), vec3(1.0, 0.95, 0.55), t - 1.0)
+    : t < 3.0 ? mix(vec3(1.0, 0.95, 0.55), vec3(0.62, 0.95, 0.72), t - 2.0)
+    : mix(vec3(0.62, 0.95, 0.72), vec3(0.58, 0.72, 1.0), t - 3.0);
+}`;
 
 /** The sky between the clouds, by the distance from the pole in chart units. */
 const BEHIND = `
@@ -88,6 +98,10 @@ uniform float u_reach, u_awake;
 uniform vec3 u_cloud, u_body, u_shade, u_core, u_gilt, u_haze;
 // xy where it is now, z how open, w how long along the stream, px.
 uniform vec4 u_gap[${GAPS}];
+// The shafts of sun: angle and half width in turns, how strong, and a number of its own.
+uniform vec4 u_shaft[${MOST_SHAFTS}];
+uniform vec2 u_shafts;       // how far out they have fallen (CSS px), seconds since they began
+${BOW}
 ${BEHIND}
 ${GAP}
 out vec4 color;
@@ -101,6 +115,8 @@ float runWay(float t) {
 
 // What the gaps do at this pixel: how far torn open, their lips and shreds, and their light.
 float torn = 0.0, lip = 0.0, shred = 0.0, glow = 0.0;
+// How far the wall has grown thin here, to let the sun through.
+float part = 0.0;
 
 // What one ring holds at this pixel: its colour, and how much of it there is.
 vec4 ring(sampler2D sheet, vec2 size, vec4 place, vec4 band, vec4 kind) {
@@ -128,7 +144,7 @@ vec4 ring(sampler2D sheet, vec2 size, vec4 place, vec4 band, vec4 kind) {
   float d = t.r + (fine.r - 0.5) * 0.14 * rim;
   // Toward a ring's ends its clouds are torn away, not faded; a gap tears them too, and they
   // gather out of specks as day comes.
-  d -= (1.0 - there) * 0.3 + torn * 0.85 + (1.0 - coming) * (0.95 - fine.g * 0.7);
+  d -= (1.0 - there) * 0.3 + torn * 0.85 + part * 0.34 + (1.0 - coming) * (0.95 - fine.g * 0.7);
   float solid = smoothstep(0.5 - edge, 0.5 + edge, d);
   float thin = clamp(d, 0.0, 0.5);
   float alpha = max(solid, thin * thin * 1.7);
@@ -148,6 +164,8 @@ vec4 ring(sampler2D sheet, vec2 size, vec4 place, vec4 band, vec4 kind) {
   // Its edges light up white under the hand, and gold where the wave passes.
   float edged = 1.0 - smoothstep(0.55, 0.9, d);
   c = mix(c, u_cloud, warm * (0.3 + 0.7 * edged));
+  // Where the wall grows thin for the sun its edges blaze.
+  c = mix(c, mix(u_sunlight, u_gilt, 0.35), min(1.0, part * 1.2) * (1.0 - smoothstep(0.5, 0.68, d)));
   c = mix(c, u_gilt, front * (0.25 + 0.75 * edged));
   return vec4(c, 1.0) * alpha;
 }
@@ -231,9 +249,33 @@ void main() {
   }
   pull += twist;
 
+  // ——— The shafts of sun, from the eye outward: toward the one who looks up they spread,
+  // and go soft and faint, and each is made of finer rays of its own.
+  float beam = 0.0, beside = 0.0;
+  part = 0.0;
+  if (u_shafts.x > 0.0) {
+    float turned = angle - dot(across, pull) / (r * TAU);
+    float spread = smoothstep(-0.2, 1.6, v);
+    for (int i = 0; i < ${MOST_SHAFTS}; i++) {
+      vec4 shaft = u_shaft[i];
+      if (shaft.z <= 0.0) continue;
+      float q = (fract(turned - shaft.x + 0.5) - 0.5) / (shaft.y * (0.65 + 0.7 * spread));
+      if (abs(q) >= 3.0) continue;
+      beside = max(beside, shaft.z * (1.0 - smoothstep(0.9, 3.0, abs(q))));
+      float rays = 0.82 + 0.18 * sin(q * 3.1 + shaft.w + u_shafts.y * 0.23) * sin(q * 6.7 + shaft.w * 2.7 - u_shafts.y * 0.31);
+      beam += shaft.z * (1.0 - smoothstep(0.55, 1.05 + 0.15 * spread, abs(q))) * rays;
+    }
+    float reached = 1.0 - smoothstep(u_shafts.x - 280.0, u_shafts.x, r);
+    beam = min(beam, 1.0) * reached * (1.0 - 0.2 * spread);
+    beside *= reached;
+    part = beside * (1.0 - smoothstep(0.3, 1.3, v));
+  }
+
   // ——— The rings, the nearest first.
   vec4 sum = ring(u_near, vec2(${SHEETS.near.width}.0, ${SHEETS.near.height}.0), u_ring[0], u_band[0], u_kind[0]);
   sum.rgb = mix(sum.rgb, u_pale * sum.a, u_kind[0].y);
+  // What stands before the shafts.
+  float before = sum.a;
   ${[1, 2, 3]
     .map(
       (i) => `if (sum.a < 0.985) {
@@ -257,6 +299,13 @@ void main() {
   // Sunlight falls through where the cloud is torn.
   sky += (u_sunlight - sky) * glow * (1.0 - 0.7 * cover) * 0.6;
   sky = mix(sky, u_cloud, shred * (1.0 - 0.6 * cover) * 0.72);
+  // Their light lies in the air, over cloud and blue alike, so that each runs straight
+  // through: the air beside it a shade deeper, the nearest clouds a little before it.
+  if (u_shafts.x > 0.0) {
+    float unlit = max(0.0, beside - beam) * smoothstep(-0.4, 0.5, v);
+    sky *= 1.0 - unlit * vec3(0.26, 0.18, 0.07);
+    sky = mix(sky, mix(u_sunlight, u_gilt, 0.2), beam * (1.0 - 0.2 * before) * 0.28);
+  }
 
   // ——— The halo, clear where the cloud is thin and lost where it is thick.
   if (u_halo > 0.0) {
@@ -265,12 +314,7 @@ void main() {
     float shown = band * u_halo * (1.0 - 0.7 * cover);
     if (shown > 0.0) {
       // Red within, blue without.
-      float t = clamp(h, 0.0, 1.0) * 4.0;
-      vec3 bow = t < 1.0 ? mix(vec3(1.0, 0.56, 0.5), vec3(1.0, 0.74, 0.42), t)
-        : t < 2.0 ? mix(vec3(1.0, 0.74, 0.42), vec3(1.0, 0.95, 0.55), t - 1.0)
-        : t < 3.0 ? mix(vec3(1.0, 0.95, 0.55), vec3(0.62, 0.95, 0.72), t - 2.0)
-        : mix(vec3(0.62, 0.95, 0.72), vec3(0.58, 0.72, 1.0), t - 3.0);
-      sky = mix(sky, bow, shown * 0.35);
+      sky = mix(sky, bow(clamp(h, 0.0, 1.0) * 4.0), shown * 0.35);
     }
   }
 
@@ -294,6 +338,63 @@ uniform float u_level;       // below 1 while the sky comes up
 out vec4 color;
 void main() {
   color = texture(u_soft, gl_FragCoord.xy / u_res) * u_level;
+}`,
+};
+
+/** The weather of a moment (weather.ts), one instance to each: a drop of the sunshower, a
+    streak that fades to its tail; or a mote or a glint, a soft round speck. */
+export const DROPS = {
+  vertex: `${HEAD}
+layout(location = 0) in vec4 a_at;   // place, and the way back to its tail
+layout(location = 1) in vec4 a_look; // width, how strongly seen, its colour, whether a glint
+uniform vec2 u_css;
+uniform float u_level;
+out vec2 v_at;
+out vec3 v_shape;                    // length, half width, how strongly seen
+out float v_tint, v_glint;
+void main() {
+  vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
+  float length_ = length(a_at.zw);
+  vec2 axis = length_ > 0.0 ? a_at.zw / length_ : vec2(1.0, 0.0);
+  float reach = a_look.x + 1.5;
+  v_at = vec2(mix(-reach, length_ + reach, corner.x), mix(-reach, reach, corner.y));
+  v_shape = vec3(length_, a_look.x * 0.5, a_look.y * u_level);
+  v_tint = a_look.z;
+  v_glint = a_look.w;
+  vec2 px = a_at.xy + axis * v_at.x + vec2(-axis.y, axis.x) * v_at.y;
+  gl_Position = vec4(px.x / u_css.x * 2.0 - 1.0, 1.0 - px.y / u_css.y * 2.0, 0.0, 1.0);
+}`,
+  fragment: `${HEAD}
+uniform vec3 u_light, u_warm, u_edge, u_gilt;
+in vec2 v_at;
+in vec3 v_shape;
+in float v_tint, v_glint;
+out vec4 color;
+${BOW}
+void main() {
+  float away = length(vec2(max(max(-v_at.x, v_at.x - v_shape.x), 0.0), v_at.y));
+  vec3 tone = v_tint > 0.0 ? bow(v_tint * 4.0) : mix(u_light, u_warm, 0.3);
+  if (v_shape.x <= 0.0) {
+    // A speck: soft all round; a glint of the shower has a gold about it, the sun's in it.
+    float speck = 1.0 - smoothstep(0.0, v_shape.y + 0.6, away);
+    float about = (1.0 - smoothstep(0.0, v_shape.y * 2.0 + 1.0, away)) * v_glint;
+    color = vec4(mix(tone, u_gilt, about * (1.0 - speck) * 0.35), 1.0) * max(speck, about * 0.6) * v_shape.z;
+    return;
+  }
+  // A drop: a bead of light where it leads, with a little glow of the sun about it, and a
+  // thread behind that thins to nothing; along one side the faint blue of what the water
+  // bends, so that it shows against white cloud too.
+  float along = clamp(v_at.x / v_shape.x, 0.0, 1.0);
+  float thick = v_shape.y * (1.0 - 0.65 * along);
+  float fade = 1.0 - 0.75 * along * along;
+  float bead = length(v_at - vec2(v_shape.y, 0.0));
+  float glint = 1.0 - smoothstep(0.0, v_shape.y * 2.6 + 0.8, bead);
+  float core = max(
+    (1.0 - smoothstep(thick - 0.35, thick + 0.65, away)) * fade,
+    max(1.0 - smoothstep(v_shape.y * 0.7, v_shape.y * 1.5, bead), glint * glint * 0.7));
+  float rim = smoothstep(0.0, 0.6, v_at.y) * (1.0 - smoothstep(thick, thick + 1.3, away)) * fade * 0.5;
+  color = vec4(mix(tone, u_gilt, glint * 0.6 * step(v_shape.y, bead)), 1.0) * core * v_shape.z;
+  color += vec4(u_edge, 1.0) * rim * v_shape.z * (1.0 - color.a);
 }`,
 };
 
