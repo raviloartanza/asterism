@@ -107,6 +107,7 @@
   :root[data-theme="light"] .sky[data-clouds] .sky-clouds {
     display: block;
     background-image: url("/sky/clouds.avif");
+    opacity: calc(1 - var(--sky-dim, 0) * 0.42);
   }
 
   /* Ten steps a second, which no eye tells from smooth at this pace. */
@@ -378,8 +379,9 @@
     opacity: var(--sky-dim, 0);
   }
 
+  /* By day the dawn goes on there, hazier: as much haze as the canvas lays on its own. */
   :root[data-theme="light"] .sky:not([data-sun]) .sky-dim {
-    background: var(--sky-haze-day);
+    background: color-mix(in oklab, var(--sky-haze-day) 30%, transparent);
   }
 
   .sky:not([data-live]) .sky-depth:not(.sky-pages) {
