@@ -557,6 +557,17 @@ describe("the light over all the stars", () => {
     expect(last().wave).toBe(-1);
   });
 
+  it("is told for longer by day, while the halo and the birds settle", async () => {
+    const { made: sky, last } = await kept();
+    await attribute("data-theme", "light");
+    seconds(2.5);
+    sky.wave();
+    seconds(2.5);
+    expect(last().wave).toBeGreaterThan(2);
+    seconds(1);
+    expect(last().wave).toBe(-1);
+  });
+
   it("does not where the sky stands", async () => {
     matching = { "reduced-motion": true, "hover: hover": true };
     const { made: sky, last } = await kept();

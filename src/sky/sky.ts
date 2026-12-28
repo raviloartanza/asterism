@@ -7,7 +7,7 @@
  * comet or a flight of strangers is due. All of it is written into one `Frame`, which the canvas
  * draws and nothing else (canvas.ts); its code comes after the first paint.
  */
-import { strangersGap, turnSun } from "./dawn";
+import { strangersGap, turnSun, WAVE_BY_DAY } from "./dawn";
 import { aFlock, MOST_BIRDS, STRANGERS_LAST, type Flock } from "./flock";
 import { aGusts, blow, GUSTS, readGusts } from "./gust";
 import { aStirred, makeHand, type Stirred } from "./hand";
@@ -358,7 +358,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
       if (left > 0) stirring = true;
     }
     state.wave = (now - waved) / 1000;
-    if (state.wave > WAVE) state.wave = -1;
+    if (state.wave > (state.day > 0 ? WAVE_BY_DAY : WAVE)) state.wave = -1;
     if (readGusts(gusts, now, state.gusts, state.across)) stirring = true;
     state.calm = still();
     drawn = now;

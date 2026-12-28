@@ -8,6 +8,10 @@ import { chance } from "./chance.ts";
 /** A sunrise or a sunset takes this long, ms. */
 export const SUNRISE = 2000;
 
+/** By day the wave of gold is over only after this long, s: its front has crossed the window
+    well before, and the birds it put up and the halo it raised settle in what is left. */
+export const WAVE_BY_DAY = 3;
+
 /** The sky on its way from `p` (0 night, 1 day) toward `to`, `dt` ms later. Turned round, it
     goes back from where it stands. */
 export function turnSun(p: number, to: number, dt: number) {

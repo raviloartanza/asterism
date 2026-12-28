@@ -7,6 +7,8 @@
  */
 import { MAX_PAGES } from "@/book/types";
 import { chance } from "./chance.ts";
+import { WAVE_BY_DAY } from "./dawn.ts";
+import type { Stirred } from "./hand";
 import type { Box } from "./time";
 
 export const BIRD = 8;
@@ -71,17 +73,58 @@ function beat(time: number, every: number, at: number, share: number) {
   return phase < share ? 1 + (Math.floor((phase / share) * 2.5 * BEATS) % BEATS) : 0;
 }
 
+/** How far a bird turns away from the hand, px, and at the wave from the book, chart units. */
+const SHIES = 60;
+const LIFTS = 60;
+
+/** How hard the hand bears on what flies at `x`, `y`, 0 to 1, and which way is away from it. */
+const shy = { hard: 0, x: 0, y: 0 };
+
+function shies(hand: Stirred, x: number, y: number) {
+  shy.hard = shy.x = shy.y = 0;
+  for (let place = 0; place < hand.glow.length; place++) {
+    const light = hand.glow[place];
+    if (light <= 0) continue;
+    const dx = x - hand.wake[place * 4];
+    const dy = y - hand.wake[place * 4 + 1];
+    const d = Math.hypot(dx, dy);
+    if (d >= hand.reach || d === 0) continue;
+    const hard = (1 - d / hand.reach) * Math.min(1, light * 1.4);
+    // The strongest of the places says which way, so that a trail of them does not add up.
+    if (hard <= shy.hard) continue;
+    shy.hard = hard;
+    shy.x = dx / d;
+    shy.y = dy / d;
+  }
+  return shy;
+}
+
+/** The heading `share` of the way round from `from` to `to`, the short way. */
+const banked = (from: number, to: number, share: number) =>
+  from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * share;
+
 /** A bird on a phone is a little smaller. */
 const sizeFor = (share: number, scale: number) => Math.max(8, (8.5 + 11.5 * share) * (scale < 0.45 ? 0.85 : 1));
 
-export function placeFlock(into: Float32Array, flock: Flock, time: number, view: View, keeps: readonly Box[]) {
+/** The flock at `time`, as the hand and, `wave` s after it set out, the wave of gold leave it. */
+export function placeFlock(
+  into: Float32Array,
+  flock: Flock,
+  time: number,
+  view: View,
+  keeps: readonly Box[],
+  hand: Stirred,
+  wave: number,
+) {
   const count = Math.min(MOST_BIRDS, flock.count);
   const gone = smooth(clamp(flock.gone));
+  // The wave puts them all up, and they come down again.
+  const wing = wave >= 0 ? Math.sin(Math.PI * clamp(wave / WAVE_BY_DAY)) : 0;
   for (let index = 0; index < count; index++) {
     const own = OWN[index];
     const group = GROUPS[Math.floor(index / 3) % GROUPS.length];
     const r =
-      (group.away + (own[1] - 0.5) * 150 + 16 * Math.sin(time * 0.45 + own[2] * TAU)) * view.scale;
+      (group.away + (own[1] - 0.5) * 150 + 16 * Math.sin(time * 0.45 + own[2] * TAU) + LIFTS * wing) * view.scale;
     // A growing screen angle turns clockwise.
     const angle = group.at + (TAU * time) / group.turn + (own[0] - 0.5) * 0.62 + 0.03 * Math.sin(time * 0.31 + own[3] * TAU);
     let x = view.x + r * Math.cos(angle);
@@ -98,16 +141,26 @@ export function placeFlock(into: Float32Array, flock: Flock, time: number, view:
       if (u < 1) {
         const t = smooth(u);
         const wide = angle - 1.25;
-        const [cx, cy] = [view.x + r * 1.15 * Math.cos(wide), view.y + r * 1.15 * Math.sin(wide)];
-        const [a, b, c] = [(1 - t) * (1 - t), 2 * t * (1 - t), t * t];
-        const [nx, ny] = [a * view.x + b * cx + c * x, a * view.y + b * cy + c * y];
-        const ahead = Math.atan2(2 * (1 - t) * (cy - view.y) + 2 * t * (y - cy), 2 * (1 - t) * (cx - view.x) + 2 * t * (x - cx));
-        heading = ahead;
-        x = nx;
-        y = ny;
+        const cx = view.x + r * 1.15 * Math.cos(wide);
+        const cy = view.y + r * 1.15 * Math.sin(wide);
+        heading = Math.atan2(2 * (1 - t) * (cy - view.y) + 2 * t * (y - cy), 2 * (1 - t) * (cx - view.x) + 2 * t * (x - cx));
+        x = (1 - t) * (1 - t) * view.x + 2 * t * (1 - t) * cx + t * t * x;
+        y = (1 - t) * (1 - t) * view.y + 2 * t * (1 - t) * cy + t * t * y;
         size *= 1 + 0.9 * (1 - t);
         pose = beat(time, 0.42, own[7], 1);
       }
+    }
+    if (wing > 0.1) {
+      size *= 1 + 0.2 * wing;
+      pose = beat(time, 0.45, own[7], 1);
+    }
+    const { hard, x: awayX, y: awayY } = shies(hand, x, y);
+    if (hard > 0) {
+      // It banks away, and beats its wings.
+      x += awayX * SHIES * hard;
+      y += awayY * SHIES * hard;
+      heading = banked(heading, Math.atan2(awayY, awayX), hard);
+      pose = beat(time, 0.45, own[7], 1);
     }
     if (gone > 0) {
       x += (x - view.x) * gone * 1.4;
@@ -143,7 +196,14 @@ function flightOf(seed: number) {
 }
 
 /** The strangers of the flight `seed`, `age` s after it came; none before or after. */
-export function placeStrangers(into: Float32Array, age: number, seed: number, view: View, keeps: readonly Box[]) {
+export function placeStrangers(
+  into: Float32Array,
+  age: number,
+  seed: number,
+  view: View,
+  keeps: readonly Box[],
+  hand: Stirred,
+) {
   if (age < 0 || age > STRANGERS_LAST) return 0;
   const { count, away: far, from, own } = flightOf(seed);
   const away = far * view.scale;
@@ -156,14 +216,23 @@ export function placeStrangers(into: Float32Array, age: number, seed: number, vi
     const d = own[index * 4 + 3];
     const angle = from + (TAU * age) / 9 - index * 0.045 - a * 0.07;
     const r = away + ((index % 2) * 2 - 1) * Math.ceil(index / 2) * 11 + (b - 0.5) * 34 + 5 * Math.sin(age * 2 + c * TAU);
-    const x = view.x + r * Math.cos(angle);
-    const y = view.y + r * Math.sin(angle);
+    let x = view.x + r * Math.cos(angle);
+    let y = view.y + r * Math.sin(angle);
+    let heading = angle + Math.PI / 2;
+    let pose = beat(age, 1.5 + c, d, 0.45);
+    const { hard, x: awayX, y: awayY } = shies(hand, x, y);
+    if (hard > 0) {
+      x += awayX * SHIES * hard;
+      y += awayY * SHIES * hard;
+      heading = banked(heading, Math.atan2(awayY, awayX), hard);
+      pose = beat(age, 0.45, d, 1);
+    }
     const at = index * BIRD;
     into[at] = x;
     into[at + 1] = y;
-    into[at + 2] = angle + Math.PI / 2;
+    into[at + 2] = heading;
     into[at + 3] = sizeFor(0.15 + 0.5 * d, view.scale) * (1 - 0.3 * clamp(age - STRANGERS_LAST + 2));
-    into[at + 4] = beat(age, 1.5 + c, d, 0.45);
+    into[at + 4] = pose;
     into[at + 5] = 0.85 * seen * clearOf(keeps, x, y);
   }
   return count;

@@ -9,7 +9,7 @@
  */
 import { composePuffs, composeRays, composeStreaks, composeVeils, EXTENT, PUFF, RAY_STEPS, STREAK } from "./day-art";
 import { BIRDS, DENSITY, LIGHT, NOISE_BAKE, PUFF_OPEN, PUFFS, SEEDS, SOFT, SPREAD, STREAK_BAKE, STREAK_VERTICES } from "./day-shaders";
-import { DAWN_STOPS, dawnRamp, haloAt, morningAt, RAMP, SUNRISE } from "./dawn";
+import { DAWN_STOPS, dawnRamp, haloAt, morningAt, RAMP, WAVE_BY_DAY } from "./dawn";
 import { BIRD, MOST_BIRDS, placeFlock, placeStrangers, type View } from "./flock";
 import { gustShape, GUSTS } from "./gust";
 import { WAKE } from "./hand";
@@ -444,7 +444,8 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
       let y = frame.gusts[at * 4 + 1];
       if (!frame.calm) {
         // Clockwise with the sky, a little quicker than it.
-        const [dx, dy] = [x - view.x, y - view.y];
+        const dx = x - view.x;
+        const dy = y - view.y;
         const turn = (age * 26) / Math.max(220, Math.hypot(dx, dy));
         x = view.x + dx * Math.cos(turn) - dy * Math.sin(turn);
         y = view.y + dx * Math.sin(turn) + dy * Math.cos(turn);
@@ -508,7 +509,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
     gl.uniform1f(of.at.u_form, whole() ? formed : 0);
     gl.uniform1f(of.at.u_breath, 0.5 + 0.5 * Math.cos((TAU * frame.time) / 12));
     // The halo comes of itself, and in full with the wave of gold; never behind the open book.
-    const waved = frame.wave >= 0 ? Math.min(1, frame.wave / 0.4) * Math.min(1, (SUNRISE / 1000 - frame.wave) / 0.8) : 0;
+    const waved = frame.wave >= 0 ? Math.min(1, frame.wave / 0.4) * Math.min(1, (WAVE_BY_DAY - frame.wave) / 1.2) : 0;
     const halo = frame.dim > 0 || frame.calm ? 0 : Math.max(haloAt(frame.time), waved);
     gl.uniform1f(of.at.u_halo, halo * frame.woken * Math.max(0, frame.day * 2 - 1));
     gl.uniform1f(of.at.u_ring, Math.hypot(BOOK.half, BOOK.tall) * view.scale + BOOK.clear);
@@ -632,15 +633,16 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
         gl.uniform1f(of.at.u_far, Math.hypot(Math.max(view.x, view.width - view.x), Math.max(view.y, view.height - view.y)));
         gl.uniform1f(of.at.u_morning, morningAt(frame.time));
         gl.uniform1f(of.at.u_calm, frame.calm ? 1 : 0);
+        gl.uniform1f(of.at.u_faint, 1 - 0.5 * frame.dim);
         three(of.at.u_ray, "ray");
         gl.bindVertexArray(nothing);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
     }
 
-    const flying = placeFlock(flockData, frame.flock, frame.time, view, frame.keeps);
+    const flying = placeFlock(flockData, frame.flock, frame.time, view, frame.keeps, frame.hand, frame.wave);
     fill(flockBuffer, flockData, flying, BIRD);
-    const passing = placeStrangers(strangerData, frame.flight.age, frame.flight.seed, view, frame.keeps);
+    const passing = placeStrangers(strangerData, frame.flight.age, frame.flight.seed, view, frame.keeps, frame.hand);
     fill(strangerBuffer, strangerData, passing, BIRD);
     bound(UNIT.birds, birdSheet);
     bound(UNIT.seeds, seedSheet);

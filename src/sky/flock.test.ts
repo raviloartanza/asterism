@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aFlock, BIRD, MOST_BIRDS, placeFlock, placeStrangers, STRANGERS_LAST } from "./flock";
+import { aStirred } from "./hand";
 import type { Box } from "./time";
 
 const VIEW = { x: 720, y: 420, scale: 0.612, width: 1440, height: 900 };
@@ -12,10 +13,24 @@ function read(data: Float32Array, count: number): Bird[] {
     return { x, y, angle, size, pose, alpha };
   });
 }
-function birds(count: number, time: number, change: Partial<ReturnType<typeof aFlock>> = {}, keep = NONE) {
+function birds(
+  count: number,
+  time: number,
+  change: Partial<ReturnType<typeof aFlock>> = {},
+  keep = NONE,
+  hand = aStirred(),
+  wave = -1,
+) {
   const data = new Float32Array(MOST_BIRDS * BIRD);
   const flock = { ...aFlock(), count, ...change };
-  return read(data, placeFlock(data, flock, time, VIEW, keep));
+  return read(data, placeFlock(data, flock, time, VIEW, keep, hand, wave));
+}
+/** A hand that rests `beside` px to the right of a bird. */
+function handBy(bird: Bird, beside: number) {
+  const hand = aStirred();
+  hand.wake.set([bird.x + beside, bird.y, 0, 0]);
+  hand.glow[0] = 1;
+  return hand;
 }
 const around = (bird: Bird) => Math.atan2(bird.y - VIEW.y, bird.x - VIEW.x);
 const away = (bird: Bird) => Math.hypot(bird.x - VIEW.x, bird.y - VIEW.y);
@@ -94,12 +109,32 @@ describe("the flock of page birds", () => {
     half.forEach((bird, at) => expect(away(bird)).toBeGreaterThan(away(here[at]) + 50));
     for (const bird of birds(4, 9, { gone: 1 })) expect(bird.alpha).toBe(0);
   });
+
+  it("turns away from a hand that comes near, beating its wings, and not from one far off", () => {
+    const [bird] = birds(1, 12);
+    const [fled] = birds(1, 12, {}, NONE, handBy(bird, 30));
+    expect(fled.x).toBeLessThan(bird.x - 20);
+    expect(fled.pose).toBeGreaterThan(0);
+    const [left] = birds(1, 12, {}, NONE, handBy(bird, 400));
+    expect(left.x).toBeCloseTo(bird.x, 3);
+    expect(left.pose).toBe(bird.pose);
+  });
+
+  it("takes wing at the wave of gold, and settles again", () => {
+    const rest = birds(12, 30);
+    birds(12, 30, {}, NONE, aStirred(), 1.5).forEach((bird, at) => {
+      expect(bird.pose).toBeGreaterThan(0);
+      expect(away(bird)).toBeGreaterThan(away(rest[at]) + 15);
+    });
+    for (const wave of [0, 3])
+      birds(12, 30, {}, NONE, aStirred(), wave).forEach((bird, at) => expect(bird.x).toBeCloseTo(rest[at].x, 3));
+  });
 });
 
 describe("the strangers", () => {
-  const strangers = (age: number, seed = 1) => {
+  const strangers = (age: number, seed = 1, hand = aStirred()) => {
     const data = new Float32Array(MOST_BIRDS * BIRD);
-    return read(data, placeStrangers(data, age, seed, VIEW, NONE));
+    return read(data, placeStrangers(data, age, seed, VIEW, NONE, hand));
   };
 
   it("are 5 to 9, fly one lap in about 9 s, and are gone", () => {
@@ -119,6 +154,11 @@ describe("the strangers", () => {
     expect(gone).toBeGreaterThan(1.6 * Math.PI);
     expect(strangers(STRANGERS_LAST + 1)).toHaveLength(0);
     expect(strangers(-1)).toHaveLength(0);
+  });
+
+  it("turn away from a hand as the flock does", () => {
+    const [bird] = strangers(4);
+    expect(strangers(4, 1, handBy(bird, 30))[0].x).toBeLessThan(bird.x - 20);
   });
 
   it("come out of nothing and go as into a cloud", () => {
