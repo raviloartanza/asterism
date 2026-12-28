@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import { aFlock, BIRD, MOST_BIRDS, placeFlock, placeStrangers, STRANGERS_LAST } from "./flock";
+import type { Box } from "./time";
+
+const VIEW = { x: 720, y: 420, scale: 0.612, width: 1440, height: 900 };
+const NONE: Box[] = [];
+
+type Bird = { x: number; y: number; angle: number; size: number; pose: number; alpha: number };
+function read(data: Float32Array, count: number): Bird[] {
+  return Array.from({ length: count }, (_, at) => {
+    const [x, y, angle, size, pose, alpha] = data.subarray(at * BIRD, at * BIRD + BIRD);
+    return { x, y, angle, size, pose, alpha };
+  });
+}
+function birds(count: number, time: number, change: Partial<ReturnType<typeof aFlock>> = {}, keep = NONE) {
+  const data = new Float32Array(MOST_BIRDS * BIRD);
+  const flock = { ...aFlock(), count, ...change };
+  return read(data, placeFlock(data, flock, time, VIEW, keep));
+}
+const around = (bird: Bird) => Math.atan2(bird.y - VIEW.y, bird.x - VIEW.x);
+const away = (bird: Bird) => Math.hypot(bird.x - VIEW.x, bird.y - VIEW.y);
+
+describe("the flock of page birds", () => {
+  it("has one bird for each filled page, at most 60", () => {
+    expect(birds(0, 3)).toHaveLength(0);
+    expect(birds(7, 3)).toHaveLength(7);
+    expect(birds(90, 3)).toHaveLength(60);
+  });
+
+  it("circles the book clockwise, a turn in 40 to 80 s", () => {
+    const [before, after] = [birds(60, 10), birds(60, 11)];
+    before.forEach((bird, at) => {
+      // Screen angles grow clockwise.
+      const turned = ((around(after[at]) - around(bird) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+      const turn = (2 * Math.PI) / turned;
+      expect(turn).toBeGreaterThan(35);
+      expect(turn).toBeLessThan(95);
+    });
+  });
+
+  it("is 8 to 20 px across, at several distances, and never in line", () => {
+    const flock = birds(30, 5);
+    for (const bird of flock) {
+      expect(bird.size).toBeGreaterThanOrEqual(8);
+      expect(bird.size).toBeLessThanOrEqual(20);
+      // High over the book: clear of where it stands.
+      expect(away(bird)).toBeGreaterThan(VIEW.scale * 380);
+    }
+    const distances = flock.map(away);
+    expect(Math.max(...distances) - Math.min(...distances)).toBeGreaterThan(150);
+    flock.forEach((one, at) =>
+      flock.slice(at + 1).forEach((other) => expect(Math.hypot(one.x - other.x, one.y - other.y)).toBeGreaterThan(4)),
+    );
+    // No three of the first of them on one line.
+    const [a, b, c] = flock;
+    expect(Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x))).toBeGreaterThan(50);
+  });
+
+  it("glides mostly, its wings still, and beats them now and then", () => {
+    let beating = 0;
+    let seen = 0;
+    for (let time = 0; time < 40; time += 0.1)
+      for (const bird of birds(8, time)) {
+        seen++;
+        if (bird.pose > 0) beating++;
+      }
+    expect(beating / seen).toBeGreaterThan(0.05);
+    expect(beating / seen).toBeLessThan(0.3);
+  });
+
+  it("is never over a text", () => {
+    const [bird] = birds(1, 12);
+    const text: Box = [bird.x - 40, bird.y - 10, bird.x + 40, bird.y + 10];
+    expect(birds(1, 12, {}, [text])[0].alpha).toBe(0);
+    expect(birds(1, 12)[0].alpha).toBeGreaterThan(0.5);
+  });
+
+  it("is joined by new birds that fly out of the book, one after another", () => {
+    const arriving = (since: number) => birds(5, 20 + since, { from: 2, since: 20 });
+    // As the book closes they are still behind it, in its middle.
+    for (const bird of arriving(0).slice(2)) expect(away(bird)).toBeLessThan(40);
+    // The old two are where they would be.
+    expect(away(arriving(0)[0])).toBeCloseTo(away(birds(5, 20)[0]), 3);
+    // The second sets off after the first.
+    expect(away(arriving(0.05)[2])).toBeGreaterThan(away(arriving(0.05)[3]) - 1);
+    // Each is in its place after about 1.2 s of its own.
+    const home = arriving(1.5);
+    birds(5, 21.5).forEach((bird, at) => expect(Math.hypot(bird.x - home[at].x, bird.y - home[at].y)).toBeLessThan(1));
+  });
+
+  it("flies off as a new book is started", () => {
+    const here = birds(4, 9);
+    const half = birds(4, 9, { gone: 0.5 });
+    half.forEach((bird, at) => expect(away(bird)).toBeGreaterThan(away(here[at]) + 50));
+    for (const bird of birds(4, 9, { gone: 1 })) expect(bird.alpha).toBe(0);
+  });
+});
+
+describe("the strangers", () => {
+  const strangers = (age: number, seed = 1) => {
+    const data = new Float32Array(MOST_BIRDS * BIRD);
+    return read(data, placeStrangers(data, age, seed, VIEW, NONE));
+  };
+
+  it("are 5 to 9, fly one lap in about 9 s, and are gone", () => {
+    for (let seed = 1; seed < 9; seed++) {
+      const count = strangers(2, seed).length;
+      expect(count).toBeGreaterThanOrEqual(5);
+      expect(count).toBeLessThanOrEqual(9);
+    }
+    expect(STRANGERS_LAST).toBeGreaterThanOrEqual(8);
+    expect(STRANGERS_LAST).toBeLessThanOrEqual(11);
+    // One lap: the first of them has gone almost all the way round when it goes.
+    let gone = 0;
+    for (let age = 0.5; age < STRANGERS_LAST; age += 0.5) {
+      const [a, b] = [strangers(age - 0.5)[0], strangers(age)[0]];
+      gone += ((around(b) - around(a) + 2 * Math.PI) % (2 * Math.PI));
+    }
+    expect(gone).toBeGreaterThan(1.6 * Math.PI);
+    expect(strangers(STRANGERS_LAST + 1)).toHaveLength(0);
+    expect(strangers(-1)).toHaveLength(0);
+  });
+
+  it("come out of nothing and go as into a cloud", () => {
+    expect(strangers(0.01)[0].alpha).toBeLessThan(0.1);
+    expect(strangers(STRANGERS_LAST / 2)[0].alpha).toBeGreaterThan(0.7);
+    expect(strangers(STRANGERS_LAST - 0.05)[0].alpha).toBeLessThan(0.1);
+  });
+});

@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+import { haloAt, morningAt, paleAt, strangersGap, SUNRISE, turnSun } from "./dawn";
+
+describe("a sunrise and a sunset", () => {
+  it("takes 2 s from one sky to the other", () => {
+    expect(SUNRISE).toBe(2000);
+    expect(turnSun(0, 1, 1000)).toBeCloseTo(0.5);
+    expect(turnSun(0, 1, 2000)).toBe(1);
+    expect(turnSun(1, 0, 2000)).toBe(0);
+  });
+
+  it("turns round from where it stands, without a jump", () => {
+    let p = 0;
+    for (let at = 0; at < 50; at++) p = turnSun(p, 1, 16);
+    expect(p).toBeCloseTo(0.4);
+    const turned = turnSun(p, 0, 16);
+    expect(turned).toBeCloseTo(0.392);
+    let back = p;
+    for (let at = 0; at < 50; at++) back = turnSun(back, 0, 16);
+    expect(back).toBe(0);
+  });
+
+  it("pales the stars from the middle outward, the faint ones first", () => {
+    expect(paleAt(0, 0, 0.05)).toBe(1);
+    expect(paleAt(1, 1, 1)).toBe(0);
+    // Halfway there: the sky round the book is bright already, its edge not yet.
+    expect(paleAt(0.45, 0.2, 0.3)).toBeLessThan(paleAt(0.45, 0.9, 0.3));
+    // And the bright ones last, so that they are the first to come back at sunset.
+    expect(paleAt(0.45, 0.5, 0.1)).toBeLessThan(paleAt(0.45, 0.5, 0.95));
+  });
+
+  it("never gives back a star it has paled, on the way to day", () => {
+    for (const [away, strength] of [[0, 0.05], [0.5, 0.5], [1, 1]]) {
+      let last = 1;
+      for (let p = 0; p <= 1.001; p += 0.01) {
+        const now = paleAt(p, away, strength);
+        expect(now).toBeLessThanOrEqual(last + 1e-9);
+        last = now;
+      }
+    }
+  });
+});
+
+describe("the colours of the dawn", () => {
+  it("drift from a golden dawn to a bluer morning and back within four minutes", () => {
+    expect(morningAt(0)).toBe(0);
+    expect(morningAt(120)).toBeCloseTo(1);
+    expect(morningAt(240)).toBeCloseTo(0);
+    expect(morningAt(60)).toBeCloseTo(0.5);
+  });
+});
+
+describe("the rainbow halo", () => {
+  /** When each showing begins and ends, over an hour, to a tenth of a second. */
+  const shown = () => {
+    const all: [number, number][] = [];
+    let since: number | null = null;
+    for (let tenth = 0; tenth <= 36000; tenth++) {
+      const on = haloAt(tenth / 10) > 0;
+      if (on && since === null) since = tenth / 10;
+      if (!on && since !== null) {
+        all.push([since, tenth / 10]);
+        since = null;
+      }
+    }
+    return all;
+  };
+
+  it("is not there as the page arrives, and first comes within a quarter of a minute", () => {
+    expect(haloAt(0)).toBe(0);
+    expect(shown()[0][0]).toBeLessThan(15);
+  });
+
+  it("comes every 45 to 75 s for about 12 s", () => {
+    const all = shown();
+    expect(all.length).toBeGreaterThan(50);
+    for (let at = 0; at < all.length; at++) {
+      expect(all[at][1] - all[at][0]).toBeCloseTo(12, 0);
+      if (at === 0) continue;
+      const gap = all[at][0] - all[at - 1][0];
+      expect(gap).toBeGreaterThanOrEqual(45);
+      expect(gap).toBeLessThanOrEqual(75);
+    }
+  });
+
+  it("takes 3 s to come and 4 s to go, and is full between", () => {
+    const [from, to] = shown()[0];
+    expect(haloAt(from + 1.5)).toBeGreaterThan(0.3);
+    expect(haloAt(from + 1.5)).toBeLessThan(0.7);
+    expect(haloAt(from + 3.2)).toBe(1);
+    expect(haloAt(to - 4.2)).toBe(1);
+    expect(haloAt(to - 2)).toBeGreaterThan(0.3);
+    expect(haloAt(to - 2)).toBeLessThan(0.7);
+  });
+});
+
+describe("the strangers that fly through", () => {
+  const gaps = (touch: boolean, open: boolean) => Array.from({ length: 200 }, (_, k) => strangersGap(k, touch, open));
+
+  it.each([
+    ["a laptop", false, false, 30, 50],
+    ["a touch screen", true, false, 40, 60],
+    ["behind the open book", false, true, 25, 35],
+  ])("come on %s every so often", (_, touch, open, least, most) => {
+    const all = gaps(touch, open);
+    expect(Math.min(...all)).toBeGreaterThanOrEqual(least);
+    expect(Math.max(...all)).toBeLessThanOrEqual(most);
+    expect(Math.max(...all) - Math.min(...all)).toBeGreaterThan(5);
+  });
+});

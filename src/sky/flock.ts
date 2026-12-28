@@ -1,0 +1,155 @@
+/**
+ * The birds of the day's sky (DESIGN.md, Effects: Birds, Page star/page bird): a bird for each
+ * filled page circles high over the book, and now and then strangers fly one lap through. Where
+ * each is, is a function of the sky's time; it is written into an array that the canvas draws,
+ * eight numbers to a bird: x, y (CSS px), heading, size (px across), wing pose (0 gliding),
+ * how strongly it is seen, and two left over.
+ */
+import { MAX_PAGES } from "@/book/types";
+import { chance } from "./chance.ts";
+import type { Box } from "./time";
+
+export const BIRD = 8;
+export const MOST_BIRDS = MAX_PAGES;
+/** The wing poses of one beat (sprites.ts), besides the glide. */
+export const BEATS = 7;
+/** A flight of strangers is gone after this long, s. */
+export const STRANGERS_LAST = 9.5;
+
+/** Where the chart lies on a window: the pole, px for one of its units, and the window. */
+export type View = { x: number; y: number; scale: number; width: number; height: number };
+
+export type Flock = {
+  /** The filled pages. */
+  count: number;
+  /** Birds from this one on fly out of the book, which closed at `since` s of the sky. */
+  from: number;
+  since: number;
+  /** How far they have flown off as a new book is started, 0 to 1. */
+  gone: number;
+};
+
+export const aFlock = (): Flock => ({ count: 0, from: MOST_BIRDS, since: -Infinity, gone: 0 });
+
+const TAU = 2 * Math.PI;
+/** A loose group each at its own distance (chart units) and pace (s to a turn). */
+const GROUPS = [
+  { away: 570, turn: 52, at: 3.9 },
+  { away: 760, turn: 68, at: 0.6 },
+  { away: 660, turn: 46, at: 2.1 },
+  { away: 880, turn: 61, at: 5.4 },
+];
+/** A bird's own numbers, made once: its place in the group, its wander, its size, its wings. */
+const OWN = Array.from({ length: MOST_BIRDS }, (_, at) => {
+  const next = chance(2203 + at * 131);
+  return Array.from({ length: 8 }, next);
+});
+/** A bird takes this long to its place, and the next sets off this much later, s. */
+const RISES = 1.2;
+const APART = 0.08;
+/** Only so many set off one by one. */
+const ONE_BY_ONE = 8;
+
+const clamp = (t: number) => Math.min(1, Math.max(0, t));
+const smooth = (t: number) => t * t * (3 - 2 * t);
+
+/** 0 under a text, 1 well clear of it. */
+function clearOf(keeps: readonly Box[], x: number, y: number) {
+  let clear = 1;
+  for (let at = 0; at < keeps.length; at++) {
+    const [left, top, right, bottom] = keeps[at];
+    const dx = Math.max(left - x, x - right, 0);
+    const dy = Math.max(top - y, y - bottom, 0);
+    clear = Math.min(clear, smooth(clamp((Math.hypot(dx, dy) - 6) / 40)));
+  }
+  return clear;
+}
+
+/** The wing pose at `time` for a bird that beats its wings `share` of each `every` s. */
+function beat(time: number, every: number, at: number, share: number) {
+  const phase = (time / every + at) % 1;
+  return phase < share ? 1 + (Math.floor((phase / share) * 2.5 * BEATS) % BEATS) : 0;
+}
+
+/** A bird on a phone is a little smaller. */
+const sizeFor = (share: number, scale: number) => Math.max(8, (8.5 + 11.5 * share) * (scale < 0.45 ? 0.85 : 1));
+
+export function placeFlock(into: Float32Array, flock: Flock, time: number, view: View, keeps: readonly Box[]) {
+  const count = Math.min(MOST_BIRDS, flock.count);
+  const gone = smooth(clamp(flock.gone));
+  for (let index = 0; index < count; index++) {
+    const own = OWN[index];
+    const group = GROUPS[Math.floor(index / 3) % GROUPS.length];
+    const r =
+      (group.away + (own[1] - 0.5) * 150 + 16 * Math.sin(time * 0.45 + own[2] * TAU)) * view.scale;
+    // A growing screen angle turns clockwise.
+    const angle = group.at + (TAU * time) / group.turn + (own[0] - 0.5) * 0.62 + 0.03 * Math.sin(time * 0.31 + own[3] * TAU);
+    let x = view.x + r * Math.cos(angle);
+    let y = view.y + r * Math.sin(angle);
+    let heading = angle + Math.PI / 2 + 0.16 * Math.sin(time * 0.37 + own[4] * TAU);
+    let size = sizeFor(own[5] ** 1.4, view.scale);
+    let pose = beat(time, 4.5 + 5 * own[6], own[7], 0.17);
+    let seen = 0.9;
+
+    if (index >= flock.from) {
+      // Out of the closing book in a wide curve, and up to its place.
+      const delay = Math.min(ONE_BY_ONE, index - flock.from) * APART;
+      const u = clamp((time - flock.since - delay) / RISES);
+      if (u < 1) {
+        const t = smooth(u);
+        const wide = angle - 1.25;
+        const [cx, cy] = [view.x + r * 1.15 * Math.cos(wide), view.y + r * 1.15 * Math.sin(wide)];
+        const [a, b, c] = [(1 - t) * (1 - t), 2 * t * (1 - t), t * t];
+        const [nx, ny] = [a * view.x + b * cx + c * x, a * view.y + b * cy + c * y];
+        const ahead = Math.atan2(2 * (1 - t) * (cy - view.y) + 2 * t * (y - cy), 2 * (1 - t) * (cx - view.x) + 2 * t * (x - cx));
+        heading = ahead;
+        x = nx;
+        y = ny;
+        size *= 1 + 0.9 * (1 - t);
+        pose = beat(time, 0.42, own[7], 1);
+      }
+    }
+    if (gone > 0) {
+      x += (x - view.x) * gone * 1.4;
+      y += (y - view.y) * gone * 1.4;
+      pose = beat(time, 0.45, own[7], 1);
+      seen *= 1 - gone;
+    }
+    seen *= clearOf(keeps, x, y);
+
+    const at = index * BIRD;
+    into[at] = x;
+    into[at + 1] = y;
+    into[at + 2] = heading;
+    into[at + 3] = size;
+    into[at + 4] = pose;
+    into[at + 5] = seen;
+  }
+  return count;
+}
+
+/** The strangers of the flight `seed`, `age` s after it came; none before or after. */
+export function placeStrangers(into: Float32Array, age: number, seed: number, view: View, keeps: readonly Box[]) {
+  if (age < 0 || age > STRANGERS_LAST) return 0;
+  const next = chance(5003 + seed * 977);
+  const count = 5 + Math.floor(next() * 5);
+  const away = (640 + 240 * next()) * view.scale;
+  const from = next() * TAU;
+  // They come out of nothing and go as into a cloud.
+  const seen = smooth(clamp(age / 1.2)) * smooth(clamp((STRANGERS_LAST - age) / 1.8));
+  for (let index = 0; index < count; index++) {
+    const [a, b, c, d] = [next(), next(), next(), next()];
+    const angle = from + (TAU * age) / 9 - index * 0.045 - a * 0.07;
+    const r = away + ((index % 2) * 2 - 1) * Math.ceil(index / 2) * 11 + (b - 0.5) * 34 + 5 * Math.sin(age * 2 + c * TAU);
+    const x = view.x + r * Math.cos(angle);
+    const y = view.y + r * Math.sin(angle);
+    const at = index * BIRD;
+    into[at] = x;
+    into[at + 1] = y;
+    into[at + 2] = angle + Math.PI / 2;
+    into[at + 3] = sizeFor(0.15 + 0.5 * d, view.scale) * (1 - 0.3 * clamp(age - STRANGERS_LAST + 2));
+    into[at + 4] = beat(age, 1.5 + c, d, 0.45);
+    into[at + 5] = 0.85 * seen * clearOf(keeps, x, y);
+  }
+  return count;
+}
