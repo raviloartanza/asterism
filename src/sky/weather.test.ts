@@ -25,11 +25,11 @@ const shafts = (k: number, age: number, level = 1, view = LAPTOP, keeps: readonl
   }));
 };
 
-type Bit = { x: number; y: number; tx: number; ty: number; width: number; alpha: number; tint: number; length: number };
+type Bit = { x: number; y: number; tx: number; ty: number; width: number; alpha: number; tint: number; glint: number; length: number };
 const read = (data: Float32Array, count: number): Bit[] =>
   [...Array(count).keys()].map((i) => {
-    const [x, y, tx, ty, width, alpha, tint] = data.subarray(i * DROP, i * DROP + DROP);
-    return { x, y, tx, ty, width, alpha, tint, length: Math.hypot(tx, ty) };
+    const [x, y, tx, ty, width, alpha, tint, glint] = data.subarray(i * DROP, i * DROP + DROP);
+    return { x, y, tx, ty, width, alpha, tint, glint, length: Math.hypot(tx, ty) };
   });
 const shower = (age: number, k = 1, view = LAPTOP, keeps: readonly Box[] = [], small = false) => {
   const data = new Float32Array(MOST_DROPS * DROP);
@@ -125,22 +125,54 @@ describe("the sunshower", () => {
     expect(count(2.5, 0)).toBe(0);
   });
 
-  it("is fine bright lines, 6 to 40 px long and 1 to 2 wide, 55% at most, a few with colour", () => {
+  it("is bright lines, 1 to 3 px wide, the far 6 to 40 long and the near to 52, 75% at most, a few with colour", () => {
     let coloured = 0;
     let all = 0;
     for (const age of [1.5, 2, 2.5, 3, 3.5, 4]) {
       for (const drop of falling(shower(age))) {
         expect(drop.length).toBeGreaterThanOrEqual(6 - 1e-3);
-        expect(drop.length).toBeLessThanOrEqual(40 + 1e-3);
+        expect(drop.length).toBeLessThanOrEqual((drop.width > 2 ? 52 : 40) + 1e-3);
         expect(drop.width).toBeGreaterThanOrEqual(1);
-        expect(drop.width).toBeLessThanOrEqual(2);
-        expect(drop.alpha).toBeLessThanOrEqual(0.55 + 1e-6);
+        expect(drop.width).toBeLessThanOrEqual(3 + 1e-6);
+        expect(drop.alpha).toBeLessThanOrEqual(0.75 + 1e-6);
         all++;
         if (drop.tint > 0) coloured++;
       }
     }
     expect(coloured / all).toBeGreaterThan(0.03);
     expect(coloured / all).toBeLessThan(0.2);
+  });
+
+  it("has depth: far fine drops, and a few large near ones that are seen more strongly", () => {
+    const drops = [1.8, 2.2, 2.6, 3, 3.4].flatMap((age) => falling(shower(age)));
+    const near = drops.filter((drop) => drop.width > 2);
+    const far = drops.filter((drop) => drop.width <= 1.6);
+    expect(near.length / drops.length).toBeGreaterThan(0.08);
+    expect(near.length / drops.length).toBeLessThan(0.3);
+    expect(far.length / drops.length).toBeGreaterThan(0.6);
+    const mean = (all: Bit[]) => all.reduce((sum, { alpha }) => sum + alpha, 0) / all.length;
+    expect(mean(near)).toBeGreaterThan(mean(far) * 1.3);
+    expect(Math.max(...near.map(({ alpha }) => alpha))).toBeGreaterThan(0.65);
+  });
+
+  it("catches the sun: a near drop sparks for a moment now and then, and a far one never", () => {
+    const sparking = new Set<number>();
+    let sparks = 0;
+    let looks = 0;
+    for (let age = 1.5; age < 4; age += 0.05) {
+      shower(age).forEach((drop, i) => {
+        if (!drop.length || drop.alpha < 0.02) return;
+        looks++;
+        if (!drop.glint) return;
+        expect(drop.width).toBeGreaterThan(2);
+        sparking.add(i);
+        sparks++;
+      });
+    }
+    // Many of them have their moment, and at any one moment only a few spark.
+    expect(sparking.size).toBeGreaterThan(8);
+    expect(sparks / looks).toBeLessThan(0.08);
+    expect(sparks / looks).toBeGreaterThan(0.01);
   });
 
   it("comes from the eye toward the visitor, growing as it nears, and falls", () => {

@@ -132,11 +132,17 @@ export function sweepShafts(into: Float32Array, laid: Float32Array, count: numbe
 /* ——— Drops, motes, and glints ——— */
 
 /** One of them: x, y, the way back to its tail, its width, how strong it is, its colour
-    (0 the sun's own; above, a place in the rainbow), and whether it is a glint of the shower,
-    which has to show against the white. */
+    (0 the sun's own; above, a place in the rainbow), and its glint: 1 for one of the glitter
+    after the shower, which has to show against the white; for a drop, how the sun sparks on
+    it just now, 0 to 1. */
 export const DROP = 8;
 export const MOST_DROPS = 180;
 const DROPS = { many: 120, few: 50 };
+/** One drop in so many falls close by: broader, longer, and more strongly seen than the fine
+    ones far off. */
+const CLOSE = 6;
+/** How high the sine of a close drop's turning has to stand for the sun to spark on it. */
+const SPARKS = 0.93;
 const GLINTS = { many: 46, few: 24 };
 const MOTES = { many: 66, few: 34 };
 
@@ -242,14 +248,17 @@ export function placeShower(
     const y = atY;
     fall(u - HELD, way, far, view, eye, near);
     const back = Math.hypot(atX - x, atY - y) || 1;
-    const length = Math.min(40, Math.max(6, back));
+    const close = i % CLOSE === 2;
+    const length = Math.min(close ? 52 : 40, Math.max(6, back * (close ? 1.5 : 1)));
     const tx = ((atX - x) / back) * length;
     const ty = ((atY - y) / back) * length;
     // Each catches the sun in its own moment.
     const glint = 0.85 + 0.15 * Math.sin(age * (5 + 6 * own(at + 4)) + own(at + 5) * TAU) ** 2;
     const there = clamp((falling - own(at + 6) * 0.8) * 5);
+    const turned = close ? Math.sin(age * (3.1 + 2 * own(at + 8)) + own(at + 9) * TAU) : 0;
+    const spark = clamp((turned - SPARKS) / (1 - SPARKS));
     const alpha =
-      0.55 *
+      (close ? 0.75 : 0.55) *
       there *
       glint *
       smooth(0, 0.14, u) *
@@ -257,7 +266,8 @@ export function placeShower(
       clearOf(keeps, x, y) *
       clearOf(keeps, x + tx, y + ty) *
       clearOf(keeps, x + tx / 2, y + ty / 2);
-    write(into, n++, x, y, tx, ty, 1.4 + 0.6 * u, alpha, i % 11 === 3 ? 0.15 + 0.85 * own(at + 7) : 0);
+    const width = close ? 2.1 + 0.9 * u : 1.05 + 0.55 * u;
+    write(into, n++, x, y, tx, ty, width, alpha, i % 11 === 3 ? 0.15 + 0.85 * own(at + 7) : 0, spark);
   }
   const glints = small ? GLINTS.few : GLINTS.many;
   for (let i = 0; i < glints; i++) {

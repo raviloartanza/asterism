@@ -376,17 +376,19 @@ void main() {
   if (u_shown > 0.0) {
     vec2 p = (px - u_place.xy) / u_place.z;
     float d = outline(p);
-    if (d < u_look.x * 1.9) {
+    if (d < u_look.x * 1.35) {
       float open_ = u_shown * hushed(px);
       vec2 stood = stands(p, found.a);
       float light = min(1.0, stood.x) * open_;
-      // What stands round it is deeper, so that it stands out.
-      float round_ = smoothstep(-0.02, 0.05, d) * (1.0 - smoothstep(u_look.x * 0.8, u_look.x * 1.9, d));
-      sky = mix(sky, u_blue, round_ * min(1.0, u_look.z) * open_ * (0.45 + 0.25 * u_look.w) * (1.0 - light));
+      // The blue round it is deeper, so that it stands out; the white of the clouds is left be.
+      float round_ = smoothstep(-0.02, 0.05, d) * (1.0 - smoothstep(u_look.x * 0.6, u_look.x * 1.35, d));
+      float blue = 1.0 - smoothstep(0.55, 0.85, sky.r);
+      sky = mix(sky, u_blue, round_ * blue * min(1.0, u_look.z) * open_ * (0.3 + 0.2 * u_look.w) * (1.0 - light));
       // Sunlight by the edge, gold farther out.
       vec3 own = mix(u_sunlight, u_gilt, smoothstep(0.01, 0.015 + u_look.x * 0.35, d));
-      own = mix(own, u_gold, smoothstep(u_look.x * 0.3, u_look.x * 0.9, d) * 0.7 * smoothstep(0.1, 0.5, light));
-      sky = mix(sky, own, min(1.0, light * 1.2));
+      // A fuller book's is deeper gold, and hides more of what is behind it.
+      own = mix(own, u_gold, smoothstep(u_look.x * 0.3, u_look.x * 0.9, d) * (0.6 + 0.4 * u_look.w) * smoothstep(0.1, 0.5, light));
+      sky = mix(sky, own, min(1.0, light * (1.1 + 0.5 * u_look.w)));
       // The light of its deep breath, white.
       sky = mix(sky, vec3(1.0), min(1.0, stood.y * open_));
     }
@@ -410,7 +412,8 @@ void main() {
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
   float length_ = length(a_at.zw);
   vec2 axis = length_ > 0.0 ? a_at.zw / length_ : vec2(1.0, 0.0);
-  float reach = a_look.x + 1.5;
+  // A drop the sun sparks on needs room for the spark about its head.
+  float reach = a_look.x + 1.5 + (length_ > 0.0 ? a_look.w * 6.0 : 0.0);
   v_at = vec2(mix(-reach, length_ + reach, corner.x), mix(-reach, reach, corner.y));
   v_shape = vec3(length_, a_look.x * 0.5, a_look.y * u_level);
   v_tint = a_look.z;
@@ -436,8 +439,8 @@ void main() {
     return;
   }
   // A drop: a bead of light where it leads, with a little glow of the sun about it, and a
-  // thread behind that thins to nothing; along one side the faint blue of what the water
-  // bends, so that it shows against white cloud too.
+  // thread behind that thins to nothing; along one side the deeper blue of what the water
+  // bends, so that it shows against white cloud and the cream of the eye too.
   float along = clamp(v_at.x / v_shape.x, 0.0, 1.0);
   float thick = v_shape.y * (1.0 - 0.65 * along);
   float fade = 1.0 - 0.75 * along * along;
@@ -446,9 +449,20 @@ void main() {
   float core = max(
     (1.0 - smoothstep(thick - 0.35, thick + 0.65, away)) * fade,
     max(1.0 - smoothstep(v_shape.y * 0.7, v_shape.y * 1.5, bead), glint * glint * 0.7));
-  float rim = smoothstep(0.0, 0.6, v_at.y) * (1.0 - smoothstep(thick, thick + 1.3, away)) * fade * 0.5;
+  float rim = smoothstep(-0.3, 0.5, v_at.y) * (1.0 - smoothstep(thick + 0.3, thick + 1.8, away)) * fade;
   color = vec4(mix(tone, u_gilt, glint * 0.6 * step(v_shape.y, bead)), 1.0) * core * v_shape.z;
-  color += vec4(u_edge, 1.0) * rim * v_shape.z * (1.0 - color.a);
+  color += vec4(u_edge, 1.0) * rim * min(1.0, v_shape.z * 1.4) * (1.0 - color.a);
+  if (v_glint > 0.0) {
+    // The sun catches it: a small star of four points, gold at its ends, over the head.
+    vec2 from = abs(v_at - vec2(v_shape.y, 0.0));
+    float arm = 3.0 + 4.0 * v_glint;
+    float star = max(
+      (1.0 - smoothstep(0.0, 1.3, from.y)) * (1.0 - smoothstep(0.0, arm, from.x)),
+      (1.0 - smoothstep(0.0, 1.3, from.x)) * (1.0 - smoothstep(0.0, arm, from.y)));
+    float heart = 1.0 - smoothstep(0.0, v_shape.y + 1.6, length(from));
+    float flare = max(star, heart) * v_glint;
+    color = vec4(mix(u_gilt, u_light, heart), 1.0) * flare + color * (1.0 - flare);
+  }
 }`,
 };
 
