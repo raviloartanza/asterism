@@ -52,6 +52,8 @@
     --sky-cloud-shade: var(--color-cloud-shade);
     --sky-cloud-rim: color-mix(in oklab, var(--color-dawn-gold) 62%, var(--color-cloud));
     --sky-ray: color-mix(in oklab, var(--color-dawn-gold) 45%, var(--color-cloud));
+    /* The gold that the hand and the wave light the clouds with. */
+    --sky-gilt: color-mix(in oklab, var(--color-gold) 50%, var(--color-dawn-peach));
     --sky-rose: color-mix(in oklab, var(--color-dawn-rose) 45%, var(--color-dusk));
     --sky-haze-day: color-mix(in oklab, var(--color-day-dim) 60%, var(--color-cloud-shade));
     /* The birds, dark against the dawn; and the seeds' hairs, their shade, and their grain. */

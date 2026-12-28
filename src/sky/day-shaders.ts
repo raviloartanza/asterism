@@ -268,7 +268,7 @@ uniform float u_glow[${WAKE}];
 uniform float u_reach, u_awake, u_calm;
 uniform vec4 u_gust[${GUSTS}]; // middle, half its breadth, how far open
 uniform vec3 u_cover;          // how much of each height is let be, high, middle, low
-uniform vec3 u_lit, u_shade, u_rim, u_ray, u_rose, u_haze;
+uniform vec3 u_lit, u_shade, u_rim, u_ray, u_rose, u_haze, u_gilt;
 out vec4 color;
 
 vec2 turned(vec2 c, float a) {
@@ -444,10 +444,19 @@ void main() {
     float shine = (1.0 - smoothstep(0.03, 0.24, deep)) * smoothstep(0.5, 0.82, t.g);
     tone = mix(tone, u_rim, shine * (0.35 + 0.65 * sunNear));
     tone += (1.0 - tone) * shine * (0.2 + 0.55 * sunNear);
-    // Lit by the hand, or by the wave of gold.
-    tone = mix(tone, u_rim, max(warm * 0.75 * (0.4 + edge * 0.6), front * (0.35 + 0.65 * edge)));
+    // Lit in gold by the hand, or by the wave.
+    tone = mix(tone, u_gilt, max(warm, front) * (0.15 + 0.6 * edge));
     sky = mix(sky, tone, alpha);
     cover = cover + alpha * (1.0 - cover);
+  }
+
+  // Along their edges, where there is some cloud and not much, the hand and the wave gild them.
+  float lit_ = max(warm, front);
+  if (lit_ > 0.0) {
+    float brim = smoothstep(0.02, 0.2, cover) * (1.0 - smoothstep(0.3, 0.75, cover));
+    // Light more than paint, or it browns the blue.
+    sky += (1.0 - sky) * u_gilt * brim * lit_ * 0.65;
+    sky = mix(sky, u_gilt, brim * lit_ * 0.3);
   }
 
   // ——— The halo, clear where the cloud is thin and lost where it is thick.
@@ -461,11 +470,14 @@ void main() {
 
   // ——— Where a gust has opened the cloud the sunlight falls through, and its rim plays.
   if (hole > 0.0 || rim > 0.0) {
+    // The blue beyond the cloud.
+    sky = mix(sky, texture(u_sky, vec2(0.86, mix(0.25, 0.75, u_morning))).rgb, hole * 0.6);
     sky += (1.0 - sky) * u_ray * hole * (u_calm > 0.5 ? 0.3 : 0.16);
     sky = mix(sky, bow(hue), rim * 0.3 * (u_calm > 0.5 ? 0.0 : 1.0) * (0.45 + 0.55 * cover));
     sky += (1.0 - sky) * u_rim * rim * 0.12;
   }
-  sky += (1.0 - sky) * u_rim * (front * 0.16 + warm * 0.07);
+  sky = mix(sky, u_gilt, front * 0.22);
+  sky += (1.0 - sky) * u_rim * (front * 0.12 + warm * 0.07);
 
   // Behind the open book a hazier dawn.
   sky = mix(sky, u_haze, 0.3 * u_dim);
@@ -569,6 +581,7 @@ void main() {
   float e = (dist - R) / (R * 0.22);
   float rim = exp(-e * e) * u_gust.w * (u_calm > 0.5 ? 0.0 : 0.3);
   vec3 sky = texture(u_sky, vec2(length(v_px - u_pole) / u_far, mix(0.25, 0.75, u_morning))).rgb;
+  sky = mix(sky, texture(u_sky, vec2(0.86, mix(0.25, 0.75, u_morning))).rgb, 0.6);
   sky += (1.0 - sky) * u_ray * hole * 0.2;
   float t = clamp(e * 0.45 + 0.5, 0.0, 1.0);
   vec3 bow = clamp(vec3(1.6 - 2.0 * t, 1.1 - abs(t - 0.5), 2.0 * t - 0.4), 0.55, 1.0);

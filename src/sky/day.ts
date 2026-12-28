@@ -89,7 +89,7 @@ export type Day = {
 type Read = (name: string, into: Float32Array, at: number) => void;
 
 /** The colours of the styles the day is drawn in (sky.css). */
-const TONES = ["cloud", "cloud-shade", "cloud-rim", "ray", "rose", "haze-day", "bird", "seed", "seed-shade", "seed-grain"] as const;
+const TONES = ["cloud", "cloud-shade", "cloud-rim", "ray", "rose", "haze-day", "gilt", "bird", "seed", "seed-shade", "seed-grain"] as const;
 
 export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: boolean): Promise<Day | null> {
   const made = await programs<Name>(gl, SOURCES);
@@ -534,6 +534,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
     three(of.at.u_ray, "ray");
     three(of.at.u_rose, "rose");
     three(of.at.u_haze, "haze-day");
+    three(of.at.u_gilt, "gilt");
     gl.bindVertexArray(nothing);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
