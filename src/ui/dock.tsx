@@ -14,12 +14,17 @@ import { Icon } from "./icons/icon";
 
 /** What moves as a whole: a piece, or a line cut between pieces. */
 const PART = "[data-piece]";
-const CHANGE = { duration: 280, easing: "cubic-bezier(0.2, 0, 0, 1)" };
-const CALM = 150;
 /** What goes has gone by the first share of the change, and what comes begins after the second:
     the two overlap for a moment only, so that one name is not read through another. */
 const GONE = 0.35;
 const COMES = 0.25;
+
+/** A token of tokens.css as the page has it; the built page writes "280ms" as ".28s". */
+const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const durationOf = (name: string) => {
+  const value = token(name);
+  return parseFloat(value) * (value.endsWith("ms") ? 1 : 1000) || 0;
+};
 
 const parts = (in_: HTMLElement) => [...in_.querySelectorAll<HTMLElement>(PART)];
 /** Laid out and there to be seen. */
@@ -62,7 +67,9 @@ function play(dock: HTMLElement, plate: HTMLElement, body: HTMLElement, ghosts: 
     // Where the dock lies after the page, a piece on its way from its old place would reach
     // past it, and a phone zooms out to hold whatever reaches past it: nothing slides there.
     const still = calm || dock.hasAttribute("data-flows");
-    const timing = calm ? { duration: CALM, easing: "linear" } : CHANGE;
+    const timing = calm
+      ? { duration: durationOf("--duration-reduced"), easing: "linear" }
+      : { duration: durationOf("--duration-panel-open"), easing: token("--ease-panel-open") || "ease" };
     /** What an element shows of a movement still under way, and then stops it. */
     const caught = (part: HTMLElement) => {
       const style = getComputedStyle(part);

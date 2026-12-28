@@ -169,6 +169,7 @@ describe("the dock", () => {
   const laidOut = () => {
     const eased: Keyframe[][] = [];
     const slid: Keyframe[][] = [];
+    const timed: unknown[] = [];
     const seen = (part: Element) =>
       !part.closest("[hidden]") && !(document.documentElement.dataset.sky === "none" && part.matches(".sky-hold"));
     const wide = function (this: HTMLElement) {
@@ -181,9 +182,11 @@ describe("the dock", () => {
       return seen(this);
     };
     HTMLElement.prototype.getAnimations = () => [];
-    HTMLElement.prototype.animate = function (this: HTMLElement, frames) {
-      if (this.matches(".dock-plate")) eased.push(frames as Keyframe[]);
-      else if ((frames as Keyframe[]).some((frame) => frame.translate)) slid.push(frames as Keyframe[]);
+    HTMLElement.prototype.animate = function (this: HTMLElement, frames, how) {
+      if (this.matches(".dock-plate")) {
+        eased.push(frames as Keyframe[]);
+        timed.push(how);
+      } else if ((frames as Keyframe[]).some((frame) => frame.translate)) slid.push(frames as Keyframe[]);
       return { finished: Promise.resolve(), cancel: () => {} } as unknown as Animation;
     };
     const restore = () => {
@@ -194,7 +197,7 @@ describe("the dock", () => {
       delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
       delete (HTMLElement.prototype as Partial<HTMLElement>).getAnimations;
     };
-    return { eased, slid, restore };
+    return { eased, slid, timed, restore };
   };
   const bodyWidth = () => document.querySelector<HTMLElement>(".dock-body")!.offsetWidth;
 
@@ -231,6 +234,25 @@ describe("the dock", () => {
       await waitFor(() => expect(eased.length).toBeGreaterThan(0));
       expect(slid).toEqual([]);
     } finally {
+      restore();
+    }
+  });
+
+  // The built page writes a token's "400ms" as ".4s".
+  it.each(["400ms", ".4s"])("takes its time and curve from the tokens, written %s", async (written) => {
+    const { timed, restore } = laidOut();
+    const tokens = document.documentElement.style;
+    tokens.setProperty("--duration-panel-open", written);
+    tokens.setProperty("--ease-panel-open", "linear");
+    try {
+      render(<Stage />);
+      await unread();
+      join(1, 5);
+      await waitFor(() => expect(timed.length).toBeGreaterThan(0));
+      expect(timed.at(-1)).toEqual({ duration: 400, easing: "linear" });
+    } finally {
+      tokens.removeProperty("--duration-panel-open");
+      tokens.removeProperty("--ease-panel-open");
       restore();
     }
   });
