@@ -42,18 +42,12 @@ describe("a sunrise and a sunset", () => {
   });
 });
 
-describe("the strangers that fly through", () => {
-  const gaps = (touch: boolean, open: boolean) => Array.from({ length: 200 }, (_, k) => strangersGap(k, touch, open));
-
-  it.each([
-    ["a laptop", false, false, 30, 50],
-    ["a touch screen", true, false, 40, 60],
-    ["behind the open book", false, true, 25, 35],
-  ])("come on %s every so often", (_, touch, open, least, most) => {
-    const all = gaps(touch, open);
-    expect(Math.min(...all)).toBeGreaterThanOrEqual(least);
-    expect(Math.max(...all)).toBeLessThanOrEqual(most);
-    expect(Math.max(...all) - Math.min(...all)).toBeGreaterThan(5);
+describe("the strangers that come by behind the open book", () => {
+  it("come about every half minute, never at one beat", () => {
+    const gaps = Array.from({ length: 200 }, (_, k) => strangersGap(k));
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(25);
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(35);
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeGreaterThan(5);
   });
 });
 

@@ -38,10 +38,6 @@ export function paleAt(p: number, away: number, strength: number) {
 /** A number of its own for each `k`, 0 to 1. */
 export const own = (k: number) => chance(917 + k * 7919)();
 
-/** Seconds from the `k`th flight of strangers to the next: on a touch screen they are rarer,
-    and behind the open book they come about every half minute. */
-export function strangersGap(k: number, touch: boolean, open: boolean) {
-  const h = own(1000 + k);
-  if (open) return 27 + 6 * h;
-  return (touch ? 40 : 30) + 20 * h;
-}
+/** Seconds from the `k`th flight of strangers behind the open book to the next: about half a
+    minute. By day they are one of the moments (moments.ts). */
+export const strangersGap = (k: number) => 27 + 6 * own(1000 + k);

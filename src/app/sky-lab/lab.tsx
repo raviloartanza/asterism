@@ -41,6 +41,7 @@ const frame = (): Frame => ({
   flow: aFlow(),
   flock: aFlock(),
   flight: { age: -1, seed: 1 },
+  moment: { kind: -1, k: 0, age: 0, strength: 0 },
   keeps: [],
 });
 

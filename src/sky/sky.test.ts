@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HALO, momentAt, momentKind, STRANGERS } from "./moments";
 import { createSky, type Frame, type MakeCanvas, type SkyCanvas, type Told } from "./sky";
 
 /** The frames asked for, run by hand. */
@@ -54,6 +55,7 @@ function fake() {
           },
           flock: { ...frame.flock },
           flight: { ...frame.flight },
+          moment: { ...frame.moment },
           hand: {
             wake: frame.hand.wake.slice(),
             glow: frame.hand.glow.slice(),
@@ -1057,7 +1059,7 @@ describe("the sky by day", () => {
     await attribute("data-theme", "light");
     let flights = 0;
     let before = -1;
-    for (let at = 0; at < 1200; at++) {
+    for (let at = 0; at < 3000; at++) {
       run(1, 100);
       const { age, seed } = last().flight;
       if (age >= 0 && seed !== before) {
@@ -1065,8 +1067,8 @@ describe("the sky by day", () => {
         before = seed;
       }
     }
-    // Two minutes: one every 30 to 50 s.
-    expect(flights).toBeGreaterThanOrEqual(2);
+    // Five minutes: they are one of four moments that come one every 15 to 25 s.
+    expect(flights).toBeGreaterThanOrEqual(3);
     expect(flights).toBeLessThanOrEqual(5);
   });
 
@@ -1229,5 +1231,127 @@ describe("a chart that changes size with no word from the window", () => {
     const { made: sky } = await starred();
     sky.dispose();
     expect(unwatched).toHaveBeenCalled();
+  });
+});
+
+describe("the moments of the day", () => {
+  const byDay = async (ready?: (spy: ReturnType<typeof fake>) => void) => {
+    const all = await live(undefined, (spy) => {
+      document.documentElement.setAttribute("data-theme", "light");
+      ready?.(spy);
+    });
+    made.push(all.made);
+    return all;
+  };
+  /** Frames are far apart here: only the sky's time matters. */
+  const sky = (to: number) => seconds(to, 50);
+  const first = momentAt(0, false);
+  const second = momentAt(1, false);
+  const standing = (drawn: Frame[]) => drawn.filter((frame) => frame.moment.kind >= 0);
+
+  it("come by themselves, one after another, at their own times", async () => {
+    const { drawn, last } = await byDay();
+    sky(first - 0.5);
+    expect(standing(drawn)).toEqual([]);
+    sky(1.5);
+    expect(last().moment).toMatchObject({ kind: momentKind(0), k: 0, strength: 1 });
+    expect(last().moment.age).toBeGreaterThan(0.5);
+    expect(last().moment.age).toBeLessThan(1.5);
+    sky(second - first);
+    expect(last().moment).toMatchObject({ kind: momentKind(1), k: 1 });
+  });
+
+  it("send the strangers through when it is their turn, and at no other time", async () => {
+    const turn = [...Array(8).keys()].find((k) => momentKind(k) === STRANGERS)!;
+    const { drawn } = await byDay();
+    sky(momentAt(turn, false) + 2);
+    const flying = drawn.filter((frame) => frame.flight.age >= 0);
+    expect(flying.length).toBeGreaterThan(0);
+    expect(new Set(flying.map((frame) => frame.moment.k))).toEqual(new Set([turn]));
+  });
+
+  it("do not come by night", async () => {
+    const all = await live();
+    made.push(all.made);
+    sky(second + 2);
+    expect(standing(all.drawn)).toEqual([]);
+    expect(all.drawn.filter((frame) => frame.flight.age >= 0)).toEqual([]);
+  });
+
+  it("do not come while stars are being joined, and one whose time passed is let go", async () => {
+    const { made: held, drawn, last } = await byDay();
+    held.hold(true);
+    sky(first + 1);
+    held.hold(false);
+    sky(4);
+    expect(standing(drawn)).toEqual([]);
+    sky(second - first - 3);
+    expect(last().moment.k).toBe(1);
+  });
+
+  it.each([
+    ["the book opens", (s: { dim(share: number): void }, share: number) => s.dim(share)],
+    ["stars are taken up", (s: { hold(held: boolean): void }) => s.hold(true)],
+  ])("give way softly when %s, and none follows", async (_, turn) => {
+    const { made: kind, drawn, last } = await byDay();
+    sky(first + 4);
+    expect(last().moment.strength).toBe(1);
+    const from = drawn.length;
+    for (let i = 1; i <= 30; i++) {
+      turn(kind, i / 30);
+      run(1);
+    }
+    seconds(second - first);
+    const after = drawn.slice(from).map((frame) => (frame.moment.kind < 0 ? 0 : frame.moment.strength));
+    const steps = after.map((strength, i) => (i ? after[i - 1] - strength : 1 - strength));
+    expect(Math.max(...steps)).toBeLessThan(0.1);
+    expect(last().moment.kind).toBe(-1);
+  });
+
+  it("give way softly as the sky is held still", async () => {
+    const { drawn, last } = await byDay();
+    sky(first + 4);
+    const from = drawn.length;
+    await attribute("data-sky-still", "");
+    seconds(3);
+    const after = drawn.slice(from).map((frame) => (frame.moment.kind < 0 ? 0 : frame.moment.strength));
+    const steps = after.map((strength, i) => (i ? after[i - 1] - strength : 1 - strength));
+    expect(Math.max(...steps)).toBeLessThan(0.1);
+    expect(last().moment.kind).toBe(-1);
+    // It rests, and nothing asks for more frames.
+    expect(frames).toEqual([]);
+  });
+
+  it.each([
+    ["with reduced motion", () => media({ "prefers-reduced-motion": true }), undefined],
+    ["where the processor draws", () => {}, (spy: ReturnType<typeof fake>) => spy.canvas.quality.mockReturnValue({ step: 3, software: true })],
+  ])("do not come %s", async (_, set, ready) => {
+    set();
+    const { drawn } = await byDay(ready);
+    sky(momentAt(3, false) + 2);
+    expect(standing(drawn)).toEqual([]);
+    expect(drawn.filter((frame) => frame.flight.age >= 0)).toEqual([]);
+  });
+
+  it("are farther apart on a touch screen", async () => {
+    media({});
+    const { drawn, last } = await byDay();
+    sky(momentAt(0, true) - 0.5);
+    expect(standing(drawn)).toEqual([]);
+    sky(1.5);
+    expect(last().moment.k).toBe(0);
+  });
+
+  it("leave only the strangers behind the open book, about every half minute", async () => {
+    const { made: open, drawn } = await byDay();
+    sky(3);
+    open.dim(1);
+    // The sky goes at half its pace there.
+    seconds(90, 50);
+    expect(standing(drawn).filter((frame) => frame.moment.kind === HALO)).toEqual([]);
+    expect(standing(drawn)).toEqual([]);
+    const set = drawn.filter((frame, i) => i > 0 && frame.flight.seed !== drawn[i - 1].flight.seed);
+    expect(set.length).toBeGreaterThanOrEqual(2);
+    expect(set.length).toBeLessThanOrEqual(3);
   });
 });
