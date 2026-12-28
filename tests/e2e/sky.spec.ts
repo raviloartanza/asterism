@@ -317,6 +317,49 @@ test.describe("the living sky", () => {
     expect(errors).toEqual([]);
   });
 
+  // Where the processor draws, as here, the styles turn a picture of the clouds, and carry the
+  // sunrise with it: the canvas lays no dawn there.
+  test("rises and sets over the picture of the clouds as the sun does", async ({ page }, info) => {
+    test.skip(info.project.name !== "laptop", "drawn in software, one size is enough");
+    await page.clock.install();
+    await page.goto("/");
+    await living(page);
+    await showThemes(page);
+    // Well ahead of the clock, which does not wait for a slow frame.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000);
+    const shown = () =>
+      page.evaluate(() => {
+        const sky = document.querySelector(".sky")!;
+        return {
+          sun: Number(getComputedStyle(sky.parentElement!).getPropertyValue("--sky-sun")),
+          clouds: Number(getComputedStyle(sky.querySelector(".sky-clouds")!).opacity),
+          dawn: Number(getComputedStyle(sky, "::before").opacity),
+        };
+      });
+    for (const mode of ["Light", "Dark"]) {
+      await showThemes(page);
+      await page.getByRole("group", { name: "Theme mode" }).getByText(mode).click();
+      // Five frames of a sunrise; then two back, from where it stands.
+      for (let frame = 0; frame < (mode === "Light" ? 5 : 2); frame++) await page.clock.fastForward(100);
+      const { sun, clouds, dawn } = await shown();
+      expect(sun).toBeGreaterThan(0);
+      expect(sun).toBeLessThan(1);
+      expect(clouds).toBeCloseTo(sun, 2);
+      expect(dawn).toBeCloseTo(sun, 2);
+    }
+  });
+
+  test("holds the picture of the clouds still with the rest of the sky", async ({ page }, info) => {
+    test.skip(info.project.name !== "laptop", "drawn in software, one size is enough");
+    await page.addInitScript(() => localStorage.setItem("asterism.themeMode", "light"));
+    await page.goto("/");
+    await living(page);
+    const clouds = page.locator(".sky-clouds");
+    await expect(clouds).toHaveCSS("animation-play-state", "running");
+    await hold(page, "Hold the sky still");
+    await expect(clouds).toHaveCSS("animation-play-state", "paused");
+  });
+
   test("goes on behind the open book", async ({ page }, info) => {
     test.skip(info.project.name !== "laptop", "drawn in software, one size is enough");
     await page.goto("/");
