@@ -1,24 +1,24 @@
 "use client";
 
 /**
- * The clouds of the day alone, square, the sun in the middle, on nothing: made by the same code
- * and shader as the living sky's, drawn once over black and once over white, and parted from
- * those two into their colour and how much of each place they cover.
+ * The day's sky alone, square, the sun in the middle: drawn once by the living sky's own code
+ * and shader, from the painted pictures, as a moment of the whirl that stands still.
  */
 import { useEffect, useRef } from "react";
 import { makeDay, type Place } from "@/sky/day";
-import { EXTENT } from "@/sky/day-art";
 import { aFlock } from "@/sky/flock";
-import { GUSTS } from "@/sky/gust";
 import { aStirred } from "@/sky/hand";
 import { inksOf } from "@/sky/inks";
 import { aLaps } from "@/sky/laps";
+import { aFlow } from "@/sky/run";
 import type { Frame } from "@/sky/sky";
 
-/** The picture's side, and canvas px to a CSS px, so that the soft buffer is as large. */
+/** The picture's side, px. */
 const SIDE = 1536;
-const RATIO = 2 / 3;
-/** A moment of the sky that shows it well: golden, a little turned. */
+/** Half of it in the chart's units (1000 to the book's height): the sky's styles give the
+    picture three books' height or the window's diagonal, so this is about a laptop's. */
+const HALF = 1850;
+/** A moment of the sky that shows it well, seconds. */
 const SECONDS = 20;
 
 const frame = (): Frame => ({
@@ -38,66 +38,36 @@ const frame = (): Frame => ({
   hand: aStirred(),
   day: 1,
   calm: true,
-  gusts: new Float32Array(GUSTS * 4).fill(-1),
-  across: new Float32Array(GUSTS),
-  ebb: new Float32Array(GUSTS),
+  flow: aFlow(),
   flock: aFlock(),
   flight: { age: -1, seed: 1 },
   keeps: [],
 });
 
-const next = () => new Promise((done) => requestAnimationFrame(done));
-
-async function clouds(host: HTMLElement): Promise<string> {
+async function still(host: HTMLElement): Promise<string> {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIDE;
   const gl = canvas.getContext("webgl2")!;
   const styles = inksOf(host);
-  const day = (await makeDay(gl, styles.one, true))!;
-  const across = SIDE / RATIO;
+  const day = (await makeDay(gl, styles.one, false))!;
   const place: Place = {
-    view: { x: across / 2, y: across / 2, width: across, height: across, scale: across / 2 / EXTENT },
-    ratio: RATIO,
+    view: { x: SIDE / 2, y: SIDE / 2, width: SIDE, height: SIDE, scale: SIDE / 2 / HALF },
+    ratio: 1,
     across: SIDE,
     down: SIDE,
     level: 0,
   };
-  const still = frame();
-  const shifts = new Float32Array(6);
   day.layout(place);
-  // Made, and come up whole.
-  while (!day.ready() || day.fading()) {
-    day.sky(still, shifts);
-    await next();
-  }
-  const over = (bare: 1 | 2) => {
-    day.layout({ ...place, bare });
-    day.sky(still, shifts);
-    const read = new Uint8Array(SIDE * SIDE * 4);
-    gl.readPixels(0, 0, SIDE, SIDE, gl.RGBA, gl.UNSIGNED_BYTE, read);
-    return read;
-  };
-  const [black, white] = [over(1), over(2)];
-
-  const picture = document.createElement("canvas");
-  picture.width = picture.height = SIDE;
-  const to = picture.getContext("2d")!;
-  const made = to.createImageData(SIDE, SIDE);
-  for (let row = 0; row < SIDE; row++) {
-    for (let column = 0; column < SIDE; column++) {
-      // The card's first row is the picture's last.
-      const from = ((SIDE - 1 - row) * SIDE + column) * 4;
-      const at = (row * SIDE + column) * 4;
-      const let_ = (white[from] - black[from] + (white[from + 1] - black[from + 1]) + (white[from + 2] - black[from + 2])) / 3;
-      const covers = Math.min(255, Math.max(0, 255 - let_));
-      if (covers < 3) continue;
-      for (let part = 0; part < 3; part++) made.data[at + part] = Math.min(255, (black[from + part] * 255) / covers);
-      made.data[at + 3] = covers;
-    }
-  }
-  to.putImageData(made, 0, 0);
+  // Come up whole, and then painted afresh.
+  const shown = frame();
+  day.sky(shown);
+  while (day.fading()) await new Promise((done) => requestAnimationFrame(done));
+  day.layout(place);
+  day.sky(shown);
+  // Read at once: the canvas keeps what is drawn only until it is next shown.
+  const picture = canvas.toDataURL("image/png");
   day.dispose();
-  return picture.toDataURL("image/png");
+  return picture;
 }
 
 export function SkyLab() {
@@ -105,7 +75,7 @@ export function SkyLab() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = "light";
-    void clouds(host.current!).then((picture) => {
+    void still(host.current!).then((picture) => {
       host.current!.dataset.picture = picture;
     });
   }, []);

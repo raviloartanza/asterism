@@ -27,14 +27,16 @@
   --color-star-orange: oklch(0.83 0.09 62);
   /* The deep blue light behind the closed book by night. */
   --color-night-light: oklch(0.36 0.09 245);
-  /* The sky by day: a dawn, from the sun behind the book outward, and its clouds. */
-  --color-dawn-gold: oklch(0.94 0.07 88);
-  --color-dawn-peach: oklch(0.89 0.075 60);
-  --color-dawn-rose: oklch(0.85 0.06 25);
-  --color-dawn-blue: oklch(0.8 0.06 235);
-  --color-dawn-deep: oklch(0.66 0.095 245);
-  --color-cloud: oklch(0.98 0.012 80);
-  --color-cloud-shade: oklch(0.79 0.035 262);
+  /* The sky by day: noon, from the sun behind the book outward, and its clouds, from the edge
+     that faces the sun to their deepest shade. */
+  --color-sunlight: oklch(0.98 0.035 98);
+  --color-day-pale: oklch(0.88 0.065 225);
+  --color-day-blue: oklch(0.71 0.13 245);
+  --color-day-deep: oklch(0.6 0.15 252);
+  --color-cloud: oklch(0.985 0.008 95);
+  --color-cloud-mid: oklch(0.88 0.04 258);
+  --color-cloud-shade: oklch(0.75 0.075 266);
+  --color-cloud-deep: oklch(0.64 0.095 266);
   /* What lies behind the open book in each mode, whichever the interface wears: while the
      sun rises the sky is still the night's. */
   --color-day-dim: oklch(0.88 0.03 85);

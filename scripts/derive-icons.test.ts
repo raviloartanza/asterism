@@ -61,6 +61,12 @@ const midnight = () => bar().dark;
 
 const hexAt = (image: ReturnType<typeof png>) => `#${image.at(0, 0).map((part) => part.toString(16).padStart(2, "0")).join("")}`;
 
+describe("the browser's bar", () => {
+  it("takes the noon sky's blue by day and midnight by night", () => {
+    expect(bar()).toEqual({ light: "#53a9ed", dark: "#031c30" });
+  });
+});
+
 describe("the derived icons", () => {
   it.each(["public/apple-touch-icon.png", "public/icons/icon-512.png", "public/icons/maskable-512.png", "public/og.png"])(
     "%s lies on midnight",

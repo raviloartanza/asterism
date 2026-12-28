@@ -1,22 +1,11 @@
 /**
- * The birds and the dandelion seeds, drawn once on sheets the graphics card takes them from
- * (DESIGN.md, Effects: Birds, Dandelion seeds). A bird is seen from below, flying to the
- * right: the first of its sheet glides, the rest are one beat of its wings. A seed stands
- * upright: the grain, its beak, and the hairs that carry it, each one drawn.
+ * The birds, drawn once on a sheet the graphics card takes them from (DESIGN.md, Effects:
+ * Birds). A bird is seen from below, flying to the right: the first of its sheet glides, the
+ * rest are one beat of its wings.
  */
-import { chance } from "./chance";
 import { BEATS } from "./flock";
-import { SEED_KINDS } from "./seeds";
 
 const BIRD_CELL = 96;
-const SEED_CELL = 160;
-
-function sheet(cell: number, cells: number) {
-  const canvas = document.createElement("canvas");
-  canvas.width = cell * cells;
-  canvas.height = cell;
-  return canvas;
-}
 
 /** `lift` of the wings, -1 (down) to 1 (up); 0 as they glide. `rising` while they go up. */
 function bird(to: CanvasRenderingContext2D, lift: number, rising: boolean) {
@@ -52,7 +41,9 @@ function bird(to: CanvasRenderingContext2D, lift: number, rising: boolean) {
 }
 
 export function drawBirds(): HTMLCanvasElement {
-  const canvas = sheet(BIRD_CELL, BEATS + 1);
+  const canvas = document.createElement("canvas");
+  canvas.width = BIRD_CELL * (BEATS + 1);
+  canvas.height = BIRD_CELL;
   const to = canvas.getContext("2d")!;
   for (let pose = 0; pose <= BEATS; pose++) {
     to.save();
@@ -60,96 +51,6 @@ export function drawBirds(): HTMLCanvasElement {
     const phase = (pose - 1) / BEATS;
     if (pose === 0) bird(to, 0, false);
     else bird(to, Math.sin(2 * Math.PI * phase), Math.cos(2 * Math.PI * phase) > 0);
-    to.restore();
-  }
-  return canvas;
-}
-
-export type SeedColours = {
-  /** The hairs in the light, the fine shade that parts them from a bright sky, and the grain. */
-  hair: string;
-  shade: string;
-  grain: string;
-};
-
-function seed(to: CanvasRenderingContext2D, kind: number, colours: SeedColours) {
-  const u = SEED_CELL;
-  const next = chance(1201 + kind * 97);
-  const lean = (kind - 1.5) * 0.09;
-  // The hub the hairs spring from, the beak, and the grain below.
-  const hub = { x: (lean * -0.2) * u, y: -0.06 * u };
-  const foot = { x: lean * 0.55 * u, y: 0.3 * u };
-  const many = 40 + kind * 4;
-  const open = 1.9 + 0.35 * ((kind * 0.61) % 1) * 2;
-
-  const hairs = Array.from({ length: many }, (_, at) => {
-    const share = (at + next()) / many - 0.5;
-    // Some stand toward the eye and look shorter for it.
-    const toward = 0.55 + 0.45 * next();
-    const angle = -Math.PI / 2 + share * open * 2 + (next() - 0.5) * 0.25 + lean;
-    const long = (0.23 + 0.15 * next()) * toward * u;
-    const end = { x: hub.x + Math.cos(angle) * long, y: hub.y + Math.sin(angle) * long };
-    const bend = (next() - 0.5) * 0.09 * u + share * 0.07 * u;
-    const mid = {
-      x: (hub.x + end.x) / 2 - Math.sin(angle) * bend,
-      y: (hub.y + end.y) / 2 + Math.cos(angle) * bend,
-    };
-    return { mid, end, bright: 0.55 + 0.45 * next() };
-  });
-
-  to.lineCap = "round";
-  const stroke = (width: number, colour: string, alpha: number) => {
-    to.strokeStyle = colour;
-    to.lineWidth = width;
-    for (const { mid, end, bright } of hairs) {
-      to.globalAlpha = alpha * bright;
-      to.beginPath();
-      to.moveTo(hub.x, hub.y);
-      to.quadraticCurveTo(mid.x, mid.y, end.x, end.y);
-      to.stroke();
-    }
-  };
-  // A breath of shade under them, and the hairs in the light over it.
-  stroke(4.6, colours.shade, 0.16);
-  stroke(2.3, colours.hair, 1);
-  to.fillStyle = colours.hair;
-  for (const { end, bright } of hairs) {
-    to.globalAlpha = bright;
-    to.beginPath();
-    to.arc(end.x, end.y, 2, 0, 2 * Math.PI);
-    to.fill();
-  }
-  // The light caught at the hub.
-  const glow = to.createRadialGradient(hub.x, hub.y, 0, hub.x, hub.y, 0.16 * u);
-  glow.addColorStop(0, colours.hair);
-  glow.addColorStop(1, "rgb(255 255 255 / 0)");
-  to.globalAlpha = 0.45;
-  to.fillStyle = glow;
-  to.beginPath();
-  to.arc(hub.x, hub.y, 0.16 * u, 0, 2 * Math.PI);
-  to.fill();
-
-  to.globalAlpha = 0.6;
-  to.strokeStyle = colours.grain;
-  to.lineWidth = 1.4;
-  to.beginPath();
-  to.moveTo(hub.x, hub.y);
-  to.quadraticCurveTo(hub.x + lean * 0.3 * u, 0.1 * u, foot.x, foot.y);
-  to.stroke();
-  to.fillStyle = colours.grain;
-  to.beginPath();
-  to.ellipse(foot.x + lean * 0.06 * u, foot.y + 0.048 * u, 0.014 * u, 0.058 * u, -lean, 0, 2 * Math.PI);
-  to.fill();
-  to.globalAlpha = 1;
-}
-
-export function drawSeeds(colours: SeedColours): HTMLCanvasElement {
-  const canvas = sheet(SEED_CELL, SEED_KINDS);
-  const to = canvas.getContext("2d")!;
-  for (let kind = 0; kind < SEED_KINDS; kind++) {
-    to.save();
-    to.translate((kind + 0.5) * SEED_CELL, SEED_CELL / 2);
-    seed(to, kind, colours);
     to.restore();
   }
   return canvas;

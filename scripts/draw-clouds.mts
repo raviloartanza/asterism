@@ -1,22 +1,49 @@
-// The still picture of the day's clouds (docs/ARCHITECTURE.md, The sky by day): made by the
-// living sky's own code and shader, which show it where there is no WebGL 2, and, turning as a
-// whole, where there is no graphics chip to draw them. Run `npm run build`, then
-// `npm run clouds`, after any change to the day's clouds or their colours. Playwright's
-// Chromium does the drawing; the encoding is sharp's, as Next.js brings it.
+// The pictures of the day's whirl (docs/ARCHITECTURE.md, The sky by day). First the painted
+// ones the living sky turns: each ring's towers and wisps unrolled, at a laptop's size and a
+// phone's, and the small picture that finishes them (scripts/clouds/). Then the still picture
+// of the whole sky, drawn from those by the living sky's own shader, which shows it where there
+// is no WebGL 2 and, turning as a whole, where there is no graphics chip to draw it. Run
+// `npm run build`, then `npm run clouds`, after any change to the clouds or their colours.
+// Playwright's Chromium draws the still picture; the encoding is sharp's, as Next.js brings it.
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import { fine } from "./clouds/fine.mts";
+import { half, paint, type Sheet } from "./clouds/sheet.mts";
+import { SPECS } from "./clouds/specs.mts";
+import { DETAIL } from "../src/sky/whirl.ts";
 
-type Sharp = (input: Buffer) => { avif(options: { quality: number; effort: number }): { toBuffer(): Promise<Buffer> } };
+type Raw = { raw: { width: number; height: number; channels: 3 } };
+type Sharp = (input: Buffer | Uint8Array, options?: Raw) => {
+  avif(options: { quality: number; effort: number; chromaSubsampling: "4:4:4" }): { toBuffer(): Promise<Buffer> };
+};
 const sharp = createRequire(createRequire(import.meta.url).resolve("next/package.json"))("sharp") as Sharp;
 
 const root = new URL("../", import.meta.url);
 const PORT = 3104;
 const address = `http://127.0.0.1:${PORT}`;
-/** Soft shapes without edges keep well at a low quality. */
-const QUALITY = 38;
+/** The painted pictures hold measures, not colours, so all three keep their full size. The
+    still picture is looked at, through nothing. */
+const PAINTED = 70;
+const STILL = 50;
+
+async function write(name: string, picture: ReturnType<Sharp>, quality: number) {
+  const bytes = await picture.avif({ quality, effort: 6, chromaSubsampling: "4:4:4" }).toBuffer();
+  writeFileSync(new URL(`public/sky/${name}.avif`, root), bytes);
+  console.log(`public/sky/${name}.avif ${(bytes.length / 1024).toFixed(1)} kB`);
+}
+
+const save = (name: string, { width, height, data }: Sheet) =>
+  write(name, sharp(data, { raw: { width, height, channels: 3 } }), PAINTED);
+
+await save("detail", fine(DETAIL));
+for (const [name, spec] of Object.entries(SPECS)) {
+  const sheet = paint(spec);
+  await save(name, sheet);
+  await save(`${name}-s`, half(sheet));
+}
 
 const server = spawn(process.execPath, [fileURLToPath(new URL("scripts/start.mjs", root))], {
   env: { ...process.env, ASTERISM_LAB: "1", PORT: String(PORT) },
@@ -36,9 +63,7 @@ try {
   const made = page.locator(".sky[data-picture]");
   await made.waitFor({ state: "attached", timeout: 300_000 });
   const picture = (await made.getAttribute("data-picture"))!.split(",")[1];
-  const bytes = await sharp(Buffer.from(picture, "base64")).avif({ quality: QUALITY, effort: 6 }).toBuffer();
-  writeFileSync(new URL("public/sky/clouds.avif", root), bytes);
-  console.log(`public/sky/clouds.avif ${(bytes.length / 1024).toFixed(1)} kB`);
+  await write("clouds", sharp(Buffer.from(picture, "base64")), STILL);
   await browser.close();
 } finally {
   server.kill();

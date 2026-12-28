@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byProcessor, DAY, LIGHT, NIGHT, nightAfter } from "./quality";
+import { byProcessor, DAY, dayAfter, LIGHT, NIGHT, nightAfter } from "./quality";
 
 describe("the night's steps on a graphics chip", () => {
   it("take away no haze, no dust, and no stars", () => {
@@ -36,21 +36,29 @@ describe("the night's steps on a graphics chip", () => {
 });
 
 describe("the day's steps", () => {
-  it("give way in the clouds' buffer, then how often, then streaks and seeds, and last the still picture", () => {
+  it("give way in the whirl's buffer, then in how often it is drawn, and in nothing one sees", () => {
     for (let at = 1; at < DAY.length - 1; at++) {
       const [more, less] = [DAY[at - 1], DAY[at]];
       expect(less.soft).toBeGreaterThanOrEqual(more.soft);
       expect(less.every).toBeGreaterThanOrEqual(more.every);
-      expect(less.streaks).toBeLessThanOrEqual(more.streaks);
-      expect(less.seeds).toBeLessThanOrEqual(more.seeds);
       expect(less.ratio).toBeLessThanOrEqual(more.ratio);
+      // Nothing of the sky is a step's to take.
+      expect(Object.keys(less).sort()).toEqual(["every", "ratio", "soft"]);
     }
-    // At the last no sky of the card's own is made: the still picture turns as a whole.
-    expect(DAY[DAY.length - 1].soft).toBe(0);
-    expect(DAY.slice(0, -1).every((step) => step.soft > 0)).toBe(true);
-    // The buffer shrinks before anything else is given up.
+    // The buffer shrinks before anything else is given up, and never past what the eye misses.
     expect(DAY[1]).toEqual({ ...DAY[0], soft: DAY[1].soft });
     expect(DAY[1].soft).toBeGreaterThan(DAY[0].soft);
+    expect(Math.max(...DAY.map(({ soft }) => soft))).toBeLessThanOrEqual(1.25);
+    expect(Math.max(...DAY.slice(0, -1).map(({ every }) => every))).toBeLessThanOrEqual(3);
+  });
+
+  it("never bring a graphics chip to the still picture, which is the processor's alone", () => {
+    expect(DAY[DAY.length - 1].soft).toBe(0);
+    expect(DAY.slice(0, -1).every((step) => step.soft > 0)).toBe(true);
+    let at = 0;
+    while (dayAfter(at) >= 0) at = dayAfter(at);
+    expect(DAY[at].soft).toBeGreaterThan(0);
+    expect(at).toBe(DAY.length - 2);
   });
 });
 

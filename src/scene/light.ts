@@ -85,7 +85,7 @@ export function glowSheets(laptop: boolean) {
   pages.material.opacityNode = out.mul(out).mul(0.68).add(wash).mul(within).mul(amount).mul(mix(float(0.74), float(0.96), day));
   pages.mesh.position.set(SPILL / 2, 0, 0.0022);
 
-  // Round the book, on the sky: a warm breath of light. The dawn is light already, so by day the
+  // Round the book, on the sky: a warm breath of light. The noon sky is light already, so by day the
   // surround sinks as well, and the breath is seen against it.
   const sky = laptop ? sheet(SKY.width, SKY.height, () => {}) : null;
   const dusk = uniform(colourOf("leather"));
@@ -106,10 +106,10 @@ export function glowSheets(laptop: boolean) {
     // stronger still: a tablet and a phone have no surround of their own to set it off.
     pages.colour.value.copy(dark ? colourOf("gold").lerp(colourOf("ochre"), 0.35) : colourOf("gold").lerp(colourOf("ochre"), 0.5));
     // Candle light on the night sky: the warmer of the two golds, or it turns olive on blue. On
-    // the dawn it has to be paler than the sky to read as light and not as a stain.
+    // the noon sky it has to be paler than the sky to read as light and not as a stain.
     sky?.colour.value.copy(dark ? colourOf("ochre") : colourOf("gold").lerp(colourOf("white"), 0.55));
-    // The dawn's own deeper blue: a brown would lie on it as a stain.
-    dusk.value.copy(colourOf("dawn-deep"));
+    // The noon sky's own deeper blue: a brown would lie on it as a stain.
+    dusk.value.copy(colourOf("day-deep"));
   };
   theme();
 

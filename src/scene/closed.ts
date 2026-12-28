@@ -220,11 +220,11 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
     }
     key.color.copy(colourOf("white").lerp(colourOf("gold"), dark ? 0.16 : 0.2));
     key.intensity = full.key = dark ? 9.5 : 8;
-    // By day the sky's blue fills the shade the low sun leaves.
-    fill.color.copy(filled.copy(dark ? colourOf("dusk") : colourOf("dawn-blue").lerp(colourOf("white"), 0.2)));
+    // By day the sky's blue fills the shade the sun leaves.
+    fill.color.copy(filled.copy(dark ? colourOf("dusk") : colourOf("day-pale").lerp(colourOf("white"), 0.25)));
     fill.intensity = full.fill = dark ? 0.75 : 0.9;
     fill.position.set(...((dark ? [2.2, 0.5, 0.7] : [1.8, -0.7, 0.9]) as [number, number, number]));
-    back.color.copy(dark ? colourOf("dusk").lerp(colourOf("white"), 0.35) : colourOf("dawn-gold").lerp(colourOf("dawn-peach"), 0.45));
+    back.color.copy(dark ? colourOf("dusk").lerp(colourOf("white"), 0.35) : colourOf("sunlight").lerp(colourOf("day-pale"), 0.25));
     back.intensity = full.back = dark ? 4.5 : 8;
     back.position.set(...((dark ? [-2, 0.7, -1.8] : [-1.9, 1.3, -0.35]) as [number, number, number]));
   };

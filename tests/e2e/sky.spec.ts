@@ -327,7 +327,7 @@ test.describe("the living sky", () => {
   });
 
   // Where the processor draws, as here, the styles turn a picture of the clouds, and carry the
-  // sunrise with it: the canvas lays no dawn there.
+  // sunrise with it: the canvas lays no sky there.
   test("rises and sets over the picture of the clouds as the sun does", async ({ page }, info) => {
     test.skip(info.project.name !== "laptop", "drawn in software, one size is enough");
     await page.clock.install();
@@ -342,7 +342,7 @@ test.describe("the living sky", () => {
         return {
           sun: Number(getComputedStyle(sky.parentElement!).getPropertyValue("--sky-sun")),
           clouds: Number(getComputedStyle(sky.querySelector(".sky-clouds")!).opacity),
-          dawn: Number(getComputedStyle(sky, "::before").opacity),
+          ground: Number(getComputedStyle(sky, "::before").opacity),
         };
       });
     for (const mode of ["Light", "Dark"]) {
@@ -350,11 +350,11 @@ test.describe("the living sky", () => {
       await page.getByRole("group", { name: "Theme mode" }).getByText(mode).click();
       // Five frames of a sunrise; then two back, from where it stands.
       for (let frame = 0; frame < (mode === "Light" ? 5 : 2); frame++) await page.clock.fastForward(100);
-      const { sun, clouds, dawn } = await shown();
+      const { sun, clouds, ground } = await shown();
       expect(sun).toBeGreaterThan(0);
       expect(sun).toBeLessThan(1);
       expect(clouds).toBeCloseTo(sun, 2);
-      expect(dawn).toBeCloseTo(sun, 2);
+      expect(ground).toBeCloseTo(sun, 2);
     }
   });
 

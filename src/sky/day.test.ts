@@ -1,17 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { haloAt } from "./dawn-light";
 import { makeDay, type Day, type Place } from "./day";
+import { BIRDS, SPREAD, TORN, WHIRL } from "./day-shaders";
 import { aFlock } from "./flock";
-import { GUSTS } from "./gust";
+import { haloAt } from "./halo";
 import { aStirred } from "./hand";
+import { aFlow, GAPS, type Flow } from "./run";
 import type { Frame } from "./sky";
+import { eyeOf, RINGS, turnAt } from "./whirl";
 
 /** What the day draws with, and what it is told, by the name of the uniform. */
-const told: Record<string, number> = {};
+const told: Record<string, number[]> = {};
 let drawn: string[] = [];
 let using = "";
-/** The programs asked of the card. */
 let asked: string[] = [];
+let wanted: { names: readonly string[]; small: boolean }[] = [];
+let lacking = false;
 
 vi.mock("./programs", () => ({
   programs: async (_gl: unknown, sources: Record<string, unknown>) =>
@@ -19,7 +22,13 @@ vi.mock("./programs", () => ({
       (asked = Object.keys(sources)).map((name) => [name, { program: name, at: new Proxy({}, { get: (_, uniform) => `${name}.${String(uniform)}` }) }]),
     ),
 }));
-vi.mock("./sprites", () => ({ drawBirds: () => null, drawSeeds: () => null }));
+vi.mock("./pictures", () => ({
+  loadPictures: async (names: readonly string[], small: boolean) => {
+    wanted.push({ names, small });
+    return lacking ? null : names.map(() => ({}));
+  },
+}));
+vi.mock("./sprites", () => ({ drawBirds: () => null }));
 
 /** A graphics card that does nothing and remembers. */
 const gl = new Proxy(
@@ -29,7 +38,8 @@ const gl = new Proxy(
       if (name === "then") return undefined;
       if (/^[A-Z0-9_]+$/.test(name)) return 1;
       if (name === "useProgram") return (program: string) => void (using = program);
-      if (name === "uniform1f") return (at: string, value: number) => void (told[at] = value);
+      if (/^uniform\d[fi]v$/.test(name)) return (at: string, value: ArrayLike<number>) => void (told[at] = Array.from(value));
+      if (/^uniform\d[fi]$/.test(name)) return (at: string, ...value: number[]) => void (told[at] = value);
       if (name.startsWith("drawArrays")) return () => void drawn.push(using);
       return () => ({});
     },
@@ -37,13 +47,15 @@ const gl = new Proxy(
 ) as unknown as WebGL2RenderingContext;
 
 let now = 0;
-const PLACE: Place = { view: { x: 720, y: 420, scale: 0.612, width: 1440, height: 900 }, ratio: 1, across: 1440, down: 900, level: 0 };
-const LAST = 5;
+const PLACE: Place = { view: { x: 720, y: 450, scale: 0.612, width: 1440, height: 900 }, ratio: 1, across: 1440, down: 900, level: 0 };
+const SOFTWARE = 3;
 
 const aFrame = (change: Partial<Frame> = {}) =>
   ({
     time: 0,
     mist: 0,
+    x: 0,
+    y: 0,
     surged: 0,
     woken: 1,
     day: 1,
@@ -54,155 +66,220 @@ const aFrame = (change: Partial<Frame> = {}) =>
     busy: false,
     keeps: [],
     hand: aStirred(),
-    gusts: new Float32Array(GUSTS * 4).fill(-1),
-    across: new Float32Array(GUSTS),
-    ebb: new Float32Array(GUSTS).fill(1),
+    flow: aFlow(),
     flock: aFlock(),
     flight: { age: -1, seed: 0 },
     ...change,
   }) as unknown as Frame;
 
-const shifts = new Float32Array(6);
 function draw(day: Day, frame = aFrame()) {
-  day.sky(frame, shifts);
-  day.life(frame, shifts);
+  drawn = [];
+  day.sky(frame);
+  day.life(frame);
+  now += 16;
+  return drawn;
 }
-/** Draws until every job of the making is done; how many frames that took. */
-function make(day: Day) {
-  let frames = 0;
-  while (!day.ready() && frames < 500) {
-    draw(day);
-    now += 16;
-    frames++;
-  }
-  return frames;
-}
-async function aDay(place = PLACE) {
-  const day = (await makeDay(gl, () => {}, true, place.level))!;
+async function aDay(place = PLACE, small = false) {
+  const day = (await makeDay(gl, () => {}, small, place.level))!;
   day.layout(place);
   return day;
 }
-const peak = () => {
-  let at = 0;
-  while (haloAt(at) < 0.999) at += 0.1;
-  return at;
+/** Drawn long enough that all has come up. */
+async function aStandingDay(place = PLACE) {
+  const day = await aDay(place);
+  draw(day);
+  now += 2000;
+  draw(day);
+  return day;
+}
+const flowWith = (change: (flow: Flow) => void) => {
+  const flow = aFlow();
+  change(flow);
+  return flow;
 };
 
 beforeEach(() => {
   now = 1000;
-  drawn = [];
+  wanted = [];
+  lacking = false;
   for (const uniform in told) delete told[uniform];
   vi.spyOn(performance, "now").mockImplementation(() => now);
 });
 
+describe("what the day is made of", () => {
+  it("fetches the painted rings, at half size on a phone", async () => {
+    await aDay();
+    await aDay(PLACE, true);
+    expect(wanted).toEqual([
+      { names: ["near", "mid", "far", "detail"], small: false },
+      { names: ["near", "mid", "far", "detail"], small: true },
+    ]);
+    expect(asked).toEqual(["whirl", "spread", "birds"]);
+  });
+
+  it("is not made where its pictures cannot be had, so that the still picture stands", async () => {
+    lacking = true;
+    expect(await makeDay(gl, () => {}, false, 0)).toBeNull();
+  });
+
+  it("tells its programs only what they declare", async () => {
+    const hole = flowWith((flow) => flow.gaps.set([200, 200, 1, 240]));
+    for (const level of [0, SOFTWARE]) draw(await aDay({ ...PLACE, level }), aFrame({ flow: hole }));
+    const sources = { whirl: WHIRL, spread: SPREAD, torn: TORN, birds: BIRDS };
+    const unknown = Object.keys(told).filter((key) => {
+      const [program, uniform] = key.split(".") as [keyof typeof sources, string];
+      const { vertex, fragment } = sources[program];
+      return !new RegExp(`uniform [^;]*\\b${uniform}\\b`).test(vertex + fragment);
+    });
+    expect(unknown).toEqual([]);
+  });
+
+  it("draws only birds and torn places where there is no graphics chip", async () => {
+    const day = await aDay({ ...PLACE, level: SOFTWARE });
+    expect(asked).toEqual(["torn", "birds"]);
+    expect(wanted).toEqual([{ names: ["detail"], small: false }]);
+    expect(draw(day)).not.toContain("torn");
+    const flow = flowWith((flow) => flow.gaps.set([200, 200, 1, 240]));
+    expect(draw(day, aFrame({ flow }))).toContain("torn");
+  });
+});
+
+describe("the whirl turns", () => {
+  const turns = () => RINGS.map((_, at) => told["whirl.u_ring"][at * 4]);
+  const forward = (from: number[], to: number[]) => to.map((v, at) => (((v - from[at]) % 1) + 1) % 1);
+
+  it("clockwise, each ring at its own pace, the nearest the book quickest", async () => {
+    const day = await aStandingDay();
+    draw(day, aFrame({ mist: 10, stretch: 0.1 }));
+    const before = turns();
+    now += 100;
+    draw(day, aFrame({ mist: 19, stretch: 0.1 }));
+    forward(before, turns()).forEach((turned, at) => expect(turned).toBeCloseTo(9 / RINGS[at].turn, 5));
+  });
+
+  it("leaps ahead with a surge of the sky", async () => {
+    const day = await aStandingDay();
+    draw(day, aFrame({ mist: 10, stretch: 0.1 }));
+    const before = turns();
+    draw(day, aFrame({ mist: 10, surged: 1, stretch: 0.5 }));
+    forward(before, turns()).forEach((turned, at) => expect(turned).toBeCloseTo(RINGS[at].leap / (2 * Math.PI), 5));
+  });
+
+  it("is seen aside by depth as the pointer crosses, the nearest farthest, and not behind the open book", async () => {
+    const day = await aStandingDay();
+    draw(day, aFrame({ x: 0.5, stretch: 0.1 }));
+    expect(RINGS.map((_, at) => told["whirl.u_ring"][at * 4 + 2])).toEqual([-14, -8.5, -4.5, -2]);
+    draw(day, aFrame({ x: 0.5, dim: 1 }));
+    expect(RINGS.map((_, at) => Math.abs(told["whirl.u_ring"][at * 4 + 2]))).toEqual([0, 0, 0, 0]);
+  });
+
+  it("is drawn anew every other frame while nothing but the turning happens", async () => {
+    const day = await aStandingDay();
+    const painted = Array.from({ length: 8 }, () => draw(day).includes("whirl"));
+    expect(painted.filter(Boolean)).toHaveLength(4);
+    // And laid over the canvas in every one.
+    expect(draw(day)).toContain("spread");
+  });
+
+  it.each([
+    ["a run", { flow: flowWith((flow) => flow.runs.set([10, 10, 1, 1])) }],
+    ["an open gap", { flow: flowWith((flow) => flow.gaps.set([10, 10, 0.5, 240])) }],
+    ["the hand", { hand: { ...aStirred(), glow: new Float32Array(12).fill(1) } }],
+    ["the wave of gold", { wave: 0.5 }],
+    ["the sun on its way", { day: 0.5 }],
+    ["the sky waking", { woken: 0.5 }],
+    ["the sky surging", { stretch: 0.5 }],
+  ] as [string, Partial<Frame>][])("is drawn in every frame with %s", async (_, change) => {
+    const day = await aStandingDay();
+    const painted = Array.from({ length: 6 }, () => draw(day, aFrame(change)).includes("whirl"));
+    expect(painted.filter(Boolean)).toHaveLength(6);
+  });
+});
+
+describe("a gap", () => {
+  const where = () => told["whirl.u_gap"].slice(0, 4);
+  const torn = (age: number) =>
+    flowWith((flow) => {
+      flow.gaps.set([1120, 450, 1, 240]);
+      flow.rode.set([age, 0]);
+    });
+
+  it("rides on with the stream, clockwise, at the pace of the whirl where it is", async () => {
+    const day = await aStandingDay();
+    draw(day, aFrame({ flow: torn(2) }));
+    const [x, y, open] = where();
+    const angle = Math.atan2(y - 450, x - 720);
+    const v = Math.log(400 / eyeOf(PLACE.view.scale, 1440, 900));
+    expect(angle).toBeCloseTo((2 * Math.PI * 2) / turnAt(v), 3);
+    expect(open).toBe(1);
+    expect(told["whirl.u_gap"]).toHaveLength(GAPS * 4);
+  });
+
+  it("only thins and brightens the cloud in a sky that is to be calm", async () => {
+    const day = await aStandingDay();
+    draw(day, aFrame({ flow: flowWith((flow) => flow.gaps.set([200, 200, 1, 240])) }));
+    expect(told["whirl.u_calm"]).toEqual([0]);
+    draw(day, aFrame({ calm: true, flow: flowWith((flow) => flow.gaps.set([200, 200, 1, 240])) }));
+    expect(told["whirl.u_calm"]).toEqual([1]);
+  });
+
+  it("stands where it was torn in a sky that is to be calm", async () => {
+    const day = await aStandingDay();
+    draw(day, aFrame({ flow: torn(2), calm: true }));
+    expect(where().slice(0, 2)).toEqual([1120, 450]);
+  });
+
+  it("is half as strong behind the open book", async () => {
+    const day = await aStandingDay();
+    draw(day, aFrame({ flow: torn(0), dim: 1 }));
+    expect(where()[2]).toBeCloseTo(0.5);
+  });
+});
+
 describe("nothing of the day is there all at once", () => {
-  it("brings the clouds up once they are made, also in a sky that stands", async () => {
+  it("brings the clouds up over a moment in a sky that is awake already", async () => {
     const day = await aDay();
-    const calm = aFrame({ calm: true });
-    make(day);
-    draw(day, calm);
-    expect(told["soft.u_form"]).toBeLessThan(0.1);
+    draw(day);
+    expect(told["spread.u_level"][0]).toBeLessThan(0.1);
     expect(day.fading()).toBe(true);
     now += 350;
-    draw(day, calm);
-    expect(told["soft.u_form"]).toBeGreaterThan(0.3);
-    expect(told["soft.u_form"]).toBeLessThan(0.7);
+    draw(day);
+    expect(told["spread.u_level"][0]).toBeGreaterThan(0.3);
+    expect(told["spread.u_level"][0]).toBeLessThan(0.7);
     now += 600;
-    draw(day, calm);
-    expect(told["soft.u_form"]).toBe(1);
+    draw(day);
+    expect(told["spread.u_level"][0]).toBe(1);
     expect(day.fading()).toBe(false);
   });
 
-  it("brings the birds and the seeds up as well", async () => {
-    const day = await aDay({ ...PLACE, level: LAST });
-    draw(day, aFrame({ calm: true }));
-    expect(told["seeds.u_level"] ?? 0).toBeLessThan(0.1);
-    expect(day.fading()).toBe(true);
+  it("leaves a waking sky's clouds to rise from the eye, without a fade over them", async () => {
+    const day = await aDay();
+    draw(day, aFrame({ woken: 0.1 }));
+    expect(told["spread.u_level"][0]).toBe(1);
+  });
+
+  it("brings the birds up as well", async () => {
+    const day = await aDay({ ...PLACE, level: SOFTWARE });
+    const frame = aFrame({ flock: { ...aFlock(), count: 3, was: 3 } });
+    draw(day, frame);
+    expect(told["birds.u_level"]?.[0] ?? 0).toBeLessThan(0.1);
     now += 1000;
-    draw(day, aFrame({ calm: true }));
-    expect(told["seeds.u_level"]).toBe(1);
-    expect(day.fading()).toBe(false);
-  });
-
-  it("keeps the clouds it has while a turned window's are made, then thins them for those", async () => {
-    const day = await aDay();
-    make(day);
-    now += 2000;
-    draw(day);
-    day.layout({ ...PLACE, view: { x: 450, y: 700, scale: 0.3, width: 900, height: 1440 }, across: 900, down: 1440 });
-    const formed: number[] = [];
-    // Frames are still asked for until the new ones are made and have come up.
-    for (let at = 0; at < 800 && (!day.ready() || day.fading()); at++) {
-      draw(day);
-      formed.push(told["soft.u_form"]);
-      now += 16;
-    }
-    expect(formed.slice(0, 8)).toEqual(Array(8).fill(1));
-    expect(Math.min(...formed)).toBeLessThan(0.1);
-    formed.forEach((form, at) => expect(Math.abs(form - (formed[at - 1] ?? 1))).toBeLessThan(0.1));
-    draw(day);
-    expect(told["soft.u_form"]).toBe(1);
-  });
-
-  it("lets the clouds thin out as the last step takes over", async () => {
-    const day = await aDay();
-    make(day);
-    now += 2000;
-    draw(day);
-    day.layout({ ...PLACE, level: LAST });
-    expect(day.fading()).toBe(true);
-    const level = () => {
-      drawn = [];
-      draw(day);
-      return drawn.includes("spread") ? told["spread.u_level"] : 0;
-    };
-    now += 100;
-    const first = level();
-    expect(first).toBeGreaterThan(0.8);
-    now += 700;
-    expect(level()).toBeLessThan(first);
-    now += 1200;
-    expect(level()).toBe(0);
+    draw(day, frame);
+    expect(told["birds.u_level"][0]).toBe(1);
     expect(day.fading()).toBe(false);
   });
 
   it("lets the halo go as the book opens, not at once", async () => {
-    const day = await aDay();
-    make(day);
+    const day = await aStandingDay();
+    let time = 0;
+    while (haloAt(time) < 0.999) time += 0.1;
     const halo = (dim: number) => {
-      draw(day, aFrame({ time: peak(), dim }));
-      return told["soft.u_halo"];
+      draw(day, aFrame({ time, dim, stretch: 0.1 }));
+      return told["whirl.u_halo"][0];
     };
     const whole = halo(0);
     expect(whole).toBeGreaterThan(0.9);
     expect(halo(0.05)).toBeGreaterThan(0.9 * whole);
     expect(halo(1)).toBe(0);
-  });
-});
-
-describe("a sky that starts at the last step, as on a machine with no graphics chip", () => {
-  it("compiles only what that step draws with", async () => {
-    await aDay({ ...PLACE, level: LAST });
-    expect(asked).toEqual(["birds", "seeds", "open"]);
-  });
-
-  it("flies its birds and blows its seeds with those alone", async () => {
-    const day = await aDay({ ...PLACE, level: LAST });
-    const flock = { ...aFlock(), count: 3, was: 3 };
-    const gusts = new Float32Array(GUSTS * 4).fill(-1);
-    gusts.set([200, 200, 0.5, 4.5]);
-    for (let at = 0; at < 3; at++) {
-      draw(day, aFrame({ time: peak(), flock, gusts, flight: { age: 2, seed: 1 } }));
-      now += 500;
-    }
-    expect(drawn).toContain("birds");
-    expect(drawn).toContain("seeds");
-    expect(day.ready()).toBe(true);
-  });
-
-  it("compiles the whole of it where the sky stands higher", async () => {
-    await aDay();
-    expect(asked).toEqual(expect.arrayContaining(["noise", "puffs", "density", "light", "streaks", "soft", "spread"]));
-    expect(asked).toHaveLength(10);
   });
 });

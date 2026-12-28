@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DRIFT, eyeOf, periodOf, RINGS, runAt, turnAt } from "./whirl";
+import { DRIFT, eyeOf, GROUND, periodOf, RINGS, runAt, turnAt } from "./whirl";
 
 /** ln of the distance over the eye's, at the eye's rim and far out toward the window's edge. */
 const BY_THE_BOOK = -0.2;
@@ -40,4 +41,14 @@ describe("the eye", () => {
     expect(eye).toBeLessThan(260);
     expect(Math.log(844 / 2 / eye)).toBeGreaterThan(0.45);
   });
+});
+
+it("lays its blues where the styles lay them before the canvas comes, so nothing shifts", () => {
+  const styles = readFileSync("src/sky/sky.css", "utf8");
+  const stops = [...styles.matchAll(/var\(--sky-(sunlight|day-pale|day-blue)\) calc\(var\(--book-h\) \* ([\d.]+)\)/g)];
+  expect(stops.map(([, tone, books]) => [tone, Number(books) * 1000])).toEqual([
+    ["sunlight", GROUND.sunlight],
+    ["day-pale", GROUND.pale],
+    ["day-blue", GROUND.blue],
+  ]);
 });

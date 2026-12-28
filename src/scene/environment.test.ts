@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { studio } from "./environment";
 
 const colour = (name: string) =>
-  new Color({ gold: "#d9b45f", white: "#ece8df", ivory: "#f1e8d6", midnight: "#0d1d33", dusk: "#4a6390", black: "#14100d", brass: "#9a7440", "dawn-gold": "#f8dfae", "dawn-peach": "#f4bd94", "dawn-rose": "#e8a9b2", "dawn-blue": "#9fc4e6", "dawn-deep": "#5e90c9" }[name] ?? "#808080");
+  new Color({ gold: "#d9b45f", white: "#ece8df", ivory: "#f1e8d6", midnight: "#0d1d33", dusk: "#4a6390", black: "#14100d", brass: "#9a7440", sunlight: "#fef9df", "day-pale": "#aae1f8", "day-blue": "#53a9ed", "day-deep": "#2f82d6", "cloud-mid": "#c8d9f2", "cloud-shade": "#98adde" }[name] ?? "#808080");
 
 /** The light that comes from a direction: the mean of its three parts. */
 function light(texture: ReturnType<typeof studio>, x: number, y: number, z: number) {
@@ -43,11 +43,15 @@ describe("the room that the gold answers to", () => {
     }
   });
 
-  it("is the dawn by day: the sun behind the book, the sky's blue overhead", () => {
+  it("is noon by day: a white sun behind the book, deep blue overhead, and the clouds' light from below", () => {
     const [sunRed, , sunBlue] = hue(day, 0.1, 0.25, -1);
-    expect(sunRed).toBeGreaterThan(1.4 * sunBlue);
+    // Warmer than it is blue, but no golden hour.
+    expect(sunRed).toBeGreaterThan(sunBlue);
+    expect(sunRed).toBeLessThan(1.6 * sunBlue);
     const [upRed, , upBlue] = hue(day, -0.2, 1, -0.2);
-    expect(upBlue).toBeGreaterThan(1.2 * upRed);
+    expect(upBlue).toBeGreaterThan(1.8 * upRed);
+    const [downRed, , downBlue] = hue(day, 0, -1, 0.1);
+    expect(downBlue).toBeGreaterThanOrEqual(downRed);
   });
 
   it("has light behind, which finds the edges and the gilt", () => {

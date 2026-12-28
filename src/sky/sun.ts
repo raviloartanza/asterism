@@ -1,6 +1,6 @@
 /**
- * The clocks of the day's sky (DESIGN.md, Effects): the sunrise, the drift of the colours, the
- * rainbow halo, and the strangers that fly through. Each is a function of a moment alone, so
+ * The clocks of the day's sky (DESIGN.md, Effects): the sunrise, the wave of gold, and the
+ * strangers that fly through. Each is a function of a moment alone, so
  * that any moment of the sky can be drawn again (docs/ARCHITECTURE.md, The living sky).
  */
 import { chance } from "./chance.ts";

@@ -3,13 +3,13 @@
  * takes the drawn chart's place and runs the sky's clock. This file decides what the sky is
  * doing at each moment: how fast its time goes, whether it is night or day or the sun is
  * between, where the pointer or a finger has drawn its depths and stirred it, how far behind
- * the open book it is, when it surges with the book, when a race or a gust sets off, and when a
- * comet or a flight of strangers is due. All of it is written into one `Frame`, which the canvas
- * draws and nothing else (canvas.ts); its code comes after the first paint.
+ * the open book it is, when it surges with the book, when a race sets off or the whirl runs,
+ * and when a comet or a flight of strangers is due. All of it is written into one `Frame`,
+ * which the canvas draws and nothing else (canvas.ts); its code comes after the first paint.
  */
-import { strangersGap, turnSun, WAVE_BY_DAY } from "./dawn";
+import { strangersGap, turnSun, WAVE_BY_DAY } from "./sun";
 import { aFlock, MOST_BIRDS, STRANGERS_LAST, type Flock } from "./flight";
-import { aGusts, blow, GUSTS, readGusts } from "./gust";
+import { aFlow, aStream, push, readStream, tear, type Flow } from "./run";
 import { aStirred, makeHand, type Stirred } from "./hand";
 import { makeJudge, type Verdict } from "./judge";
 import { aLaps, type Laps } from "./laps";
@@ -46,17 +46,14 @@ export type Frame = {
   wave: number;
   /** The boxes of up to four texts, CSS px: left, top, right, bottom. */
   hush: Float32Array;
-  /** What the hand does to the trails and the dust, or to the clouds and the seeds. */
+  /** What the hand does to the trails and the dust, or to the clouds. */
   hand: Stirred;
   /** 0 by night and 1 by day; between, the sun is rising or setting. */
   day: number;
   /** The sky is to stand: by day a click only thins the cloud and brightens it. */
   calm: boolean;
-  /** The gusts, four numbers each (gust.ts), and how broad each opens, px. */
-  gusts: Float32Array;
-  across: Float32Array;
-  /** How much of each gust is left: below 1 while one sent away thins out (gust.ts). */
-  ebb: Float32Array;
+  /** By day: the runs of the whirl and the gaps torn in it (run.ts). */
+  flow: Flow;
   /** The page birds. */
   flock: Flock;
   /** The strangers flying through: seconds since they came, below 0 for none, and which flight. */
@@ -137,8 +134,10 @@ const WAVE = 1.25;
 const FLASH = 400;
 /** The first comet comes this long after the sky wakes, s. */
 const FIRST_COMET = 3;
-/** A gust under a finger is narrower than one under a pointer, px. */
+/** A gap torn by a finger is shorter than one by a pointer, px. */
 const TAPPED = 180;
+/** Behind the open book the whirl runs this share as far. */
+const BENT = 1 / 3;
 /** The first strangers come this long after the day does, s. */
 const FIRST_FLIGHT = 8;
 /** How often the texts are looked for again by day, ms: they come and go with the page. */
@@ -193,14 +192,12 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     hand: aStirred(),
     day: 0,
     calm: false,
-    gusts: new Float32Array(GUSTS * 4).fill(-1),
-    across: new Float32Array(GUSTS),
-    ebb: new Float32Array(GUSTS),
+    flow: aFlow(),
     flock: aFlock(),
     flight: { age: -1, seed: 0 },
     keeps: [],
   };
-  const gusts = aGusts();
+  const stream = aStream();
   let canvas: SkyCanvas | null = null;
   let live = false;
   let gone = false;
@@ -366,7 +363,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     }
     state.wave = (now - waved) / 1000;
     if (state.wave > (state.day > 0 ? WAVE_BY_DAY : WAVE)) state.wave = -1;
-    if (readGusts(gusts, now, state.gusts, state.across, state.ebb)) stirring = true;
+    if (readStream(stream, now, state.flow)) stirring = true;
     state.calm = still();
     drawn = now;
     drawnDim = state.dim;
@@ -518,8 +515,11 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     const from = host.getBoundingClientRect();
     const [x, y] = [event.clientX - from.left, event.clientY - from.top];
     hush();
-    if (sunTo()) blow(gusts, x, y, now, event.pointerType === "touch" ? TAPPED : undefined);
-    else {
+    if (sunTo()) {
+      // A sky that is to be calm only thins where it was clicked.
+      if (!still()) push(stream, x, y, now, dimTo > 0 ? BENT : 1);
+      tear(stream, x, y, now, event.pointerType === "touch" ? TAPPED : undefined);
+    } else {
       canvas!.race(state.laps, x, y, state.time, state.surged);
       const slot = flashes++ % 2;
       state.flash.set([x, y], slot * 3);

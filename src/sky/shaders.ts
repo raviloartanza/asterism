@@ -3,7 +3,7 @@
  * shader and cut to shape by their distance from the edge, so they are smooth at 1 px without
  * multisampling. The haze is one shader on a small buffer. Every colour comes in premultiplied,
  * from the styles (sky.css). Where a star stands is reckoned as motion.ts says, and how far the
- * sunrise has paled it as dawn.ts does.
+ * sunrise has paled it as sun.ts does.
  */
 import { WAKE } from "./hand";
 
@@ -31,7 +31,7 @@ float lapWay(float s) { return s * s * (6.0 + s * (-8.0 + 3.0 * s)); }
 float lapSpeed(float s) { return 6.75 * s * (1.0 - s) * (1.0 - s); }
 `;
 
-/** How much the sunrise leaves of a star (dawn.ts): the middle pales first, and the faint. */
+/** How much the sunrise leaves of a star (sun.ts): the middle pales first, and the faint. */
 const PALE = `
 uniform float u_sun, u_far; // 0 by night; and the pole to the farthest corner, canvas px
 float paled(float away, float strength) {

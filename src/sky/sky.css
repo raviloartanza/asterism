@@ -1,10 +1,10 @@
 /*
  * The sky behind the closed book (DESIGN.md, Theme and Art Direction): a night of stars
  * exposed for hours, running clockwise round one pole, with the dust of them whirling round
- * the book; by day a sky at dawn, the sun behind the book. It has no border. The stars of the
- * first paint are in chart-data.ts, placed by the book: the pole at its middle, 1000 units to
- * its height (`--book-h`, `--book-y`). The canvas draws the rest (canvas.ts), with the colours
- * said here.
+ * the book; by day a whirl of clouds at noon, the sun behind the book. It has no border. The
+ * stars of the first paint are in chart-data.ts, placed by the book: the pole at its middle,
+ * 1000 units to its height (`--book-h`, `--book-y`). The canvas draws the rest (canvas.ts),
+ * with the colours said here.
  */
 
 @layer components {
@@ -32,35 +32,22 @@
     /* The page stars' own star before it turns gold. */
     --sky-star: color-mix(in oklab, var(--color-white) 58%, var(--color-midnight));
 
-    /* The day's. The dawn outward from the sun, golden at one end of its drift and a bluer
-       morning at the other (dawn.ts has where each stands). */
-    --sky-dawn-0: var(--color-dawn-gold);
-    --sky-dawn-1: var(--color-dawn-gold);
-    --sky-dawn-2: var(--color-dawn-peach);
-    --sky-dawn-3: var(--color-dawn-rose);
-    --sky-dawn-4: var(--color-dawn-blue);
-    --sky-dawn-5: var(--color-dawn-deep);
-    --sky-morning-0: color-mix(in oklab, var(--color-dawn-gold) 45%, var(--color-cloud));
-    --sky-morning-1: color-mix(in oklab, var(--color-dawn-gold) 55%, var(--color-dawn-blue));
-    --sky-morning-2: color-mix(in oklab, var(--color-dawn-peach) 40%, var(--color-dawn-blue));
-    --sky-morning-3: color-mix(in oklab, var(--color-dawn-blue) 80%, var(--color-dawn-rose));
-    --sky-morning-4: color-mix(in oklab, var(--color-dawn-blue) 45%, var(--color-dawn-deep));
-    --sky-morning-5: color-mix(in oklab, var(--color-dawn-deep) 84%, var(--color-midnight));
-    /* The clouds, their shade, and their rims toward the sun; the sun's light; the rose a
-       sunrise passes through; and the haze behind the open book. */
+    /* The day's: the blue of noon outward from the sun, and the clouds from the edge that
+       faces it to their deepest shade (day-shaders.ts). */
+    --sky-sunlight: var(--color-sunlight);
+    --sky-day-pale: var(--color-day-pale);
+    --sky-day-blue: var(--color-day-blue);
+    --sky-day-deep: var(--color-day-deep);
     --sky-cloud: var(--color-cloud);
+    --sky-cloud-mid: var(--color-cloud-mid);
     --sky-cloud-shade: var(--color-cloud-shade);
-    --sky-cloud-rim: color-mix(in oklab, var(--color-dawn-gold) 62%, var(--color-cloud));
-    --sky-ray: color-mix(in oklab, var(--color-dawn-gold) 45%, var(--color-cloud));
-    /* The gold that the hand and the wave light the clouds with. */
-    --sky-gilt: color-mix(in oklab, var(--color-gold) 50%, var(--color-dawn-peach));
-    --sky-rose: color-mix(in oklab, var(--color-dawn-rose) 45%, var(--color-dusk));
-    --sky-haze-day: color-mix(in oklab, var(--color-day-dim) 60%, var(--color-cloud-shade));
-    /* The birds, dark against the dawn; and the seeds' hairs, their shade, and their grain. */
+    --sky-cloud-deep: var(--color-cloud-deep);
+    /* The gold that the hand and the wave light the clouds with, and the haze behind the open
+       book. */
+    --sky-gilt: color-mix(in oklab, var(--color-gold) 62%, var(--color-sunlight));
+    --sky-haze-day: color-mix(in oklab, var(--color-day-dim) 45%, var(--color-cloud-mid));
+    /* The birds, dark against the bright. */
     --sky-bird: color-mix(in oklab, color-mix(in oklab, var(--color-dusk) 45%, var(--color-black)) 92%, transparent);
-    --sky-seed: var(--color-cloud);
-    --sky-seed-shade: var(--color-dusk);
-    --sky-seed-grain: color-mix(in oklab, var(--color-brass) 45%, var(--color-black));
 
     position: absolute;
     z-index: -1;
@@ -74,8 +61,8 @@
     );
   }
 
-  /* By day the dawn's colours, as the canvas lays them before its clouds come, so that nothing
-     shifts when it does. While the sun rises the night is kept under the canvas. */
+  /* By day the blue of noon, as the whirl lays it between its clouds (whirl.ts, GROUND), so
+     that nothing shifts when it comes. While the sun rises the night is kept under the canvas. */
   :root[data-theme="light"] .sky:not([data-sun]) {
     --sky-light: transparent;
     --sky-rim: transparent;
@@ -85,16 +72,14 @@
   .sky[data-clouds][data-sun]::before {
     background: radial-gradient(
       circle farthest-corner at 50% var(--book-y) in srgb,
-      var(--sky-dawn-0) 0%,
-      var(--sky-dawn-1) 18%,
-      var(--sky-dawn-2) 36%,
-      var(--sky-dawn-3) 52%,
-      var(--sky-dawn-4) 74%,
-      var(--sky-dawn-5) 100%
+      var(--sky-sunlight) calc(var(--book-h) * 0.33),
+      var(--sky-day-pale) calc(var(--book-h) * 0.62),
+      var(--sky-day-blue) calc(var(--book-h) * 0.96),
+      var(--sky-day-deep) 100%
     );
   }
 
-  /* Where the canvas draws no clouds it lays no dawn either: while the sun moves, the styles
+  /* Where the canvas draws no clouds it lays no sky either: while the sun moves, the styles
      do, over the night, and the picture of the clouds comes and goes with it. */
   .sky[data-clouds][data-sun]::before {
     content: "";
@@ -136,7 +121,7 @@
   }
 
   .sky[data-clouds] .sky-clouds {
-    animation: sky-form 1.6s ease-out backwards, sky-turn 420s steps(4200) infinite;
+    animation: sky-form 1.6s ease-out backwards, sky-turn 200s steps(4000) infinite;
   }
 
   /* A held sky does not turn, but what is coming up comes up whole. */
@@ -410,7 +395,7 @@
     opacity: var(--sky-dim, 0);
   }
 
-  /* By day the dawn goes on there, hazier: as much haze as the canvas lays on its own. */
+  /* By day the noon goes on there, hazier: as much haze as the canvas lays on its own. */
   :root[data-theme="light"] .sky:not([data-sun]) .sky-dim {
     background: color-mix(in oklab, var(--sky-haze-day) 30%, transparent);
   }
@@ -428,7 +413,7 @@
     opacity: calc(1 - var(--sky-dim, 0) / 2);
   }
 
-  /* No star by day, drawn or not: the first paint has the dawn's colours alone. The chart keeps
+  /* No star by day, drawn or not: the first paint has noon's colours alone. The chart keeps
      its place, unseen: the canvas measures the pole by it. */
   :root[data-theme="light"] .sky:not([data-sun]) .sky-depth:not(.sky-pages) {
     visibility: hidden;

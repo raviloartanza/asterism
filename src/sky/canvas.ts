@@ -13,7 +13,7 @@ import { COMET, cometGap, startComet, startRace, type Laps, type Sight } from ".
 import { DUST as GRAIN_OF_DUST, dust, grain, LAP, packLaps, packStars, STAR } from "./pack";
 import { COMETS, DUST, FLASH, HAZE, HEADS, LAY, SEGMENTS, SHED, SPARKS, TRAILS } from "./shaders";
 import { pause, programs, type Program } from "./programs";
-import { byProcessor, DAY, LIGHT, NIGHT, nightAfter } from "./quality";
+import { byProcessor, DAY, dayAfter, LIGHT, NIGHT, nightAfter } from "./quality";
 import type { Frame, SkyCanvas, Told } from "./sky";
 import { SHIFT, type Box } from "./time";
 import { farAway, isPhone, makeTrails, PHONE_LIFT, shownTrails, starsFor, type View } from "./trails";
@@ -31,8 +31,11 @@ const ACROSS = 1.2;
 const BEHIND = 1 / 2;
 /** After a step, the haze of the new buffer takes over from the one before in this time, ms. */
 const FADES = 1000;
-/** The texture unit of the buffer that fades out: the night has 0 and 1, the day 2 to 11. */
+/** The texture unit of the buffer that fades out: the night has 0 and 1, the day 2 to 7. */
 const BEFORE = 12;
+/** A screen narrower than this each way is a phone's: it takes the day's pictures at half
+    size. */
+const PHONE = 600;
 
 /** A buffer the haze is drawn on. */
 type Buffer = { frame: WebGLFramebuffer; texture: WebGLTexture; width: number; height: number };
@@ -258,7 +261,8 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   /** Makes the day's sky, once. */
   const wantDay = () => {
     // Only the processor's sky never goes back to what it starts without.
-    making ??= makeDay(gl, styles.one, fine, software ? DAY.length - 1 : 0).then((made) => {
+    const small = Math.min(screen.width, screen.height) < PHONE;
+    making ??= makeDay(gl, styles.one, small, software ? DAY.length - 1 : 0).then((made) => {
       day = made;
       without = !made;
       if (without) host.toggleAttribute("data-clouds", true);
@@ -378,10 +382,10 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.clear(gl.COLOR_BUFFER_BIT);
     if (frame.day > 0) {
       if (!day) void wantDay();
-      day?.sky(frame, softShifts);
+      day?.sky(frame);
     }
     if (frame.day < 1) night(frame);
-    if (frame.day > 0) day?.life(frame, softShifts);
+    if (frame.day > 0) day?.life(frame);
   };
 
   const night = (frame: Frame) => {
@@ -510,8 +514,9 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     if (software) return false;
     const [fromNight, fromDay] = [nightStep, dayStep];
     if (light) {
-      if (dayStep === DAY.length - 1) return false;
-      dayStep++;
+      const next = dayAfter(dayStep);
+      if (next < 0) return false;
+      dayStep = next;
     } else {
       const next = nightAfter(nightStep, most);
       if (next < 0) return false;
@@ -556,7 +561,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     size: () => ({ width, height }),
     layout,
     draw,
-    ready: () => !light || without || (day ? day.ready() : false),
+    ready: () => !light || without || day !== null,
     fading: () => performance.now() - faded < FADES || (light && (day?.fading() ?? false)),
     race(laps: Laps, x: number, y: number, time: number, surged: number) {
       if (view.scale) startRace(laps, sight(time, surged), x, y);

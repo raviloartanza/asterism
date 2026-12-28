@@ -46,9 +46,12 @@ function fake() {
           ...frame,
           flash: frame.flash.slice(),
           hush: frame.hush.slice(),
-          gusts: frame.gusts.slice(),
-          across: frame.across.slice(),
-          ebb: frame.ebb?.slice(),
+          flow: {
+            runs: frame.flow.runs.slice(),
+            done: frame.flow.done,
+            gaps: frame.flow.gaps.slice(),
+            rode: frame.flow.rode.slice(),
+          },
           flock: { ...frame.flock },
           flight: { ...frame.flight },
           hand: {
@@ -1004,31 +1007,47 @@ describe("the sky by day", () => {
     expect(spy.last().woken).toBeGreaterThan(0.3);
   });
 
-  it("answers a click with a gust where it was, and a tap with a narrower one, and no race", async () => {
+  it("answers a click by setting the whirl running from there and tearing the cloud, and no race", async () => {
     const { canvas, last } = await byDay();
     click(300, 200);
     run(2);
     expect(canvas.race).not.toHaveBeenCalled();
-    expect([...last().gusts.subarray(0, 2)]).toEqual([300, 200]);
-    expect(last().gusts[2]).toBeGreaterThanOrEqual(0);
-    expect(last().across[0]).toBe(240);
+    const { runs, gaps } = last().flow;
+    expect([runs[0], runs[1], runs[3]]).toEqual([300, 200, 1]);
+    expect(runs[2]).toBeGreaterThanOrEqual(0);
+    expect([gaps[0], gaps[1], gaps[3]]).toEqual([300, 200, 240]);
+    expect(gaps[2]).toBeGreaterThan(0);
+    // A tap tears a shorter gap, and a second click only adds to the run.
     click(500, 300, "touch");
     run(2);
-    expect(last().across[1]).toBe(180);
+    expect(last().flow.gaps[7]).toBe(180);
+    expect([last().flow.runs[4], last().flow.runs[5]]).toEqual([500, 300]);
+    expect(last().flow.runs[2]).toBeGreaterThan(last().flow.runs[6]);
     expect(last().calm).toBe(false);
   });
 
-  it("opens the cloud under a click also in a sky that stands, calmly, until it has closed", async () => {
+  it("goes on drawing while the whirl runs and its gap closes, and then rests in a sky that stands", async () => {
     const { last } = await byDay();
     await attribute("data-sky-still", "");
     seconds(1);
     click(300, 200);
     seconds(1);
+    // A sky that is to be calm only thins: the cloud is torn where the click was, and nothing runs.
     expect(last().calm).toBe(true);
-    expect(last().gusts[2]).toBeGreaterThan(0.5);
+    expect(last().flow.gaps[2]).toBeGreaterThan(0.5);
+    expect(last().flow.runs[3]).toBe(0);
     seconds(6);
     expect(frames).toHaveLength(0);
-    expect(last().gusts[2]).toBe(-1);
+    expect(last().flow.gaps[2]).toBe(0);
+  });
+
+  it("runs a third as far behind the open book", async () => {
+    const { last, made: living } = await byDay();
+    living.dim(1);
+    seconds(3);
+    click(300, 200);
+    run(2);
+    expect(last().flow.runs[3]).toBeCloseTo(1 / 3);
   });
 
   it("sends strangers through now and then, none by night", async () => {

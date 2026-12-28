@@ -6,7 +6,7 @@
  * how strongly it is seen, and two left over.
  */
 import { chance } from "./chance.ts";
-import { WAVE_BY_DAY } from "./dawn.ts";
+import { WAVE_BY_DAY } from "./sun.ts";
 import { MOST_BIRDS, STRANGERS_LAST, type Flock } from "./flight.ts";
 import type { Stirred } from "./hand";
 import type { Box } from "./time";

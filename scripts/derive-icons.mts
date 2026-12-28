@@ -92,7 +92,6 @@ function preview(background: string, ink: string): string {
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ deviceScaleFactor: 1 });
-  const ivory = await hex(page, token("ivory"));
   const midnight = await hex(page, token("midnight"));
   const white = await hex(page, token("white"));
 
@@ -119,8 +118,9 @@ try {
 
   write("public/og.png", await screenshot(page, 1200, 630, preview(midnight, white)));
 
-  // The browser's bar takes the colour of the page: ivory by day, midnight by night.
-  write("src/app/theme-color.json", json({ light: ivory, dark: midnight }));
+  // The browser's bar takes the colour of the sky at the window's upper edge: the blue of noon
+  // by day, midnight by night.
+  write("src/app/theme-color.json", json({ light: await hex(page, token("day-blue")), dark: midnight }));
   write(
     "public/manifest.webmanifest",
     json({
