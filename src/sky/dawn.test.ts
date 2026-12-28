@@ -127,3 +127,10 @@ it("takes as long as the styles and the scene are told a sunrise takes", () => {
   const tokens = readFileSync("src/app/tokens.css", "utf8");
   expect(tokens).toContain(`--duration-sunrise: ${SUNRISE}ms;`);
 });
+
+it("lays its colours where the styles lay them before the canvas comes, so nothing shifts", () => {
+  const styles = readFileSync("src/sky/sky.css", "utf8");
+  const stops = [...styles.matchAll(/var\(--sky-dawn-(\d)\) (\d+)%/g)];
+  expect(stops.map(([, at]) => Number(at))).toEqual(DAWN_STOPS.map((_, at) => at));
+  expect(stops.map(([, , share]) => Number(share) / 100)).toEqual(DAWN_STOPS);
+});

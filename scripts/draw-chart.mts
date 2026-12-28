@@ -526,9 +526,7 @@ const pointsAt = (depth: number) =>
 
 const sky = { far: pointsAt(0), middle: pointsAt(1), near: pointsAt(2) };
 
-/* ——— The paper of the printed sheet ——— */
-
-/** A colour token of the tokens file, so that the paper takes its colours from nowhere else. */
+/** A colour token of the tokens file, so that the endpapers take their colours from nowhere else. */
 function token(name: string) {
   const css = readFileSync(new URL("../src/app/tokens.css", import.meta.url), "utf8");
   const found = css.match(new RegExp(`--color-${name}: (oklch\\([^)]*\\))`));
@@ -536,44 +534,13 @@ function token(name: string) {
   return found[1];
 }
 
-/** A tile of laid rag paper: short fibres lying every way, specks of the rag, soft mottling. */
-function paper() {
-  const TILE = 360;
-  /** A mark near an edge is drawn again across it, so that the tiles join without a seam. */
-  const around = (x: number, y: number, reach: number) =>
-    [-TILE, 0, TILE]
-      .flatMap((dx) => [-TILE, 0, TILE].map((dy): Point => [x + dx, y + dy]))
-      .filter(([px, py]) => px > -reach && px < TILE + reach && py > -reach && py < TILE + reach);
-  const fibres = ["", "", ""];
-  for (let i = 0; i < 190; i++) {
-    const [x, y, angle, long] = [between(0, TILE), between(0, TILE), between(0, 360), between(5, 17)];
-    const [bx, by] = at([0, 0], long * 0.5, angle + between(-40, 40));
-    const [ex, ey] = at([0, 0], long, angle);
-    for (const [px, py] of around(x, y, 18)) {
-      fibres[i % 3] += `M${tenth(px)} ${tenth(py)}q${tenth(bx)} ${tenth(by)} ${tenth(ex)} ${tenth(ey)}`;
-    }
-  }
-  let specks = "";
-  for (let i = 0; i < 240; i++) {
-    for (const [px, py] of around(between(0, TILE), between(0, TILE), 2)) specks += `M${tenth(px)} ${tenth(py)}h0`;
-  }
-  const ink = token("brass");
-  const strand = (d: string, width: number, opacity: number, colour = ink) =>
-    `<path fill="none" stroke="${colour}" stroke-width="${width}" stroke-opacity="${opacity}" stroke-linecap="round" d="${d}"/>`;
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE}" height="${TILE}">` +
-    strand(fibres[0], 0.6, 0.34) +
-    strand(fibres[1], 0.9, 0.18) +
-    strand(fibres[2], 0.7, 0.5, token("paper-glint")) +
-    strand(specks, 1.1, 0.3) +
-    `</svg>`
-  );
-}
-
 mkdirSync(new URL("../public/sky/", import.meta.url), { recursive: true });
-writeFileSync(new URL("../public/sky/paper.svg", import.meta.url), `${paper()}\n`);
 
 /* ——— Where the page stars stand ——— */
+
+// The places below are drawn from where the sequence stood when they were first chosen, so
+// that they stay where the visitor knows them.
+seed = -380781361;
 
 /**
  * Places for one shape of window, nearest to the book first: in turn from its left and its
