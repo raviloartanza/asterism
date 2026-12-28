@@ -140,8 +140,16 @@ it("lays its colours where the styles lay them before the canvas comes, so nothi
 
 type Rgb = number[];
 
-const tokens = readFileSync("src/app/tokens.css", "utf8");
-const sheet = readFileSync("src/sky/sky.css", "utf8");
+/** The colour tokens as oklch, and the sky's own colours as the styles write them, by name. */
+const tokens = new Map(
+  Array.from(
+    readFileSync("src/app/tokens.css", "utf8").matchAll(/--color-([a-z-]+): oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)/g),
+    ([, name, ...parts]) => [name, parts.map(Number)],
+  ),
+);
+const written = new Map(
+  Array.from(readFileSync("src/sky/sky.css", "utf8").matchAll(/--sky-([a-z0-9-]+): ([^;]+);/g), ([, name, value]) => [name, value]),
+);
 
 const encoded = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
 const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -149,13 +157,13 @@ const luminance = ([r, g, b]: Rgb) => 0.2126 * linear(r) + 0.7152 * linear(g) + 
 
 /** A colour token as oklab. */
 function token(name: string): Rgb {
-  const [, L, C, h] = tokens.match(new RegExp(`--color-${name}: oklch\\(([\\d.]+) ([\\d.]+) ([\\d.]+)\\)`))!.map(Number);
+  const [L, C, h] = tokens.get(name)!;
   return [L, C * Math.cos((h * Math.PI) / 180), C * Math.sin((h * Math.PI) / 180)];
 }
 
 /** One of the sky's colours as oklab: a token, or two mixed in oklab, as the styles write them. */
 function day(name: string): Rgb {
-  const value = sheet.match(new RegExp(`--sky-${name}: ([^;]+);`))![1];
+  const value = written.get(name)!;
   const one = value.match(/^var\(--color-([a-z-]+)\)$/);
   if (one) return token(one[1]);
   const [, first, share, second] = value.match(
