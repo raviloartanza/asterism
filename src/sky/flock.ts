@@ -1,5 +1,5 @@
 /**
- * The birds of the day's sky (DESIGN.md, Effects: Birds, Page star/page bird): a bird for each
+ * The birds of the day's sky (DESIGN.md, Effects: Birds, Page bird): a bird for each
  * filled page circles high over the book, and now and then strangers fly one lap through. Where
  * each is, is a function of the sky's time; it is written into an array that the canvas draws,
  * eight numbers to a bird: x, y (CSS px), heading, size (px across), wing pose (0 gliding),
