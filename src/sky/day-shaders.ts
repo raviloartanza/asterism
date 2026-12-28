@@ -69,12 +69,13 @@ vec3 gap(sampler2D fine, vec2 px, vec4 g, float seed, inout vec2 twist, inout fl
   vec2 q = local / (vec2(0.5, 0.2) * g.w * size);
   // Its ends trail after the stream.
   q.y += q.x * q.x * 0.35;
-  float m = length(q) + broad * 1.4 + close * 1.1;
+  float m = length(q) + broad * 1.1 + close * 0.45;
   float there = smoothstep(0.0, 0.25, g.z);
   float lip = (1.0 - smoothstep(0.02, 0.34, abs(m - 1.05))) * there;
   // The light that falls through is brightest in its middle.
   glow = max(glow, exp(-dot(q, q) * 1.3) * there);
-  return vec3((1.0 - smoothstep(0.7, 1.0, m)) * there, lip, lip * smoothstep(0.0, 0.3, close));
+  // The threads that trail from the lip are soft ones.
+  return vec3((1.0 - smoothstep(0.55, 1.15, m)) * there, lip, lip * smoothstep(-0.1, 0.5, close));
 }`;
 
 /** The whirl: the sky behind, the rings of cloud, the sun in the eye, the halo. */
@@ -115,6 +116,8 @@ float runWay(float t) {
 
 // What the gaps do at this pixel: how far torn open, their lips and shreds, and their light.
 float torn = 0.0, lip = 0.0, shred = 0.0, glow = 0.0;
+// Where a gap is, how much cloud there was to tear: threads trail only from that.
+float stood = 0.0;
 // How far the wall has grown thin here, to let the sun through.
 float part = 0.0;
 
@@ -135,19 +138,26 @@ vec4 ring(sampler2D sheet, vec2 size, vec4 place, vec4 band, vec4 kind) {
   vec2 near = vec2(turn * ${number(DETAIL_ROUND)}, deep * ${number(DETAIL_ROUND)} / TAU + u_boil.z);
   vec3 fine = textureLod(u_fine, near + u_boil.xy, max(0.0, ${number(Math.log2(DETAIL * DETAIL_ROUND))} - base)).rgb;
   vec2 at = vec2(turn, deep / kind.x + place.y) + (fine.rb - 0.5) * vec2(0.0035, 0.012);
-  vec3 t = textureLod(sheet, at, max(0.0, log2(size.x) - base)).rgb;
+  // About a gap the picture is read soft, so that what is torn and twisted there is curled
+  // cloud and soft threads, not splinters.
+  float soft = max(lip, torn);
+  vec3 t = textureLod(sheet, at, max(0.0, log2(size.x) - base) + soft * 1.6).rgb;
 
   // Screen px to a texel: an edge is kept a pixel or two wide however large the cloud is.
   float large = exp2(base - log2(size.x));
-  float edge = clamp(0.21 / large, 0.035, 0.2);
+  // About a gap edges are soft, so that what is torn there is curled cloud and not splinters.
+  float edge = mix(clamp(0.21 / large, 0.035, 0.2), 0.34, soft);
   float rim = smoothstep(0.12, 0.4, t.r) * (1.0 - smoothstep(0.62, 0.9, t.r));
-  float d = t.r + (fine.r - 0.5) * 0.14 * rim;
+  float d = t.r + (fine.r - 0.5) * 0.14 * rim * (1.0 - soft);
   // Toward a ring's ends its clouds are torn away, not faded; a gap tears them too, and they
   // gather out of specks as day comes.
+  if (lip > 0.0) stood = max(stood, smoothstep(0.2, 0.55, d) * there);
   d -= (1.0 - there) * 0.3 + torn * 0.85 + part * 0.34 + (1.0 - coming) * (0.95 - fine.g * 0.7);
   float solid = smoothstep(0.5 - edge, 0.5 + edge, d);
   float thin = clamp(d, 0.0, 0.5);
   float alpha = max(solid, thin * thin * 1.7);
+  // What is torn thin there goes into the light.
+  alpha *= 1.0 - 0.6 * soft * (1.0 - solid);
   alpha *= smoothstep(0.0, 0.75, there) * smoothstep(0.0, 0.35, coming);
   if (alpha <= 0.002) return vec4(0.0);
 
@@ -160,7 +170,7 @@ vec4 ring(sampler2D sheet, vec2 size, vec4 place, vec4 band, vec4 kind) {
   // Thin cloud lets the light through.
   c = mix(c, u_cloud, (1.0 - solid) * 0.5);
   // Where it was torn open its edges curl and shine.
-  c = mix(c, u_cloud, lip * smoothstep(0.2, 0.8, fine.g + 0.25));
+  c = mix(c, u_cloud, lip * smoothstep(0.2, 0.8, fine.g + 0.25) * 0.65);
   // Its edges light up white under the hand, and gold where the wave passes.
   float edged = 1.0 - smoothstep(0.55, 0.9, d);
   c = mix(c, u_cloud, warm * (0.3 + 0.7 * edged));
@@ -298,7 +308,7 @@ void main() {
   sky = mix(sky, u_sunlight, bloom * 0.9);
   // Sunlight falls through where the cloud is torn.
   sky += (u_sunlight - sky) * glow * (1.0 - 0.7 * cover) * 0.6;
-  sky = mix(sky, u_cloud, shred * (1.0 - 0.6 * cover) * 0.72);
+  sky = mix(sky, u_cloud, shred * stood * (1.0 - 0.6 * cover) * 0.55);
   // Their light lies in the air, over cloud and blue alike, so that each runs straight
   // through: the air beside it a shade deeper, the nearest clouds a little before it.
   if (u_shafts.x > 0.0) {
