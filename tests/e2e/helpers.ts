@@ -17,6 +17,13 @@ export const openBook = (page: Page) => page.getByRole("region", { name: "Open b
 /** A sheet of the open book that nothing is written on yet. */
 export const emptyPage = (page: Page, number = 1) => page.getByRole("group", { name: `Page ${number}. Press Enter to write.` });
 
+/** Waits out the dock's change from one set of pieces to the next, so that each is where it stays. */
+export async function dockAtRest(page: Page) {
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector(".dock")!.getAnimations({ subtree: true }).length))
+    .toBe(0);
+}
+
 /** The three theme modes are behind the dock's "Theme". */
 export async function showThemes(page: Page) {
   if (!(await page.getByRole("group", { name: "Theme mode" }).isVisible())) {

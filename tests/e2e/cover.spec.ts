@@ -1,7 +1,7 @@
 // The joining of the stars on the cover (PRD FR-38, FR-47): by mouse, touch, and keyboard, on
 // request, taken back, and found again in gold. Nothing is drawn in 3D (scene.spec.ts is).
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { close, joinStars, open, openBook, openButton, star, titlePiece, withoutGraphics } from "./helpers";
+import { close, dockAtRest, joinStars, open, openBook, openButton, star, titlePiece, withoutGraphics } from "./helpers";
 
 test.describe.configure({ timeout: 120_000 });
 test.beforeEach(({ page }) => page.addInitScript(withoutGraphics));
@@ -115,7 +115,10 @@ test("is joined from the keyboard: one stop for Tab, arrows, Enter, and Backspac
   await expect(count(page)).toHaveText("2 stars joined.");
   await page.keyboard.press("Enter");
   await expect(count(page)).toHaveText("3 stars joined.");
-  // Tab leaves the stars at once, and the next stop ends the figure.
+  // Tab leaves the stars at once, for the dock, where the next but one ends the figure: its
+  // pieces are reached in the order they are seen.
+  await page.keyboard.press("Tab");
+  await expect(take(page)).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(openButton(page)).toBeFocused();
   await page.keyboard.press("Enter");
@@ -158,18 +161,32 @@ test("leaves nothing holding the lines once they lie", async ({ page }) => {
 
 test("holds its controls still while stars are joined and taken back", async ({ page }) => {
   await arrive(page);
+  // With no graphics the sky gives up, and its piece leaves the dock: waited for, as that
+  // is no doing of the stars'.
+  await expect(page.locator("html")).toHaveAttribute("data-sky", "none");
   await star(page, 1).click();
-  const at = async () => await take(page).boundingBox();
+  await dockAtRest(page);
+  const at = async () => (await take(page).boundingBox())!;
   const first = await at();
   await star(page, 5).click();
   expect(await at()).toEqual(first);
+  // The third star brings "Open the book" into the dock, which widens about its middle
+  // (DESIGN.md, Layout: the dock): the button gives way, and stays under a pointer that was
+  // at its middle.
   await star(page, 8).click();
   await expect(openButton(page)).toBeVisible();
-  expect(await at()).toEqual(first);
+  await dockAtRest(page);
+  const under = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x, y)?.closest("button")?.textContent,
+    [first.x + first.width / 2, first.y + first.height / 2],
+  );
+  expect(under).toBe("Take back");
+  const offered = await at();
   await take(page).click();
   await take(page).click();
   await expect(count(page)).toHaveText("1 star joined.");
-  expect(await at()).toEqual(first);
+  await dockAtRest(page);
+  expect(await at()).toEqual(offered);
 });
 
 test("keeps the figure when the window changes its size in the middle of it", async ({ page }) => {

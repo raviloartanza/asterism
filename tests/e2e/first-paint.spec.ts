@@ -1,6 +1,6 @@
 // What whoever arrives sees (PRD FR-01): the closed book, at once.
 import { expect, test, type Locator } from "@playwright/test";
-import { cover, joinStars, openButton, showThemes, titlePiece, withoutGraphics } from "./helpers";
+import { cover, dockAtRest, joinStars, openButton, showThemes, titlePiece, withoutGraphics } from "./helpers";
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
@@ -24,10 +24,20 @@ test("the first paint shows the closed book, and says what this is", async ({ pa
   const book = await box(cover(page));
   if (info.project.name === "phone") expect(book.width).toBeCloseTo(window_.width * 0.72, -1);
   else expect(book.height).toBeCloseTo(window_.height * (info.project.name === "tablet" ? 0.6 : 0.68), -1);
-  // In the middle of the window, both ways, with what to do below it.
+  // In the middle of the window, both ways, with what to do below it. Only on the laptop, 900
+  // high, do the line and the dock need some of that room: the book stands higher there, and by
+  // no more than leaves the line just over the dock.
   expect(book.x + book.width / 2).toBeCloseTo(window_.width / 2, -1);
-  expect(book.y + book.height / 2).toBeCloseTo(window_.height / 2, -1);
-  expect((await box(page.getByText("Join the stars to open it."))).y).toBeGreaterThanOrEqual(book.y + book.height);
+  const line = await box(page.getByText("Join the stars to open it."));
+  expect(line.y).toBeGreaterThanOrEqual(book.y + book.height);
+  const above = window_.height / 2 - (book.y + book.height / 2);
+  if (info.project.name !== "laptop") expect(Math.abs(above)).toBeLessThan(5);
+  else {
+    expect(above).toBeGreaterThan(-5);
+    const dock = await box(page.getByRole("toolbar", { name: "Tools" }));
+    expect(dock.y - (line.y + line.height)).toBeGreaterThanOrEqual(0);
+    if (above >= 5) expect(dock.y - (line.y + line.height)).toBeLessThan(32);
+  }
 });
 
 test("the contact link leads to the main application and can be tapped", async ({ page }) => {
@@ -91,9 +101,11 @@ test("nothing lies over anything at any size, unopened or with its stars joined"
   test.skip(info.project.name !== "laptop", "the sizes are set here");
   await page.addInitScript(withoutGraphics);
   await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-sky", "none");
   const clear = async () => {
     for (const [width, height] of SIZES) {
       await page.setViewportSize({ width, height });
+      await dockAtRest(page);
       const found = await page.evaluate(() => {
         const seen = [...document.querySelectorAll(".sky-name, .closed-book, .joining-line, .dock .piece, .dock .key")]
           .filter((element) => element.checkVisibility() && !element.closest(".theme-modes"))

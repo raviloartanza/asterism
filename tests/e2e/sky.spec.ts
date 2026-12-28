@@ -183,6 +183,8 @@ test.describe("the chart as it is drawn", () => {
     await page.mouse.click(...piece);
     await page.mouse.click(...dark);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    // The three close at the choice.
+    await showThemes(page);
     await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
     await expect(page.locator("html")).not.toHaveAttribute("data-turning");
   });
@@ -195,10 +197,10 @@ test.describe("the chart as it is drawn", () => {
   });
 });
 
-/** A stretch of sky with nothing on it but sky: left of the book at every size. */
+/** A stretch of sky with nothing on it but sky: the upper right corner, at every size. */
 function corner(page: Page) {
-  const { height } = page.viewportSize()!;
-  return page.screenshot({ clip: { x: 16, y: Math.round(height * 0.62), width: 100, height: Math.round(height * 0.3) } });
+  const { width, height } = page.viewportSize()!;
+  return page.screenshot({ clip: { x: width - 116, y: 16, width: 100, height: Math.round(height * 0.2) } });
 }
 
 /** Waits until the stretch no longer changes: what was on its way has arrived. */

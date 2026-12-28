@@ -21,19 +21,20 @@ const LAID = 120;
 /** By this frame the fold is coming out from under the cover. */
 const BARED = 104;
 /** The fold from then on: paper and thread, and nothing of the blue leather. */
-const AT_FOLD = { x: 54, y: 200, width: 22, height: 250 };
+const AT_FOLD = { x: 54, y: 262, width: 22, height: 188 };
 /** A part of the cover's inside at FACE, clear of the faded edge of the window. */
 const INSIDE = { x: 28, y: 220, width: 30, height: 240 };
 /** Where the endpaper on the left meets the page, from the cover's landing to the rest. */
-const FOLD = { x: 18, y: 220, width: 42, height: 240 };
+const FOLD = { x: 18, y: 262, width: 42, height: 198 };
 /** A part of the right page that nothing is written on, in CSS pixels. */
 const BARE = { x: 200, y: 420, width: 110, height: 100 };
-/** The part of the shut cover its stars are pressed into, clear of the spine and the clasp. */
-const FIGURE = { x: 90, y: 110, width: 200, height: 200 };
+/** The part of the shut cover its stars are pressed into, clear of the spine and the clasp. The
+    shut book stands in the middle of the window, its top about 230 down. */
+const FIGURE = { x: 90, y: 251, width: 200, height: 200 };
 /** The shut book's spine, left of its front board. */
-const SPINE = { x: 60, y: 200, width: 20, height: 200 };
+const SPINE = { x: 60, y: 341, width: 20, height: 200 };
 /** Bare leather low on the shut cover, where the clasp's lamp would fall. */
-const LEATHER = { x: 120, y: 320, width: 170, height: 150 };
+const LEATHER = { x: 120, y: 461, width: 170, height: 150 };
 /** The upper left of the open book: its board, its spine, and what lies before its place. */
 const UPPER_LEFT = { x: 0, y: 120, width: 80, height: 200 };
 

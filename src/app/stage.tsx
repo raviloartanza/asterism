@@ -329,8 +329,6 @@ export function Stage({ nonce }: { nonce?: string }) {
         />
         {filled ? <p className="sr-only">{filled === 1 ? "1 filled page." : `${filled} filled pages.`}</p> : null}
         <JoiningLine joining={joining} hidden={gold === true} />
-        {/* The stars of the last visit, placed round what is laid out above. */}
-        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: starsScript() }} />
       </main>
       {opened && (
         <opened.View
@@ -408,6 +406,9 @@ export function Stage({ nonce }: { nonce?: string }) {
           </>
         )}
       </Dock>
+      {/* The stars of the last visit, placed round what is laid out above, the dock too: so it
+          comes after all of it. */}
+      <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: starsScript() }} />
       <Notices visitor={visitor} stalled={stalled} onDismissStalled={unstall} />
       <div ref={flight} className="new-book-flight" aria-hidden="true" />
       <Tooltip />

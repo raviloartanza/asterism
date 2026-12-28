@@ -87,11 +87,17 @@ test("the page the book lies open at still shows when the keyboard is on it", as
   await tool(page, "Pages").focus();
   await page.keyboard.press("Enter");
   const current = page.getByRole("dialog", { name: "Pages" }).getByRole("button", { name: "Go to page 1", exact: true });
-  const ring = () => current.evaluate((element) => getComputedStyle(element).outlineColor);
-  // The overview opens with the keyboard on it: that ring is not the one it wears at rest.
+  // Two rings: the gold one of where the book lies, which stays, and the focus's own round it.
+  const rings = () =>
+    current.evaluate((element) => ({
+      lies: getComputedStyle(element).outlineColor,
+      focus: getComputedStyle(element, "::after").borderImageSource,
+    }));
+  // The overview opens with the keyboard on the page the book lies open at.
   await expect(current).toBeFocused();
-  const focused = await ring();
+  const focused = await rings();
+  expect(focused.focus).not.toBe("none");
   await page.keyboard.press("Tab");
   await expect(current).not.toBeFocused();
-  expect(await ring()).not.toBe(focused);
+  expect(await rings()).toEqual({ lies: focused.lies, focus: "none" });
 });

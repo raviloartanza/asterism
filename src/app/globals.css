@@ -42,7 +42,8 @@
       calc(100vw - 2rem)
     );
     --book-h: calc(var(--book-w) / var(--cover-ratio));
-    --book-top: max(var(--above), min(calc((100dvh - var(--book-h)) / 2), calc(100dvh - var(--below) - var(--book-h))));
+    --middle: max(var(--above), min(calc((100dvh - var(--book-h)) / 2), calc(100dvh - var(--below) - var(--book-h))));
+    --book-top: var(--middle);
     --book-y: calc(var(--book-top) + var(--book-h) / 2);
     position: relative;
     isolation: isolate;
@@ -53,6 +54,15 @@
     min-height: 100dvh;
     padding-top: var(--book-top);
     background: var(--color-surface);
+  }
+
+  /* On a whole pixel: at a half one, the book's picture and the 3D book that takes its place
+     are each set to the pixel nearest, not to the same one, and the leather moves as the one
+     gives way to the other. */
+  @supports (top: round(1px, 1px)) {
+    .closed-stage {
+      --book-top: round(var(--middle), 1px);
+    }
   }
 
   /* A tablet, and a larger one with touch: the book a little smaller, for the sky round it. */
