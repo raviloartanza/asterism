@@ -10,14 +10,15 @@ export type Night = { small: number; every: number; ratio: number; dust: number;
 
 const ALL = { dust: 1, stars: 900 };
 
-/** The night on a graphics chip. A step gives up only what the eye does not miss: the haze's
-    buffer first, then how often it is drawn, then pixels. Haze, dust, and stars all stay. */
+/** The night on a graphics chip. A step gives up only what the eye does not miss: how finely and
+    how often the haze is drawn, and after that pixels. Haze, dust, and stars all stay. Each step
+    has to prove itself (judge.ts), so there are few, each as large as it may be. */
 export const NIGHT: readonly Night[] = [
   { small: 4, every: 2, ratio: 2, ...ALL },
-  { small: 6, every: 2, ratio: 2, ...ALL },
-  { small: 8, every: 2, ratio: 2, ...ALL },
-  { small: 8, every: 4, ratio: 2, ...ALL },
-  { small: 8, every: 4, ratio: 1.5, ...ALL },
+  // The haze on a quarter of the pixels and less often: a sixth of its work.
+  { small: 8, every: 3, ratio: 2, ...ALL },
+  // Only a screen of more than one and a half pixels to a CSS px has these to give.
+  { small: 8, every: 3, ratio: 1.5, ...ALL },
 ];
 
 /** Where the processor does the drawing, having no use of a graphics chip: a sky of its own, from
