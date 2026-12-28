@@ -66,6 +66,8 @@ const aFrame = (change: Partial<Frame> = {}) =>
     calm: false,
     busy: false,
     keeps: [],
+    hush: new Float32Array(16),
+    aura: { strength: 0, breath: -1, lift: 0 },
     hand: aStirred(),
     flow: aFlow(),
     flock: aFlock(),
@@ -145,6 +147,51 @@ describe("what the day is made of", () => {
     expect(draw(day)).not.toContain("torn");
     const flow = flowWith((flow) => flow.gaps.set([200, 200, 1, 240]));
     expect(draw(day, aFrame({ flow }))).toContain("torn");
+  });
+});
+
+describe("the aura by day", () => {
+  const aura = (strength: number, change: Partial<Frame["aura"]> = {}) => ({ aura: { strength, breath: -1, lift: 0, ...change } });
+
+  it("is not there for a book with no filled page", async () => {
+    const day = await aStandingDay();
+    expect(told["spread.u_shown"]).toEqual([0]);
+    expect(told["whirl.u_look"][2]).toBe(0);
+    expect(told["birds.u_grains"]).toBeUndefined();
+    draw(day, aFrame(aura(0.8)));
+    expect(told["spread.u_shown"]).toEqual([1]);
+  });
+
+  it("is gone behind the open book, drawn into the gap on the way", async () => {
+    const day = await aStandingDay();
+    draw(day, aFrame({ ...aura(0.8), dim: 0.3 }));
+    expect(told["spread.u_shown"]).toEqual([1]);
+    expect(told["spread.u_gone"][0]).toBeGreaterThan(0.5);
+    draw(day, aFrame({ ...aura(0.8), dim: 1 }));
+    expect(told["spread.u_shown"]).toEqual([0]);
+  });
+
+  it("is painted anew for another strength, also where the sky stands", async () => {
+    const day = await aStandingDay();
+    draw(day, aFrame({ ...aura(0.45), calm: true }));
+    for (let more = 5; more < 9; more++) expect(draw(day, aFrame({ ...aura(more / 10), calm: true }))).toContain("whirl");
+  });
+
+  it("is painted in every frame of its deep breath", async () => {
+    const day = await aStandingDay();
+    const painted = Array.from({ length: 6 }, () => draw(day, aFrame(aura(0.8, { breath: 0.5 }))).includes("whirl"));
+    expect(painted.filter(Boolean)).toHaveLength(6);
+  });
+
+  it("has grains of gold rise with the flock, in its draw, at the top strengths", async () => {
+    const day = await aStandingDay();
+    const flock = { ...aFlock(), count: 3, was: 3 };
+    draw(day, aFrame({ ...aura(0.45), flock }));
+    expect(told["birds.u_grains"]).toEqual([0]);
+    const before = drawn.filter((program) => program === "birds").length;
+    draw(day, aFrame({ ...aura(1), flock }));
+    expect(told["birds.u_grains"]).toEqual([1]);
+    expect(drawn.filter((program) => program === "birds")).toHaveLength(before);
   });
 });
 

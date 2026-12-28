@@ -189,7 +189,7 @@ describe("Start a new book", () => {
 });
 
 describe("a new book, where the book cannot be drawn", () => {
-  it("takes the old one's place: blank, unnamed, unlit, its page stars out", async () => {
+  it("takes the old one's place: blank, unnamed, unlit, with no aura", async () => {
     const book = await arrive();
     await ask();
     await confirm();
@@ -232,7 +232,7 @@ describe("a new book, where the book cannot be drawn", () => {
 });
 
 /** A moment of the movement, as the scene tells it. */
-const moment = (over: Partial<Rising>): Rising => ({ gone: 0, clasp: 0, poise: 0, rise: 0, front: -1, blank: 0, stars: 0, glow: 0, ...over });
+const moment = (over: Partial<Rising>): Rising => ({ gone: 0, clasp: 0, poise: 0, rise: 0, front: -1, blank: 0, birds: 0, glow: 0, ...over });
 
 describe("a new book, on the closed book in the scene", () => {
   beforeEach(() => void (scene = fake));
@@ -251,11 +251,11 @@ describe("a new book, on the closed book in the scene", () => {
     expect(main().hasAttribute("data-renewing")).toBe(true);
     expect(onCover()).toBe("Summer in Bandung");
     expect(document.documentElement.dataset.figure).toBe("gold");
-    act(() => played[0].told.moment(moment({ gone: 0.5, stars: 0.25 })));
+    act(() => played[0].told.moment(moment({ gone: 0.5, birds: 0.25, front: 0.6 })));
     expect(main().style.getPropertyValue("--gone")).toBe("0.5");
-    expect(main().style.getPropertyValue("--stars-out")).toBe("0.25");
-    // By day the page birds fly off as the page stars go out (DESIGN.md, Gold that rises).
-    expect(sky.depart).toHaveBeenLastCalledWith(0.25);
+    // The aura lifts off with the gold that comes loose, and by day the page birds fly off
+    // (DESIGN.md, Gold that rises).
+    expect(sky.depart).toHaveBeenLastCalledWith(0.25, 0.6);
     // A press neither skips it nor is kept for later.
     fireEvent.pointerDown(window);
     fireEvent.keyDown(window, { key: "Escape" });

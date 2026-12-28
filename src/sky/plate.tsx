@@ -2,7 +2,7 @@
 
 /**
  * The sky of the first paint (DESIGN.md, Theme and Art Direction): three depths of it, the
- * light round the book, and the empty layer the page stars are put in.
+ * light round the book, and the book's aura as the styles can draw it (sky.css).
  * The drawing is in the server's HTML and nowhere else: not in the scripts, and not a second
  * time in the data React takes over the page with.
  */
@@ -57,11 +57,9 @@ export function SkyPlate() {
       ))}
       {/* Where the machine cannot draw the day's clouds: a picture of them (sky.css). */}
       <div className="sky-clouds" />
+      {/* As strong as the script of the first paint says; the canvas takes it over. */}
+      <div className="sky-aura" />
       <div className="sky-quiet" />
-      {/* Filled by the script of the first paint and by the sky: React leaves it be. */}
-      <div className="sky-depth sky-pages" data-depth="10">
-        <svg className="sky-chart" viewBox={VIEW} focusable="false" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: "" }} />
-      </div>
     </>
   );
 }

@@ -31,26 +31,16 @@ async function filled(page: Page, count: number) {
   await page.reload();
 }
 
-/** The gold stars: how many, how many lie under something, and how many are out of the sky. */
-const layout = (page: Page) =>
+/** The aura the styles draw: how strong the page says it is, how strongly it is seen, and how
+    far it reaches beside the book, in the book's heights. */
+const aura = (page: Page) =>
   page.evaluate(() => {
-    const boxes = (selector: string) =>
-      [...document.querySelectorAll(selector)]
-        .map((element) => element.getBoundingClientRect())
-        .filter((box) => box.width && box.height);
-    const stars = boxes(".page-star use.gold-star");
-    const kept = boxes(".closed-book-cover, [data-keep-clear]");
-    const sky = document.querySelector(".sky")!.getBoundingClientRect();
+    const drawn = document.querySelector(".sky-aura")!.getBoundingClientRect();
+    const book = document.querySelector(".closed-book")!.getBoundingClientRect();
     return {
-      stars: stars.length,
-      under: stars.filter((star) =>
-        kept.some(
-          (box) => star.left < box.right && star.right > box.left && star.top < box.bottom && star.bottom > box.top,
-        ),
-      ).length,
-      out: stars.filter(
-        (star) => star.left < sky.left || star.right > sky.right || star.top < sky.top || star.bottom > sky.bottom,
-      ).length,
+      strength: Number(document.documentElement.style.getPropertyValue("--aura")),
+      seen: Number(getComputedStyle(document.querySelector(".sky-aura")!).opacity),
+      reach: (book.left - drawn.left) / book.height,
     };
   });
 
@@ -67,9 +57,10 @@ test.describe("the chart as it is drawn", () => {
 
     test("has the chart, in its three depths, in the page as it is served", async ({ page }) => {
       await page.goto("/");
-      await expect(page.locator(".sky-depth:not(.sky-pages)")).toHaveCount(3);
+      await expect(page.locator(".sky-depth")).toHaveCount(3);
       expect(await page.locator(".sky-chart path").count()).toBeGreaterThan(20);
-      await expect(page.locator(".page-star")).toHaveCount(0);
+      // Nothing says a page was filled, so there is no aura.
+      await expect(page.locator(".sky-aura")).toHaveCSS("opacity", "0");
     });
   });
 
@@ -99,38 +90,27 @@ test.describe("the chart as it is drawn", () => {
     await parted(page.locator(".joining-line"));
   });
 
-  test("has a gold star for each of 60 pages, none under the book, a text, or a control (FR-41)", async ({ page }) => {
+  test("has an aura as strong as the book is full, and says how many pages were filled (FR-41)", async ({ page }) => {
+    await filled(page, 1);
+    await expect(page.getByText("1 filled page.")).toBeAttached();
+    await expect.poll(async () => (await aura(page)).seen).toBeCloseTo(0.22, 2);
+    const faint = await aura(page);
     await filled(page, 60);
     await expect(page.getByText("60 filled pages.")).toBeAttached();
-    await expect.poll(() => layout(page)).toEqual({ stars: 60, under: 0, out: 0 });
+    await expect.poll(async () => (await aura(page)).seen).toBeCloseTo(1, 2);
+    // Farther out, too: it grows in reach as in strength.
+    expect((await aura(page)).reach).toBeGreaterThan(faint.reach * 2);
   });
 
-  test("keeps the stars clear with text at twice the size on the narrowest phone", async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
-    await filled(page, 60);
-    await page.addStyleTag({ content: "html { font-size: 200% }" });
-    // The stars are laid again as the window changes.
-    await page.setViewportSize({ width: 320, height: 569 });
-    await expect.poll(() => layout(page)).toEqual({ stars: 60, under: 0, out: 0 });
-  });
-
-  test("lays the stars again as the book's size changes under a window that does not", async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
-    await filled(page, 60);
-    // No window event tells of this, nor of the dock laying itself into the page: the chart grows or shrinks.
-    await page.addStyleTag({ content: "html { font-size: 200% }" });
-    await expect.poll(() => layout(page)).toEqual({ stars: 60, under: 0, out: 0 });
-  });
-
-  test("has the stars of the last visit before the application's scripts run", async ({ page }) => {
+  test("has the aura of the last visit before the application's scripts run", async ({ page }) => {
     await filled(page, 14);
     await page.route("**/_next/static/**/*.js", (route) => route.abort());
     await page.reload();
-    await expect(page.locator(".page-star")).toHaveCount(14);
-    await expect.poll(() => layout(page)).toEqual({ stars: 14, under: 0, out: 0 });
+    await expect.poll(async () => (await aura(page)).strength).toBeGreaterThan(0.8);
+    expect((await aura(page)).seen).toBeGreaterThan(0.8);
   });
 
-  test("lights a star for each page gained, one after another, as the book is closed", async ({ page }, info) => {
+  test("grows the aura as the book is closed on a page more", async ({ page }, info) => {
     await page.goto("/");
     await open(page);
     // Each is let go after it is written: what stays chosen has its own controls in place of these.
@@ -140,16 +120,17 @@ test.describe("the chart as it is drawn", () => {
     // A window held upright shows one page, a laptop two.
     await write(page, "Salt", info.project.name === "laptop" ? 3 : 2);
     await page.keyboard.press("Escape");
-    // So slow that the first is still lighting and the second still waiting when looked at.
-    await page.addStyleTag({ content: ":root { --duration-page-star: 60s; --stagger-page-star: 60s }" });
     await close(page);
-    await expect(page.locator(".page-star[data-new]")).toHaveCount(2);
-    const waiting = page.locator(".page-star").nth(1);
-    // Not gold yet, a pale star like the others, and no ring before its turn.
-    await expect(waiting.locator(".page-star-body")).toHaveCSS("opacity", "0");
-    await expect(waiting.locator(".page-star-pale")).toHaveCSS("opacity", "1");
-    await expect(waiting.locator(".page-star-ring")).toHaveCSS("opacity", "0");
     await expect(page.getByText("2 filled pages.")).toBeAttached();
+    await expect.poll(async () => (await aura(page)).strength).toBeGreaterThan(0.22);
+    expect(await page.evaluate(() => localStorage.getItem("asterism.stars"))).toBe("2");
+  });
+
+  test("stands a bird for each filled page by day, where no canvas flies them", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("asterism.themeMode", "light"));
+    await filled(page, 3);
+    await expect(page.locator(".sky-flock > path")).toHaveCount(3);
+    await expect(page.locator(".sky-flock")).toBeVisible();
   });
 
   test("stands as it is drawn, with no canvas and nothing to hold", async ({ page }) => {
@@ -163,7 +144,7 @@ test.describe("the chart as it is drawn", () => {
   test("keeps the chart's place by day, which the canvas measures itself by", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("asterism.themeMode", "light"));
     await page.goto("/");
-    const chart = await page.locator(".sky-depth:not(.sky-pages) > .sky-chart").first().boundingBox();
+    const chart = await page.locator(".sky-depth > .sky-chart").first().boundingBox();
     expect(chart?.width).toBeGreaterThan(100);
   });
 
@@ -172,7 +153,7 @@ test.describe("the chart as it is drawn", () => {
     await page.addInitScript(withoutGraphics);
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("data-sky", "none");
-    await expect(page.locator(".sky-depth:not(.sky-pages)").first()).toBeHidden();
+    await expect(page.locator(".sky-depth").first()).toBeHidden();
     await expect(page.locator(".sky-clouds")).toBeVisible();
     await expect(page.locator(".sky-clouds")).toHaveCSS("background-image", /clouds\.avif/);
   });

@@ -27,8 +27,8 @@ export type Rising = {
   front: number;
   /** The cover's pressing, from the old figure and title to the blank book's. */
   blank: number;
-  /** The page stars in the sky, going out. */
-  stars: number;
+  /** The page birds in the day's sky, flying off. */
+  birds: number;
   /** The warm light that goes with the gold as it comes loose. */
   glow: number;
 };
@@ -68,14 +68,14 @@ const PARTS = {
   dim: [0.56, 0.7],
   down: [0.62, 0.84],
   blank: [0.64, 0.84],
-  stars: [0.72, 0.975],
+  birds: [0.72, 0.975],
   lock: [0.82, 0.95],
 } as const;
 
 export type RisingScore = ReturnType<typeof risingScore>;
 
 export function risingScore(total: number, clasp: (share: number) => number = straight) {
-  const state: Rising = { gone: 0, clasp: 0, poise: 0, rise: 0, front: -1, blank: 0, stars: 0, glow: 0 };
+  const state: Rising = { gone: 0, clasp: 0, poise: 0, rise: 0, front: -1, blank: 0, birds: 0, glow: 0 };
   // GSAP keeps its own things on what it moves: the moment that is handed out stays plain.
   const out: Rising = { ...state };
   const keys = Object.keys(out) as (keyof Rising)[];
@@ -97,7 +97,7 @@ export function risingScore(total: number, clasp: (share: number) => number = st
   move("glow", 0, 1, PARTS.glow, soft);
   move("glow", 1, 0, PARTS.dim, soft);
   move("blank", 0, 1, PARTS.blank, soft);
-  move("stars", 0, 1, PARTS.stars, straight);
+  move("birds", 0, 1, PARTS.birds, straight);
 
   const [starts, ends] = PARTS.front;
   const lasts = (ends - starts) * total;

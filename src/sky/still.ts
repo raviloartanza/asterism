@@ -68,7 +68,7 @@ export async function standTrails(host: HTMLElement, touch: boolean) {
   const trails = makeTrails();
   const count = starsFor(window.innerWidth, window.innerHeight, touch);
   const shown = shownTrails(trails, Infinity, count).map((index) => trails[index]);
-  const depths = host.querySelectorAll(".sky-depth:not(.sky-pages) > svg");
+  const depths = host.querySelectorAll(".sky-depth > svg");
   for (let depth = 0; depth < depths.length; depth++) {
     await breathe();
     depths[depth].innerHTML = drawStars(

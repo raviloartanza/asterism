@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 /** The sky as a drawing: what stands where the living one cannot be drawn. */
 import { beforeEach, describe, expect, it } from "vitest";
+import { CHART_BOX } from "./chart-box";
 import { drawStars, standTrails } from "./still";
+import { standFlock } from "./still-flock";
 import { makeTrails, shownTrails, type Trail } from "./trails";
 
 let host: HTMLElement;
@@ -10,8 +12,7 @@ beforeEach(() => {
     <div class="sky-depth"><svg></svg></div>
     <div class="sky-depth"><svg></svg></div>
     <div class="sky-depth"><svg></svg></div>
-    <div class="sky-depth sky-pages"><svg><g id="page-stars"></g></svg></div>
-  </div>`;
+  </div><h2 data-keep-clear>A title</h2>`;
   host = document.querySelector<HTMLElement>(".sky")!;
   Object.assign(window, { innerWidth: 1440, innerHeight: 900 });
 });
@@ -39,7 +40,7 @@ describe("the standing sky of a browser without WebGL 2", () => {
   it("draws the trail of every star a window of its size shows, in that star's depth", async () => {
     await standTrails(host, false);
     const trails = makeTrails();
-    const depths = [...host.querySelectorAll(".sky-depth:not(.sky-pages) > svg")].map(arcsIn);
+    const depths = [...host.querySelectorAll(".sky-depth > svg")].map(arcsIn);
     for (const at of shownTrails(trails, Infinity, 900)) {
       const star = trails[at];
       expect(depths[star.depth].some((arc) => near(arc.to, headOf(star)))).toBe(true);
@@ -101,7 +102,7 @@ describe("the standing sky of a browser without WebGL 2", () => {
 
   it("draws one depth at a time, each in a task of its own, so that a phone stays answering", async () => {
     const done = standTrails(host, false);
-    const drawn = () => host.querySelectorAll(".sky-depth:not(.sky-pages) path").length;
+    const drawn = () => host.querySelectorAll(".sky-depth path").length;
     expect(drawn()).toBe(0);
     const depths: number[] = [];
     const watch = new MutationObserver(() => depths.push(host.querySelectorAll(".sky-depth > svg:has(path)").length));
@@ -111,11 +112,47 @@ describe("the standing sky of a browser without WebGL 2", () => {
     expect(depths).toEqual([1, 2, 3]);
   });
 
-  it("leaves the page stars alone, and is the same however often it is asked", async () => {
+  it("is the same however often it is asked", async () => {
     await standTrails(host, false);
     const first = host.innerHTML;
     await standTrails(host, false);
     expect(host.innerHTML).toBe(first);
-    expect(host.querySelector("#page-stars")).not.toBeNull();
+  });
+});
+
+describe("the birds where no canvas flies them", () => {
+  const birds = () => [...host.querySelectorAll<SVGPathElement>(".sky-flock > path")];
+  /** Where each stands, in the chart's units. */
+  const places = () => birds().map((bird) => bird.getAttribute("transform")!.match(/-?[\d.]+/g)!.map(Number));
+
+  it("stand one for each filled page, in the chart, where they are drawn anew with the count", () => {
+    standFlock(host, 3);
+    expect(birds()).toHaveLength(3);
+    standFlock(host, 60);
+    expect(birds()).toHaveLength(60);
+    expect(host.querySelectorAll(".sky-flock")).toHaveLength(1);
+    standFlock(host, 0);
+    expect(host.querySelector(".sky-flock")).toBeNull();
+  });
+
+  it("stand round the book, the same each time", () => {
+    standFlock(host, 12);
+    const first = places();
+    for (const [x, y] of first) expect(Math.hypot(x, y)).toBeGreaterThan(450);
+    standFlock(host, 12);
+    expect(places()).toEqual(first);
+  });
+
+  it("keep off what is written: a bird that would stand there stands above the book", () => {
+    // The chart one px to a unit, its pole at the window's middle; a text over the lower half.
+    const box = (left: number, top: number, width: number, height: number) =>
+      ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
+    for (const chart of host.querySelectorAll("svg")) {
+      chart.getBoundingClientRect = () => box(720 + CHART_BOX.left, 450 + CHART_BOX.top, CHART_BOX.width, CHART_BOX.height);
+    }
+    document.querySelector("h2")!.getBoundingClientRect = () => box(-2000, 500, 6000, 2000);
+    standFlock(host, 60);
+    expect(birds()).toHaveLength(60);
+    for (const [, y] of places()) expect(y).toBeLessThan(50);
   });
 });

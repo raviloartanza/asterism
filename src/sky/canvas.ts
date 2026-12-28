@@ -5,6 +5,7 @@
  * its colours from the styles. One frame is drawn from what it is told (sky.ts) and nothing
  * else, so that the same moment can be drawn again. Fetched after the first paint.
  */
+import { COARSE, drawnAt, GRAINS as GOLD_GRAINS, LOOK, lookAura, seenAt } from "./aura-shader";
 import { CHART_BOX } from "./chart-box";
 import { makeDay, type Day } from "./day";
 import { WAKE } from "./hand";
@@ -59,7 +60,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   if (!context) return null;
   const gl = context;
 
-  const chartOf = () => host.querySelector<SVGSVGElement>(".sky-depth:not(.sky-pages) > svg");
+  const chartOf = () => host.querySelector<SVGSVGElement>(".sky-depth > svg");
   if (!chartOf()) return null;
   const trails = makeTrails();
   await pause();
@@ -168,14 +169,20 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   const styles = inksOf(host);
   const inks = new Float32Array(16);
   /** The light under the hand, the gold of the wave, the dust and its glint, the haze at its
-      thinnest, middling, and thickest, and the light behind the book. */
-  const TONES = ["lit", "gold", "dust", "glint", "haze-low", "haze", "haze-high", "light"] as const;
+      thinnest, middling, and thickest, the light behind the book, and the aura from its edge to
+      its ends. */
+  const TONES = [
+    "lit", "gold", "dust", "glint", "haze-low", "haze", "haze-high", "light", "aura", "aura-pale", "aura-far",
+  ] as const;
   const tones = new Float32Array(TONES.length * 4);
   const tone = (name: (typeof TONES)[number]) => TONES.indexOf(name) * 4;
   /** The styles ask for the day. */
   let light = false;
   /** How long the light behind the book takes to breathe once, s. */
   let breath = 0;
+  /** The look of the aura in this frame (aura-shader.ts), and what of it was last painted. */
+  const aura = new Float32Array(8);
+  const painted = new Float32Array(3);
 
   // ——— The place ———
 
@@ -220,7 +227,9 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       grainsMade = grainsFor;
       grainsFar = reach;
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers.dust);
-      gl.bufferData(gl.ARRAY_BUFFER, dust(grainsFor, reach), gl.STATIC_DRAW);
+      // And after the dust, places that hold none: the aura's grains of gold.
+      gl.bufferData(gl.ARRAY_BUFFER, (grainsFor + GOLD_GRAINS) * GRAIN_OF_DUST * 4, gl.STATIC_DRAW);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, dust(grainsFor, reach));
     }
   };
 
@@ -323,7 +332,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.uniform4fv(of.at.u_pass, frame.laps.lights);
   };
 
-  const haze = (frame: Frame) => {
+  const haze = (frame: Frame, pushed: number) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, small.frame);
     gl.viewport(0, 0, small.width, small.height);
     gl.disable(gl.BLEND);
@@ -336,10 +345,22 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.uniform1f(of.at.u_ratio, ratio);
     gl.uniform1f(of.at.u_time, frame.mist);
     gl.uniform1f(of.at.u_coarse, phone ? 1.4 : 1);
+    place(of);
+    lit(of);
+    // Fewer and coarser on a phone.
+    gl.uniform3f(of.at.u_flow, aura[LOOK.time], aura[LOOK.lift], phone ? COARSE : 1);
+    gl.uniform4fv(of.at.u_push, pushAt);
+    gl.uniform1f(of.at.u_reach, frame.hand.reach * ratio);
+    gl.uniform1f(of.at.u_awake, pushed);
     gl.bindVertexArray(arrays.none);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   };
+
+  /** The book's middle and height, canvas px: the aura's measure. */
+  const place = (of: Program) => gl.uniform3f(of.at.u_place, view.x * ratio, view.y * ratio, 1000 * view.scale * ratio);
+  /** The aura's look in this frame. */
+  const lit = (of: Program) => gl.uniform4f(of.at.u_look, aura[LOOK.reach], aura[LOOK.floor], aura[LOOK.bright], aura[LOOK.crown]);
 
   /** The sparks of the comets that are running. */
   const shed = (frame: Frame, level_: number) => {
@@ -372,6 +393,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
 
   const draw = (frame: Frame) => {
     if (gl.isContextLost() || !view.scale) return;
+    lookAura(aura, frame.aura, frame.mist, frame.woken, frame.stretch);
     for (let depth = 0; depth < 3; depth++) {
       // No depth parts from another behind the open book.
       softShifts[depth * 2] = -frame.x * SHIFT[depth] * (1 - frame.dim);
@@ -411,12 +433,17 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     }
 
     // The haze is drawn every other frame or less often, and not at all while the book moves; the
-    // processor's sky is without it.
+    // processor's sky is without it. A sky that stands draws it anew for another aura.
     const { small: per, every, dust: share } = look();
     const hazy = per > 0;
-    if (hazy && (stale || (!frame.busy && count++ % every === 0))) {
+    const another =
+      frame.calm && (painted[0] !== aura[LOOK.reach] || painted[1] !== aura[LOOK.bright] || painted[2] !== aura[LOOK.lift]);
+    if (hazy && (stale || (!frame.busy && (count++ % every === 0 || another)))) {
       stale = false;
-      haze(frame);
+      painted[0] = aura[LOOK.reach];
+      painted[1] = aura[LOOK.bright];
+      painted[2] = aura[LOOK.lift];
+      haze(frame, pushed);
     }
 
     gl.viewport(0, 0, element.width, element.height);
@@ -442,6 +469,15 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       four(made.lay.at.u_light, tones, tone("light"));
       const reach = Math.max(view.x, width - view.x, view.y, height - view.y);
       gl.uniform4f(made.lay.at.u_at, view.x * ratio, element.height - view.y * ratio, reach * ratio, lightness);
+      place(made.lay);
+      lit(made.lay);
+      gl.uniform1f(made.lay.at.u_ratio, ratio);
+      gl.uniform4fv(made.lay.at.u_hush, hushAt);
+      gl.uniform2f(made.lay.at.u_gone, drawnAt(frame.dim), aura[LOOK.breath]);
+      gl.uniform1f(made.lay.at.u_shown, aura[LOOK.bright] > 0 ? seenAt(frame.dim) * (1 - frame.day) : 0);
+      four(made.lay.at.u_warm, tones, tone("aura"));
+      four(made.lay.at.u_pale, tones, tone("aura-pale"));
+      four(made.lay.at.u_cool, tones, tone("aura-far"));
       gl.bindVertexArray(arrays.none);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
@@ -470,8 +506,14 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     four(speck.at.u_tone, tones, tone("dust"));
     four(speck.at.u_glint, tones, tone("glint"));
     four(speck.at.u_gold, tones, tone("gold"));
+    four(speck.at.u_warm, tones, tone("aura"));
+    place(speck);
+    lit(speck);
+    // The processor's sky draws no aura, and so none of its grains.
+    const golden = hazy ? aura[LOOK.grains] * seenAt(frame.dim) * (1 - frame.day) : 0;
+    gl.uniform1f(speck.at.u_grains, golden);
     gl.bindVertexArray(arrays.dust);
-    gl.drawArrays(gl.POINTS, 0, Math.round(grainsMade * share));
+    gl.drawArrays(gl.POINTS, 0, Math.round(grainsMade * share) + (golden > 0 ? GOLD_GRAINS : 0));
 
     gl.bindVertexArray(arrays.stars);
     moving(made.trails, frame, awake, level_);

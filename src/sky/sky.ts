@@ -4,9 +4,11 @@
  * doing at each moment: how fast its time goes, whether it is night or day or the sun is
  * between, where the pointer or a finger has drawn its depths and stirred it, how far behind
  * the open book it is, when it surges with the book, when a race sets off or the whirl runs,
- * and when a comet or a flight of strangers is due. All of it is written into one `Frame`,
+ * when a comet or a flight of strangers is due, and how strong the book's aura is. All of it
+ * is written into one `Frame`,
  * which the canvas draws and nothing else (canvas.ts); its code comes after the first paint.
  */
+import { auraStrength, makeAura, type Aura } from "./aura";
 import { MOMENT_LASTS, momentAt, momentKind, STRANGERS } from "./moments";
 import { strangersGap, turnSun, WAVE_BY_DAY } from "./sun";
 import { aFlock, MOST_BIRDS, STRANGERS_LAST, type Flock } from "./flight";
@@ -15,9 +17,7 @@ import { aStirred, makeHand, type Stirred } from "./hand";
 import { makeJudge, type Verdict } from "./judge";
 import { aLaps, type Laps } from "./laps";
 import { surgeSpeed, surgeWay } from "./motion";
-import { chooseStars, paintStars } from "./page-stars";
-import { PLACES } from "./places";
-import { SHIFT, type Box } from "./time";
+import type { Box } from "./time";
 
 /** All the canvas needs to draw one moment. One object, written over for every frame. */
 export type Frame = {
@@ -64,6 +64,8 @@ export type Frame = {
   moment: { kind: number; k: number; age: number; strength: number };
   /** The boxes of the texts, which no bird flies over. */
   keeps: readonly Box[];
+  /** The closed book's aura (aura.ts). */
+  aura: Aura;
 };
 
 export type SkyCanvas = {
@@ -97,9 +99,9 @@ export type Told = { lost(): void; restored(): void };
 export type MakeCanvas = (host: HTMLElement, told: Told) => Promise<SkyCanvas | null>;
 
 export type Sky = {
-  /** So many page stars burn. */
+  /** So many pages were filled: the aura is as strong as that, and by day so many birds fly. */
   show(count: number): void;
-  /** The book gained filled pages: the new stars are lit one after another. */
+  /** The book gained filled pages: the aura draws a deep breath, and new birds fly in. */
   light(from: number, to: number): void;
   /** While held, the depths follow neither pointer nor finger. */
   hold(held: boolean): void;
@@ -109,8 +111,9 @@ export type Sky = {
   busy(busy: boolean): void;
   /** Light runs out from the book over all the stars (after the gilding). */
   wave(): void;
-  /** So far the page birds have flown off, 0 to 1, as a new book is started. */
-  depart(share: number): void;
+  /** So far the page birds have flown off, 0 to 1, as a new book is started; the aura lifts off
+      with the gold that comes loose, `flecks` of the way. */
+  depart(share: number, flecks?: number): void;
   dispose(): void;
 };
 
@@ -118,6 +121,8 @@ export type Sky = {
 const STILL = 500;
 /** The trails grow out of the stars over this long once the canvas has taken over, ms. */
 const WAKES = 2000;
+/** The aura takes this long to another strength that comes without a deep breath, ms. */
+const WELLS = 1600;
 /** How long the depths take to come most of the way to the pointer, ms. */
 const SOFT = 220;
 /** The least time from the closed book's sky to the open one's, ms: a jump is eased. */
@@ -175,10 +180,10 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 /** `tell`: the staging readout's line of the sky, said as it changes; null once it is gone. */
 export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (said: string | null) => void): Sky {
   const root = document.documentElement;
-  const stars = host.querySelector<HTMLElement>(".sky-pages");
   const fine = matchMedia("(hover: hover) and (pointer: fine)");
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const hand = makeHand();
+  const aura = makeAura();
   const state: Frame = {
     time: 0,
     mist: 0,
@@ -201,6 +206,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     flight: { age: -1, seed: 0 },
     moment: { kind: -1, k: 0, age: 0, strength: 0 },
     keeps: [],
+    aura: aura.now,
   };
   const stream = aStream();
   let canvas: SkyCanvas | null = null;
@@ -248,10 +254,6 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
   let flights = 0;
   let looked = 0;
 
-  let count = 0;
-  let relaying = 0;
-  let laidX = 0;
-  let laidY = 0;
   /** The dimming last written for the styles, and the sun. */
   let shaded = 0;
   let sunned = 0;
@@ -280,20 +282,42 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     state.stretch > 0 ||
     stirring ||
     state.wave >= 0 ||
+    aura.moving() ||
     canvas?.ready() === false ||
     canvas?.fading() === true ||
     // One that is giving way, in a sky that has come to stand.
     (state.moment.kind >= 0 && still());
 
-  /** The page stars lie in the middle depth, by whole device pixels. */
-  const shiftStars = () => {
-    const ratio = devicePixelRatio || 1;
-    const x = Math.round(-state.x * SHIFT[1] * ratio) / ratio;
-    const y = Math.round(-state.y * SHIFT[1] * ratio) / ratio;
-    if (!stars || (x === laidX && y === laidY)) return;
-    laidX = x;
-    laidY = y;
-    stars.style.transform = `translate3d(${x}px, ${y}px, 0px)`;
+  /** Where no canvas can be had: what stands the page birds in the drawing (still-flock.ts). */
+  let stand: ((host: HTMLElement, count: number) => void) | null = null;
+  /** Where no canvas draws the aura: what gives the styles' still one its streamers
+      (still-aura.ts), and how strong that one is to be. */
+  let streamers: ((host: HTMLElement, strength: number) => void) | null = null;
+  let strong = 0;
+  const streamed = (standAura: (host: HTMLElement, strength: number) => void) => {
+    if (gone) return;
+    streamers = standAura;
+    streamers(host, strong);
+  };
+  /** The styles draw the aura before the canvas does, and where none does. */
+  const tellStyles = (strength: number) => {
+    if (strength) root.style.setProperty("--aura", String(Math.round(strength * 1000) / 1000));
+    else root.style.removeProperty("--aura");
+  };
+  const lift = (share: number) => {
+    aura.lift(share);
+    if (aura.now.lift) host.style.setProperty("--aura-lift", String(Math.round(aura.now.lift * 1000) / 1000));
+  };
+  /** Another strength: there at once where nothing is to move, or nothing is drawn yet. */
+  const strengthen = (pages: number, deep: boolean) => {
+    const strength = auraStrength(pages);
+    tellStyles(strength);
+    strong = strength;
+    streamers?.(host, strength);
+    host.style.removeProperty("--aura-lift");
+    if (!live || still()) aura.to(strength, 0);
+    else if (deep) aura.deep(strength);
+    else aura.to(strength, WELLS);
   };
 
   /** For the styles: what is not the canvas's to dim. */
@@ -436,6 +460,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     const dt = Math.min(100, interval);
     last = now;
 
+    aura.step(dt);
     go = approach(go, still() ? 0 : 1, dt / STILL);
     // By day it wakes only once its clouds are made: they part from the middle.
     if (state.woken > 0 || canvas!.ready()) state.woken = approach(state.woken, 1, dt / (still() ? STILL : WAKES));
@@ -460,7 +485,6 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
       state.x = Math.abs(toX - state.x) < 0.002 ? toX : state.x + (toX - state.x) * share;
       state.y = Math.abs(toY - state.y) < 0.002 ? toY : state.y + (toY - state.y) * share;
     }
-    shiftStars();
     shade(state.dim);
 
     const resting = state.dim === 1 && drawnDim === 1 && !stirring;
@@ -489,6 +513,9 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
   const take = () => {
     if (!canvas) return;
     ({ software } = canvas.quality());
+    // The processor draws no aura: the styles' still one stands.
+    host.toggleAttribute("data-aura-still", software);
+    if (software) void import("./still-aura").then((aura) => streamed(aura.standAura));
     // A sky that stands, and one come back to from the open book, has its trails already.
     if (still() || dimTo > 0) state.woken = 1;
     // The plate is as it is found: the sun neither rises nor sets.
@@ -611,21 +638,14 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     wake();
   };
 
-  const paint = (was = count) => paintStars(host, count, PLACES, was, chooseStars);
-  // What the stars keep clear of moves with the window, and with the fonts as they arrive.
-  const relay = () => {
-    cancelAnimationFrame(relaying);
-    relaying = requestAnimationFrame(() => count && paint());
-  };
   // The chart is as large as the book, which the window alone does not say: the dock lays itself
   // into a page it is too tall for (ui/dock.tsx), and the book grows, after the window was looked at.
-  const chart = stars?.querySelector("svg");
+  const chart = host.querySelector(".sky-depth > svg");
   const wide = () => chart?.getBoundingClientRect().width ?? 0;
   /** The chart's width as the sky was last laid by it. */
   let laid = wide();
   const resized = () => {
     laid = wide();
-    relay();
     if (!live) return;
     canvas!.layout();
     hush();
@@ -641,10 +661,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
   };
   const moved = () => {
     // Pressed to hold still, the depths stay as they are; asked for calm, they also go home.
-    if (calm.matches) {
-      toX = toY = state.x = state.y = 0;
-      shiftStars();
-    }
+    if (calm.matches) toX = toY = state.x = state.y = 0;
     report();
     again();
   };
@@ -683,8 +700,8 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
   if (chart) sizes?.observe(chart);
   document.addEventListener("visibilitychange", shown);
   calm.addEventListener("change", moved);
+  // What the texts keep clear of moves with the fonts as they arrive.
   void document.fonts?.ready.then(() => {
-    if (count) paint();
     if (!live) return;
     hush();
     again();
@@ -705,8 +722,17 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
       if (gone) return made?.dispose();
       if (!made) {
         root.dataset.sky = "none";
-        // The sky stands, and is whole all the same: the drawing gets its trails.
-        return void import("./still").then(({ standTrails }) => (gone ? undefined : standTrails(host, !fine.matches)));
+        // The sky stands, and is whole all the same: the drawing gets its trails, and by day
+        // its birds.
+        const drawing = [import("./still"), import("./still-flock"), import("./still-aura")] as const;
+        return void Promise.all(drawing).then(async ([still, birds, aura]) => {
+          if (gone) return;
+          streamed(aura.standAura);
+          await still.standTrails(host, !fine.matches);
+          if (gone) return;
+          stand = birds.standFlock;
+          stand(host, state.flock.count);
+        });
       }
       canvas = made;
       // Under the wash round the book, as the drawing lies.
@@ -718,8 +744,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
 
   return {
     show(next) {
-      count = next;
-      paint();
+      strengthen(next, false);
       if (next !== state.flock.count) {
         // None comes or goes at once, unless the sky stands or they have flown off already.
         state.flock.was = still() || state.flock.gone >= 1 ? next : state.flock.count;
@@ -728,16 +753,17 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
       state.flock.count = next;
       state.flock.from = MOST_BIRDS;
       state.flock.gone = 0;
+      stand?.(host, next);
       again();
     },
     light(from, to) {
-      count = to;
-      paint(from);
+      strengthen(to, true);
       state.flock.count = state.flock.was = to;
       // In a sky that stands they are in their places.
       state.flock.from = still() ? MOST_BIRDS : from;
       state.flock.since = state.time;
       state.flock.gone = 0;
+      stand?.(host, to);
       again();
     },
     hold(next) {
@@ -760,9 +786,11 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
       waved = performance.now();
       stirred();
     },
-    depart(share) {
-      if (state.flock.gone === share) return;
+    depart(share, flecks = share) {
+      const lifted = Math.min(1, Math.max(share, flecks));
+      if (state.flock.gone === share && lifted <= aura.now.lift) return;
       state.flock.gone = share;
+      lift(lifted);
       // Said at every frame of the movement: a sky that runs shows it with its own next one.
       if (moving()) wake();
       else again();
@@ -782,14 +810,13 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
       calm.removeEventListener("change", moved);
       changed.disconnect();
       rest();
-      cancelAnimationFrame(relaying);
       canvas?.element.remove();
       canvas?.dispose();
       canvas = null;
       live = false;
       host.removeAttribute("data-live");
       host.removeAttribute("data-sun");
-      count = 0;
+      host.removeAttribute("data-aura-still");
       tell?.(null);
     },
   };

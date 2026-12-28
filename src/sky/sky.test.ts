@@ -54,6 +54,7 @@ function fake() {
             rode: frame.flow.rode.slice(),
           },
           flock: { ...frame.flock },
+          aura: { ...frame.aura },
           flight: { ...frame.flight },
           moment: { ...frame.moment },
           hand: {
@@ -79,9 +80,8 @@ function fake() {
 function page() {
   document.documentElement.setAttribute("data-theme", "dark");
   document.body.innerHTML = `<main><div class="sky">
-    <div class="sky-depth" data-depth="4"></div>
+    <div class="sky-depth" data-depth="4"><svg></svg></div>
     <div class="sky-quiet"></div>
-    <div class="sky-depth sky-pages" data-depth="10"><svg></svg></div>
   </div><div class="closed-book-cover"></div><button data-keep-clear>x</button></main>`;
   return document.querySelector<HTMLElement>(".sky")!;
 }
@@ -114,7 +114,6 @@ const attribute = async (name: string, value: string | null) => {
   else document.documentElement.setAttribute(name, value);
   await Promise.resolve();
 };
-const pages = (sky: Element) => sky.querySelector<HTMLElement>(".sky-pages")!.style.transform;
 
 beforeEach(() => {
   frames = [];
@@ -140,6 +139,7 @@ beforeEach(() => {
   Object.assign(window, { innerWidth: 1000, innerHeight: 800 });
   document.documentElement.removeAttribute("data-sky");
   document.documentElement.removeAttribute("data-sky-still");
+  document.documentElement.style.removeProperty("--aura");
 });
 
 const made: { dispose(): void }[] = [];
@@ -190,14 +190,25 @@ describe("the canvas takes the chart's place", () => {
     expect(document.documentElement.dataset.sky).toBe("none");
     move(1000, 800);
     expect(frames).toHaveLength(0);
-    expect(pages(sky)).toBe("");
   });
 
   it("gives the drawing its trails where there is no WebGL 2, so that the standing sky is whole", async () => {
     const sky = page();
-    sky.querySelector(".sky-depth")!.innerHTML = "<svg></svg>";
     made.push(createSky(sky, async () => null));
     await vi.waitFor(() => expect(sky.querySelectorAll(".sky-depth > svg path").length).toBeGreaterThan(20));
+  });
+
+  it("stands a bird there for each filled page, for the day, as the count changes", async () => {
+    const sky = page();
+    sky.innerHTML += '<div class="sky-depth" data-depth="10"><svg></svg></div>';
+    const living = createSky(sky, async () => null);
+    made.push(living);
+    living.show(2);
+    await vi.waitFor(() => expect(sky.querySelectorAll(".sky-flock > path")).toHaveLength(2));
+    living.light(2, 5);
+    expect(sky.querySelectorAll(".sky-flock > path")).toHaveLength(5);
+    living.show(0);
+    expect(sky.querySelector(".sky-flock")).toBeNull();
   });
 
   it("is gone again when the sky is let go of, also before its code arrived", async () => {
@@ -217,11 +228,8 @@ describe("the living sky", () => {
     const { sky } = await kept();
     seconds(1);
     const written = vi.spyOn(sky.style, "setProperty");
-    const laid = sky.querySelector<HTMLElement>(".sky-pages")!.style;
-    const moved = vi.spyOn(laid, "transform", "set");
     seconds(2);
     expect(written).not.toHaveBeenCalled();
-    expect(moved).not.toHaveBeenCalled();
   });
 
   it("moves by itself", async () => {
@@ -252,15 +260,14 @@ describe("the living sky", () => {
     expect(spy.drawn[0].woken).toBe(1);
   });
 
-  it("follows the pointer softly, and the page stars with it", async () => {
-    const { sky, last } = await kept();
+  it("follows the pointer softly", async () => {
+    const { last } = await kept();
     move(1000, 400);
     run(2);
     expect(last().x).toBeGreaterThan(0);
     expect(last().x).toBeLessThan(0.3);
     seconds(2);
     expect(last().x).toBeCloseTo(0.5, 2);
-    expect(pages(sky)).toBe("translate3d(-5px, 0px, 0px)");
   });
 
   it("does not follow while held, and goes on moving", async () => {
@@ -1172,6 +1179,125 @@ describe("the sky by day", () => {
   });
 });
 
+describe("the aura of the closed book", () => {
+  const told = () => document.documentElement.style.getPropertyValue("--aura");
+
+  it("is known before the canvas comes, which wells it out as the sky wakes", async () => {
+    const sky = page();
+    const spy = fake();
+    const living = createSky(sky, spy.make);
+    made.push(living);
+    living.show(12);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(spy.drawn[0].aura).toEqual({ strength: 0.8, breath: -1, lift: 0 });
+    expect(spy.drawn[0].woken).toBe(0);
+  });
+
+  it("wells to another strength, never all at once", async () => {
+    const { last, made: living } = await kept();
+    seconds(3);
+    living.show(4);
+    run(20);
+    expect(last().aura.strength).toBeGreaterThan(0);
+    expect(last().aura.strength).toBeLessThan(0.2);
+    seconds(2);
+    expect(last().aura.strength).toBeCloseTo(0.45);
+  });
+
+  it("is at its strength at once in a sky that stands", async () => {
+    const { last, made: living } = await kept();
+    await attribute("data-sky-still", "");
+    seconds(1);
+    living.show(12);
+    expect(last().aura).toEqual({ strength: 0.8, breath: -1, lift: 0 });
+    living.light(12, 60);
+    expect(last().aura).toEqual({ strength: 1, breath: -1, lift: 0 });
+  });
+
+  it("draws one deep breath when the book is closed on new pages", async () => {
+    const { last, made: living } = await kept();
+    living.show(4);
+    seconds(3);
+    living.light(4, 12);
+    run(2);
+    expect(last().aura.breath).toBeGreaterThanOrEqual(0);
+    seconds(0.7);
+    expect(last().aura.breath).toBeGreaterThan(0.6);
+    expect(last().aura.strength).toBeLessThan(0.8);
+    seconds(0.8);
+    expect(last().aura).toEqual({ strength: 0.8, breath: -1, lift: 0 });
+  });
+
+  it("lifts off with the gold of a book that is left, and is gone", async () => {
+    const { last, made: living } = await kept();
+    living.show(12);
+    seconds(3);
+    living.depart(0, 0.5);
+    run(2);
+    expect(last().aura.lift).toBe(0.5);
+    living.depart(0.4, 1.06);
+    run(2);
+    expect(last().aura.lift).toBe(1);
+    living.show(0);
+    run(2);
+    expect(last().aura).toEqual({ strength: 0, breath: -1, lift: 0 });
+  });
+
+  it("is told to the styles, which stand in where no canvas draws it", async () => {
+    const { sky, made: living } = await kept();
+    living.show(12);
+    expect(Number(told())).toBeCloseTo(0.8, 3);
+    living.depart(0, 0.5);
+    expect(sky.style.getPropertyValue("--aura-lift")).toBe("0.5");
+    living.show(0);
+    expect(told()).toBe("");
+    expect(sky.style.getPropertyValue("--aura-lift")).toBe("");
+    expect(sky.hasAttribute("data-aura-still")).toBe(false);
+  });
+
+  it("is left to the styles where the processor draws", async () => {
+    const all = await live(undefined, (spy) => spy.canvas.quality.mockReturnValue({ step: 0, software: true }));
+    made.push(all.made);
+    expect(all.sky.hasAttribute("data-aura-still")).toBe(true);
+    all.made.dispose();
+    expect(all.sky.hasAttribute("data-aura-still")).toBe(false);
+  });
+
+  it.each([
+    ["no canvas can be had", async () => null],
+    [
+      "the processor draws",
+      async (host: HTMLElement, told: Parameters<MakeCanvas>[1]) => {
+        const spy = fake();
+        spy.canvas.quality.mockReturnValue({ step: 0, software: true });
+        return spy.make(host, told);
+      },
+    ],
+  ])("has its still streamers where %s, as strong as the book is full", async (_, make) => {
+    const sky = page();
+    sky.innerHTML += '<div class="sky-aura"></div>';
+    const living = createSky(sky, make as MakeCanvas);
+    made.push(living);
+    living.show(4);
+    const drawn = () => sky.querySelectorAll(".sky-aura ellipse").length;
+    await vi.waitFor(() => expect(drawn()).toBeGreaterThan(0));
+    const few = drawn();
+    living.light(4, 60);
+    expect(drawn()).toBeGreaterThan(few);
+    living.show(0);
+    expect(drawn()).toBe(0);
+  });
+
+  it("has no still streamers under the living one", async () => {
+    const { sky, made: living } = await kept();
+    sky.innerHTML += '<div class="sky-aura"></div>';
+    living.show(60);
+    await new Promise((done) => setTimeout(done, 20));
+    expect(sky.querySelectorAll(".sky-aura ellipse")).toHaveLength(0);
+  });
+});
+
 describe("a chart that changes size with no word from the window", () => {
   let wide = 1000;
   let changed: () => void = () => {};
@@ -1195,31 +1321,26 @@ describe("a chart that changes size with no word from the window", () => {
     );
   });
 
-  /** A live sky with stars in it; what stands in the chart goes when they are laid again. */
-  async function starred() {
+  async function charted() {
     const sky = await live();
-    sky.made.show(3);
     run(2);
-    const mark = sky.sky.querySelector(".sky-pages svg")!.appendChild(document.createElement("i"));
     sky.canvas.layout.mockClear();
-    return { ...sky, mark };
+    return sky;
   }
 
-  it("lays the stars and the canvas again", async () => {
-    const { canvas, mark } = await starred();
+  it("lays the canvas again", async () => {
+    const { canvas } = await charted();
     wide = 1100;
     changed();
     run(2);
     expect(canvas.layout).toHaveBeenCalledTimes(1);
-    expect(mark.isConnected).toBe(false);
   });
 
-  it("leaves both be where the size is as it was, as after the window has told of it", async () => {
-    const { canvas, mark } = await starred();
+  it("leaves it be where the size is as it was, as after the window has told of it", async () => {
+    const { canvas } = await charted();
     changed();
     run(2);
     expect(canvas.layout).not.toHaveBeenCalled();
-    expect(mark.isConnected).toBe(true);
     wide = 900;
     window.dispatchEvent(new Event("resize"));
     changed();
@@ -1228,7 +1349,7 @@ describe("a chart that changes size with no word from the window", () => {
   });
 
   it("stops watching with the sky", async () => {
-    const { made: sky } = await starred();
+    const { made: sky } = await charted();
     sky.dispose();
     expect(unwatched).toHaveBeenCalled();
   });

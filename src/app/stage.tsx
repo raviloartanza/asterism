@@ -21,7 +21,7 @@ import { filledPages } from "@/book/filled";
 import { ClosedBook, type ClosedBookHandle } from "@/cover/closed-book";
 import { rememberFigure } from "@/cover/first-paint";
 import { UNJOINED, type Joining } from "@/cover/joining";
-import { readStars, rememberStars, starsScript } from "@/sky/page-stars";
+import { auraScript, readFilled, rememberFilled } from "@/sky/aura";
 import { SkyPlate } from "@/sky/plate";
 import { createSky, type Sky } from "@/sky/sky";
 import { WORDMARK } from "@/sky/wordmark";
@@ -134,7 +134,7 @@ export function Stage({ nonce }: { nonce?: string }) {
   /** The gilding runs in the leather of the 3D book, where there is, or may yet be, one. */
   const inScene = useCallback(() => graphics !== "none" && !calm(), [graphics]);
   const skyHost = useRef<HTMLDivElement>(null);
-  /** How many stars the sky was last told of, and whether the book was open since. */
+  /** How many filled pages the sky was last told of, and whether the book was open since. */
   const burning = useRef<number | null>(null);
   const wentIn = useRef(false);
 
@@ -155,6 +155,9 @@ export function Stage({ nonce }: { nonce?: string }) {
   useEffect(() => {
     const made = createSky(skyHost.current!, undefined, (said) => readout("sky", said));
     alive.current = made;
+    // The aura is as strong as at the last visit before the book is read.
+    const last = readFilled();
+    if (last !== null) made.show(last);
     return () => {
       made.dispose();
       alive.current = null;
@@ -172,16 +175,17 @@ export function Stage({ nonce }: { nonce?: string }) {
     else if (at === "closed" || (at === "closing" && !moves)) alive.current?.dim(0);
   }, [at, moves]);
 
-  // A star for each filled page, the new ones lit as the book is closed on them (PRD FR-41).
+  // The aura is as strong as the book is full, and draws a deep breath as the book is closed on
+  // new pages (PRD FR-41).
   useEffect(() => {
     if (at === "open") wentIn.current = true;
     if (at !== "closed" || filled === null) return;
-    const before = burning.current ?? readStars();
+    const before = burning.current ?? readFilled();
     if (wentIn.current && before !== null && filled > before) alive.current?.light(before, filled);
     else alive.current?.show(filled);
     wentIn.current = false;
     burning.current = filled;
-    rememberStars(filled);
+    rememberFilled(filled);
   }, [at, filled]);
 
   // The book's figure on the cover, and beside the book for the next first paint.
@@ -410,7 +414,7 @@ export function Stage({ nonce }: { nonce?: string }) {
       </Dock>
       {/* The stars of the last visit, placed round what is laid out above, the dock too: so it
           comes after all of it. */}
-      <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: starsScript() }} />
+      <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: auraScript() }} />
       <Notices visitor={visitor} stalled={stalled} onDismissStalled={unstall} />
       <div ref={flight} className="new-book-flight" aria-hidden="true" />
       <Tooltip />

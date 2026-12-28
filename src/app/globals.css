@@ -1363,22 +1363,10 @@ html[data-figure="gilding"] .closed-stage > .joining {
 
 /*
  * While a new book takes the old one's place (use-new-book.ts): the book is the scene's, over
- * the whole window, and the old one's page stars go out one after another with the last flecks.
+ * the whole window.
  */
 .closed-stage[data-renewing] > .closed-book {
   visibility: hidden;
-}
-
-.closed-stage[data-renewing] .page-star {
-  opacity: calc(1 - var(--stars-out, 0) * 3 + var(--late, 0));
-}
-
-.page-star:nth-of-type(3n + 1) {
-  --late: 1;
-}
-
-.page-star:nth-of-type(3n + 2) {
-  --late: 2;
 }
 
 /* Behind the open book only the sky goes on: what stood round the closed book is not seen,
