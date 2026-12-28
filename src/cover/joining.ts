@@ -609,8 +609,11 @@ export function createCover(
     const falling = { duration: duration("clasp") / 3, fill: "forwards" as const };
     light.firstElementChild!.animate([{ opacity: 1 }, { opacity: 0 }], falling);
     const { opacity } = getComputedStyle(light);
-    const timing = { duration: duration("cover") / 3, easing: "ease-in-out", fill: "forwards" as const };
-    void light.animate([{ opacity }, { opacity: 0 }], timing).finished.then(gone, gone);
+    // It holds till the cover stirs, an eighth of the way through its movement (opening.ts), and
+    // has gone before the camera has moved the book from under it.
+    const frames = [{ opacity }, { opacity, offset: 0.36 }, { opacity: 0 }];
+    const timing = { duration: duration("cover") / 3, fill: "forwards" as const };
+    void light.animate(frames, timing).finished.then(gone, gone);
   }
 
   /**

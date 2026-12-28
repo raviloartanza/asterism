@@ -557,6 +557,11 @@ describe("the cover in gold", () => {
     // The brass falls away: its light goes at once, ahead of the light of the leaves.
     const clasp = passed.querySelector(".cover-seep-clasp")!;
     expect(lit.filter(({ on }) => on === clasp)).toHaveLength(1);
+    // The leaves' light holds until the cover stirs and the pages' own is there to meet it.
+    const [from, held, end] = lit.filter(({ on }) => on === passed).at(-1)!.frames;
+    expect(held).toEqual({ ...from, offset: expect.any(Number) });
+    expect(held.offset).toBeGreaterThan(0);
+    expect(end.opacity).toBe(0);
     await waitFor(() => expect(out()).toBeNull());
   });
 
