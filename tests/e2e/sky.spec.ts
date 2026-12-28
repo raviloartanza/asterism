@@ -192,7 +192,8 @@ test.describe("the chart as it is drawn", () => {
     const modes = page.getByRole("group", { name: "Theme mode" });
     const [piece, light, dark] = [await middle(theme), await middle(modes.getByText("Light")), await middle(modes.getByText("Dark"))];
     await page.mouse.click(...light);
-    await expect(page.locator("html")).toHaveAttribute("data-turning", "reveal");
+    // No sky can rise here, so the whole page gives way in one cross-fade.
+    await expect(page.locator("html")).toHaveAttribute("data-turning", "fade");
     // Where the pointer is: nothing waits for the change to end.
     await page.mouse.click(...piece);
     await page.mouse.click(...dark);
