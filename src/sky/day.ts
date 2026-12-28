@@ -411,6 +411,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     tone(of.at.u_sunlight, "sunlight");
     tone(of.at.u_gilt, "gilt");
     tone(of.at.u_gold, "gold");
+    tone(of.at.u_cloud, "cloud");
     tone(of.at.u_blue, "day-blue");
     gl.bindVertexArray(nothing);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

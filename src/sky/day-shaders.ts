@@ -367,7 +367,7 @@ uniform float u_level;       // below 1 while the sky comes up
 uniform float u_sun, u_far;  // how far the day has risen; the pole to the farthest corner, CSS px
 uniform vec3 u_place;        // the book's middle and height, canvas px
 uniform float u_shown;       // how much of the aura is seen
-uniform vec3 u_sunlight, u_gilt, u_gold, u_blue;
+uniform vec3 u_sunlight, u_gilt, u_gold, u_blue, u_cloud;
 out vec4 color;
 void main() {
   vec4 found = texture(u_soft, gl_FragCoord.xy / u_res);
@@ -398,7 +398,7 @@ void main() {
       float lit = min(1.0, light * (1.0 + 0.3 * u_look.w));
       sky = mix(mix(sky, u_sunlight, lit), own, smoothstep(0.3, 1.0, lit) * 0.85);
       // The light of its deep breath, white.
-      sky = mix(sky, vec3(1.0), min(1.0, stood.y * open_));
+      sky = mix(sky, u_cloud, min(1.0, stood.y * open_));
     }
   }
   color = vec4(sky, 1.0) * alpha * u_level;
