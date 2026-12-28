@@ -67,6 +67,9 @@ function turn(change: () => void) {
   unhear();
   root.dataset.turning = passage();
   const transition = document.startViewTransition(change);
+  // Skipped (by a press, or by another change) or given up as too late, the change is made all
+  // the same, only without its passage: nothing anyone needs to hear of.
+  transition.ready.catch(() => {});
 
   const hand = (up: PointerEvent) => {
     document.elementFromPoint(up.clientX, up.clientY)?.closest<HTMLElement>("button, a, label")?.click();

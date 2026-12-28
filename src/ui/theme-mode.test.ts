@@ -127,7 +127,7 @@ describe("night to day", () => {
         const finished = new Promise<void>((done) => (end = done));
         const skip = vi.fn(() => end());
         made.push({ skip, end });
-        return { finished, skipTransition: skip };
+        return { ready: Promise.resolve(), finished, skipTransition: skip };
       },
     });
     return made;
@@ -211,7 +211,7 @@ describe("night to day", () => {
     Object.assign(document, {
       startViewTransition: (asked: () => void) => {
         change = asked;
-        return { finished: new Promise<void>(() => {}), skipTransition: () => {} };
+        return { ready: Promise.resolve(), finished: new Promise<void>(() => {}), skipTransition: () => {} };
       },
     });
     setThemeMode("light");
@@ -219,6 +219,22 @@ describe("night to day", () => {
     change();
     expect(root.dataset.theme).toBe("dark");
     expect(root.dataset.themeMode).toBe("dark");
+  });
+
+  // A press or a second change skips the transition, and one asked for too late is given up:
+  // the browser says so by `ready`, which fails the run here if nothing listens.
+  it.each(["AbortError", "TimeoutError"])("changes all the same, and quietly, where the browser gives the passage up (%s)", async (name) => {
+    answers([]);
+    Object.assign(document, {
+      startViewTransition: (change: () => void) => {
+        change();
+        return { ready: Promise.reject(new DOMException("given up", name)), finished: Promise.resolve(), skipTransition: () => {} };
+      },
+    });
+    setThemeMode("light");
+    await over();
+    expect(root.dataset.theme).toBe("light");
+    expect(root.dataset.turning).toBeUndefined();
   });
 
   it("leaves a press that reached its target to the browser", async () => {

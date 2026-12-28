@@ -9,5 +9,7 @@ export function crossFade(change: () => void) {
   const root = document.documentElement;
   root.dataset.turning = "calm";
   const transition = document.startViewTransition(() => flushSync(change));
+  // Given up by the browser, the change is made all the same (theme-mode.ts).
+  transition.ready.catch(() => {});
   void transition.finished.finally(() => delete root.dataset.turning);
 }
