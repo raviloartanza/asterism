@@ -40,9 +40,18 @@ test("makes theme a state of the dock, which a press elsewhere only brings back"
 
   // A choice: the dock stays on it for a moment, then is as it was.
   await showThemes(page);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Animation.enable");
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.001 });
   await page.getByRole("group", { name: "Theme mode" }).getByText("Light").click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(theme).toBeVisible();
+  // What fades where the three stood still shows in gold which was taken.
+  const fading = page.locator(".dock-ghosts .piece:has(input:checked)");
+  await expect(fading).toHaveText("Light");
+  expect(await fading.evaluate((piece) => getComputedStyle(piece).borderImageSource)).not.toBe("none");
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
+  await page.evaluate(() => document.querySelector(".dock")!.getAnimations({ subtree: true }).forEach((each) => each.finish()));
   await dockAtRest(page);
   expect(await width()).toBe(whole);
 });

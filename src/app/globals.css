@@ -507,7 +507,9 @@
     min-width: 4.5rem;
   }
 
-  .theme-modes .piece:has(:checked) {
+  /* Said by the radio itself and not by the group round it, so that the copy of a piece that
+     fades as the three leave keeps its gold. */
+  .dock .piece:has(> input:checked) {
     border-image: var(--cut-inlay) 10 fill / 10px / 0 stretch;
     color: var(--color-on-action);
   }
@@ -522,7 +524,7 @@
   }
 
   @media (forced-colors: active) {
-    .theme-modes .piece:has(:checked) {
+    .dock .piece:has(> input:checked) {
       border-image: none;
       background: Highlight;
       color: HighlightText;
