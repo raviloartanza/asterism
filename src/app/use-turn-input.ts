@@ -48,9 +48,11 @@ export function useTurnInput({
     const key = (event: KeyboardEvent) => {
       const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
       if (!step || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      // In a field or on a text box the arrows mean something else.
+      // In a field, on a text box, or along the dock the arrows mean something else; on the page
+      // buttons they turn.
       const target = event.target as Element;
-      if (target.closest?.("input, textarea, select, [contenteditable], [data-item], [data-chrome]")) return;
+      if (target.closest?.("input, textarea, select, [contenteditable], [data-item]")) return;
+      if (target.closest?.("[data-chrome]") && !target.closest("[data-turns]")) return;
       event.preventDefault();
       begin(step, "bottom", "play");
     };

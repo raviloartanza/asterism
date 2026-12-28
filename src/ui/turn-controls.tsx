@@ -24,7 +24,7 @@ export function TurnControls({
 }) {
   const range = first === last ? `${first}` : `${first}–${last}`;
   return (
-    <nav data-controls aria-label="Pages" className="turn-controls" data-compact={compact || undefined}>
+    <nav data-controls data-turns aria-label="Pages" className="turn-controls" data-compact={compact || undefined}>
       <Button
         variant={compact ? "plain" : "quiet"}
         aria-label="Previous page"

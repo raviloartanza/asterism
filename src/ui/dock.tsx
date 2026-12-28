@@ -59,6 +59,9 @@ function play(dock: HTMLElement, plate: HTMLElement, body: HTMLElement, ghosts: 
       return;
     }
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Where the dock lies after the page, a piece on its way from its old place would reach
+    // past it, and a phone zooms out to hold whatever reaches past it: nothing slides there.
+    const still = calm || dock.hasAttribute("data-flows");
     const timing = calm ? { duration: CALM, easing: "linear" } : CHANGE;
     /** What an element shows of a movement still under way, and then stops it. */
     const caught = (part: HTMLElement) => {
@@ -76,7 +79,7 @@ function play(dock: HTMLElement, plate: HTMLElement, body: HTMLElement, ghosts: 
       const from = last.get(part)!;
       const to = placeOf(part, body);
       const { x, y, opacity } = caught(part);
-      const [dx, dy] = calm ? [0, 0] : [from.left + x - to.left, from.top + y - to.top];
+      const [dx, dy] = still ? [0, 0] : [from.left + x - to.left, from.top + y - to.top];
       if (dx || dy || opacity < 1) {
         animate(part, [{ translate: `${dx}px ${dy}px`, opacity }, { translate: "0px 0px", opacity: 1 }]);
       }
@@ -131,6 +134,8 @@ function play(dock: HTMLElement, plate: HTMLElement, body: HTMLElement, ghosts: 
     attributes: true,
     attributeFilter: ["hidden", "data-state", "data-offered"],
   });
+  // A sky that gives up takes its piece with it, by a mark on the page (globals.css).
+  changes.observe(document.documentElement, { attributes: true, attributeFilter: ["data-sky"] });
   // A window of another size is another layout: nothing is eased into it.
   const sizes = window.ResizeObserver ? new ResizeObserver(read) : null;
   sizes?.observe(document.documentElement);
@@ -183,9 +188,13 @@ function keep(dock: HTMLElement) {
 /** More of the window's height than this, and the dock would lie over the book. */
 const TALL = 0.4;
 
-/** The arrows go along a toolbar as well as the Tab key (WAI-ARIA, Toolbar). */
+/**
+ * The arrows go along a toolbar as well as the Tab key (WAI-ARIA, Toolbar); on the page buttons
+ * they turn the page, as they do everywhere else in an open book (use-turn-input.ts).
+ */
 function along(event: KeyboardEvent<HTMLDivElement>) {
   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+  if (event.key.startsWith("Arrow") && (event.target as Element).closest("[data-turns]")) return;
   const pieces = parts(event.currentTarget).filter(usable);
   const at = pieces.indexOf(event.target as HTMLElement);
   if (at < 0) return;

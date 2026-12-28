@@ -162,35 +162,91 @@ describe("the dock", () => {
     expect(screen.getByRole("heading", { name: "Start a new book?" })).toBeDefined();
   });
 
-  it("eases its plate from the width it had to the width it takes", async () => {
+  /**
+   * A layout of its own, which jsdom has not: the plate and what lies on it are as wide as the
+   * pieces to be seen in the dock. Gives what was animated, and takes itself away.
+   */
+  const laidOut = () => {
     const eased: Keyframe[][] = [];
-    // A layout of its own: the plate and what lies on it are as wide as the pieces in the dock.
+    const slid: Keyframe[][] = [];
+    const seen = (part: Element) =>
+      !part.closest("[hidden]") && !(document.documentElement.dataset.sky === "none" && part.matches(".sky-hold"));
     const wide = function (this: HTMLElement) {
       const body = this.matches(".dock-body, .dock-plate") ? this.parentElement!.querySelector(".dock-body")! : null;
-      return body ? 100 * [...body.querySelectorAll("[data-piece]")].filter((part) => !part.closest("[hidden]")).length : 0;
+      return body ? 100 * [...body.querySelectorAll("[data-piece]")].filter(seen).length : 0;
     };
     const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth")!;
     Object.defineProperty(HTMLElement.prototype, "offsetWidth", { configurable: true, get: wide });
+    HTMLElement.prototype.checkVisibility = function (this: HTMLElement) {
+      return seen(this);
+    };
     HTMLElement.prototype.getAnimations = () => [];
     HTMLElement.prototype.animate = function (this: HTMLElement, frames) {
       if (this.matches(".dock-plate")) eased.push(frames as Keyframe[]);
+      else if ((frames as Keyframe[]).some((frame) => frame.translate)) slid.push(frames as Keyframe[]);
       return { finished: Promise.resolve(), cancel: () => {} } as unknown as Animation;
     };
+    const restore = () => {
+      cleanup();
+      delete document.documentElement.dataset.sky;
+      Object.defineProperty(HTMLElement.prototype, "offsetWidth", width);
+      delete (HTMLElement.prototype as Partial<HTMLElement>).checkVisibility;
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+      delete (HTMLElement.prototype as Partial<HTMLElement>).getAnimations;
+    };
+    return { eased, slid, restore };
+  };
+  const bodyWidth = () => document.querySelector<HTMLElement>(".dock-body")!.offsetWidth;
+
+  it("eases its plate from the width it had to the width it takes", async () => {
+    const { eased, slid, restore } = laidOut();
     try {
       render(<Stage />);
       await unread();
       join(1, 5);
-      const had = document.querySelector<HTMLElement>(".dock-body")!.offsetWidth;
+      const had = bodyWidth();
       join(8);
-      const takes = document.querySelector<HTMLElement>(".dock-body")!.offsetWidth;
+      const takes = bodyWidth();
       expect(takes).toBeGreaterThan(had);
       await waitFor(() => expect(eased.length).toBeGreaterThan(0));
       expect(eased.at(-1)!.map((frame) => frame.width)).toEqual([`${had}px`, `${takes}px`]);
+      expect(slid.length).toBeGreaterThan(0);
     } finally {
-      cleanup();
-      Object.defineProperty(HTMLElement.prototype, "offsetWidth", width);
-      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
-      delete (HTMLElement.prototype as Partial<HTMLElement>).getAnimations;
+      restore();
+    }
+  });
+
+  // A piece on its way from its old place would reach past a dock that lies in the page, and a
+  // phone zooms out to hold whatever reaches past it.
+  it("slides nothing where it lies after the page", async () => {
+    const { eased, slid, restore } = laidOut();
+    try {
+      render(<Stage />);
+      await unread();
+      join(1, 5);
+      dock().setAttribute("data-flows", "");
+      slid.length = 0;
+      eased.length = 0;
+      join(8);
+      await waitFor(() => expect(eased.length).toBeGreaterThan(0));
+      expect(slid).toEqual([]);
+    } finally {
+      restore();
+    }
+  });
+
+  it("eases as well when the sky gives up and its piece goes", async () => {
+    const { eased, restore } = laidOut();
+    try {
+      render(<Stage />);
+      await unread();
+      const had = bodyWidth();
+      eased.length = 0;
+      document.documentElement.dataset.sky = "none";
+      await waitFor(() => expect(eased.length).toBeGreaterThan(0));
+      expect(eased.at(-1)!.map((frame) => frame.width)).toEqual([`${had}px`, `${had - 100}px`]);
+    } finally {
+      restore();
     }
   });
 
@@ -207,6 +263,18 @@ describe("the dock", () => {
 });
 
 describe("the keyboard", () => {
+  it("turns the page by the arrows on the page buttons, and stays on them", async () => {
+    await gold();
+    await open();
+    await waitFor(() => expect(piece("Next page")).toBeDefined());
+    const where = () => within(dock()).getByRole("status").getAttribute("aria-label");
+    await press("Next page");
+    const second = where();
+    await act(async () => fireEvent.keyDown(piece("Next page"), { key: "ArrowRight" }));
+    await waitFor(() => expect(where()).not.toBe(second));
+    expect(document.activeElement).toBe(piece("Next page"));
+  });
+
   it("goes to a neighbour when its piece disables itself", async () => {
     await gold();
     await open();
