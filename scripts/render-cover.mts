@@ -57,8 +57,10 @@ try {
       if (name === "night" && width === WIDTHS[0]) {
         const geometry = JSON.parse((await frame.getAttribute("data-geometry"))!) as Geometry;
         const light = await seep(sharp as unknown as Raw, shot, geometry);
-        writeFileSync(new URL("public/cover/seep.avif", root), light);
-        console.log(`public/cover/seep.avif ${(light.length / 1024).toFixed(1)} kB`);
+        for (const [file, bytes] of [["seep", light.leaves], ["seep-clasp", light.clasp]] as const) {
+          writeFileSync(new URL(`public/cover/${file}.avif`, root), bytes);
+          console.log(`public/cover/${file}.avif ${(bytes.length / 1024).toFixed(1)} kB`);
+        }
       }
       await page.close();
     }

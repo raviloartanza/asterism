@@ -543,7 +543,7 @@ describe("the cover in gold", () => {
   });
 
   it("hands its light to the movement, which keeps it until the clasp gives way", async () => {
-    lights();
+    const lit = lights();
     const { host, ref, seep, busy } = waited();
     seep.style.opacity = "0.5";
     act(() => ref.current!.passOn());
@@ -552,7 +552,11 @@ describe("the cover in gold", () => {
     expect(host.hasAttribute("data-waiting")).toBe(false);
     await act(async () => new Promise((resolve) => setTimeout(resolve)));
     expect(out()).not.toBeNull();
+    const passed = out()!;
     act(() => ref.current!.handOver());
+    // The brass falls away: its light goes at once, ahead of the light of the leaves.
+    const clasp = passed.querySelector(".cover-seep-clasp")!;
+    expect(lit.filter(({ on }) => on === clasp)).toHaveLength(1);
     await waitFor(() => expect(out()).toBeNull());
   });
 

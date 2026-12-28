@@ -472,9 +472,21 @@
     pointer-events: none;
   }
 
+  /* The brass of the clasp, which falls away before the light is done. */
+  .cover-seep-clasp {
+    position: absolute;
+    inset: 0;
+    background: center / 100% 100% no-repeat;
+  }
+
   .closed-book[data-openable] .cover-seep,
   .cover-seep-out > .cover-seep {
     background-image: url("/cover/seep.avif");
+  }
+
+  .closed-book[data-openable] .cover-seep-clasp,
+  .cover-seep-out .cover-seep-clasp {
+    background-image: url("/cover/seep-clasp.avif");
   }
 
   /* The same light on its way into the movement, above what takes the cover's place. */

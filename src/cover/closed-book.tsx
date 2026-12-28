@@ -205,7 +205,9 @@ export function ClosedBook({
       {/* The book's picture, and over it the 3D book once that has drawn itself. */}
       <span className="closed-book-frame" aria-hidden="true" suppressHydrationWarning />
       {/* The light from between its pages, while the opening is waited for. */}
-      <span className="cover-seep" aria-hidden="true" />
+      <span className="cover-seep" aria-hidden="true">
+        <span className="cover-seep-clasp" />
+      </span>
       <span className="closed-book-cover" aria-hidden="true">
         {/* The stars are pressed into the leather of the picture; here they catch the light. */}
         <svg className="cover-pressed" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} focusable="false">

@@ -605,6 +605,9 @@ export function createCover(
     spilt = null;
     const gone = () => light.parentElement!.remove();
     if (!light.animate) return gone();
+    // The brass is the first to move: its own light goes at once, lest it stand where it was.
+    const falling = { duration: duration("clasp") / 3, fill: "forwards" as const };
+    light.firstElementChild!.animate([{ opacity: 1 }, { opacity: 0 }], falling);
     const { opacity } = getComputedStyle(light);
     const timing = { duration: duration("cover") / 3, easing: "ease-in-out", fill: "forwards" as const };
     void light.animate([{ opacity }, { opacity: 0 }], timing).finished.then(gone, gone);
@@ -642,7 +645,7 @@ export function createCover(
     const out = document.createElement("div");
     out.className = "cover-seep-out";
     out.style.cssText = host.style.cssText;
-    spilt = seep.cloneNode() as HTMLElement;
+    spilt = seep.cloneNode(true) as HTMLElement;
     spilt.style.opacity = waited;
     out.append(spilt);
     overCover(out);
