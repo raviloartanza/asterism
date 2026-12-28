@@ -4,7 +4,7 @@
 
 | Term | Meaning | Avoid |
 | --- | --- | --- |
-| Sky | The place around the book: running stars, their trails, and star dust, in the colours of stars by night and in ink and gold on ivory by day | World, room, background, home, dashboard |
+| Sky | The place around the book, seen as one looks up: running stars, their trails, and star dust by night; clouds, rays, and birds at dawn by day | World, room, background, home, dashboard |
 | Star | A point on an unopened cover a line can be drawn to | Node, dot, point |
 | Constellation | The figure of 3 to 12 stars the visitor joined on the cover; it stays there in gold | Asterism (only the application's name), pattern, logo, icon |
 | Joining | Drawing the line from star to star | Tracing, connecting, onboarding |
@@ -13,7 +13,10 @@
 | Race | The lap that the stars round a click run, each at its own pace | Ripple, wave, burst |
 | Comet | A star of the sky that runs one lap brighter and faster than its own pace | Falling star, meteor, shooting star |
 | Pole | The point the sky turns round, behind the middle of the book | Centre, origin |
-| Page star | A star in the sky that stands for one filled page | Reward, progress, level |
+| Page star | A star in the night sky that stands for one filled page | Reward, progress, level |
+| Page bird | A bird of the day's flock that stands for one filled page, the counterpart of the page star | Reward, progress, level |
+| Streak | A long feathery arc of high cloud in the day's sky | Trail, line, beam |
+| Gust | What a click does by day: the clouds open at that place and close again | Ripple, race, burst |
 | Gilding | The movement in which the finished figure becomes foil and light runs over it | Stamping animation, morph |
 | Book | The one thing a visitor has: a constellation, a title, and an ordered list of pages | Project, scrapbook, document, album |
 | Cover | The front of the closed book: its stars or its constellation, and its title | Front page, landing, hero |
@@ -51,4 +54,4 @@
 | Book file | One `.asterism` file that holds a book with its photos: what a friend opens, and the backup | Export, save file, backup file |
 | Export | A picture, a PDF, or a video made to be shared | Backup, download |
 | Asterism mark | The application's name, small, beside the page on a story, a square post, or a video | Watermark, badge |
-| Theme mode | Dark, light, or system: the night sky, the sky in ink on ivory, or as the device says | Skin |
+| Theme mode | Dark, light, or system: the night sky, the dawn sky, or as the device says | Skin |
