@@ -128,17 +128,32 @@ export function placeFlock(into: Float32Array, flock: Flock, time: number, view:
   return count;
 }
 
+/** A flight's own numbers, made when it first comes and kept, so that a frame makes nothing. */
+const flight = { seed: -1, count: 0, away: 0, from: 0, own: new Float32Array(9 * 4) };
+
+function flightOf(seed: number) {
+  if (flight.seed === seed) return flight;
+  const next = chance(5003 + seed * 977);
+  flight.seed = seed;
+  flight.count = 5 + Math.floor(next() * 5);
+  flight.away = 640 + 240 * next();
+  flight.from = next() * TAU;
+  for (let at = 0; at < flight.count * 4; at++) flight.own[at] = next();
+  return flight;
+}
+
 /** The strangers of the flight `seed`, `age` s after it came; none before or after. */
 export function placeStrangers(into: Float32Array, age: number, seed: number, view: View, keeps: readonly Box[]) {
   if (age < 0 || age > STRANGERS_LAST) return 0;
-  const next = chance(5003 + seed * 977);
-  const count = 5 + Math.floor(next() * 5);
-  const away = (640 + 240 * next()) * view.scale;
-  const from = next() * TAU;
+  const { count, away: far, from, own } = flightOf(seed);
+  const away = far * view.scale;
   // They come out of nothing and go as into a cloud.
   const seen = smooth(clamp(age / 1.2)) * smooth(clamp((STRANGERS_LAST - age) / 1.8));
   for (let index = 0; index < count; index++) {
-    const [a, b, c, d] = [next(), next(), next(), next()];
+    const a = own[index * 4];
+    const b = own[index * 4 + 1];
+    const c = own[index * 4 + 2];
+    const d = own[index * 4 + 3];
     const angle = from + (TAU * age) / 9 - index * 0.045 - a * 0.07;
     const r = away + ((index % 2) * 2 - 1) * Math.ceil(index / 2) * 11 + (b - 0.5) * 34 + 5 * Math.sin(age * 2 + c * TAU);
     const x = view.x + r * Math.cos(angle);

@@ -43,6 +43,10 @@ const BOOK = { half: 370, tall: 500, clear: 44 };
 const ACROSS = 1.2;
 const TAU = 2 * Math.PI;
 
+/** How far round a height that turns once in `every` s has come, radians, clockwise (a
+    screen's angle grows that way), with the leap of the surges of the sky. */
+const turned = (frame: Frame, every: number, leap: number) => ((TAU * frame.mist) / every + leap * frame.surged) % TAU;
+
 const SOURCES = {
   noise: NOISE_BAKE,
   puffs: PUFFS,
@@ -480,16 +484,18 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
     gl.uniform1i(of.at.u_high, UNIT.high);
     gl.uniform1i(of.at.u_streaks, UNIT.streaks);
     gl.uniform1i(of.at.u_rays, UNIT.rays);
-    // Clockwise: a screen's angle grows that way.
-    const turned = (every: number, leap: number) => ((TAU * frame.mist) / every + leap * frame.surged) % TAU;
     gl.uniform4f(
       of.at.u_turn,
-      turned(TURNS.high, LEAPS.high),
-      turned(TURNS.mid, LEAPS.mid),
-      turned(TURNS.low, LEAPS.low),
-      turned(TURNS.rays, 0),
+      turned(frame, TURNS.high, LEAPS.high),
+      turned(frame, TURNS.mid, LEAPS.mid),
+      turned(frame, TURNS.low, LEAPS.low),
+      turned(frame, TURNS.rays, 0),
     );
-    gl.uniform2f(of.at.u_combed, turned(TURNS.streaks[0], LEAPS.streaks), turned(TURNS.streaks[1], LEAPS.streaks * 0.6));
+    gl.uniform2f(
+      of.at.u_combed,
+      turned(frame, TURNS.streaks[0], LEAPS.streaks),
+      turned(frame, TURNS.streaks[1], LEAPS.streaks * 0.6),
+    );
     gl.uniform1f(of.at.u_morning, morningAt(frame.time));
     gl.uniform1f(of.at.u_time, frame.mist);
     gl.uniform1f(of.at.u_woken, frame.woken);
@@ -532,6 +538,11 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   };
 
+  const bound = (unit: number, of: WebGLTexture | null | undefined) => {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, of ?? null);
+  };
+
   const sky = (frame: Frame, shifts: Float32Array) => {
     if (!place || !place.view.scale) return;
     const { soft: per, every } = step();
@@ -548,18 +559,13 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
       frame.hand.glow[0] > 0 || frame.wave >= 0 || (frame.day > 0 && frame.day < 1) || frame.woken < 1 || frame.stretch > 0 || forming;
     if (stale || (!frame.busy && (urgent || tick++ % every === 0))) {
       // The pictures stay bound to their units; a job may have moved one.
-      for (const [unit, bound] of [
-        [UNIT.sky, ramp],
-        [UNIT.noise, noise],
-        [UNIT.low, layers[0]],
-        [UNIT.mid, layers[1]],
-        [UNIT.high, layers[2]],
-        [UNIT.streaks, streaks],
-        [UNIT.rays, rays],
-      ] as const) {
-        gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(gl.TEXTURE_2D, bound ?? null);
-      }
+      bound(UNIT.sky, ramp);
+      bound(UNIT.noise, noise);
+      bound(UNIT.low, layers[0]);
+      bound(UNIT.mid, layers[1]);
+      bound(UNIT.high, layers[2]);
+      bound(UNIT.streaks, streaks);
+      bound(UNIT.rays, rays);
       spread(frame, shifts);
       stale = false;
     }
@@ -636,13 +642,8 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
     fill(flockBuffer, flockData, flying, BIRD);
     const passing = placeStrangers(strangerData, frame.flight.age, frame.flight.seed, view, frame.keeps);
     fill(strangerBuffer, strangerData, passing, BIRD);
-    for (const [unit, sheet] of [
-      [UNIT.birds, birdSheet],
-      [UNIT.seeds, seedSheet],
-    ] as const) {
-      gl.activeTexture(gl.TEXTURE0 + unit);
-      gl.bindTexture(gl.TEXTURE_2D, sheet);
-    }
+    bound(UNIT.birds, birdSheet);
+    bound(UNIT.seeds, seedSheet);
     // Behind the open book the strangers come by at half light, hazier.
     sprites(made.birds, UNIT.birds, flockArray, flying, there * (1 - 0.55 * frame.dim));
     sprites(made.birds, UNIT.birds, strangerArray, passing, there * (1 - 0.5 * frame.dim));
