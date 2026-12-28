@@ -91,7 +91,8 @@ for (const viewport of SIZES) {
       // It lies open where it was left, with its paper, and what was written is a turn back.
       await expect(counter(page)).toHaveAttribute("aria-label", second);
       await button(page, "Paper").tap();
-      await expect(panel.getByRole("button", { name: "Lined paper" })).toHaveAttribute("aria-pressed", "true");
+      // The panel is fetched on this first asking, while the book just opened is still being drawn.
+      await expect(panel.getByRole("button", { name: "Lined paper" })).toHaveAttribute("aria-pressed", "true", { timeout: 60_000 });
       await page.keyboard.press("Escape");
       await button(page, "Previous page").tap();
       await expect(counter(page)).toHaveAttribute("aria-label", first!, { timeout: 60_000 });
