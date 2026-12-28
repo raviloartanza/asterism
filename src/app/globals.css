@@ -348,6 +348,13 @@
       min-height: 2.75rem;
     }
 
+    /* A break before the two, however few stand in the row above. */
+    .dock-body:has([data-piece="open"]:not([hidden])):not(:has(> .theme-modes))::before {
+      content: "";
+      flex-basis: 100%;
+      order: 1;
+    }
+
     .dock-body:has([data-piece="open"]:not([hidden])) .piece:is(.joining-action, .joining-open) {
       order: 1;
       flex-basis: calc(50% - 0.25rem);
