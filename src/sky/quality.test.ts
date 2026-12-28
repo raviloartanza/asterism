@@ -60,17 +60,18 @@ describe("the day's steps", () => {
 
   it("draw the whirl finer on a fine screen, as far as the dawn's reads allow", () => {
     // Canvas px to a CSS px: a phone, a laptop of a fine screen, a plain one.
-    expect(sharpOf(0, 2)).toBe(1.5);
-    expect(sharpOf(0, 1.5)).toBeCloseTo(1.125);
+    expect(sharpOf(0, 2)).toBeCloseTo(1.44);
+    expect(sharpOf(0, 2.5)).toBe(1.5);
+    expect(sharpOf(0, 1.5)).toBeCloseTo(1.08);
     expect(sharpOf(0, 1)).toBe(1);
     expect(sharpOf(1, 2)).toBe(1);
     expect(sharpOf(2, 2)).toBeCloseTo(0.8);
-    // Reads to a canvas pixel in a frame: the whirl's 3.2 to a pixel of its buffer, at rest
+    // Reads to a canvas pixel in a frame: the whirl's 3.4 to a pixel of its buffer, at rest
     // every other frame, and one to lay it on the canvas. The dawn made 1.9 and 2.8.
-    for (let ratio = 1.34; ratio <= 2; ratio += 0.02) {
+    for (let ratio = 1.4; ratio <= 2; ratio += 0.02) {
       const share = (sharpOf(0, ratio) / ratio) ** 2;
-      expect(0.5 * 3.2 * share + 1).toBeLessThanOrEqual(1.9 + 1e-9);
-      expect(3.2 * share + 1).toBeLessThanOrEqual(2.8 + 1e-9);
+      expect(0.5 * 3.4 * share + 1).toBeLessThanOrEqual(1.9);
+      expect(3.4 * share + 1).toBeLessThanOrEqual(2.8);
     }
   });
 

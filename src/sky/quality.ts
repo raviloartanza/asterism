@@ -42,7 +42,7 @@ export const DAY = [
 /** Of the canvas's own fineness the whirl's buffer takes this much at most where it is finer
     than a CSS px: its reads to a canvas pixel then stay under those of the dawn that the phone
     drew at its full rate. */
-const SPARE = 0.75;
+const SPARE = 0.72;
 
 /** Pixels of the whirl's buffer to a CSS px at step `at`, on a canvas of `ratio` to a CSS px. */
 export const sharpOf = (at: number, ratio: number) => Math.min(DAY[at].sharp, Math.max(1, SPARE * ratio));
