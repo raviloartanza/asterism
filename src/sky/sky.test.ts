@@ -38,6 +38,7 @@ function fake() {
     race: vi.fn(),
     comet: vi.fn<SkyCanvas["comet"]>(() => 9),
     ready: vi.fn(() => true),
+    fading: vi.fn(() => false),
     // The arrays are written over every frame: kept as they were.
     draw: vi.fn(
       (frame: Frame) =>
@@ -47,6 +48,7 @@ function fake() {
           hush: frame.hush.slice(),
           gusts: frame.gusts.slice(),
           across: frame.across.slice(),
+          ebb: frame.ebb?.slice(),
           flock: { ...frame.flock },
           flight: { ...frame.flight },
           hand: {
@@ -1030,6 +1032,62 @@ describe("the sky by day", () => {
     living.show(0);
     run(2);
     expect(last().flock).toMatchObject({ count: 0, gone: 0 });
+  });
+
+  it("keeps a flight under way when the sky is held, and lets it go down with the sun", async () => {
+    const { last } = await byDay();
+    for (let at = 0; at < 900 && !(last().flight.age > 1); at++) run(1, 100);
+    const { age, seed } = last().flight;
+    await attribute("data-sky-still", "");
+    seconds(2);
+    expect(last().flight).toEqual({ age, seed });
+    await attribute("data-sky-still", null);
+    seconds(0.5);
+    await attribute("data-theme", "dark");
+    seconds(0.5);
+    expect(last().day).toBeGreaterThan(0);
+    expect(last().flight.seed).toBe(seed);
+    expect(last().flight.age).toBeGreaterThan(age);
+  });
+
+  it("says how many birds there were as the count changes, so that none comes or goes at once", async () => {
+    const { last, made: living } = await byDay();
+    living.show(3);
+    run(2);
+    living.show(5);
+    run(2);
+    expect(last().flock).toMatchObject({ count: 5, was: 3 });
+    expect(last().time - last().flock.changed).toBeLessThan(0.1);
+    // Those that fly out of the book are not also faded.
+    living.light(5, 7);
+    run(2);
+    expect(last().flock).toMatchObject({ count: 7, was: 7 });
+    // Flown off with the old book, they are not brought back to be faded out.
+    living.depart(1);
+    living.show(0);
+    run(2);
+    expect(last().flock).toMatchObject({ count: 0, was: 0 });
+    // In a sky that stands they are simply there.
+    await attribute("data-sky-still", "");
+    living.show(4);
+    expect(last().flock).toMatchObject({ count: 4, was: 4 });
+  });
+
+  it("goes on drawing while something of the day comes up in a sky that stands", async () => {
+    const { last, canvas } = await byDay();
+    await attribute("data-sky-still", "");
+    seconds(1);
+    expect(frames).toHaveLength(0);
+    canvas.fading.mockReturnValue(true);
+    const before = canvas.draw.mock.calls.length;
+    window.dispatchEvent(new Event("resize"));
+    seconds(0.5);
+    expect(canvas.draw.mock.calls.length).toBeGreaterThan(before + 5);
+    expect(frames.length).toBeGreaterThan(0);
+    canvas.fading.mockReturnValue(false);
+    run(3);
+    expect(frames).toHaveLength(0);
+    expect(last().calm).toBe(true);
   });
 
   it("keeps the birds from what is written", async () => {

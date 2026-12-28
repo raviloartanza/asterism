@@ -29,8 +29,13 @@ const COMBED = { fine: [2048, 512], touch: [1024, 384] };
 const TILE = 256;
 /** How many of those jobs a frame takes. */
 const JOBS = 3;
-/** The clouds come up over this long once they are made, ms. */
+/** The clouds, and with them the birds and the seeds, come up over this long, ms: nothing of
+    the day is there all at once. */
 const FORMS = 700;
+/** The clouds thin out over this long as the last step takes over from them, ms. */
+const THINS = 1600;
+/** So many seeds come or go in a second as a step asks for another number. */
+const DRIFTS = 1.5;
 /** How long each height takes to turn once, s: high, middle, low; the rays; the streaks. */
 const TURNS = { high: 720, mid: 420, low: 240, rays: 480, streaks: [170, 300] };
 /** How far a surge of the sky carries each height on, radians. */
@@ -79,6 +84,8 @@ export type Day = {
   layout(place: Place): void;
   /** Whether all of it is made. */
   ready(): boolean;
+  /** Whether something of it is still coming up or going. */
+  fading(): boolean;
   /** Draws every soft thing of the day, over what is on the canvas. */
   sky(frame: Frame, shifts: Float32Array): void;
   /** Draws the birds and the seeds. */
@@ -189,9 +196,10 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
   const combed = fine ? COMBED.fine : COMBED.touch;
   let extent = EXTENT;
   let layers: WebGLTexture[] = [];
+  /** Those being made: the ones there are stay until these are whole. */
+  let fresh: WebGLTexture[] = [];
   let streaks: WebGLTexture | null = null;
   let streakTarget: WebGLFramebuffer | null = null;
-  let streakCount = 0;
   let jobs: (() => void)[] = [];
   let formedAt = 0;
   /** What the jobs write into while the clouds are made; freed after. */
@@ -227,7 +235,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
         const own = texture(unit, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE, gl.LINEAR_MIPMAP_LINEAR);
         room(side, side);
         ownTarget = target(own);
-        layers[into] = own;
+        fresh[into] = own;
         // The high veils are combed where they are made, and need no puffs.
         if (of === 2) return;
         const puffs = composePuffs(of);
@@ -239,7 +247,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE);
-        gl.uniform1f(made.puffs.at.u_extent, extent);
+        gl.uniform1f(made.puffs.at.u_extent, baked);
         gl.bindVertexArray(list);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, puffs.length / PUFF);
         gl.disable(gl.BLEND);
@@ -251,7 +259,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
         gl.uniform1i(made.density.at.u_shape, UNIT.work);
         gl.uniform1i(made.density.at.u_noise, UNIT.noise);
         gl.uniform1f(made.density.at.u_side, side);
-        gl.uniform1f(made.density.at.u_extent, extent);
+        gl.uniform1f(made.density.at.u_extent, baked);
         gl.uniform1i(made.density.at.u_layer, of);
         gl.uniform4fv(made.density.at.u_veil, veils.at);
         gl.uniform2fv(made.density.at.u_broad, veils.size);
@@ -262,13 +270,13 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
         gl.bindTexture(gl.TEXTURE_2D, work!.density);
         gl.uniform1i(made.light.at.u_density, UNIT.work);
         gl.uniform1f(made.light.at.u_side, side);
-        gl.uniform1f(made.light.at.u_extent, extent);
+        gl.uniform1f(made.light.at.u_extent, baked);
         gl.uniform1i(made.light.at.u_layer, of);
       }),
       // Its smaller sizes, which give each cloud the soft breath of vapour round it.
       () => {
         gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(gl.TEXTURE_2D, layers[into]);
+        gl.bindTexture(gl.TEXTURE_2D, fresh[into]);
         gl.generateMipmap(gl.TEXTURE_2D);
       },
     ];
@@ -297,7 +305,6 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
         gl.bindVertexArray(drawn);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, STREAK_VERTICES, count * 2);
         gl.disable(gl.BLEND);
-        streakCount = count;
       },
     ];
   };
@@ -320,23 +327,31 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
     work = null;
   };
 
-  const bake = (streaksFor: number) => {
+  /** The new clouds take the place of the old. */
+  const swap = () => {
     layers.forEach((one) => gl.deleteTexture(one));
-    layers = [];
+    layers = fresh;
+    fresh = [];
+    extent = baked;
+    free();
+  };
+
+  const bake = (streaksFor: number) => {
+    fresh.forEach((one) => gl.deleteTexture(one));
+    fresh = [];
     free();
     const shape = texture(UNIT.work, gl.CLAMP_TO_EDGE);
     room(side / 2, side / 2);
     const density = texture(UNIT.work, gl.CLAMP_TO_EDGE);
     room(side, side);
     work = { shape, density, shapeTarget: target(shape), densityTarget: target(density) };
-    formedAt = 0;
     jobs = [
       noiseJob,
       ...cloudJobs(0, UNIT.low, 0),
       ...cloudJobs(1, UNIT.mid, 1),
       ...cloudJobs(2, UNIT.high, 2),
       ...streakJobs(streaksFor),
-      free,
+      swap,
     ];
   };
 
@@ -352,9 +367,15 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
   let stale = true;
   let tick = 0;
   let touchScreen = !fine;
+  /** When the clouds began to thin out for the last step; 0 while they do not. */
+  let leaving = 0;
+  /** When the birds and the seeds were first drawn, when last, and how many seeds. */
+  let born = 0;
+  let lived = 0;
+  let many = -1;
 
   const step = () => STEPS[place!.level].day;
-  const whole = () => !jobs.length && layers.length > 0;
+  const whole = () => layers.length > 0;
 
   /** The colours as the styles have them now. */
   const colours = () => {
@@ -382,6 +403,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
   };
 
   const layout = (next: Place) => {
+    if (next.level !== place?.level) leaving = !STEPS[next.level].day.soft && whole() ? performance.now() : 0;
     place = next;
     touchScreen = !fine;
     colours();
@@ -390,11 +412,10 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
     if (per && view.scale) {
       const far = Math.hypot(Math.max(view.x, view.width - view.x), Math.max(view.y, view.height - view.y));
       const reach = Math.max(EXTENT, Math.ceil((far / view.scale) * 0.0103) * 100);
-      const count = Math.round((view.width < 600 ? 45 : touchScreen ? 70 : 120) * share);
-      if (!layers.length || reach !== baked) {
-        extent = baked = reach;
-        bake(count);
-      } else if (count !== streakCount && !jobs.length) jobs = streakJobs(count);
+      if (reach !== baked) {
+        baked = reach;
+        bake(Math.round((view.width < 600 ? 45 : touchScreen ? 70 : 120) * share));
+      }
 
       const width = Math.max(1, Math.round(view.width / per));
       const height = Math.max(1, Math.round(view.height / per));
@@ -436,7 +457,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
     const { view } = place!;
     for (let at = 0; at < GUSTS; at++) {
       const age = frame.gusts[at * 4 + 2];
-      if (age < 0) {
+      if (age < 0 || !frame.ebb[at]) {
         gusted.fill(0, at * 4, at * 4 + 4);
         continue;
       }
@@ -453,7 +474,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
       gusted[at * 4] = x;
       gusted[at * 4 + 1] = y;
       gusted[at * 4 + 2] = frame.across[at] / 2;
-      gusted[at * 4 + 3] = gustShape(age, frame.gusts[at * 4 + 3]);
+      gusted[at * 4 + 3] = gustShape(age, frame.gusts[at * 4 + 3]) * frame.ebb[at];
     }
   };
 
@@ -503,14 +524,14 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
     gl.uniform1f(of.at.u_sun, frame.day);
     gl.uniform1f(of.at.u_dim, frame.dim);
     gl.uniform1f(of.at.u_stretch, frame.stretch);
-    // Made while the sky is already awake, the clouds come up; on arrival, and in a sky that
-    // stands, they are simply there.
-    const formed = frame.calm || frame.woken < 1 ? 1 : Math.min(1, (performance.now() - formedAt) / FORMS);
+    // On arrival they part from the middle as the sky wakes; made while it is awake already,
+    // as in a sky that stands, they come up.
+    const formed = frame.woken < 1 ? 1 : Math.min(1, (performance.now() - formedAt) / FORMS);
     gl.uniform1f(of.at.u_form, whole() ? formed : 0);
     gl.uniform1f(of.at.u_breath, 0.5 + 0.5 * Math.cos((TAU * frame.time) / 12));
     // The halo comes of itself, and in full with the wave of gold; never behind the open book.
     const waved = frame.wave >= 0 ? Math.min(1, frame.wave / 0.4) * Math.min(1, (WAVE_BY_DAY - frame.wave) / 1.2) : 0;
-    const halo = frame.dim > 0 || frame.calm ? 0 : Math.max(haloAt(frame.time), waved);
+    const halo = Math.max(haloAt(frame.time), waved) * (1 - frame.dim);
     gl.uniform1f(of.at.u_halo, halo * frame.woken * Math.max(0, frame.day * 2 - 1));
     gl.uniform1f(of.at.u_ring, Math.hypot(BOOK.half, BOOK.tall) * view.scale + BOOK.clear);
     gl.uniform1f(of.at.u_front, front(frame.wave));
@@ -545,13 +566,35 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
     gl.bindTexture(gl.TEXTURE_2D, of ?? null);
   };
 
+  /** The small buffer laid over the canvas, `level` strong. */
+  const over = (level: number) => {
+    gl.viewport(0, 0, place!.across, place!.down);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(made.spread.program);
+    gl.activeTexture(gl.TEXTURE0 + UNIT.work);
+    gl.bindTexture(gl.TEXTURE_2D, soft.texture);
+    gl.uniform1i(made.spread.at.u_soft, UNIT.work);
+    gl.uniform1f(made.spread.at.u_level, level);
+    gl.uniform2f(made.spread.at.u_res, place!.across, place!.down);
+    gl.bindVertexArray(nothing);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.activeTexture(gl.TEXTURE0);
+  };
+
   const sky = (frame: Frame, shifts: Float32Array) => {
     if (!place || !place.view.scale) return;
     const { soft: per, every } = step();
-    if (!per) return;
+    if (!per) {
+      // The clouds last made thin out while the still picture comes up behind them.
+      const left = leaving ? 1 - (performance.now() - leaving) / THINS : 0;
+      if (left > 0) over(left);
+      else leaving = 0;
+      return;
+    }
     if (jobs.length && !frame.busy) {
       for (let at = 0; at < JOBS && jobs.length; at++) jobs.shift()!();
-      if (!jobs.length) formedAt = performance.now();
+      if (!jobs.length) formedAt ||= performance.now();
       stale = true;
     }
     gl.activeTexture(gl.TEXTURE0);
@@ -572,17 +615,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
       stale = false;
     }
 
-    gl.viewport(0, 0, place.across, place.down);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.useProgram(made.spread.program);
-    gl.activeTexture(gl.TEXTURE0 + UNIT.work);
-    gl.bindTexture(gl.TEXTURE_2D, soft.texture);
-    gl.uniform1i(made.spread.at.u_soft, UNIT.work);
-    gl.uniform2f(made.spread.at.u_res, place.across, place.down);
-    gl.bindVertexArray(nothing);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.activeTexture(gl.TEXTURE0);
+    over(1);
   };
 
   const sprites = (of: Program, unit: number, list: WebGLVertexArrayObject, count: number, level: number) => {
@@ -611,8 +644,16 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
     if (!place || !place.view.scale) return;
     const { view } = place;
     const { seeds, soft: per } = step();
-    // They come as the light does.
-    const there = Math.min(1, frame.woken * 1.4) * Math.max(0, (frame.day - 0.6) / 0.4);
+    const now = performance.now();
+    born ||= now;
+    // They come as the light does, out of the haze where the sky stands awake already.
+    const up = frame.woken < 1 ? 1 : Math.min(1, (now - born) / FORMS);
+    const there = up * Math.min(1, frame.woken * 1.4) * Math.max(0, (frame.day - 0.6) / 0.4);
+    // Another number of seeds is come to one seed at a time.
+    const wanted = seedsFor(touchScreen) * seeds;
+    const by = (Math.min(100, now - lived) / 1000) * DRIFTS;
+    many = many < 0 ? wanted : many + Math.max(-by, Math.min(by, wanted - many));
+    lived = now;
     gl.viewport(0, 0, place.across, place.down);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -652,7 +693,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
     sprites(made.birds, UNIT.birds, strangerArray, passing, there * (1 - 0.5 * frame.dim));
 
     // The near ones are moved by the pointer as the lowest cloud is; none lies over an open page.
-    const count = placeSeeds(seedData, frame.time, view, Math.round(seedsFor(touchScreen) * seeds), frame.hand, frame.gusts);
+    const count = placeSeeds(seedData, frame.time, view, many, frame.hand, frame.gusts, frame.ebb);
     for (let at = 0; at < count; at++) {
       seedData[at * SEED] += shifts[4];
       seedData[at * SEED + 1] += shifts[5];
@@ -665,7 +706,14 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
 
   return {
     layout,
-    ready: () => !place || !step().soft || whole(),
+    // Not while new ones are being made either: the frames for that are asked for all the same.
+    ready: () => !place || !step().soft || (whole() && !jobs.length),
+    fading() {
+      if (!place) return false;
+      const now = performance.now();
+      const rising = (from: number) => from > 0 && now - from < FORMS + 100;
+      return (step().soft > 0 && rising(formedAt)) || rising(born) || leaving > 0;
+    },
     sky,
     life,
     dispose() {

@@ -54,6 +54,8 @@ export type Frame = {
   /** The gusts, four numbers each (gust.ts), and how broad each opens, px. */
   gusts: Float32Array;
   across: Float32Array;
+  /** How much of each gust is left: below 1 while one sent away thins out (gust.ts). */
+  ebb: Float32Array;
   /** The page birds. */
   flock: Flock;
   /** The strangers flying through: seconds since they came, below 0 for none, and which flight. */
@@ -76,6 +78,8 @@ export type SkyCanvas = {
   comet(laps: Laps, k: number, time: number, surged: number, open: boolean, keeps: readonly Box[]): number;
   /** Whether all of what it is to draw is made: the day's clouds take a while. */
   ready(): boolean;
+  /** Whether something of the day is still coming up or going, so that frames are wanted. */
+  fading(): boolean;
   /** One step less of quality; false when there is none left. */
   lower(): boolean;
   /** The step it draws at, and whether it started there for want of a graphics chip. */
@@ -192,6 +196,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     calm: false,
     gusts: new Float32Array(GUSTS * 4).fill(-1),
     across: new Float32Array(GUSTS),
+    ebb: new Float32Array(GUSTS),
     flock: aFlock(),
     flight: { age: -1, seed: 0 },
     keeps: [],
@@ -270,7 +275,8 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     state.stretch > 0 ||
     stirring ||
     state.wave >= 0 ||
-    canvas?.ready() === false;
+    canvas?.ready() === false ||
+    canvas?.fading() === true;
 
   /** The page stars lie in the middle depth, by whole device pixels. */
   const shiftStars = () => {
@@ -319,8 +325,11 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
   /** A flight of strangers when one is due, by day. */
   const strangers = (dt: number) => {
     const { flight } = state;
-    if (!sunTo() || still()) return void (flight.age = -1);
+    // A sky that stands keeps them where they are.
+    if (still()) return;
     if (flight.age >= 0 && (flight.age += dt / 1000) > STRANGERS_LAST) flight.age = -1;
+    // By night none sets out; one under way goes down with the sun.
+    if (!sunTo()) return;
     flying -= dt / 1000;
     if (flying > 0 || flight.age >= 0) return;
     flight.age = 0;
@@ -359,7 +368,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     }
     state.wave = (now - waved) / 1000;
     if (state.wave > (state.day > 0 ? WAVE_BY_DAY : WAVE)) state.wave = -1;
-    if (readGusts(gusts, now, state.gusts, state.across)) stirring = true;
+    if (readGusts(gusts, now, state.gusts, state.across, state.ebb)) stirring = true;
     state.calm = still();
     drawn = now;
     drawnDim = state.dim;
@@ -656,6 +665,11 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     show(next) {
       count = next;
       paint();
+      if (next !== state.flock.count) {
+        // None comes or goes at once, unless the sky stands or they have flown off already.
+        state.flock.was = still() || state.flock.gone >= 1 ? next : state.flock.count;
+        state.flock.changed = state.time;
+      }
       state.flock.count = next;
       state.flock.from = MOST_BIRDS;
       state.flock.gone = 0;
@@ -664,7 +678,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     light(from, to) {
       count = to;
       paint(from);
-      state.flock.count = to;
+      state.flock.count = state.flock.was = to;
       // In a sky that stands they are in their places.
       state.flock.from = still() ? MOST_BIRDS : from;
       state.flock.since = state.time;

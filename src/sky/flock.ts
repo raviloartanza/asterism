@@ -29,9 +29,13 @@ export type Flock = {
   since: number;
   /** How far they have flown off as a new book is started, 0 to 1. */
   gone: number;
+  /** How many there were before the count changed, at `changed` s of the sky, without any
+      flying out of the book. */
+  was: number;
+  changed: number;
 };
 
-export const aFlock = (): Flock => ({ count: 0, from: MOST_BIRDS, since: -Infinity, gone: 0 });
+export const aFlock = (): Flock => ({ count: 0, from: MOST_BIRDS, since: -Infinity, gone: 0, was: 0, changed: -Infinity });
 
 const TAU = 2 * Math.PI;
 /** A loose group each at its own distance (chart units) and pace (s to a turn). */
@@ -51,6 +55,8 @@ const RISES = 1.2;
 const APART = 0.08;
 /** Only so many set off one by one. */
 const ONE_BY_ONE = 8;
+/** A bird newly counted, or no longer, comes out of the haze or goes into it over this long, s. */
+const FADES = 1.6;
 
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -117,10 +123,13 @@ export function placeFlock(
   wave: number,
 ) {
   const count = Math.min(MOST_BIRDS, flock.count);
+  const was = Math.min(MOST_BIRDS, flock.was);
+  const come = smooth(clamp((time - flock.changed) / FADES));
+  const many = come < 1 ? Math.max(count, was) : count;
   const gone = smooth(clamp(flock.gone));
   // The wave puts them all up, and they come down again.
   const wing = wave >= 0 ? Math.sin(Math.PI * clamp(wave / WAVE_BY_DAY)) : 0;
-  for (let index = 0; index < count; index++) {
+  for (let index = 0; index < many; index++) {
     const own = OWN[index];
     const group = GROUPS[Math.floor(index / 3) % GROUPS.length];
     const r =
@@ -169,6 +178,7 @@ export function placeFlock(
       seen *= 1 - gone;
     }
     seen *= clearOf(keeps, x, y);
+    if (come < 1) seen *= index >= was ? come : index >= count ? 1 - come : 1;
 
     const at = index * BIRD;
     into[at] = x;
@@ -178,7 +188,7 @@ export function placeFlock(
     into[at + 4] = pose;
     into[at + 5] = seen;
   }
-  return count;
+  return many;
 }
 
 /** A flight's own numbers, made when it first comes and kept, so that a frame makes nothing. */
@@ -195,6 +205,42 @@ function flightOf(seed: number) {
   return flight;
 }
 
+/** A flight takes this long from beyond the window's edge to its lap, and as long back, s. */
+const ENTERS = 2.4;
+/** This far beyond the edge nothing of a bird of the flight is seen, px. */
+const BEYOND = 80;
+
+/** Where a bird of the flight is, written over for each. */
+const spot = { x: 0, y: 0 };
+
+/** From the pole along `angle` to beyond the window's edge, px: round its corners, so that
+    a way that follows it has none. */
+function beyond(view: View, angle: number) {
+  const x = Math.cos(angle) / ((Math.cos(angle) > 0 ? view.width - view.x : view.x) + BEYOND);
+  const y = Math.sin(angle) / ((Math.sin(angle) > 0 ? view.height - view.y : view.y) + BEYOND);
+  // The fourth root of two further out than the rounded shape, it holds the whole window.
+  return 1.19 * (x * x * x * x + y * y * y * y) ** -0.25;
+}
+
+/** Where the bird `index` of the flight is at `age`: beyond the edge as it begins and ends. */
+function fly(index: number, age: number, view: View) {
+  const { away, from, own } = flight;
+  const a = own[index * 4];
+  const b = own[index * 4 + 1];
+  const c = own[index * 4 + 2];
+  // They come in where the window is narrowest, so that the way in is short.
+  const start = view.width > view.height ? (from < Math.PI ? -1 : 1) * (Math.PI / 2) : from < Math.PI ? 0 : Math.PI;
+  const angle = start + (from % 0.6) - 0.3 + (TAU * age) / 9 - index * 0.045 - a * 0.07;
+  const lap = (away + ((index % 2) * 2 - 1) * Math.ceil(index / 2) * 11 + (b - 0.5) * 34) * view.scale;
+  const within = smooth(clamp(age / ENTERS)) * smooth(clamp((STRANGERS_LAST - age) / ENTERS));
+  // How much further out the edge is than the lap, and never less than nothing.
+  const gap = beyond(view, angle) - lap;
+  const more = (gap + Math.hypot(gap, 60)) / 2;
+  const r = lap + more * (1 - within) + 5 * view.scale * Math.sin(age * 2 + c * TAU);
+  spot.x = view.x + r * Math.cos(angle);
+  spot.y = view.y + r * Math.sin(angle);
+}
+
 /** The strangers of the flight `seed`, `age` s after it came; none before or after. */
 export function placeStrangers(
   into: Float32Array,
@@ -205,20 +251,16 @@ export function placeStrangers(
   hand: Stirred,
 ) {
   if (age < 0 || age > STRANGERS_LAST) return 0;
-  const { count, away: far, from, own } = flightOf(seed);
-  const away = far * view.scale;
-  // They come out of nothing and go as into a cloud.
-  const seen = smooth(clamp(age / 1.2)) * smooth(clamp((STRANGERS_LAST - age) / 1.8));
+  const { count, own } = flightOf(seed);
   for (let index = 0; index < count; index++) {
-    const a = own[index * 4];
-    const b = own[index * 4 + 1];
     const c = own[index * 4 + 2];
     const d = own[index * 4 + 3];
-    const angle = from + (TAU * age) / 9 - index * 0.045 - a * 0.07;
-    const r = away + ((index % 2) * 2 - 1) * Math.ceil(index / 2) * 11 + (b - 0.5) * 34 + 5 * Math.sin(age * 2 + c * TAU);
-    let x = view.x + r * Math.cos(angle);
-    let y = view.y + r * Math.sin(angle);
-    let heading = angle + Math.PI / 2;
+    fly(index, age + 0.02, view);
+    const aheadX = spot.x;
+    const aheadY = spot.y;
+    fly(index, age, view);
+    let { x, y } = spot;
+    let heading = Math.atan2(aheadY - y, aheadX - x);
     let pose = beat(age, 1.5 + c, d, 0.45);
     const { hard, x: awayX, y: awayY } = shies(hand, x, y);
     if (hard > 0) {
@@ -231,9 +273,9 @@ export function placeStrangers(
     into[at] = x;
     into[at + 1] = y;
     into[at + 2] = heading;
-    into[at + 3] = sizeFor(0.15 + 0.5 * d, view.scale) * (1 - 0.3 * clamp(age - STRANGERS_LAST + 2));
+    into[at + 3] = sizeFor(0.15 + 0.5 * d, view.scale);
     into[at + 4] = pose;
-    into[at + 5] = 0.85 * seen * clearOf(keeps, x, y);
+    into[at + 5] = 0.85 * clearOf(keeps, x, y);
   }
   return count;
 }

@@ -496,9 +496,10 @@ export const SPREAD = {
   fragment: `${HEAD}
 uniform sampler2D u_soft;
 uniform vec2 u_res;
+uniform float u_level; // below 1 while the clouds thin out
 out vec4 color;
 void main() {
-  vec4 c = texture(u_soft, gl_FragCoord.xy / u_res);
+  vec4 c = texture(u_soft, gl_FragCoord.xy / u_res) * u_level;
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   color = clamp(c + (dither - 0.5) / 255.0 * step(0.004, c.a), 0.0, 1.0);
 }`,

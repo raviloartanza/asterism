@@ -103,6 +103,21 @@ describe("the flock of page birds", () => {
     birds(5, 21.5).forEach((bird, at) => expect(Math.hypot(bird.x - home[at].x, bird.y - home[at].y)).toBeLessThan(1));
   });
 
+  it("grows out of the haze when pages are newly counted, and goes back into it, never at once", () => {
+    const at = (time: number, was: number, count: number) =>
+      birds(count, time, { was, changed: 10 }).map((bird) => bird.alpha);
+    expect(at(10.05, 4, 10).slice(4).every((alpha) => alpha < 0.1)).toBe(true);
+    expect(at(10.05, 4, 10).slice(0, 4).every((alpha) => alpha > 0.8)).toBe(true);
+    expect(at(10.8, 4, 10)[9]).toBeGreaterThan(0.2);
+    expect(at(10.8, 4, 10)[9]).toBeLessThan(0.7);
+    expect(at(11.7, 4, 10)[9]).toBeCloseTo(0.9);
+    // Fewer: those no longer counted thin out, and only then are gone.
+    expect(at(10.05, 10, 4)).toHaveLength(10);
+    expect(at(10.05, 10, 4)[9]).toBeGreaterThan(0.8);
+    expect(at(10.8, 10, 4)[9]).toBeLessThan(0.7);
+    expect(at(11.7, 10, 4)).toHaveLength(4);
+  });
+
   it("flies off as a new book is started", () => {
     const here = birds(4, 9);
     const half = birds(4, 9, { gone: 0.5 });
@@ -161,9 +176,37 @@ describe("the strangers", () => {
     expect(strangers(4, 1, handBy(bird, 30))[0].x).toBeLessThan(bird.x - 20);
   });
 
-  it("come out of nothing and go as into a cloud", () => {
-    expect(strangers(0.01)[0].alpha).toBeLessThan(0.1);
-    expect(strangers(STRANGERS_LAST / 2)[0].alpha).toBeGreaterThan(0.7);
-    expect(strangers(STRANGERS_LAST - 0.05)[0].alpha).toBeLessThan(0.1);
+  it("come in from beyond the window's edge and leave the same way, never appearing in the sky", () => {
+    const views = [
+      VIEW,
+      { x: 195, y: 390, scale: 0.36, width: 390, height: 844 },
+      { x: 400, y: 560, scale: 0.6, width: 820, height: 1180 },
+    ];
+    const data = new Float32Array(MOST_BIRDS * BIRD);
+    for (const view of views) {
+      const flight = (age: number, seed: number) => read(data, placeStrangers(data, age, seed, view, NONE, aStirred()));
+      const outside = ({ x, y, size }: Bird) => x < -size || x > view.width + size || y < -size || y > view.height + size;
+      for (let seed = 1; seed < 40; seed++) {
+        expect(flight(0, seed).every(outside)).toBe(true);
+        expect(flight(STRANGERS_LAST, seed).every(outside)).toBe(true);
+        let before = flight(0, seed);
+        let seen = 0;
+        for (let age = 0.05; age < STRANGERS_LAST; age += 0.05) {
+          const now = flight(age, seed);
+          now.forEach((bird, at) => {
+            // As strong all the way: nothing fades in or out where it can be seen.
+            expect(bird.alpha).toBeCloseTo(0.85);
+            const gone = Math.hypot(bird.x - before[at].x, bird.y - before[at].y);
+            expect(gone).toBeLessThan(45);
+            // It flies the way it is headed.
+            const off = Math.atan2(bird.y - before[at].y, bird.x - before[at].x) - bird.angle;
+            expect(Math.cos(off)).toBeGreaterThan(0.9);
+            if (!outside(bird)) seen++;
+          });
+          before = now;
+        }
+        expect(seen).toBeGreaterThan(before.length * 40);
+      }
+    }
   });
 });

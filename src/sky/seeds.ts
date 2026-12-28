@@ -48,7 +48,8 @@ function put(into: Float32Array, index: number, x: number, y: number, turn: numb
   into[at + 6] = seen;
 }
 
-/** `count` seeds of the sky, then those the gusts have sent up. `gusts` is as gust.ts reads
+/** `count` seeds of the sky, then those the gusts have sent up. A part of one in `count` shows
+    the last as faintly, so that they can thin out. `gusts` and `ebb` are as gust.ts reads
     them. Gives how many were written. */
 export function placeSeeds(
   into: Float32Array,
@@ -57,6 +58,7 @@ export function placeSeeds(
   count: number,
   hand: Stirred,
   gusts: Float32Array,
+  ebb?: Float32Array,
 ) {
   let written = 0;
 
@@ -88,7 +90,7 @@ export function placeSeeds(
     y += ay;
 
     const turn = own[6] * TAU + time * (own[7] - 0.5) * 0.3 + 0.25 * Math.sin(time * 0.6 + own[8] * TAU) + (ax - ay) * 0.012;
-    put(into, written++, x, y, turn, size, Math.floor(own[8] * SEED_KINDS), clamp((size - 30) / 20), 0.95);
+    put(into, written++, x, y, turn, size, Math.floor(own[8] * SEED_KINDS), clamp((size - 30) / 20), 0.95 * Math.min(1, count - index));
   }
 
   for (let gust = 0; gust < GUSTS; gust++) {
@@ -98,7 +100,7 @@ export function placeSeeds(
     const by = gusts[gust * 4 + 1];
     const life = gusts[gust * 4 + 3];
     const many = 6 + (Math.abs(Math.round(bx * 7 + by * 13)) % 5);
-    const seen = smooth(clamp(age / 0.25)) * (1 - smooth(clamp((age - 2.6) / (life - 2.6))));
+    const seen = smooth(clamp(age / 0.25)) * (1 - smooth(clamp((age - 2.6) / (life - 2.6)))) * (ebb ? ebb[gust] : 1);
     for (let index = 0; index < many; index++) {
       const own = SENT[index];
       const way = (index / many + own[0] * 0.12) * TAU;

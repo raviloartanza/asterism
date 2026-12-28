@@ -9,6 +9,7 @@ import { useEffect, useRef } from "react";
 import { makeDay, type Place } from "@/sky/day";
 import { EXTENT } from "@/sky/day-art";
 import { aFlock } from "@/sky/flock";
+import { GUSTS } from "@/sky/gust";
 import { aStirred } from "@/sky/hand";
 import { inksOf } from "@/sky/inks";
 import { aLaps } from "@/sky/laps";
@@ -37,8 +38,9 @@ const frame = (): Frame => ({
   hand: aStirred(),
   day: 1,
   calm: true,
-  gusts: new Float32Array(12).fill(-1),
-  across: new Float32Array(3),
+  gusts: new Float32Array(GUSTS * 4).fill(-1),
+  across: new Float32Array(GUSTS),
+  ebb: new Float32Array(GUSTS),
   flock: aFlock(),
   flight: { age: -1, seed: 1 },
   keeps: [],
@@ -63,7 +65,8 @@ async function clouds(host: HTMLElement): Promise<string> {
   const still = frame();
   const shifts = new Float32Array(6);
   day.layout(place);
-  while (!day.ready()) {
+  // Made, and come up whole.
+  while (!day.ready() || day.fading()) {
     day.sky(still, shifts);
     await next();
   }

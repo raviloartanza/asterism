@@ -32,6 +32,13 @@ describe("the dandelion seeds", () => {
     expect(Math.max(...small.map((s) => s.soft))).toBeLessThan(Math.min(...large.map((s) => s.soft)));
   });
 
+  it("thin out one by one as fewer are wanted, never at once", () => {
+    const data = new Float32Array(MOST_SEEDS * SEED);
+    const some = read(data, placeSeeds(data, 3, VIEW, 17.5, aStirred(), still()));
+    expect(some).toHaveLength(18);
+    expect(some[17].alpha).toBeCloseTo(some[16].alpha / 2);
+  });
+
   it("float past clockwise, each its own way", () => {
     const [before, after] = [seeds(30), seeds(32)];
     const turned = before.map((seed, at) => {

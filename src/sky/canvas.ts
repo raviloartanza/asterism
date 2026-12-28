@@ -486,6 +486,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     layout,
     draw,
     ready: () => !light || without || (day ? day.ready() : false),
+    fading: () => day?.fading() ?? false,
     race(laps: Laps, x: number, y: number, time: number, surged: number) {
       if (view.scale) startRace(laps, sight(time, surged), x, y);
     },

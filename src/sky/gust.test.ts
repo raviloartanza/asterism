@@ -27,10 +27,27 @@ describe("a gust", () => {
     expect(running(gusts, 1000 + 5001)).toEqual([]);
   });
 
-  it("is one of at most three: a fourth takes the oldest's place", () => {
+  it("is one of at most three: a fourth sends the oldest away quickly, never at once", () => {
     const gusts = aGusts();
-    [10, 20, 30, 40].forEach((x, at) => blow(gusts, x, 0, at * 100));
-    expect(running(gusts, 500).map(([x]) => x).sort((a, b) => a - b)).toEqual([20, 30, 40]);
+    const into = new Float32Array(GUSTS * 4);
+    const ebb = new Float32Array(GUSTS);
+    const at = (now: number) => {
+      readGusts(gusts, now, into, undefined, ebb);
+      return Array.from({ length: GUSTS }, (_, k) => ({ x: into[k * 4], on: into[k * 4 + 2] >= 0, ebb: ebb[k] }))
+        .filter(({ on }) => on)
+        .sort((a, b) => a.x - b.x);
+    };
+    [10, 20, 30, 40].forEach((x, k) => blow(gusts, x, 0, 1000 + k * 100));
+    expect(at(1316).map(({ x }) => x)).toEqual([10, 20, 30, 40]);
+    expect(at(1316)[0].ebb).toBeGreaterThan(0.95);
+    expect(at(1500)[0].ebb).toBeGreaterThan(0.1);
+    expect(at(1500)[0].ebb).toBeLessThan(0.9);
+    expect(at(1500).slice(1).map(({ ebb }) => ebb)).toEqual([1, 1, 1]);
+    expect(at(1800).map(({ x }) => x)).toEqual([20, 30, 40]);
+    // Clicks one upon another: never more than three stay, and a new one is always taken.
+    for (let k = 0; k < 12; k++) blow(gusts, 100 + k, 0, 2000 + k * 30);
+    expect(at(2340).some(({ x }) => x === 111)).toBe(true);
+    expect(at(2900).map(({ x }) => x)).toEqual([109, 110, 111]);
   });
 
   it("is as broad as it was blown: a tap's is narrower than a click's", () => {
@@ -39,7 +56,7 @@ describe("a gust", () => {
     blow(gusts, 0, 0, 0);
     blow(gusts, 0, 0, 0, 180);
     readGusts(gusts, 100, into, across);
-    expect([...across]).toEqual([240, 180, 240]);
+    expect([...across]).toEqual([240, 180, 240, 240]);
   });
 
   it("says whether any still runs", () => {
