@@ -486,37 +486,55 @@ describe("the cover in gold", () => {
 
   /** A light's animation, as far as the cover asks of it; jsdom has none. */
   const lights = () => {
-    const animate = vi.fn(() => ({ cancel: vi.fn(), finished: Promise.resolve() }));
+    const lit: { on: Element; frames: Keyframe[]; how: KeyframeAnimationOptions }[] = [];
+    const animate = vi.fn(function (this: Element, frames: Keyframe[], how: KeyframeAnimationOptions) {
+      lit.push({ on: this, frames, how });
+      return { cancel: vi.fn(), finished: Promise.resolve() };
+    });
     Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true });
-    return animate;
+    return lit;
   };
   const kept = constellationOf([0, 4, 7].reduce(step, NO_FIGURE));
   /** A book with its figure, pressed and waited for. */
   const waited = () => {
     const made = show({ gold: true });
     act(() => made.ref.current!.show(kept));
-    made.rerender(<ClosedBook ref={made.ref} title="" gold busy onOpen={made.onOpen} onStar={made.onStar} onFinish={made.onFinish} />);
-    return made;
+    const busy = (value: boolean) =>
+      made.rerender(<ClosedBook ref={made.ref} title="" gold busy={value} onOpen={made.onOpen} onStar={made.onStar} onFinish={made.onFinish} />);
+    busy(true);
+    const seep = made.host.querySelector<HTMLElement>(".cover-seep")!;
+    return { ...made, busy, seep };
+  };
+  const out = () => document.querySelector<HTMLElement>(".cover-seep-out > .cover-seep");
+  const reduced = () => {
+    window.matchMedia = ((query: string) => ({ matches: query.includes("reduced-motion") })) as never;
   };
 
-  it("is waited for with a light that runs along its figure, from 150 ms after the press, and no straight line", () => {
-    const animate = lights();
-    const { host } = waited();
+  it("is waited for with light from between its pages, from 150 ms after the press, swelling again and again", () => {
+    const lit = lights();
+    const { host, seep } = waited();
     expect(host.querySelector(".busy-line")).toBeNull();
-    expect(animate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ delay: 150, iterations: Infinity }));
+    expect(host.hasAttribute("data-waiting")).toBe(true);
+    expect(lit.every(({ on }) => on === seep)).toBe(true);
+    const [rise, breathe] = lit;
+    expect(rise.how.delay).toBe(150);
+    // Each swell comes a little higher than the one before.
+    const peaks = rise.frames.map((frame) => Number(frame.opacity)).filter((at, i, all) => i && at > all[i - 1]);
+    expect(peaks).toEqual([...peaks].sort((a, b) => a - b));
+    expect(breathe.how.iterations).toBe(Infinity);
   });
 
-  it("brightens its figure instead where motion is to be reduced", () => {
-    const animate = lights();
-    window.matchMedia = ((query: string) => ({ matches: query.includes("reduced-motion") })) as never;
+  it("holds the light still where motion is to be reduced", () => {
+    const lit = lights();
+    reduced();
     const { host } = waited();
     expect(host.hasAttribute("data-waiting")).toBe(true);
-    expect(animate).not.toHaveBeenCalled();
+    expect(lit).toEqual([]);
   });
 
-  it("brightens the figure of a first opening too, waited for before it has turned gold", () => {
+  it("is waited for at a first opening too, before its figure has turned gold", () => {
     lights();
-    window.matchMedia = ((query: string) => ({ matches: query.includes("reduced-motion") })) as never;
+    reduced();
     const made = show();
     for (const index of [0, 4, 7]) tap(made.host, index);
     act(() => made.ref.current!.finish());
@@ -524,14 +542,35 @@ describe("the cover in gold", () => {
     expect(made.host.hasAttribute("data-waiting")).toBe(true);
   });
 
-  it("hands the light over to the movement: it goes out where it stood, not at a stroke", async () => {
+  it("hands its light to the movement, which keeps it until the clasp gives way", async () => {
     lights();
-    const { host, ref } = waited();
-    host.querySelector<HTMLElement>(".cover-glint")!.style.opacity = "1";
+    const { host, ref, seep, busy } = waited();
+    seep.style.opacity = "0.5";
     act(() => ref.current!.passOn());
+    // The movement began: the book is no longer waited for, and the light stays where it stood.
+    busy(false);
     expect(host.hasAttribute("data-waiting")).toBe(false);
-    expect(document.querySelectorAll(".cover-glint-out > .cover-glint")).toHaveLength(1);
-    await waitFor(() => expect(document.querySelector(".cover-glint-out")).toBeNull());
+    await act(async () => new Promise((resolve) => setTimeout(resolve)));
+    expect(out()).not.toBeNull();
+    act(() => ref.current!.handOver());
+    await waitFor(() => expect(out()).toBeNull());
+  });
+
+  it("lets its light go out where the book opens with no movement", async () => {
+    lights();
+    const { seep, busy } = waited();
+    seep.style.opacity = "0.5";
+    busy(false);
+    await waitFor(() => expect(out()).toBeNull());
+  });
+
+  it("has the light fetched once the book can be opened, and not before", () => {
+    const made = show();
+    expect(made.host.hasAttribute("data-openable")).toBe(false);
+    for (const index of [0, 4, 7]) tap(made.host, index);
+    expect(made.host.hasAttribute("data-openable")).toBe(true);
+    cleanup();
+    expect(show({ gold: true }).host.hasAttribute("data-openable")).toBe(true);
   });
 
   it("is described by its title", () => {

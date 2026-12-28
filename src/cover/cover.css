@@ -457,6 +457,33 @@
     opacity: 0;
   }
 
+  /* The light from between the pages while the opening is waited for (joining.ts), drawn from
+     the book's own picture (scripts/seep.mts): it lies where the picture lies, and lights what
+     is under it. */
+  .cover-seep {
+    position: absolute;
+    top: calc(-100% * var(--frame-top));
+    right: calc(-100% * var(--frame-right));
+    bottom: calc(-100% * var(--frame-bottom));
+    left: calc(-100% * var(--frame-left));
+    background: center / 100% 100% no-repeat;
+    mix-blend-mode: screen;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .closed-book[data-openable] .cover-seep,
+  .cover-seep-out > .cover-seep {
+    background-image: url("/cover/seep.avif");
+  }
+
+  /* The same light on its way into the movement, above what takes the cover's place. */
+  .cover-seep-out {
+    position: fixed;
+    z-index: 11;
+    pointer-events: none;
+  }
+
   .cover-glint::before {
     content: "";
     position: absolute;
@@ -770,16 +797,10 @@
       animation: none;
     }
 
-    /* Waited for, the figure brightens and stays bright: in the drawing, over the 3D book too. */
-    .closed-book[data-waiting] .cover-pressed {
-      opacity: 1;
-      mix-blend-mode: screen;
+    /* Waited for, the light from between the pages comes and stands still. */
+    .closed-book[data-waiting] .cover-seep {
+      opacity: 0.85;
       transition: opacity var(--duration-reduced) linear 150ms;
-    }
-
-    .closed-book[data-waiting] [data-gold] {
-      filter: brightness(1.35);
-      transition: filter var(--duration-reduced) linear 150ms;
     }
 
     /* The gilding is a cross-fade. */

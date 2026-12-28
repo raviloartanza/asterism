@@ -44,9 +44,10 @@ const FINGER = { reach: 56, snap: 26, hit: 30 };
 const SLOP = 8;
 /** How far above a finger the star that answers it is shown. */
 const ABOVE = 72;
-/** How long a press may be waited on before the light says so, and the least one lap of it takes, ms. */
+/** How long a press may be waited on before the light says so, ms (DESIGN.md, Motion). */
 const WAIT = 150;
-const LAP = 1600;
+/** The light from between the pages as it first comes: each swell a little higher than the last. */
+const SWELLS = [0, 0.55, 0.36, 0.78, 0.56, 1];
 
 const { width: WIDTH, figure: PLACE, title: LETTERING } = CLOSED_BOOK;
 /** The drawing of each size of star (closed-book.tsx). */
@@ -83,6 +84,7 @@ export function createCover(
   const light = find<HTMLElement>(".cover-light");
   const loupe = find<HTMLElement>(".cover-loupe");
   const glint = find<HTMLElement>(".cover-glint");
+  const seep = find<HTMLElement>(".cover-seep");
   const shown = loupe.querySelector("use")!;
 
   let figure: Figure = NO_FIGURE;
@@ -122,15 +124,20 @@ export function createCover(
     return parseFloat(token) * (token.endsWith("ms") ? 1 : 1000) || 0;
   };
 
-  /**
-   * Lays `element` over the window where the cover stands, and lets it go out from `opacity`: all
-   * but gone before even a hurried movement has the cover in the air.
-   */
-  const seeOut = (element: HTMLElement, opacity: string) => {
-    if (!element.animate) return;
+  /** Lays `element` over the window where the cover stands. */
+  const overCover = (element: HTMLElement) => {
     const { left, top, width, height } = host.getBoundingClientRect();
     Object.assign(element.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
     document.body.append(element);
+  };
+
+  /**
+   * Lays `element` where the cover stands, and lets it go out from `opacity`: all but gone before
+   * even a hurried movement has the cover in the air.
+   */
+  const seeOut = (element: HTMLElement, opacity: string) => {
+    if (!element.animate) return;
+    overCover(element);
     const gone = () => element.remove();
     const easing = getComputedStyle(root).getPropertyValue("--ease-panel-open").trim() || "ease";
     void element.animate([{ opacity }, { opacity: 0 }], { duration: duration("panel-open"), easing, fill: "forwards" }).finished.then(gone, gone);
@@ -585,6 +592,62 @@ export function createCover(
     delete host.dataset.waiting;
     running = null;
     glint.getAnimations?.().forEach((animation) => animation.cancel());
+    seep.getAnimations?.().forEach((animation) => animation.cancel());
+  }
+
+  /** The waiting light on its way into the movement, kept over it till the clasp gives way. */
+  let spilt: HTMLElement | null = null;
+
+  /** The clasp gives way: the light passes into what comes from between the pages (the scene's). */
+  function handOver() {
+    const light = spilt;
+    if (!light) return;
+    spilt = null;
+    const gone = () => light.parentElement!.remove();
+    if (!light.animate) return gone();
+    const { opacity } = getComputedStyle(light);
+    const timing = { duration: duration("cover") / 3, easing: "ease-in-out", fill: "forwards" as const };
+    void light.animate([{ opacity }, { opacity: 0 }], timing).finished.then(gone, gone);
+  }
+
+  /**
+   * The movement of the book begins: what of the cover the movement does not have goes out over
+   * its first moments, where it stood, above what takes the cover's place. The waiting light
+   * stays there until the clasp gives way (`handOver`).
+   */
+  function passOn() {
+    // At the first gilding the scene's leather has neither the figure nor the stars as they
+    // are drawn: a copy of the drawing crosses over to it.
+    if (root.dataset.figure === "gilding" && host.dataset.scene === "blind") {
+      const drawing = document.createElement("div");
+      drawing.className = "cover-drawing-out";
+      drawing.style.cssText = host.style.cssText;
+      drawing.append(find<HTMLElement>(".closed-book-cover").cloneNode(true));
+      seeOut(drawing, "1");
+    }
+    // The head of the gilding's wave, where it is lit at all.
+    const { opacity, transform } = getComputedStyle(glint);
+    if (parseFloat(opacity) > 0.01) {
+      const out = document.createElement("div");
+      out.className = "cover-glint-out";
+      const light = glint.cloneNode() as HTMLElement;
+      light.style.transform = transform;
+      out.append(light);
+      seeOut(out, opacity);
+    }
+    const waited = host.dataset.waiting === undefined ? "0" : getComputedStyle(seep).opacity;
+    still();
+    if (!(parseFloat(waited) > 0.01)) return;
+    handOver();
+    const out = document.createElement("div");
+    out.className = "cover-seep-out";
+    out.style.cssText = host.style.cssText;
+    spilt = seep.cloneNode() as HTMLElement;
+    spilt.style.opacity = waited;
+    out.append(spilt);
+    overCover(out);
+    // It goes on growing while the gold is laid.
+    spilt.animate?.([{ opacity: waited }, { opacity: 1 }], { duration: duration("gilding"), easing: "ease-in", fill: "forwards" });
   }
 
   return {
@@ -632,49 +695,32 @@ export function createCover(
     },
 
     /**
-     * The book is being got ready. Where that takes more than a moment, a light runs from star
-     * to star along the gold figure, again and again; with reduced motion the figure brightens
-     * (cover.css). Both are the compositor's, and go on while the page is busy.
+     * The book is being got ready. Where that takes more than a moment, warm light seeps from
+     * between its pages (scripts/seep.mts), swelling and ebbing, a little stronger each time;
+     * with reduced motion it stands still (cover.css). Both are the compositor's, and go on
+     * while the page is busy.
      */
     wait() {
-      // With motion reduced the figure may still be turning to gold: it brightens all the same.
-      if (quiet()) return void (host.dataset.waiting = "");
-      if (!gilt || !glint.animate) return;
-      still();
       host.dataset.waiting = "";
-      const lengths = lengthsOf(gilt);
-      const total = lengths.reduce((sum, length) => sum + length, 0);
-      const lap = { duration: Math.max(LAP, (total / SQUARE) * duration("gilding")), delay: WAIT, iterations: Infinity };
-      glint.animate(way(gilt, lengths, total, (share) => share), lap);
-      // Each lap rises at the first star and sets at the last: nothing leaps back.
-      glint.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }], lap);
+      if (quiet() || !seep.animate) return;
+      const swell = duration("seep");
+      const rise = (swell * (SWELLS.length - 1)) / 2;
+      const coming = SWELLS.map((opacity) => ({ opacity, easing: "ease-in-out" }));
+      seep.animate(coming, { duration: rise, delay: WAIT, fill: "forwards" });
+      // At its height it goes on swelling.
+      const breathing = { duration: swell, delay: WAIT + rise, iterations: Infinity, easing: "ease-in-out" };
+      seep.animate([{ opacity: 1 }, { opacity: 0.62 }, { opacity: 1 }], breathing);
     },
 
-    /**
-     * The movement of the book begins: what of the cover the movement does not have goes out over
-     * its first moments, where it stood, above what takes the cover's place.
-     */
-    passOn() {
-      // At the first gilding the scene's leather has neither the figure nor the stars as they
-      // are drawn: a copy of the drawing crosses over to it.
-      if (root.dataset.figure === "gilding" && host.dataset.scene === "blind") {
-        const drawing = document.createElement("div");
-        drawing.className = "cover-drawing-out";
-        drawing.style.cssText = host.style.cssText;
-        drawing.append(find<HTMLElement>(".closed-book-cover").cloneNode(true));
-        seeOut(drawing, "1");
-      }
-      // And the waiting light, where it is lit at all.
-      const { opacity, transform } = getComputedStyle(glint);
-      if (!(parseFloat(opacity) > 0.01)) return still();
-      const out = document.createElement("div");
-      out.className = "cover-glint-out";
-      const light = glint.cloneNode() as HTMLElement;
-      light.style.transform = transform;
-      out.append(light);
-      seeOut(out, opacity);
-      still();
+    /** The book opened with no movement to take the waiting light: it goes out where it is. */
+    unwait() {
+      if (host.dataset.waiting === undefined) return;
+      passOn();
+      handOver();
     },
+
+    passOn,
+    handOver,
 
     /** Ends the figure: it turns to gold, and is handed on to be kept. */
     finish() {
@@ -701,6 +747,7 @@ export function createCover(
     unfinish() {
       wave?.done();
       still();
+      handOver();
       gilt = null;
       delete root.dataset.figure;
       paintGold(host, null);
@@ -776,6 +823,7 @@ export function createCover(
       clearTimeout(drawing);
       wave?.done();
       still();
+      spilt?.parentElement!.remove();
       slacken();
       host.removeEventListener("pointerdown", down);
       host.removeEventListener("touchmove", stroke);

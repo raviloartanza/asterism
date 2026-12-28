@@ -91,6 +91,7 @@ export function useMovement({
   /** Both books' own interface is its own again. */
   const unmark = useCallback(() => {
     movement.current = null;
+    latest.current.closed?.cover.current?.handOver();
     latest.current.closed?.stage.current?.removeAttribute("data-moving");
   }, []);
 
@@ -112,7 +113,9 @@ export function useMovement({
       /** Whether the figure's gold is still to be laid, and the sky to be told of it. */
       let gilding = due === "open" && closed!.gilding !== null;
       const told: Told = {
-        moment({ arrive, leave, dim, wave }) {
+        moment({ arrive, leave, dim, wave, clasp }) {
+          // The clasp gives way: the light waited by passes into what comes from the pages.
+          if (clasp > 0) closed!.cover.current?.handOver();
           element.style.setProperty("--arrive", String(arrive));
           stage.style.setProperty("--leave", String(leave));
           closed!.sky.current?.dim(dim);

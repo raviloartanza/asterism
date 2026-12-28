@@ -3,12 +3,14 @@
 // the widths the styles ask for. Run `npm run build`, then `npm run cover`, after any change to
 // how the closed book is drawn. Playwright's Chromium does the drawing; the encoding is
 // sharp's, as Next.js brings it, because no browser writes AVIF, which is about a third
-// smaller than WebP here for a picture that looks the same.
+// smaller than WebP here for a picture that looks the same. From the night's smallest comes
+// the light that seeps from the book while it is waited for (seep.mts).
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import { seep, type Geometry, type Sharp as Raw } from "./seep.mts";
 
 type Avif = { quality: number; effort: number; chromaSubsampling: "4:2:0" };
 type Sharp = (input: Buffer) => { avif(options: Avif): { toBuffer(): Promise<Buffer> } };
@@ -52,6 +54,12 @@ try {
       const bytes = await sharp(shot).avif({ quality: QUALITY[name][width], effort: 6, chromaSubsampling: "4:2:0" }).toBuffer();
       writeFileSync(new URL(`public/cover/${name}-${width}.avif`, root), bytes);
       console.log(`public/cover/${name}-${width}.avif ${(bytes.length / 1024).toFixed(1)} kB`);
+      if (name === "night" && width === WIDTHS[0]) {
+        const geometry = JSON.parse((await frame.getAttribute("data-geometry"))!) as Geometry;
+        const light = await seep(sharp as unknown as Raw, shot, geometry);
+        writeFileSync(new URL("public/cover/seep.avif", root), light);
+        console.log(`public/cover/seep.avif ${(light.length / 1024).toFixed(1)} kB`);
+      }
       await page.close();
     }
   }

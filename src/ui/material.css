@@ -197,7 +197,8 @@
 
   /* ——— Waiting: a light runs round the edge ——— */
 
-  [aria-busy="true"]::before {
+  /* A button's own edge: whatever else waits says so in its own way (the closed book's light). */
+  .key[aria-busy="true"]::before {
     content: "";
     position: absolute;
     inset: 1px;
@@ -313,7 +314,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    [aria-busy="true"]::before {
+    .key[aria-busy="true"]::before {
       background: var(--color-focus);
       animation: none;
     }

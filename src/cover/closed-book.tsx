@@ -22,7 +22,7 @@ import {
   type RefObject,
 } from "react";
 import { CLOSED_BOOK } from "@/book/closed-book";
-import { COVER_STARS, SQUARE, type Constellation } from "@/book/constellation";
+import { COVER_STARS, type Constellation, FIGURE_MIN, SQUARE } from "@/book/constellation";
 import { titleLines } from "@/book/title";
 import { coverScript } from "./first-paint";
 import { createCover, type Cover, type Joining } from "./joining";
@@ -64,7 +64,7 @@ const noChanges = () => () => {};
 
 export type ClosedBookHandle = Pick<
   Cover,
-  "draw" | "take" | "finish" | "settle" | "unfinish" | "show" | "frame" | "holds" | "gold" | "leaving" | "wave" | "lettering" | "stands" | "passOn"
+  "draw" | "take" | "finish" | "settle" | "unfinish" | "show" | "frame" | "holds" | "gold" | "leaving" | "wave" | "lettering" | "stands" | "passOn" | "handOver"
 > & {
   /** Puts the keyboard on the book's button. */
   focus(): void;
@@ -155,6 +155,7 @@ export function ClosedBook({
       lettering: (title) => cover.current!.lettering(title),
       stands: (on, fade) => cover.current!.stands(on, fade),
       passOn: () => cover.current!.passOn(),
+      handOver: () => cover.current!.handOver(),
       focus: () => opener.current?.focus({ preventScroll: true }),
       focusStar: () => host.current?.querySelector<HTMLElement>('.cover-button[tabindex="0"]')?.focus({ preventScroll: true }),
     }),
@@ -165,7 +166,7 @@ export function ClosedBook({
   useEffect(() => {
     if (!busy) return;
     cover.current?.wait();
-    return () => cover.current?.passOn();
+    return () => cover.current?.unwait();
   }, [busy]);
 
   const arrow = (from: number) => (event: KeyboardEvent) => {
@@ -181,6 +182,8 @@ export function ClosedBook({
     <div
       ref={host}
       className="closed-book"
+      // Its figure is made or nearly: the waiting light is fetched before it is asked for.
+      data-openable={gold === true || joined.length >= FIGURE_MIN || undefined}
       style={
         {
           "--cover-ratio": WIDTH / HEIGHT,
@@ -201,6 +204,8 @@ export function ClosedBook({
     >
       {/* The book's picture, and over it the 3D book once that has drawn itself. */}
       <span className="closed-book-frame" aria-hidden="true" suppressHydrationWarning />
+      {/* The light from between its pages, while the opening is waited for. */}
+      <span className="cover-seep" aria-hidden="true" />
       <span className="closed-book-cover" aria-hidden="true">
         {/* The stars are pressed into the leather of the picture; here they catch the light. */}
         <svg className="cover-pressed" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} focusable="false">

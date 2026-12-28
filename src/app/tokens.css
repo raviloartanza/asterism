@@ -144,6 +144,7 @@
   --duration-night-fade: 400ms;
   --duration-sunrise: 2000ms; /* the sky's and the book's light, from night to day and back */
   --duration-lap: 1400ms; /* a light once round an edge, while something is waited for */
+  --duration-seep: 900ms; /* one swell of the light between the pages, while an opening is waited for */
 }
 
 @layer base {

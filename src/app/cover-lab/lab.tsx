@@ -7,8 +7,22 @@ import { drawGold } from "@/cover/gold";
 import { createScene } from "@/scene";
 
 const { width, height, frame } = CLOSED_BOOK;
+const ACROSS = width + frame.left + frame.right;
+const DOWN = height + frame.top + frame.bottom;
 /** The frame's height for its width. */
-const RATIO = (height + frame.top + frame.bottom) / (width + frame.left + frame.right);
+const RATIO = DOWN / ACROSS;
+/** Where the front board ends and the clasp lies, as shares of the frame (scripts/seep.mts). */
+const GEOMETRY = JSON.stringify({
+  left: frame.left / ACROSS,
+  right: (frame.left + width) / ACROSS,
+  top: frame.top / DOWN,
+  bottom: (frame.top + height) / DOWN,
+  clasp: {
+    left: (frame.left + width - CLOSED_BOOK.clasp.reach - 20) / ACROSS,
+    top: (frame.top + CLOSED_BOOK.clasp.y - CLOSED_BOOK.clasp.width) / DOWN,
+    bottom: (frame.top + CLOSED_BOOK.clasp.y + CLOSED_BOOK.clasp.width) / DOWN,
+  },
+});
 
 export function CoverLab() {
   const host = useRef<HTMLDivElement>(null);
@@ -31,7 +45,7 @@ export function CoverLab() {
     <>
       {/* Nothing behind the book: the picture keeps what is see-through. */}
       <style>{`html, body { background: none !important; }`}</style>
-      <div ref={host} data-frame className="relative" />
+      <div ref={host} data-frame data-geometry={GEOMETRY} className="relative" />
     </>
   );
 }

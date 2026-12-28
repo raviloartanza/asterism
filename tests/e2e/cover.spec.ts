@@ -189,6 +189,40 @@ test("holds its controls still while stars are joined and taken back", async ({ 
   expect(await at()).toEqual(offered);
 });
 
+for (const calm of [false, true]) {
+  const how = calm ? "that stands still where motion is to be reduced" : "from between its pages";
+  test(`waits for a slow opening with light ${how}, and with no line round the book`, async ({ page }) => {
+    if (calm) await page.emulateMedia({ reducedMotion: "reduce" });
+    await arrive(page);
+    await joinStars(page);
+    await openButton(page).click();
+    await expect(openBook(page)).toHaveAttribute("data-live", "true");
+    await close(page);
+    // Come back to with its gold, the open book is fetched only when it is asked for.
+    await page.reload({ waitUntil: "networkidle" });
+    let release = () => {};
+    const held = new Promise<void>((go) => (release = go));
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      await held;
+      await route.continue();
+    });
+    const opener = page.getByRole("button", { name: "Open the book" });
+    await opener.click();
+    await expect(opener).toHaveAttribute("aria-busy", "true");
+    expect(await opener.evaluate((button) => getComputedStyle(button, "::before").content)).toBe("none");
+    const light = page.locator(".closed-book > .cover-seep");
+    await expect(light).toHaveCSS("background-image", /seep\.avif/);
+    const lit = () => light.evaluate((element) => Number(getComputedStyle(element).opacity));
+    await expect.poll(lit).toBeGreaterThan(0.3);
+    const moving = () => light.evaluate((element) => element.getAnimations().some((running) => running.playState === "running"));
+    if (calm) await expect.poll(moving).toBe(false);
+    else expect(await moving()).toBe(true);
+    release();
+    await expect(openBook(page)).toHaveAttribute("data-live", "true");
+    await expect(page.locator(".cover-seep-out")).toHaveCount(0);
+  });
+}
+
 test("keeps the figure when the window changes its size in the middle of it", async ({ page }) => {
   await arrive(page);
   await star(page, 1).click();
