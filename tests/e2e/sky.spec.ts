@@ -152,6 +152,16 @@ test.describe("the chart as it is drawn", () => {
     await expect(page.getByRole("button", { name: "Hold the sky still" })).toHaveCount(0);
   });
 
+  test("holds no star by day where it is drawn, and shows the clouds as a picture", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("asterism.themeMode", "light"));
+    await page.addInitScript(withoutGraphics);
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("data-sky", "none");
+    await expect(page.locator(".sky-depth:not(.sky-pages)").first()).toBeHidden();
+    await expect(page.locator(".sky-clouds")).toBeVisible();
+    await expect(page.locator(".sky-clouds")).toHaveCSS("background-image", /clouds\.avif/);
+  });
+
   test("goes on behind the open book, dimmed, and what stood round the closed one is gone", async ({ page }) => {
     await page.goto("/");
     await open(page);

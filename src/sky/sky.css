@@ -384,6 +384,11 @@
     opacity: calc(1 - var(--sky-dim, 0) / 2);
   }
 
+  /* No star by day, drawn or not: the first paint has the dawn's colours alone. */
+  :root[data-theme="light"] .sky:not([data-sun]) .sky-depth:not(.sky-pages) {
+    display: none;
+  }
+
   .sky-quiet {
     opacity: calc(1 - var(--sky-dim, 0));
   }
