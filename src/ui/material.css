@@ -18,8 +18,8 @@
   /* ——— The plates ——— */
 
   /* A large one: the dock, the top row, a panel, a question, a notice. */
-  /* A plate and a key are square to their shadow: the drawing cuts their corners, and lays in
-     them the shade that falls there. */
+  /* A large plate is square to its shadow: its drawing cuts the corners, and lays in them the
+     shade that falls there. */
   .plate {
     border: 0 solid transparent;
     border-image: var(--cut-plate) 14 fill / 14px / 0 stretch;
@@ -37,6 +37,7 @@
     min-width: 2.75rem;
     min-height: 2.75rem;
     border: 0 solid transparent;
+    border-radius: 4px;
     border-image: var(--cut-piece) 10 fill / 10px / 0 stretch;
     background: none;
     color: var(--color-text);
@@ -137,7 +138,6 @@
   }
 
   .piece[data-variant="primary"] {
-    border-radius: 0;
     border-image: var(--cut-primary) 10 fill / 10px / 0 stretch;
     box-shadow: var(--shadow-1);
     color: var(--color-on-action);

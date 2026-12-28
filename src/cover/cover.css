@@ -662,7 +662,7 @@
     padding: 0;
     overflow: hidden;
     resize: none;
-    border: 0;
+    border: 0 solid transparent;
     border-radius: var(--radius-control);
     background: transparent;
     color: transparent;
@@ -684,9 +684,18 @@
     color: transparent;
   }
 
+  /* The ring of the keyboard's focus, with its star, round a field that can have nothing laid
+     over it: drawn outside its box by its border's picture, which moves no letter. */
   .cover-title-field:focus-visible {
-    outline: 2px solid var(--color-focus-on-leather);
+    border-image: var(--cut-ring-leather) 14 / 14px / 9px stretch;
+    outline: 3px solid transparent;
     outline-offset: 6px;
+  }
+
+  @media (forced-colors: active) {
+    .cover-title-field:focus-visible {
+      border-image: none;
+    }
   }
 
   /* Written: a light runs over it, once. */

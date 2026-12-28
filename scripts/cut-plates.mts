@@ -61,9 +61,10 @@ const dusk = /--shadow-2:[^;]*?(oklch\([^/)]+)\//.exec(tokens)?.[1].trim();
 if (!dusk) throw new Error("No shadow colour in --shadow-2.");
 
 /**
- * The shadow in the cut corners. A plate's shadow is cast round its square, so without this each
- * corner would be a pale patch of unshaded sky. As much of it as falls there: less above, where
- * the shadow has been moved away from, than below.
+ * The shadow in the cut corners of a large plate. Its shadow is cast round its square, so without
+ * this each corner would be a pale patch of unshaded sky. As much of it as falls there: less
+ * above, where the shadow has been moved away from, than below. A small piece's is too slight to
+ * miss, and it loses its shadow when pressed, disabled, or let in.
  */
 function notches(size: number, r: number) {
   const b = figure(0.5 + r);
@@ -77,14 +78,15 @@ function notches(size: number, r: number) {
   );
 }
 
-type Face = { fill?: string; lit: string; shade: string; hair?: string; hairShare?: number };
+type Face = { fill?: string; lit: string; shade: string; hair?: string; hairShare?: number; cast?: boolean };
 
 /** A plate `size` wide with corners of `r`, its edge lit from the upper left. */
-function plate(size: number, r: number, inset: number, { fill, lit, shade, hair, hairShare = 0.5 }: Face, extra = "") {
+function plate(size: number, r: number, inset: number, { fill, lit, shade, hair, hairShare = 0.5, cast = false }: Face, extra = "") {
   const outer = corners(size, r);
   return svg(
     size,
-    (fill ? notches(size, r) + path(outer.all, `fill='${fill}'`) : "") +
+    (cast ? notches(size, r) : "") +
+      (fill ? path(outer.all, `fill='${fill}'`) : "") +
       line(outer.all, shade) +
       line(outer.lit, lit) +
       (hair ? line(corners(size, r, inset).all, hair, faint(hairShare)) : "") +
@@ -110,7 +112,7 @@ function faces(night: boolean) {
     .join("");
   const ringed = corners(40, 4, 0, 1.5);
   return {
-    plate: plate(40, 6, 4, { fill: surface, lit, shade, hair: shade, hairShare: night ? 0.6 : 0.45 }, ornament),
+    plate: plate(40, 6, 4, { fill: surface, lit, shade, hair: shade, hairShare: night ? 0.6 : 0.45, cast: true }, ornament),
     piece: plate(32, 4, 3, { fill: raised, lit, shade, hair: shade, hairShare: 0.4 }),
     "piece-hover": plate(32, 4, 3, { fill: raised, lit: bright, shade: night ? gold : bright, hair: lit, hairShare: 0.85 }),
     primary: plate(32, 4, 3, {
