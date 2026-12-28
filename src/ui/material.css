@@ -1,0 +1,329 @@
+/*
+ * The controls as pieces of one instrument (DESIGN.md, Interface Components): plates of
+ * midnight or ivory with an engraved edge of brass, the piece in use a piece of gold let into
+ * them, one focus ring with its star, and the icons' stroke drawn anew. The drawings of the
+ * plates are cut from the tokens (plates.css). Nothing here blurs or moves by itself, so that
+ * a plate costs the sky behind it nothing.
+ */
+@import "./plates.css";
+
+@layer base {
+  /* The ring is laid round its piece, so a piece is what its ring is placed by. */
+  :where(button, a[href]) {
+    position: relative;
+  }
+}
+
+@layer components {
+  /* ——— The plates ——— */
+
+  /* A large one: the dock, the top row, a panel, a question, a notice. */
+  /* A plate and a key are square to their shadow: the drawing cuts their corners, and lays in
+     them the shade that falls there. */
+  .plate {
+    border: 0 solid transparent;
+    border-image: var(--cut-plate) 14 fill / 14px / 0 stretch;
+    background: none;
+    color: var(--color-text);
+    box-shadow: var(--shadow-2);
+  }
+
+  /* A button by itself: a small plate of its own, which sits flat as it is pressed. */
+  .key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    border: 0 solid transparent;
+    border-image: var(--cut-piece) 10 fill / 10px / 0 stretch;
+    background: none;
+    color: var(--color-text);
+    box-shadow: var(--shadow-1);
+    cursor: pointer;
+    font-weight: 600;
+    transition:
+      box-shadow var(--duration-feedback) var(--ease-feedback),
+      opacity var(--duration-feedback) var(--ease-feedback),
+      translate var(--duration-feedback) var(--ease-feedback);
+    @apply text-label;
+  }
+
+  .key[data-variant="primary"] {
+    border-image-source: var(--cut-primary);
+    color: var(--color-on-action);
+  }
+
+  .key[data-variant="danger"] {
+    border-image-source: var(--cut-danger);
+    color: var(--color-surface);
+  }
+
+  /* One of a row on a plate: its hairline shows under the pointer. */
+  .key[data-variant="quiet"] {
+    border-image: none;
+    box-shadow: none;
+  }
+
+  @media (hover: hover) {
+    .key:enabled:not([aria-pressed="true"]):hover {
+      border-image: var(--cut-piece-hover) 10 fill / 10px / 0 stretch;
+    }
+
+    .key[data-variant="primary"]:enabled:hover {
+      border-image-source: var(--cut-primary-hover);
+    }
+
+    .key[data-variant="danger"]:enabled:hover {
+      border-image-source: var(--cut-danger);
+      filter: brightness(1.08);
+    }
+
+    .key[data-variant="quiet"]:enabled:hover {
+      border-image: var(--cut-quiet) 10 fill / 10px / 0 stretch;
+    }
+  }
+
+  .key:enabled:active {
+    box-shadow: none;
+    translate: 0 1px;
+  }
+
+  .key[aria-pressed="true"] {
+    border-image: var(--cut-inlay) 10 fill / 10px / 0 stretch;
+    box-shadow: none;
+    color: var(--color-on-action);
+  }
+
+  .key:disabled {
+    box-shadow: none;
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  /* ——— A piece of the dock: its icon, and its name under it ——— */
+
+  .piece {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    min-width: 4rem;
+    min-height: 3.25rem;
+    padding: 0.25rem 0.5rem;
+    border: 0 solid transparent;
+    border-radius: 4px;
+    background: none;
+    color: var(--color-text);
+    cursor: pointer;
+    text-align: center;
+    text-decoration: none;
+    -webkit-touch-callout: none;
+    user-select: none;
+    @apply text-label;
+  }
+
+  @media (hover: hover) {
+    .piece:not(:disabled, [aria-pressed="true"], [aria-expanded="true"]):hover {
+      border-image: var(--cut-quiet) 10 fill / 10px / 0 stretch;
+    }
+  }
+
+  .piece:not(:disabled):active {
+    translate: 0 1px;
+  }
+
+  .piece[data-variant="primary"] {
+    border-radius: 0;
+    border-image: var(--cut-primary) 10 fill / 10px / 0 stretch;
+    box-shadow: var(--shadow-1);
+    color: var(--color-on-action);
+  }
+
+  @media (hover: hover) {
+    .piece[data-variant="primary"]:not(:disabled):hover {
+      border-image-source: var(--cut-primary-hover);
+    }
+  }
+
+  /* The one in use is gold, let into the plate. */
+  .piece:is([aria-pressed="true"], [aria-expanded="true"]) {
+    border-image: var(--cut-inlay) 10 fill / 10px / 0 stretch;
+    color: var(--color-on-action);
+  }
+
+  .piece:disabled {
+    box-shadow: none;
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  /* A line engraved into the plate: a shade and beside it the light it catches. */
+  .groove {
+    flex: none;
+    align-self: center;
+    width: 2px;
+    height: 2rem;
+    margin-inline: 0.125rem;
+    background: linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--color-brass) 70%, transparent) 50%,
+      color-mix(in oklab, var(--color-gold) 28%, transparent) 50%
+    );
+  }
+
+  /* ——— Waiting: a light runs round the edge ——— */
+
+  [aria-busy="true"]::before {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    padding: 2px;
+    border-radius: 6px;
+    background: conic-gradient(from var(--lap), transparent 0 62%, var(--color-focus) 84%, transparent);
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+    animation: lap var(--duration-lap) linear infinite;
+  }
+
+  @keyframes lap {
+    to {
+      --lap: 360deg;
+    }
+  }
+
+  /* ——— The ring of the keyboard's focus, with its star ——— */
+
+  :where(button, a[href]):not(.selection-handle, .selection-tilt, .cover-button, .cover-open):focus-visible::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: -5px;
+    border: 0 solid transparent;
+    border-image: var(--cut-ring) 14 / 14px / 0 stretch;
+    pointer-events: none;
+  }
+
+  /* The outline says nothing here but where the colours are forced, and takes the system's. */
+  :where(button, a[href]):not(.selection-handle, .selection-tilt, .cover-button, .cover-open):focus-visible {
+    outline: 3px solid transparent;
+    outline-offset: 2px;
+  }
+
+  :where(input, textarea, select, summary, [tabindex]:not(button, a)):focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* ——— The icons ——— */
+
+  .icon {
+    flex: none;
+    fill: currentColor;
+  }
+
+  .icon-anew[data-way="r"] {
+    --anew: anew-r;
+  }
+
+  .icon-anew[data-way="l"] {
+    --anew: anew-l;
+  }
+
+  .icon-anew[data-way="u"] {
+    --anew: anew-u;
+  }
+
+  .icon-anew[data-way="d"] {
+    --anew: anew-d;
+  }
+
+  /* Pressed, or come into use: one stroke is drawn again. */
+  @media (prefers-reduced-motion: no-preference) {
+    :is(button, a, label):active .icon-anew,
+    :is([aria-pressed="true"], [aria-expanded="true"]) > .icon > .icon-anew,
+    input:checked ~ .icon > .icon-anew {
+      animation: var(--anew) var(--duration-feedback) var(--ease-feedback);
+    }
+  }
+
+  @keyframes anew-r {
+    from {
+      clip-path: inset(0 100% 0 0) fill-box;
+    }
+
+    to {
+      clip-path: inset(0) fill-box;
+    }
+  }
+
+  @keyframes anew-l {
+    from {
+      clip-path: inset(0 0 0 100%) fill-box;
+    }
+
+    to {
+      clip-path: inset(0) fill-box;
+    }
+  }
+
+  @keyframes anew-u {
+    from {
+      clip-path: inset(100% 0 0 0) fill-box;
+    }
+
+    to {
+      clip-path: inset(0) fill-box;
+    }
+  }
+
+  @keyframes anew-d {
+    from {
+      clip-path: inset(0 0 100% 0) fill-box;
+    }
+
+    to {
+      clip-path: inset(0) fill-box;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [aria-busy="true"]::before {
+      background: var(--color-focus);
+      animation: none;
+    }
+  }
+
+  /* Where the system chooses the colours, a plate is its outline. */
+  @media (forced-colors: active) {
+    .plate,
+    .key,
+    .key:hover,
+    .piece,
+    .piece:hover {
+      border-image: none;
+    }
+
+    .plate,
+    .key {
+      border: 1px solid CanvasText;
+    }
+
+    .piece:is([aria-pressed="true"], [aria-expanded="true"]),
+    .key[aria-pressed="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+}
+
+@property --lap {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}

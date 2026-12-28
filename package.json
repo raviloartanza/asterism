@@ -15,7 +15,9 @@
     "test:e2e": "playwright test",
     "test:perf": "lhci autorun --assert.includePassedAssertions && LH_PRESET=desktop lhci autorun --assert.includePassedAssertions",
     "icons": "node scripts/derive-icons.mts",
-    "cover": "node scripts/render-cover.mts"
+    "cover": "node scripts/render-cover.mts",
+    "cut-icons": "node scripts/cut-icons.mts",
+    "cut-plates": "node scripts/cut-plates.mts"
   },
   "dependencies": {
     "gsap": "3.15.1",

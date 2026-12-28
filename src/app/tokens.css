@@ -131,6 +131,7 @@
   --duration-night: 900ms;
   --ease-night: cubic-bezier(0.3, 0.2, 0.4, 1);
   --duration-night-fade: 400ms;
+  --duration-lap: 1400ms; /* a light once round an edge, while something is waited for */
 }
 
 @layer base {
