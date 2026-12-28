@@ -152,6 +152,10 @@ vec4 ring(sampler2D sheet, vec2 size, vec4 place, vec4 band, vec4 kind) {
   float edge = mix(clamp(0.21 / large, 0.035, 0.2), 0.34, soft);
   float rim = smoothstep(0.12, 0.4, t.r) * (1.0 - smoothstep(0.62, 0.9, t.r));
   float d = t.r + (fine.r - 0.5) * 0.14 * rim * (1.0 - soft);
+  // As the book opens the thin and the near go into the light of the pages first, the heavy
+  // after them; on closing they come back the other way round.
+  float gone = smoothstep(0.0, 0.3, u_dim - clamp((d - 0.45) * 1.1 + (vv + 0.1) * 0.7, 0.0, 0.7));
+  d -= gone * 0.7 * (1.0 - smoothstep(0.05, 0.55, vv));
   // Toward a ring's ends its clouds are torn away, not faded; a gap tears them too, and they
   // gather out of specks as day comes.
   if (lip > 0.0) stood = max(stood, smoothstep(0.2, 0.55, d) * there);
