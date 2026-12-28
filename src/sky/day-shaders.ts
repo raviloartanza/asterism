@@ -129,7 +129,10 @@ vec4 ring(sampler2D sheet, vec2 size, vec4 place, vec4 band, vec4 kind) {
   float open = vv - u_dim * 0.16;
   float there = smoothstep(band.x, band.y, open) * (1.0 - smoothstep(band.z, band.w, open));
   if (there <= 0.0) return vec4(0.0);
-  float turn = angle - place.x - kind.z * carried - dot(across, aside) / (r * TAU) + unrisen * 0.06;
+  // Toward the eye what is left of a cloud is drawn out along the stream, soft and thin, and
+  // dissolves in the light.
+  float wisp = 1.0 - smoothstep(-0.2, 0.3, vv);
+  float turn = angle - place.x - kind.z * carried - dot(across, aside) / (r * TAU) + unrisen * 0.06 - wisp * wisp * 0.045;
   // Drawn in: further in by the clouds' own drift, by the light of the pages, and in long
   // streaks while the sky surges; on arrival they rise out of the eye and begin to turn.
   float deep = vv * (1.0 - 0.42 * u_stretch) + u_dim * 0.4 + unrisen * 0.45;
@@ -140,7 +143,7 @@ vec4 ring(sampler2D sheet, vec2 size, vec4 place, vec4 band, vec4 kind) {
   vec2 at = vec2(turn, deep / kind.x + place.y) + (fine.rb - 0.5) * vec2(0.0035, 0.012);
   // About a gap the picture is read soft, so that what is torn and twisted there is curled
   // cloud and soft threads, not splinters.
-  float soft = max(lip, torn);
+  float soft = max(max(lip, torn), wisp * 0.6);
   vec3 t = textureLod(sheet, at, max(0.0, log2(size.x) - base) + soft * 1.6).rgb;
 
   // Screen px to a texel: an edge is kept a pixel or two wide however large the cloud is.
@@ -158,6 +161,7 @@ vec4 ring(sampler2D sheet, vec2 size, vec4 place, vec4 band, vec4 kind) {
   float alpha = max(solid, thin * thin * 1.7);
   // What is torn thin there goes into the light.
   alpha *= 1.0 - 0.6 * soft * (1.0 - solid);
+  alpha *= 1.0 - 0.3 * wisp;
   alpha *= smoothstep(0.0, 0.75, there) * smoothstep(0.0, 0.35, coming);
   if (alpha <= 0.002) return vec4(0.0);
 
