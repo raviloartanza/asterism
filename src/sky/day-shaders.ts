@@ -309,6 +309,8 @@ void main() {
     float most = length(pull);
     if (most > 64.0) pull *= 64.0 / most;
   }
+  // Behind the open book a gust has half its light and a third of its bend.
+  float faint = 1.0 - 0.5 * u_dim;
   for (int i = 0; i < ${GUSTS}; i++) {
     vec4 g = u_gust[i];
     if (g.w <= 0.0) continue;
@@ -320,15 +322,16 @@ void main() {
     float ragged = 0.55 + 0.9 * texture(u_noise, way * 0.23 + vec2(float(i) * 0.37, dist / 900.0)).r
       + 0.3 * (texture(u_noise, way * 0.71 + dist / 260.0).g - 0.5);
     float R = g.z * (0.35 + 0.65 * g.w) * ragged;
-    hole = max(hole, (1.0 - smoothstep(R * 0.45, R * 1.15, dist)) * g.w);
+    hole = max(hole, (1.0 - smoothstep(R * 0.45, R * 1.15, dist)) * g.w * faint);
     float e = (dist - R) / (R * 0.24);
-    float edge = exp(-e * e) * g.w;
+    float edge = exp(-e * e) * g.w * faint;
     if (edge > rim) {
       rim = edge;
       hue = e * 0.45 + 0.5;
     }
     float ahead = (dist - R) / (R * 0.8);
-    if (u_calm < 0.5) pull += way * 52.0 * g.w * exp(-ahead * ahead) * smoothstep(0.0, R * 0.4, dist);
+    if (u_calm < 0.5)
+      pull += way * 52.0 * g.w * (1.0 - 0.67 * u_dim) * exp(-ahead * ahead) * smoothstep(0.0, R * 0.4, dist);
   }
   if (u_front >= 0.0) {
     float q = (r - u_front) / 110.0;
@@ -362,7 +365,7 @@ void main() {
   float reach = smoothstep(150.0, 520.0, units) * (1.0 - smoothstep(520.0, 700.0 + 1200.0 * u_woken, units));
   float shaft = ray * reach * (1.0 - 0.85 * smoothstep(u_cover.z, u_cover.z + 0.25, between))
     * smoothstep(0.3, 1.0, u_woken) * smoothstep(0.55, 1.0, u_sun) * (0.82 + 0.18 * u_breath);
-  sky += (1.0 - sky) * u_ray * shaft * 0.34 * (1.0 - 0.5 * u_dim);
+  sky += (1.0 - sky) * u_ray * shaft * 0.22 * (1.0 - 0.5 * u_dim);
 
   // ——— High: veils of ice.
   vec2 highAt = turned((from - pull * 0.3 - u_shift[0]) * per, u_turn.x);
@@ -452,8 +455,8 @@ void main() {
     float t = (r - u_ring) / 46.0 + 0.5;
     float band = smoothstep(-0.25, 0.3, t) * (1.0 - smoothstep(0.7, 1.35, t));
     float shown = band * u_halo * (1.0 - 0.82 * cover) * (0.74 + 0.26 * smoothstep(0.0, 0.3, ice + streak));
-    sky = mix(sky, bow(t), shown * 0.42);
-    sky += (1.0 - sky) * shown * 0.07;
+    sky = mix(sky, bow(t), shown * 0.3);
+    sky += (1.0 - sky) * shown * 0.05;
   }
 
   // ——— Where a gust has opened the cloud the sunlight falls through, and its rim plays.
@@ -553,7 +556,7 @@ void main() {
 uniform sampler2D u_sky;
 uniform vec4 u_gust;
 uniform vec2 u_pole;
-uniform float u_far, u_morning, u_calm;
+uniform float u_far, u_morning, u_calm, u_faint;
 uniform vec3 u_ray;
 in vec2 v_px;
 out vec4 color;
@@ -571,5 +574,6 @@ void main() {
   vec3 bow = clamp(vec3(1.6 - 2.0 * t, 1.1 - abs(t - 0.5), 2.0 * t - 0.4), 0.55, 1.0);
   color = vec4(sky, 1.0) * hole * 0.85;
   color += vec4(bow, 1.0) * rim * (1.0 - color.a);
+  color *= u_faint;
 }`,
 };
