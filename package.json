@@ -16,6 +16,7 @@
     "test:perf": "lhci autorun --assert.includePassedAssertions && LH_PRESET=desktop lhci autorun --assert.includePassedAssertions",
     "icons": "node scripts/derive-icons.mts",
     "cover": "node scripts/render-cover.mts",
+    "clouds": "node scripts/draw-clouds.mts",
     "cut-icons": "node scripts/cut-icons.mts",
     "cut-plates": "node scripts/cut-plates.mts"
   },

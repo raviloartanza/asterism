@@ -8,6 +8,7 @@
 import { CHART_BOX } from "./chart-box";
 import { makeDay, type Day } from "./day";
 import { WAKE } from "./hand";
+import { inksOf } from "./inks";
 import { COMET, cometGap, startComet, startRace, type Laps, type Sight } from "./laps";
 import { DUST as GRAIN_OF_DUST, dust, grain, LAP, packLaps, packStars, STAR } from "./pack";
 import { COMETS, DUST, FLASH, HAZE, HEADS, LAY, SEGMENTS, SHED, SPARKS, TRAILS } from "./shaders";
@@ -130,27 +131,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
 
   // ——— The colours ———
 
-  const probe = document.createElement("span");
-  probe.hidden = true;
-  const swatch = document.createElement("canvas");
-  swatch.width = swatch.height = 1;
-  const paint = swatch.getContext("2d", { willReadFrequently: true });
-  /** A colour of the styles, premultiplied: seen over black and over white. */
-  const read = (name: string, into: Float32Array, at: number) => {
-    probe.style.color = `var(${name})`;
-    const value = getComputedStyle(probe).color;
-    const over = (ground: string) => {
-      paint!.fillStyle = ground;
-      paint!.fillRect(0, 0, 1, 1);
-      paint!.fillStyle = value;
-      paint!.fillRect(0, 0, 1, 1);
-      return paint!.getImageData(0, 0, 1, 1).data;
-    };
-    const black = over("#000");
-    const white = over("#fff");
-    for (let channel = 0; channel < 3; channel++) into[at + channel] = black[channel] / 255;
-    into[at + 3] = 1 - (white[1] - black[1]) / 255;
-  };
+  const styles = inksOf(host);
   const inks = new Float32Array(16);
   /** The light under the hand, the gold of the wave, the dust and its glint, the haze at its
       thinnest, middling, and thickest, and the light behind the book. */
@@ -173,12 +154,12 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   let count = 0;
 
   const colours = () => {
-    host.append(probe);
     light = document.documentElement.dataset.theme === "light";
-    ["blue", "white", "yellow", "orange"].forEach((name, at) => read(`--sky-star-${name}`, inks, at * 4));
-    TONES.forEach((name, at) => read(`--sky-${name}`, tones, at * 4));
-    breath = parseFloat(getComputedStyle(probe).getPropertyValue("--duration-sky-breath"));
-    probe.remove();
+    styles.reading(() => {
+      ["blue", "white", "yellow", "orange"].forEach((name, at) => styles.read(`--sky-star-${name}`, inks, at * 4));
+      TONES.forEach((name, at) => styles.read(`--sky-${name}`, tones, at * 4));
+      breath = parseFloat(styles.value("--duration-sky-breath"));
+    });
   };
 
   /** Which stars and how much dust a window of this size draws. */
@@ -244,7 +225,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   const placed = () => ({ view, ratio, across: element.width, down: element.height, level });
   /** Makes the day's sky, once. */
   const wantDay = () => {
-    making ??= makeDay(gl, inked, fine).then((made) => {
+    making ??= makeDay(gl, styles.one, fine).then((made) => {
       day = made;
       without = !made;
       if (without) host.toggleAttribute("data-clouds", true);
@@ -252,13 +233,6 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     });
     return making;
   };
-  /** A colour of the day's styles, read through the probe in the plate. */
-  const inked = (name: string, into: Float32Array, at: number) => {
-    host.append(probe);
-    read(name, into, at);
-    probe.remove();
-  };
-
   // ——— One frame ———
 
   // Written over every frame, so that a frame makes nothing new.
