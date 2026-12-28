@@ -579,7 +579,14 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     cancelAnimationFrame(relaying);
     relaying = requestAnimationFrame(() => count && paint());
   };
+  // The chart is as large as the book, which the window alone does not say: the dock lays itself
+  // into a page it is too tall for (ui/dock.tsx), and the book grows, after the window was looked at.
+  const chart = stars?.querySelector("svg");
+  const wide = () => chart?.getBoundingClientRect().width ?? 0;
+  /** The chart's width as the sky was last laid by it. */
+  let laid = wide();
   const resized = () => {
+    laid = wide();
     relay();
     if (!live) return;
     canvas!.layout();
@@ -626,6 +633,13 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
   for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"] as const)
     addEventListener(type, touched, { passive: true });
   addEventListener("resize", resized);
+  const sizes = window.ResizeObserver
+    ? new ResizeObserver(() => {
+        const now = wide();
+        if (now && now !== laid) resized();
+      })
+    : null;
+  if (chart) sizes?.observe(chart);
   document.addEventListener("visibilitychange", shown);
   calm.addEventListener("change", moved);
   void document.fonts?.ready.then(() => {
@@ -722,6 +736,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
       for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"] as const)
         removeEventListener(type, touched);
       removeEventListener("resize", resized);
+      sizes?.disconnect();
       document.removeEventListener("visibilitychange", shown);
       calm.removeEventListener("change", moved);
       changed.disconnect();

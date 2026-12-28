@@ -114,6 +114,14 @@ test.describe("the chart as it is drawn", () => {
     await expect.poll(() => layout(page)).toEqual({ stars: 60, under: 0, out: 0 });
   });
 
+  test("lays the stars again as the book's size changes under a window that does not", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await filled(page, 60);
+    // No window event tells of this, nor of the dock laying itself into the page: the chart grows or shrinks.
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    await expect.poll(() => layout(page)).toEqual({ stars: 60, under: 0, out: 0 });
+  });
+
   test("has the stars of the last visit before the application's scripts run", async ({ page }) => {
     await filled(page, 14);
     await page.route("**/_next/static/**/*.js", (route) => route.abort());

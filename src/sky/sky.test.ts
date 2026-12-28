@@ -1109,3 +1109,65 @@ describe("the sky by day", () => {
     expect(last().keeps).toEqual([[10, 20, 110, 50]]);
   });
 });
+
+describe("a chart that changes size with no word from the window", () => {
+  let wide = 1000;
+  let changed: () => void = () => {};
+  const unwatched = vi.fn();
+
+  beforeEach(() => {
+    wide = 1000;
+    unwatched.mockClear();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(told: () => void) {
+          changed = told;
+        }
+        observe() {}
+        disconnect = unwatched;
+      },
+    );
+    vi.spyOn(SVGElement.prototype, "getBoundingClientRect").mockImplementation(
+      () => ({ left: 0, top: 0, width: wide, height: wide * 0.6 }) as DOMRect,
+    );
+  });
+
+  /** A live sky with stars in it; what stands in the chart goes when they are laid again. */
+  async function starred() {
+    const sky = await live();
+    sky.made.show(3);
+    run(2);
+    const mark = sky.sky.querySelector(".sky-pages svg")!.appendChild(document.createElement("i"));
+    sky.canvas.layout.mockClear();
+    return { ...sky, mark };
+  }
+
+  it("lays the stars and the canvas again", async () => {
+    const { canvas, mark } = await starred();
+    wide = 1100;
+    changed();
+    run(2);
+    expect(canvas.layout).toHaveBeenCalledTimes(1);
+    expect(mark.isConnected).toBe(false);
+  });
+
+  it("leaves both be where the size is as it was, as after the window has told of it", async () => {
+    const { canvas, mark } = await starred();
+    changed();
+    run(2);
+    expect(canvas.layout).not.toHaveBeenCalled();
+    expect(mark.isConnected).toBe(true);
+    wide = 900;
+    window.dispatchEvent(new Event("resize"));
+    changed();
+    run(2);
+    expect(canvas.layout).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops watching with the sky", async () => {
+    const { made: sky } = await starred();
+    sky.dispose();
+    expect(unwatched).toHaveBeenCalled();
+  });
+});
