@@ -384,9 +384,10 @@
     opacity: calc(1 - var(--sky-dim, 0) / 2);
   }
 
-  /* No star by day, drawn or not: the first paint has the dawn's colours alone. */
+  /* No star by day, drawn or not: the first paint has the dawn's colours alone. The chart keeps
+     its place, unseen: the canvas measures the pole by it. */
   :root[data-theme="light"] .sky:not([data-sun]) .sky-depth:not(.sky-pages) {
-    display: none;
+    visibility: hidden;
   }
 
   .sky-quiet {

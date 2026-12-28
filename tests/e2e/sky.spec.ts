@@ -152,6 +152,13 @@ test.describe("the chart as it is drawn", () => {
     await expect(page.getByRole("button", { name: "Hold the sky still" })).toHaveCount(0);
   });
 
+  test("keeps the chart's place by day, which the canvas measures itself by", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("asterism.themeMode", "light"));
+    await page.goto("/");
+    const chart = await page.locator(".sky-depth:not(.sky-pages) > .sky-chart").first().boundingBox();
+    expect(chart?.width).toBeGreaterThan(100);
+  });
+
   test("holds no star by day where it is drawn, and shows the clouds as a picture", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("asterism.themeMode", "light"));
     await page.addInitScript(withoutGraphics);
