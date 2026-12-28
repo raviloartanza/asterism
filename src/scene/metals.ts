@@ -1,11 +1,9 @@
 /**
- * The book's gilt edges and its brass, and the shade it throws on the sheet by day
- * (DESIGN.md, Effects: Gold foil, Clasp, Soft shadows). Tone mapped each for itself, as the
- * leather is.
+ * The book's gilt edges and its brass (DESIGN.md, Effects: Gold foil, Clasp). Tone mapped
+ * each for itself, as the leather is.
  */
 import {
   CanvasTexture,
-  MeshBasicNodeMaterial,
   MeshStandardNodeMaterial,
   Vector2,
   type Color,
@@ -17,8 +15,6 @@ import {
   float,
   fract,
   fwidth,
-  length,
-  max,
   min,
   mix,
   normalLocal,
@@ -173,27 +169,5 @@ export function engraved(colour: Colour, mottle: Texture) {
     normals.dispose();
     cuts.dispose();
   });
-  return material;
-}
-
-/**
- * The shade of the book on the sheet, by day: close and dark where they nearly touch, and soft
- * and wide toward the lower right, away from the light. `half` is the book's half size, and the
- * plane's own middle is the book's.
- */
-export function shade(colour: Colour, [halfWide, halfTall]: [number, number], strength: Node<"float"> = float(1)) {
-  const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-  const soft = (right: number, down: number, blur: number, strength: number) => {
-    const off = abs(positionLocal.xy.sub(vec2(right, -down))).sub(vec2(halfWide - 0.03, halfTall - 0.03));
-    const out = length(max(off, 0)).add(min(max(off.x, off.y), 0)).sub(0.03);
-    return float(1).sub(smoothstep(-blur, blur, out)).mul(strength);
-  };
-  const warm = colour("black").clone().lerp(colour("ochre"), 0.22);
-  // Seen from below and to the right, what lies behind the cover already shows that way, so
-  // the shade is offset little: it has to end inside the frame the book is drawn in.
-  const near = soft(0, 0.004, 0.022, 0.34);
-  const far = soft(0.002, 0.014, 0.076, 0.3);
-  material.colorNode = rgb(warm);
-  material.opacityNode = near.add(far.mul(float(1).sub(near))).mul(strength);
   return material;
 }

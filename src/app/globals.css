@@ -549,6 +549,11 @@
       0 14px 30px color-mix(in oklab, var(--color-black) 35%, transparent);
   }
 
+  /* By day the book hangs in the air: no shade on the sky (DESIGN.md, Effects: Soft shadows). */
+  :root[data-theme="light"] .flat-cover {
+    box-shadow: inset 1px 1px 0 color-mix(in oklab, var(--color-silver) 30%, transparent);
+  }
+
   .flat-block {
     background-color: var(--color-white);
     box-shadow:

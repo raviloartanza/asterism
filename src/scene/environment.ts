@@ -1,7 +1,8 @@
 /**
  * The room the book is lit in, as its metals and its leather see it (DESIGN.md, The Book): a
- * museum's soft boxes by night, warm paper round them by day. A picture all round made here,
- * never downloaded: a few soft panels of light on a ground that shades from floor to ceiling.
+ * museum's soft boxes by night, the dawn sky round it by day, the sun behind. A picture all
+ * round made here, never downloaded: a few soft panels of light on a ground that shades from
+ * floor to ceiling.
  */
 import {
   Color,
@@ -29,23 +30,27 @@ type Box = { to: [number, number, number]; wide: number; tall: number; soft: num
 export function studio(colour: Colour, night: boolean) {
   const warm = colour("white").clone().lerp(colour("gold"), 0.18);
   const cool = colour("dusk").clone().lerp(colour("white"), 0.3);
-  const paper = colour("ivory").clone().lerp(colour("gold"), 0.1);
-  const floor = night ? colour("midnight").clone().multiplyScalar(0.6) : paper.clone().multiplyScalar(0.62);
-  const wall = night ? colour("midnight").clone().multiplyScalar(2.4) : paper.clone().multiplyScalar(0.36);
-  const ceiling = night ? colour("dusk").clone().multiplyScalar(0.5) : paper.clone().multiplyScalar(0.5);
+  // By day: the sun behind, its glow round the horizon, the blue of the sky above.
+  const sun = colour("dawn-gold").clone();
+  const glow = colour("dawn-peach").clone();
+  const rose = colour("dawn-rose").clone();
+  const blue = colour("dawn-blue").clone();
+  const floor = night ? colour("midnight").clone().multiplyScalar(0.6) : rose.clone().multiplyScalar(0.34);
+  const wall = night ? colour("midnight").clone().multiplyScalar(2.4) : glow.clone().lerp(blue, 0.35).multiplyScalar(0.34);
+  const ceiling = night ? colour("dusk").clone().multiplyScalar(0.5) : colour("dawn-deep").clone().multiplyScalar(0.7);
 
   const boxes: Box[] = [
     // The key, up and to the left: foil tilted toward it blazes, and away from it goes dull.
     { to: [-0.46, 0.52, 0.72], wide: 0.34, tall: 0.3, soft: 0.2, colour: warm, strength: 3.6 },
     // A long low fill to the right, cool from the sky or warm from the sheet.
-    { to: [0.82, -0.12, 0.56], wide: 0.2, tall: 0.6, soft: 0.26, colour: night ? cool : paper, strength: night ? 0.45 : 0.55 },
-    // Behind: what the edges and the gilt give back to the eye.
-    { to: [0.45, 0.2, -0.87], wide: 0.3, tall: 0.9, soft: 0.22, colour: night ? warm : paper, strength: 4 },
-    { to: [-0.35, -0.55, -0.76], wide: 0.8, tall: 0.2, soft: 0.2, colour: night ? cool : paper, strength: night ? 2 : 1.6 },
+    { to: [0.82, -0.12, 0.56], wide: 0.2, tall: 0.6, soft: 0.26, colour: night ? cool : blue, strength: night ? 0.45 : 0.6 },
+    // Behind: what the edges and the gilt give back to the eye; by day the sun.
+    { to: [0.45, 0.2, -0.87], wide: 0.3, tall: 0.9, soft: 0.22, colour: night ? warm : sun, strength: night ? 4 : 5.5 },
+    { to: [-0.35, -0.55, -0.76], wide: 0.8, tall: 0.2, soft: 0.2, colour: night ? cool : rose, strength: night ? 2 : 2.4 },
     // Low on the right, to find the gilt of the tail.
-    { to: [0.3, -0.92, -0.25], wide: 0.6, tall: 0.3, soft: 0.25, colour: night ? warm : paper, strength: night ? 0.5 : 1.4 },
+    { to: [0.3, -0.92, -0.25], wide: 0.6, tall: 0.3, soft: 0.25, colour: night ? warm : glow, strength: night ? 0.5 : 1.8 },
     // Overhead.
-    { to: [0.05, 0.96, 0.28], wide: 0.6, tall: 0.35, soft: 0.35, colour: night ? cool : paper, strength: 0.9 },
+    { to: [0.05, 0.96, 0.28], wide: 0.6, tall: 0.35, soft: 0.35, colour: night ? cool : blue, strength: 0.9 },
   ];
   const hung = boxes.map((box) => {
     const to = new Vector3(...box.to).normalize();

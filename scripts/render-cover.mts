@@ -21,8 +21,12 @@ const address = `http://127.0.0.1:${PORT}`;
 const WIDTHS = [720, 1080, 1440];
 const THEMES = { night: "dark", day: "light" } as const;
 // The picture is the largest thing of the first paint, so it is as small as it can be without
-// the grain of the leather going soft. The denser a screen, the less a flaw shows on it.
-const QUALITY: Record<number, number> = { 720: 46, 1080: 50, 1440: 48 };
+// the grain of the leather going soft. The denser a screen, the less a flaw shows on it. By
+// day the sun brings the grain out, which costs more to keep, so it is kept a little less.
+const QUALITY = {
+  night: { 720: 46, 1080: 50, 1440: 48 },
+  day: { 720: 46, 1080: 45, 1440: 41 },
+} as Record<string, Record<number, number>>;
 
 const server = spawn(process.execPath, [fileURLToPath(new URL("scripts/start.mjs", root))], {
   env: { ...process.env, ASTERISM_LAB: "1", PORT: String(PORT) },
@@ -45,7 +49,7 @@ try {
       const frame = page.locator("[data-frame][data-drawn]");
       await frame.waitFor({ timeout: 90_000 });
       const shot = await frame.screenshot({ omitBackground: true });
-      const bytes = await sharp(shot).avif({ quality: QUALITY[width], effort: 6, chromaSubsampling: "4:2:0" }).toBuffer();
+      const bytes = await sharp(shot).avif({ quality: QUALITY[name][width], effort: 6, chromaSubsampling: "4:2:0" }).toBuffer();
       writeFileSync(new URL(`public/cover/${name}-${width}.avif`, root), bytes);
       console.log(`public/cover/${name}-${width}.avif ${(bytes.length / 1024).toFixed(1)} kB`);
       await page.close();

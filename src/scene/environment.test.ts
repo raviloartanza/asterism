@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { studio } from "./environment";
 
 const colour = (name: string) =>
-  new Color({ gold: "#d9b45f", white: "#ece8df", ivory: "#f1e8d6", midnight: "#0d1d33", dusk: "#4a6390", black: "#14100d", brass: "#9a7440" }[name] ?? "#808080");
+  new Color({ gold: "#d9b45f", white: "#ece8df", ivory: "#f1e8d6", midnight: "#0d1d33", dusk: "#4a6390", black: "#14100d", brass: "#9a7440", "dawn-gold": "#f8dfae", "dawn-peach": "#f4bd94", "dawn-rose": "#e8a9b2", "dawn-blue": "#9fc4e6", "dawn-deep": "#5e90c9" }[name] ?? "#808080");
 
 /** The light that comes from a direction: the mean of its three parts. */
 function light(texture: ReturnType<typeof studio>, x: number, y: number, z: number) {
@@ -13,6 +13,16 @@ function light(texture: ReturnType<typeof studio>, x: number, y: number, z: numb
   const v = Math.asin(y / length) / Math.PI + 0.5;
   const at = (Math.min(height - 1, Math.floor(v * height)) * width + (Math.floor(u * width) % width)) * 4;
   return [0, 1, 2].reduce((sum, c) => sum + DataUtils.fromHalfFloat(data[at + c]), 0) / 3;
+}
+
+/** The three parts of the light from a direction. */
+function hue(texture: ReturnType<typeof studio>, x: number, y: number, z: number) {
+  const { data, width, height } = texture.image as { data: Uint16Array; width: number; height: number };
+  const length = Math.hypot(x, y, z);
+  const u = Math.atan2(z, x) / (2 * Math.PI) + 0.5;
+  const v = Math.asin(y / length) / Math.PI + 0.5;
+  const at = (Math.min(height - 1, Math.floor(v * height)) * width + (Math.floor(u * width) % width)) * 4;
+  return [0, 1, 2].map((c) => DataUtils.fromHalfFloat(data[at + c]));
 }
 
 describe("the room that the gold answers to", () => {
@@ -31,6 +41,13 @@ describe("the room that the gold answers to", () => {
       // Straight ahead it is at its edge or past it, and to the lower right there is little.
       expect(light(room, 0.3, -0.3, 0.9)).toBeLessThan(box / 3);
     }
+  });
+
+  it("is the dawn by day: the sun behind the book, the sky's blue overhead", () => {
+    const [sunRed, , sunBlue] = hue(day, 0.1, 0.25, -1);
+    expect(sunRed).toBeGreaterThan(1.4 * sunBlue);
+    const [upRed, , upBlue] = hue(day, -0.2, 1, -0.2);
+    expect(upBlue).toBeGreaterThan(1.2 * upRed);
   });
 
   it("has light behind, which finds the edges and the gilt", () => {

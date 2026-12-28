@@ -16,7 +16,6 @@ import {
   NoColorSpace,
   type Object3D,
   PerspectiveCamera,
-  PlaneGeometry,
   PMREMGenerator,
   PointLight,
   Quaternion,
@@ -30,7 +29,7 @@ import { PAGE_WIDTH } from "@/book/types";
 import { BANDS, CLASP, closedBookInPieces, SPINE_MIDDLE, strapShade, UNDER_CLASP } from "./closed-model";
 import { studio } from "./environment";
 import { leather, type Skin } from "./leather";
-import { brass, engraved, gilt, shade } from "./metals";
+import { brass, engraved, gilt } from "./metals";
 import { createFollower, shineAt, sway, tiltFor, type Toward } from "./motion";
 import type { Moment } from "./opening";
 import { PIVOT, stance, stanceAt, type Rising } from "./rising";
@@ -179,16 +178,6 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   held.add(book.group);
   stage.add(held);
 
-  const margin = CLOSED_BOOK.frame;
-  const across = (CLOSED_BOOK.width + margin.left + margin.right) / PAGE_WIDTH;
-  const tall = (CLOSED_BOOK.height + margin.top + margin.bottom) / PAGE_WIDTH;
-  const plane = new PlaneGeometry(across, tall);
-  const shaded = uniform(1);
-  const shadeOf = shade(colourOf, [BOOK.width / 2, BOOK.height / 2], shaded);
-  const under = new Mesh(plane, shadeOf);
-  under.position.set(BOOK.width / 2, 0, -BOOK.thickness - 0.002);
-  stage.add(under);
-
   // The key hangs near enough that its light falls off across the cover, as a gallery lamp's does.
   const key = new PointLight(0xffffff, 8, 0, 2);
   key.position.set(BOOK.width / 2 - 0.75, 1.25, 1.55);
@@ -198,10 +187,10 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   const [molten, warm] = [colourOf("gold").lerp(colourOf("ochre"), 0.4), colourOf("white").lerp(colourOf("ochre"), 0.5)];
   const lamp = new PointLight(pointed, 0, 0, 2);
   lamp.position.set(BOOK.width / 2, 0, 0.55);
-  // By night a low light from behind finds the spine's round and the head, so that the book
-  // stands clear of the sky. It is light on the leather, not an outline drawn round it.
+  // A low light from behind finds the spine's round and the head by night, and the head and
+  // fore edge by day, where it is the sun: the book stands clear of the sky. It is light on the
+  // leather, not an outline drawn round it.
   const back = new DirectionalLight(0xffffff, 0);
-  back.position.set(-2, 0.7, -1.8);
   // The open book's key (open.ts), which takes over as the book opens: dark while it is shut.
   const landing = new DirectionalLight(colourOf("white").lerp(colourOf("gold"), 0.12), 0);
   landing.position.set(-1.5, 1.9, 2.3);
@@ -229,14 +218,15 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       material.envMap = made.texture;
       material.envMapIntensity = full.room;
     }
-    key.color.copy(colourOf("white").lerp(colourOf("gold"), dark ? 0.16 : 0.1));
-    key.intensity = full.key = dark ? 9.5 : 9;
-    fill.color.copy(filled.copy(dark ? colourOf("dusk") : colourOf("ivory").lerp(colourOf("ochre"), 0.12)));
-    fill.intensity = full.fill = dark ? 0.75 : 0.6;
-    fill.position.set(...((dark ? [2.2, 0.5, 0.7] : [0.6, -1.8, 1]) as [number, number, number]));
-    back.color.copy(colourOf("dusk").lerp(colourOf("white"), 0.35));
-    back.intensity = full.back = dark ? 4.5 : 0.5;
-    under.visible = !dark;
+    key.color.copy(colourOf("white").lerp(colourOf("gold"), dark ? 0.16 : 0.2));
+    key.intensity = full.key = dark ? 9.5 : 8;
+    // By day the sky's blue fills the shade the low sun leaves.
+    fill.color.copy(filled.copy(dark ? colourOf("dusk") : colourOf("dawn-blue").lerp(colourOf("white"), 0.2)));
+    fill.intensity = full.fill = dark ? 0.75 : 0.9;
+    fill.position.set(...((dark ? [2.2, 0.5, 0.7] : [1.8, -0.7, 0.9]) as [number, number, number]));
+    back.color.copy(dark ? colourOf("dusk").lerp(colourOf("white"), 0.35) : colourOf("dawn-gold").lerp(colourOf("dawn-peach"), 0.45));
+    back.intensity = full.back = dark ? 4.5 : 8;
+    back.position.set(...((dark ? [-2, 0.7, -1.8] : [-1.9, 1.3, -0.35]) as [number, number, number]));
   };
 
   const turn = createFollower(WEIGHT);
@@ -270,7 +260,7 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   /** What moves with the back board's depth, or the block's. */
   const boarded = [rear];
   const leafed = [block, bands];
-  const lifted: Object3D[] = [held, under];
+  const lifted: Object3D[] = [held];
   /** The pose it was left in, which it leaves gently. */
   const left = { x: 0, y: 0, lampX: 0, lampY: 0, lamp: 0 };
   let lent = false;
@@ -370,9 +360,6 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       lamp.position.set(BOOK.width * 0.4, (0.5 - Math.max(0, moment.front)) * BOOK.height, 0.55 + near);
       // Held further off than the wave's own, so that it warms the leather and makes no spot.
       lamp.intensity = WAVE_LAMP * 1.2 * moment.glow;
-      // The book stands off the sheet by day: its shadow spreads and pales.
-      shaded.value = 1 - 0.35 * moment.rise;
-      under.scale.setScalar(1 + 0.05 * moment.rise);
       lamp.updateMatrixWorld();
     },
 
@@ -387,8 +374,6 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       lamp.color.copy(pointed);
       lamp.distance = 0;
       lamp.position.set(BOOK.width / 2, 0, 0.55);
-      shaded.value = 1;
-      under.scale.setScalar(1);
       still();
       lamp.updateMatrixWorld();
     },
@@ -450,8 +435,6 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       back.intensity = full.back * (1 - clasped * 0.85) * (1 - handed);
       landing.intensity = 2.6 * handed;
       for (const material of lit3d) material.envMapIntensity = between(full.room, OPEN_ROOM, handed);
-      shaded.value = 1 - moment.leave;
-      under.visible = !night() && moment.leave < 1;
       unfold(moment.cover, moment.camera);
       fall(moment.clasp, moment.camera);
       for (const light of [key, lamp, landing]) light.updateMatrixWorld();
@@ -479,8 +462,6 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       back.intensity = full.back;
       landing.intensity = 0;
       for (const material of lit3d) material.envMapIntensity = full.room;
-      shaded.value = 1;
-      under.visible = !night();
       for (const light of [key, lamp, landing]) light.updateMatrixWorld();
     },
 
@@ -513,7 +494,6 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       // programs are built one after the other it waits for all drawn before it: an empty
       // stage is drawn first, so that it waits for nothing.
       renderer.render(new Stage(), camera);
-      under.visible = true;
       // One mesh at a time: each takes the processor a while to write its programs.
       const meshes: Object3D[] = [];
       stage.traverse((thing) => void ((thing as Mesh).isMesh && meshes.push(thing)));
@@ -521,7 +501,6 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
         await breathe();
         await renderer.compileAsync(mesh, camera, stage);
       }
-      under.visible = !night();
     },
 
     /** The pointer is here and the book holds still: only the light goes to it. */
@@ -586,8 +565,6 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
 
     dispose() {
       book.dispose();
-      plane.dispose();
-      shadeOf.dispose();
       Object.values(materials).forEach((material) => material.dispose());
       sheet.dispose();
       waved.dispose();
