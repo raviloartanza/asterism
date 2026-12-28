@@ -55,16 +55,26 @@ export function drawStars(stars: readonly Trail[], trails: boolean, lift = 1): s
   return [...paths].map(([look, { d }]) => `<path ${look} d="${d}"/>`).join("");
 }
 
-/** Puts the standing sky in the place of the drawing's points, for a window of this kind. */
-export function standTrails(host: HTMLElement, touch: boolean) {
+/** A turn for the page: what follows runs in a task of its own. */
+const breathe = () => new Promise((done) => setTimeout(done));
+
+/**
+ * Puts the standing sky in the place of the drawing's points, for a window of this kind. One
+ * depth at a time, each in a task of its own: a device that cannot draw the living sky is often a
+ * slow one, and it is not to be held up by the drawing either.
+ */
+export async function standTrails(host: HTMLElement, touch: boolean) {
+  await breathe();
   const trails = makeTrails();
   const count = starsFor(window.innerWidth, window.innerHeight, touch);
   const shown = shownTrails(trails, Infinity, count).map((index) => trails[index]);
-  host.querySelectorAll(".sky-depth:not(.sky-pages) > svg").forEach((svg, depth) => {
-    svg.innerHTML = drawStars(
+  const depths = host.querySelectorAll(".sky-depth:not(.sky-pages) > svg");
+  for (let depth = 0; depth < depths.length; depth++) {
+    await breathe();
+    depths[depth].innerHTML = drawStars(
       shown.filter((star) => star.depth === depth),
       true,
       isPhone(count) ? PHONE_LIFT : 1,
     );
-  });
+  }
 }

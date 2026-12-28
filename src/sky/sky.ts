@@ -543,7 +543,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
       if (!made) {
         root.dataset.sky = "none";
         // The sky stands, and is whole all the same: the drawing gets its trails.
-        return void import("./still").then(({ standTrails }) => gone || standTrails(host, !fine.matches));
+        return void import("./still").then(({ standTrails }) => (gone ? undefined : standTrails(host, !fine.matches)));
       }
       canvas = made;
       // Under the wash round the book, as the drawing lies.
