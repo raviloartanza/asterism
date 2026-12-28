@@ -126,10 +126,11 @@ describe("what the day is made of", () => {
     const hole = flowWith((flow) => flow.gaps.set([200, 200, 1, 240]));
     for (const level of [0, SOFTWARE]) draw(await aDay({ ...PLACE, level }), aFrame({ flow: hole }));
     const sources = { whirl: WHIRL, spread: SPREAD, torn: TORN, birds: BIRDS };
+    const declared = ({ vertex, fragment }: { vertex: string; fragment: string }) =>
+      new Set((vertex + fragment).match(/uniform [^;]*;/g)?.flatMap((line) => line.match(/u_\w+/g) ?? []));
     const unknown = Object.keys(told).filter((key) => {
       const [program, uniform] = key.split(".") as [keyof typeof sources, string];
-      const { vertex, fragment } = sources[program];
-      return !new RegExp(`uniform [^;]*\\b${uniform}\\b`).test(vertex + fragment);
+      return !declared(sources[program]).has(uniform);
     });
     expect(unknown).toEqual([]);
   });
