@@ -5,9 +5,10 @@
  * the bottom of a tablet and a phone. It takes nothing away from the book: pages turn, are
  * written on, and the book closes with it open.
  */
-import X from "lucide-react/icons/x";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "./button";
+import { Icon } from "./icons/icon";
+import { cross } from "./icons/open";
 
 export function SidePanel({
   title,
@@ -56,8 +57,15 @@ export function SidePanel({
       <div className="side-panel-head">
         <h2>{title}</h2>
         {above}
-        <Button aria-label={`Close ${title.toLowerCase()}`} className="size-11" onClick={onClose}>
-          <X size={20} strokeWidth={1.75} aria-hidden="true" />
+        <Button
+          variant="quiet"
+          aria-label={`Close ${title.toLowerCase()}`}
+          data-tip={`Close ${title.toLowerCase()}`}
+          data-key="Esc"
+          className="size-11"
+          onClick={onClose}
+        >
+          <Icon cut={cross} />
         </Button>
       </div>
       <div className="side-panel-body">{children}</div>

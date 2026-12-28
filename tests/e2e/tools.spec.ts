@@ -2,7 +2,7 @@
 // browser can say of them, where things lie and what a drag does. What they change in the
 // book is tried in src/app/book-tools.test.tsx.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { emptyPage, open, openBook, withoutGraphics, write } from "./helpers";
+import { emptyPage, open, withoutGraphics, write } from "./helpers";
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -12,7 +12,8 @@ async function takeBook(page: Page) {
   await open(page);
 }
 
-const tool = (page: Page, name: string) => openBook(page).getByRole("button", { name, exact: true });
+/** A control of the open book: in the dock, or in the row above the page. */
+const tool = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
 /** How many pixels two boxes share, in each direction at least nought. */

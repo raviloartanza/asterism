@@ -1,0 +1,278 @@
+"use client";
+
+/**
+ * The one dock (DESIGN.md, Layout and Spacing: the dock): a plate at the bottom in which all
+ * that can be done stands. What it holds is the views' to say; here it is one plate through
+ * them all. As what it holds changes, what goes fades where it stood, what stays slides to its
+ * new place, the plate's width eases, and what comes fades in, all in one short movement, also
+ * when the next change comes before the last is over. And the keyboard is never dropped: a
+ * piece that goes, or is no longer to be used, hands it to a neighbour.
+ */
+import { useEffect, useRef, type ComponentPropsWithRef, type KeyboardEvent, type ReactNode } from "react";
+import type { Cut } from "./icons/burin.mts";
+import { Icon } from "./icons/icon";
+
+/** What moves as a whole: a piece, or a line cut between pieces. */
+const PART = "[data-piece]";
+const CHANGE = { duration: 280, easing: "cubic-bezier(0.2, 0, 0, 1)" };
+const CALM = 150;
+/** What goes has gone by the first share of the change, and what comes begins after the second:
+    the two overlap for a moment only, so that one name is not read through another. */
+const GONE = 0.35;
+const COMES = 0.25;
+
+const parts = (in_: HTMLElement) => [...in_.querySelectorAll<HTMLElement>(PART)];
+/** Laid out and there to be seen. */
+const shown = (part: HTMLElement) => part.checkVisibility?.() ?? !part.closest("[hidden]");
+/** A piece the keyboard can stand on. */
+const usable = (part: HTMLElement) =>
+  part.matches("button:enabled, a[href]") && !part.closest("[inert]") && shown(part);
+
+/** Where a part is laid, from the middle of the dock's lower edge: the point that holds still. */
+type Place = { left: number; top: number; width: number; height: number };
+const placeOf = (part: HTMLElement, body: HTMLElement): Place => ({
+  left: part.offsetLeft - body.offsetWidth / 2,
+  top: part.offsetTop - body.offsetHeight,
+  width: part.offsetWidth,
+  height: part.offsetHeight,
+});
+const moved = (a: Place, b: Place) => Math.abs(a.left - b.left) > 0.5 || Math.abs(a.top - b.top) > 0.5;
+
+/** Plays the dock's changes: watches what it holds, and eases from how it stood to how it stands. */
+function play(dock: HTMLElement, plate: HTMLElement, body: HTMLElement, ghosts: HTMLElement) {
+  /** The dock as it was last seen at rest: what stood where, and how large the plate was. */
+  let last = new Map<HTMLElement, Place>();
+  let size = { width: 0, height: 0 };
+  const read = () => {
+    last = new Map(parts(body).filter(shown).map((part) => [part, placeOf(part, body)]));
+    size = { width: body.offsetWidth, height: body.offsetHeight };
+  };
+
+  const change = () => {
+    if (!dock.animate || !size.width) return read();
+    const now = parts(body).filter(shown);
+    const stays = now.filter((part) => last.has(part));
+    const comes = now.filter((part) => !last.has(part));
+    const goes = [...last.keys()].filter((part) => !now.includes(part));
+    const resized = size.width !== body.offsetWidth || size.height !== body.offsetHeight;
+    if (!comes.length && !goes.length && !resized && stays.every((part) => !moved(last.get(part)!, placeOf(part, body)))) {
+      return;
+    }
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timing = calm ? { duration: CALM, easing: "linear" } : CHANGE;
+    /** What an element shows of a movement still under way, and then stops it. */
+    const caught = (part: HTMLElement) => {
+      const style = getComputedStyle(part);
+      const [x, y] = style.translate === "none" ? [0, 0] : style.translate.split(" ").map((n) => parseFloat(n) || 0);
+      const opacity = Number(style.opacity);
+      part.getAnimations().forEach((running) => running.id === "dock" && running.cancel());
+      return { x, y: y ?? 0, opacity };
+    };
+    const animate = (part: Element, frames: Keyframe[], how = timing) => (part.animate(frames, how).id = "dock");
+    // The fades keep their own time: under the movement's ease they would be over at once.
+    const fading = { ...timing, easing: "linear" };
+
+    for (const part of stays) {
+      const from = last.get(part)!;
+      const to = placeOf(part, body);
+      const { x, y, opacity } = caught(part);
+      const [dx, dy] = calm ? [0, 0] : [from.left + x - to.left, from.top + y - to.top];
+      if (dx || dy || opacity < 1) {
+        animate(part, [{ translate: `${dx}px ${dy}px`, opacity }, { translate: "0px 0px", opacity: 1 }]);
+      }
+    }
+    for (const part of comes) {
+      caught(part);
+      animate(part, [{ opacity: 0 }, { opacity: 0, offset: COMES }, { opacity: 1 }], fading);
+    }
+    for (const part of goes) {
+      // What went fades where it stood, as a picture of itself that nothing can reach.
+      const from = last.get(part)!;
+      const ghost = part.cloneNode(true) as HTMLElement;
+      ghost.removeAttribute("data-piece");
+      ghost.removeAttribute("id");
+      ghost.removeAttribute("hidden");
+      Object.assign(ghost.style, {
+        position: "absolute",
+        left: `calc(50% + ${from.left}px)`,
+        top: `calc(100% + ${from.top}px)`,
+        width: `${from.width}px`,
+        height: `${from.height}px`,
+        margin: "0",
+      });
+      ghosts.append(ghost);
+      const gone = () => ghost.remove();
+      const fade = [{ opacity: 1 }, { opacity: 0, offset: GONE }, { opacity: 0 }];
+      void ghost.animate(fade, { ...fading, fill: "forwards" }).finished.then(gone, gone);
+    }
+    // The plate is as large as the dock, so it is laid anew already: how it stood is what was
+    // read at rest, or, with its last easing still under way, how far that has come.
+    const easing = plate.getAnimations();
+    const from = easing.length ? { width: plate.offsetWidth, height: plate.offsetHeight } : size;
+    easing.forEach((running) => running.cancel());
+    if (!calm && resized) {
+      plate.animate(
+        [
+          { width: `${from.width}px`, height: `${from.height}px` },
+          { width: `${body.offsetWidth}px`, height: `${body.offsetHeight}px` },
+        ],
+        timing,
+      );
+    }
+    read();
+  };
+
+  read();
+  const changes = new MutationObserver(change);
+  changes.observe(body, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ["hidden", "data-state", "data-offered"],
+  });
+  // A window of another size is another layout: nothing is eased into it.
+  const sizes = window.ResizeObserver ? new ResizeObserver(read) : null;
+  sizes?.observe(document.documentElement);
+  return () => {
+    changes.disconnect();
+    sizes?.disconnect();
+  };
+}
+
+/** Keeps the keyboard in the dock while what it stands on goes or is disabled. */
+function keep(dock: HTMLElement) {
+  /** The piece the keyboard is on, and its place among the others. */
+  let held: { piece: HTMLElement; at: number } | null = null;
+  const focused = (event: Event) => {
+    const piece = (event.target as Element).closest<HTMLElement>(PART);
+    held = piece && dock.contains(piece) ? { piece, at: parts(dock).indexOf(piece) } : null;
+  };
+  // A press elsewhere takes the visitor out of the dock: it is not theirs to be led back to.
+  const pressed = (event: Event) => {
+    if (!dock.contains(event.target as Node)) held = null;
+  };
+  const check = () => {
+    if (!held) return;
+    const { piece, at } = held;
+    if (dock.contains(piece) && usable(piece)) return void (held.at = parts(dock).indexOf(piece));
+    const active = document.activeElement;
+    // Taken elsewhere meanwhile, as to the cover: left where it is.
+    if (active && active !== document.body && active !== piece && !active.closest("[inert]")) return;
+    const all = parts(dock);
+    const same = all.find((other) => other.dataset.piece === piece.dataset.piece && usable(other));
+    const near = [0, -1, 1, -2, 2, -3, 3, -4, 4].map((by) => all[at + by]).find((other) => other && usable(other));
+    (same ?? near ?? all.find(usable))?.focus({ preventScroll: true });
+  };
+  document.addEventListener("focusin", focused);
+  document.addEventListener("pointerdown", pressed, true);
+  const changes = new MutationObserver(check);
+  changes.observe(dock, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ["disabled", "inert", "hidden", "data-state"],
+  });
+  return () => {
+    changes.disconnect();
+    document.removeEventListener("focusin", focused);
+    document.removeEventListener("pointerdown", pressed, true);
+  };
+}
+
+/** More of the window's height than this, and the dock would lie over the book. */
+const TALL = 0.4;
+
+/** The arrows go along a toolbar as well as the Tab key (WAI-ARIA, Toolbar). */
+function along(event: KeyboardEvent<HTMLDivElement>) {
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+  const pieces = parts(event.currentTarget).filter(usable);
+  const at = pieces.indexOf(event.target as HTMLElement);
+  if (at < 0) return;
+  event.preventDefault();
+  const to = event.key === "Home" ? 0 : event.key === "End" ? pieces.length - 1 : at + (event.key === "ArrowLeft" ? -1 : 1);
+  pieces[(to + pieces.length) % pieces.length].focus();
+}
+
+export function Dock({
+  state,
+  aside = 0,
+  children,
+  onKeyDown,
+}: {
+  /** What is before the visitor: the styles lay the plate out by it. */
+  state: string;
+  /** How much of the window's left is taken by a panel beside the book. */
+  aside?: number;
+  children: ReactNode;
+  onKeyDown?: (event: KeyboardEvent) => void;
+}) {
+  const dock = useRef<HTMLDivElement>(null);
+  const plate = useRef<HTMLSpanElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const ghosts = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const stop = [play(dock.current!, plate.current!, body.current!, ghosts.current!), keep(dock.current!)];
+    // Text set so large that the dock would lie over the book: the styles then lay it after the
+    // page, to be scrolled to.
+    const room = () => dock.current!.toggleAttribute("data-flows", dock.current!.offsetHeight > window.innerHeight * TALL);
+    const sizes = window.ResizeObserver ? new ResizeObserver(room) : null;
+    sizes?.observe(dock.current!);
+    return () => {
+      stop.forEach((end) => end());
+      sizes?.disconnect();
+    };
+  }, []);
+
+  return (
+    <div
+      ref={dock}
+      className="dock"
+      data-state={state}
+      role="toolbar"
+      aria-label="Tools"
+      data-controls
+      data-chrome
+      data-keep-clear
+      data-solid
+      style={aside ? { left: aside } : undefined}
+      onKeyDown={(event) => {
+        along(event);
+        onKeyDown?.(event);
+      }}
+    >
+      <span ref={plate} className="dock-plate plate" aria-hidden="true" />
+      <div ref={body} className="dock-body">
+        {children}
+      </div>
+      <div ref={ghosts} className="dock-ghosts" aria-hidden="true" />
+    </div>
+  );
+}
+
+/** One piece of the dock: its icon, and its name under it. */
+export function Piece({
+  id,
+  cut,
+  name,
+  variant,
+  className = "",
+  children,
+  ...rest
+}: ComponentPropsWithRef<"button"> & { id: string; cut?: Cut; name: string; variant?: "primary" }) {
+  return (
+    <button
+      type="button"
+      {...rest}
+      data-piece={id}
+      data-tip={rest["aria-label"] ?? name}
+      data-variant={variant}
+      className={`piece ${className}`}
+    >
+      {cut && <Icon cut={cut} size={22} />}
+      {children}
+      <span className="piece-name">{name}</span>
+    </button>
+  );
+}

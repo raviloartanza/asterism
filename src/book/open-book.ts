@@ -37,13 +37,11 @@ export type Layout = {
 /** Room kept above the book for the way back, the title, and what takes a change back. */
 const KEPT_ABOVE = 60;
 /**
- * How the tool strip and the page buttons share the lower edge: side by side with the strip in
- * the middle where there is width for six tools and the buttons; else in two rows, the strip
- * lowest; else, in a window on its side and too low for two, in one row from the left.
+ * The rows of the dock under the open book: on a phone held upright the page buttons are its
+ * upper row (app/globals.css has the same rule).
  */
-export function footShape(width: number, height: number): "beside" | "row" | "stacked" {
-  if (width >= 1100) return "beside";
-  return height < 500 && width >= 600 ? "row" : "stacked";
+export function dockRows(width: number, height: number): 1 | 2 {
+  return (width < 768 && height >= 500) || width < 600 ? 2 : 1;
 }
 
 /**
@@ -62,9 +60,10 @@ export function openBookLayout(viewport: Viewport, panel = false): Layout {
   const place = panel ? panelPlace(viewport) : null;
   const aside = place?.side === "left" ? place.size : 0;
   const width = viewport.width - aside;
-  // A panel from the bottom holds the tool strip and the page buttons itself.
+  // A panel from the bottom holds the page buttons itself.
   const { height } = viewport;
-  const keptUnder = place?.side === "bottom" ? place.size + 8 : footShape(width, height) === "stacked" ? 136 : 76;
+  const keptUnder =
+    place?.side === "bottom" ? place.size + 8 : dockRows(width, height) === 2 ? 136 : height < 500 ? 76 : 88;
   const rim = BINDING.block + BINDING.cover;
   const half = BINDING.gutter + PAGE_WIDTH + rim;
   const bookWidth = shown === 2 ? half * 2 : half + BINDING.sliver;

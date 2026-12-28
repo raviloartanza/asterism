@@ -633,6 +633,19 @@ describe("the hand on the sky", () => {
     expect(Array.from(spy.last().hush.subarray(4, 8))).toEqual([0, 0, 0, 0]);
   });
 
+  it("keeps no hush for a plate, which lets no star through", async () => {
+    const sky = page();
+    const plate = document.querySelector<HTMLElement>("[data-keep-clear]")!;
+    plate.setAttribute("data-solid", "");
+    vi.spyOn(plate, "getBoundingClientRect").mockReturnValue({ left: 10, top: 20, right: 110, bottom: 60, width: 100, height: 40 } as DOMRect);
+    const spy = fake();
+    made.push(createSky(sky, spy.make));
+    await Promise.resolve();
+    await Promise.resolve();
+    seconds(1);
+    expect(Array.from(spy.last().hush.subarray(0, 4))).toEqual([0, 0, 0, 0]);
+  });
+
   it("stirs it where the pointer passes, and eases back when it leaves", async () => {
     const { last } = await kept();
     seconds(1);

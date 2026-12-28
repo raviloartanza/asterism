@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { cut, HEAVY, LIGHT, parse, type Stroke } from "./burin.mts";
 import * as closed from "./closed";
@@ -64,5 +66,20 @@ describe("the burin", () => {
       expect(width).toBeGreaterThanOrEqual(LIGHT - 0.15);
       expect(width).toBeLessThanOrEqual(HEAVY + 0.15);
     }
+  });
+});
+
+describe("the set of another", () => {
+  it("is nowhere in the application", () => {
+    const manifest = JSON.parse(readFileSync("package.json", "utf8"));
+    expect(Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })).not.toContain("lucide-react");
+    const sources = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+        entry.isDirectory() ? sources(join(dir, entry.name)) : [join(dir, entry.name)],
+      );
+    const borrowed = sources("src")
+      .filter((file) => !file.endsWith(".test.ts"))
+      .filter((file) => /from "lucide/.test(readFileSync(file, "utf8")));
+    expect(borrowed).toEqual([]);
   });
 });

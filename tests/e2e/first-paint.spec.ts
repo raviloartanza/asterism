@@ -1,6 +1,6 @@
 // What whoever arrives sees (PRD FR-01): the closed book, at once.
 import { expect, test, type Locator } from "@playwright/test";
-import { cover, joinStars, openButton, showControls, titleField, withoutGraphics } from "./helpers";
+import { cover, joinStars, openButton, showThemes, titlePiece, withoutGraphics } from "./helpers";
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
@@ -13,29 +13,26 @@ test("the first paint shows the closed book, and says what this is", async ({ pa
   await expect(page.getByRole("button", { name: "Draw one for me" })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("button", { name: /^Star / })).toHaveCount(16);
   // A title is written once the cover has its gold.
-  await expect(titleField(page)).toHaveCount(0);
+  await expect(titlePiece(page)).toHaveCount(0);
   const sideways = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(sideways).toBe(0);
 
-  // 68% of the window's height, on a tablet 60%; on a phone 72% of its width, in the upper two
-  // thirds.
+  // 68% of the window's height, on a tablet 60%; on a phone 72% of its width.
   const window_ = page.viewportSize()!;
   const book = await box(cover(page));
-  if (info.project.name === "phone") {
-    expect(book.width).toBeCloseTo(window_.width * 0.72, -1);
-    expect(book.y + book.height).toBeLessThanOrEqual((window_.height * 2) / 3 + 1);
-  } else expect(book.height).toBeCloseTo(window_.height * (info.project.name === "tablet" ? 0.6 : 0.68), -1);
-  // In the middle, with what to do below it.
+  if (info.project.name === "phone") expect(book.width).toBeCloseTo(window_.width * 0.72, -1);
+  else expect(book.height).toBeCloseTo(window_.height * (info.project.name === "tablet" ? 0.6 : 0.68), -1);
+  // In the middle of the window, both ways, with what to do below it.
   expect(book.x + book.width / 2).toBeCloseTo(window_.width / 2, -1);
+  expect(book.y + book.height / 2).toBeCloseTo(window_.height / 2, -1);
   expect((await box(page.getByText("Join the stars to open it."))).y).toBeGreaterThanOrEqual(book.y + book.height);
 });
 
 test("the contact link leads to the main application and can be tapped", async ({ page }) => {
   await page.addInitScript(withoutGraphics);
   await page.goto("/");
-  await showControls(page);
   const link = page.getByRole("link", { name: "Report a problem" });
   await expect(link).toHaveAttribute("href", "https://piloo.site/#contacts");
   await expect(link).toBeInViewport({ ratio: 1 });
@@ -47,14 +44,14 @@ test("stays whole with text at twice the size on the narrowest phone", async ({ 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/");
   await page.addStyleTag({ content: "html { font-size: 200% }" });
-  const more = await box(page.getByRole("button", { name: "More" }));
+  const name = await box(page.locator(".sky-name"));
   const stays = async (below: Locator) => {
     // A press may have scrolled to what it pressed.
     await page.evaluate(() => scrollTo(0, 0));
     const book = await box(cover(page));
     expect(book.x).toBeGreaterThanOrEqual(0);
     expect(book.x + book.width).toBeLessThanOrEqual(320);
-    expect(book.y).toBeGreaterThanOrEqual(more.y + more.height);
+    expect(book.y).toBeGreaterThanOrEqual(name.y + name.height);
     const under = await box(below);
     expect(under.y).toBeGreaterThanOrEqual(book.y + book.height);
     expect(under.x).toBeGreaterThanOrEqual(0);
@@ -69,13 +66,59 @@ test("stays whole with text at twice the size on the narrowest phone", async ({ 
 test("every control of theme mode is at least 44 by 44 px", async ({ page }) => {
   await page.addInitScript(withoutGraphics);
   await page.goto("/");
-  await showControls(page);
+  await showThemes(page);
   const controls = page.getByRole("group", { name: "Theme mode" }).locator("label");
   await expect(controls).toHaveCount(3);
   for (const control of await controls.all()) {
     const { width, height } = await box(control);
     expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
   }
+});
+
+// Every size the dock must share a window with (DESIGN.md, Layout).
+const SIZES = [
+  [320, 568],
+  [360, 800],
+  [390, 844],
+  [844, 390],
+  [820, 1180],
+  [1180, 820],
+  [1440, 900],
+  [1920, 1080],
+] as const;
+
+test("nothing lies over anything at any size, unopened or with its stars joined", async ({ page }, info) => {
+  test.skip(info.project.name !== "laptop", "the sizes are set here");
+  await page.addInitScript(withoutGraphics);
+  await page.goto("/");
+  const clear = async () => {
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      const found = await page.evaluate(() => {
+        const seen = [...document.querySelectorAll(".sky-name, .closed-book, .joining-line, .dock .piece, .dock .key")]
+          .filter((element) => element.checkVisibility() && !element.closest(".theme-modes"))
+          .map((element) => {
+            const box = element.getBoundingClientRect();
+            return { is: element.getAttribute("aria-label") || element.textContent || element.getAttribute("class"), box };
+          });
+        const over: string[] = [];
+        seen.forEach((one, at) => {
+          const { left, right, top, bottom } = one.box;
+          if (left < 0 || right > innerWidth || top < 0 || bottom > innerHeight) over.push(`${one.is} out of sight`);
+          for (const other of seen.slice(at + 1)) {
+            const x = Math.min(right, other.box.right) - Math.max(left, other.box.left);
+            const y = Math.min(bottom, other.box.bottom) - Math.max(top, other.box.top);
+            if (x > 0.5 && y > 0.5) over.push(`${one.is} over ${other.is}`);
+          }
+        });
+        return over;
+      });
+      expect(found, `${width}x${height}`).toEqual([]);
+    }
+  };
+  await clear();
+  await joinStars(page);
+  await clear();
 });
 
 test("nothing of the 3D engine is in the first load", async ({ page }) => {
@@ -148,7 +191,6 @@ test.describe("without JavaScript", () => {
     // Nothing that nothing would answer: no star to press, and no offer to draw.
     await expect(page.getByRole("button", { name: /^Star / })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Draw one for me" })).toHaveCount(0);
-    await showControls(page);
     await expect(page.getByRole("link", { name: "Report a problem" })).toBeVisible();
     // A control nothing would answer is not shown.
     await expect(page.getByRole("group", { name: "Theme mode" })).toHaveCount(0);

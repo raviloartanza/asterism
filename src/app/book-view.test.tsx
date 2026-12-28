@@ -23,8 +23,16 @@ beforeAll(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 });
 afterAll(() => void vi.restoreAllMocks());
-beforeEach(() => void (graphics = "none"));
-afterEach(cleanup);
+/** The open book's part of the dock, which the stage gives it. */
+const dock = document.createElement("div");
+beforeEach(() => {
+  graphics = "none";
+  document.body.append(dock);
+});
+afterEach(() => {
+  cleanup();
+  dock.remove();
+});
 
 /** The book open, as the visitor's book hands it over. */
 function open({ live = true, ...book }: Partial<Book> & { live?: boolean } = {}) {
@@ -42,9 +50,9 @@ function open({ live = true, ...book }: Partial<Book> & { live?: boolean } = {})
   const [onReady, onClose] = [vi.fn(), vi.fn()];
   const ref = createRef<BookHandle>();
   const onGone = vi.fn();
-  const view = render(<BookView scene={null} graphics={graphics} session={session} live={live} onReady={onReady} onClose={onClose} onGone={onGone} ref={ref} />);
+  const view = render(<BookView scene={null} graphics={graphics} session={session} live={live} onReady={onReady} onClose={onClose} onGone={onGone} ref={ref} dock={dock} />);
   const hide = () =>
-    view.rerender(<BookView scene={null} graphics={graphics} session={session} live={false} onReady={onReady} onClose={onClose} onGone={onGone} ref={ref} />);
+    view.rerender(<BookView scene={null} graphics={graphics} session={session} live={false} onReady={onReady} onClose={onClose} onGone={onGone} ref={ref} dock={dock} />);
   return { ...view, store, session, onReady, onClose, onGone, ref, hide };
 }
 

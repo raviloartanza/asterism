@@ -1,7 +1,20 @@
 // The way from the closed book to the open one and back (PRD FR-04, FR-08), with nothing
 // drawn in 3D: book.spec.ts draws it.
 import { expect, test } from "@playwright/test";
-import { close, closeButton, joinStars, open, openBook, openButton, titleField, withoutGraphics, write } from "./helpers";
+import {
+  close,
+  closeButton,
+  coverTitle,
+  joinStars,
+  open,
+  openBook,
+  openButton,
+  titleField,
+  titlePiece,
+  withoutGraphics,
+  write,
+  writeTitle,
+} from "./helpers";
 
 test.beforeEach(({ page }) => page.addInitScript(withoutGraphics));
 
@@ -58,41 +71,36 @@ test("is closed by the browser's Back button, which then leads away", async ({ p
   await expect(page).toHaveURL("about:blank");
 });
 
-const onCover = ".closed-book-title";
-
-test("takes its title below it once it has gold, and above it when open, and stamps it on the cover", async ({ page }) => {
+test("takes its title on the cover once it has gold, and in the top row when open", async ({ page }) => {
   await page.goto("/");
-  await expect(titleField(page)).toHaveCount(0);
+  await expect(titlePiece(page)).toHaveCount(0);
   await open(page);
   await close(page);
+  await titlePiece(page).click();
+  await expect(titleField(page)).toBeFocused();
   await expect(titleField(page)).toHaveAttribute("placeholder", "Give it a title");
   await titleField(page).fill("Summer by the sea");
   await titleField(page).press("Enter");
-  await expect(page.locator(onCover)).toHaveText("Summer by the sea");
+  await expect(titlePiece(page)).toBeFocused();
+  await expect(coverTitle(page)).toHaveText("Summer by the sea");
   await expect(openButton(page)).toHaveAccessibleDescription("Summer by the sea");
 
   await open(page);
-  // A phone keeps the open book's title in the overview of its pages.
-  const phone = page.viewportSize()!.width < 768;
-  if (phone) await openBook(page).getByRole("button", { name: "Pages", exact: true }).click();
-  const above = phone ? page.getByRole("dialog", { name: "Pages" }).getByRole("textbox", { name: "Title" }) : titleField(page).last();
-  await expect(above).toHaveValue("Summer by the sea");
-  await above.fill("Winter");
-  await above.press("Enter");
-  if (phone) await page.getByRole("button", { name: "Close pages" }).click();
+  await expect(titleField(page)).toHaveValue("Summer by the sea");
+  await titleField(page).fill("Winter");
+  await titleField(page).press("Enter");
   await close(page);
-  await expect(page.locator(onCover)).toHaveText("Winter");
+  await expect(coverTitle(page)).toHaveText("Winter");
 
   await page.reload();
-  await expect(titleField(page)).toHaveValue("Winter");
-  await expect(page.locator(onCover)).toHaveText("Winter");
+  await expect(coverTitle(page)).toHaveText("Winter");
 });
 
 test("a title as long as it may be stays inside the cover", async ({ page }) => {
   await page.goto("/");
   await open(page);
   await close(page);
-  await titleField(page).fill("The long summer we walked the whole of the northern coast");
+  await writeTitle(page, "The long summer we walked the whole of the northern coast");
   const cover = (await openButton(page).boundingBox())!;
   const lines = page.locator(".closed-book-title [data-line]");
   await expect.poll(() => lines.count()).toBeGreaterThan(1);

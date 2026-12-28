@@ -2,6 +2,7 @@
 @import "./tokens.css";
 @import "../cover/cover.css";
 @import "../sky/sky.css";
+@import "../ui/material.css";
 
 /* What the browser draws by itself takes the plate's colours too. */
 @layer base {
@@ -17,31 +18,40 @@
 }
 
 @layer components {
-  /* ——— The closed stage: the book in the middle, what goes with it below ——— */
+  /* ——— The closed stage: the book in the middle, the line under it, and the dock ——— */
 
-  /* The book in the middle of the window; below it the line and its controls while it is
-     unopened, and its title once it has gold. */
   /* Where the closed book stands, said once for the book and for the sky round it: its width,
-     its height, and how far down its middle is. */
+     its height, and how far down its top and its middle are. Below it stand its tail, one line
+     of what to do while it is unopened, and the dock; on a window too low for them the book
+     gives way and stands a little higher (DESIGN.md, Layout). The same with its gold, so that
+     it does not move as the figure is kept. */
   .closed-stage {
     /* The frame round the book may reach past a narrow window: nothing is scrolled for it. */
     overflow-x: clip;
     --height-share: var(--laptop-share);
-    /* On a window too low for it, the book gives way to what stands below it. */
+    --line: 3.375rem;
+    --tail: calc(1rem + 2.4dvh);
+    --dock-room: calc(6rem + env(safe-area-inset-bottom));
+    --above: max(0.75rem, env(safe-area-inset-top));
+    /* Never more than this, so that text at twice its size leaves a book to see: the line then
+       runs on below, and the page scrolls to it. */
+    --below: min(calc(var(--tail) + var(--line) + var(--dock-room)), 45dvh);
     --book-w: min(
       calc(var(--height-share) * var(--cover-ratio) * 100dvh),
-      calc((100dvh - 12rem) * var(--cover-ratio)),
+      calc((100dvh - var(--above) - var(--below)) * var(--cover-ratio)),
       calc(100vw - 2rem)
     );
     --book-h: calc(var(--book-w) / var(--cover-ratio));
-    --book-y: 50dvh;
+    --book-top: max(var(--above), min(calc((100dvh - var(--book-h)) / 2), calc(100dvh - var(--below) - var(--book-h))));
+    --book-y: calc(var(--book-top) + var(--book-h) / 2);
     position: relative;
     isolation: isolate;
     display: grid;
-    /* The book in the middle; raised where the words below it need more than their half. */
-    grid-template-rows: minmax(4rem, 1fr) auto minmax(calc((100dvh - var(--book-h)) / 2), max-content);
+    grid-template-rows: var(--book-h) minmax(calc(100dvh - var(--book-top) - var(--book-h)), max-content);
+    align-content: start;
     justify-items: center;
     min-height: 100dvh;
+    padding-top: var(--book-top);
     background: var(--color-surface);
   }
 
@@ -53,55 +63,19 @@
   }
 
   .closed-stage > .closed-book {
-    grid-row: 2;
+    grid-row: 1;
   }
 
   .closed-stage > .joining {
     /* Over the reach of the book's frame. */
     position: relative;
-    display: flex;
-    grid-row: 3;
+    grid-row: 2;
     align-self: start;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 0.75rem 1.5rem;
     max-width: 100%;
     /* Under the book's tail and back board, which show below its cover. */
     margin-top: calc(1rem + var(--book-w) * 0.045);
-    padding: 0 1rem max(1rem, env(safe-area-inset-bottom));
+    padding: 0 1rem var(--dock-room);
     text-align: center;
-  }
-
-  /* The line, or in its place the button that opens the book: the control beside them holds
-     still, whichever is there. */
-  .joining-place {
-    display: grid;
-    justify-items: end;
-    align-items: center;
-    min-height: 3.375rem;
-    min-width: 0;
-  }
-
-  .joining-place > * {
-    grid-area: 1 / 1;
-  }
-
-  /* From the first star the two places have each one width, so that neither control moves
-     under a pointer that presses it again and again. */
-  /* Measured against the window: a share of the row would be left out as the row is measured,
-     and it would break in two. */
-  .joining[data-started] .joining-place {
-    width: min(19rem, 100vw - 2rem);
-    justify-items: center;
-  }
-
-  .joining[data-started] .joining-open {
-    width: 100%;
-  }
-
-  .joining-action {
-    width: min(9.5rem, 100vw - 2rem);
   }
 
   .joining-line {
@@ -115,233 +89,381 @@
      lettering is: no star that turns by can stand in one (DESIGN.md, Accessibility). The ground
      is laid several times over, so that it is whole right round each stroke. It takes no room,
      and never reads as a panel. */
-  .closed-stage .title-field,
-  .joining-line,
-  .new-book-open,
-  .quiet-row .quiet-link {
-    --lettering:
+  .joining-line {
+    text-shadow:
       0 0 0.1em var(--color-surface), 0 0 0.1em var(--color-surface),
       0 0 0.15em var(--color-surface), 0 0 0.15em var(--color-surface),
       0 0 0.25em var(--color-surface), 0 0 0.25em var(--color-surface),
       0 0 0.4em var(--color-surface), 0 0 0.6em var(--color-surface);
   }
 
-  .closed-stage .title-field,
-  .joining-line,
-  .new-book-open {
-    text-shadow: var(--lettering);
-  }
-
-  /* The title of a book that has its figure, and under it the way to a new one. */
-  .book-words {
-    position: relative;
-    display: grid;
-    grid-row: 3;
-    justify-items: center;
-    align-self: start;
-    margin-top: calc(1rem + var(--book-w) * 0.045);
-    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
-  }
-
-  .book-words > .title-field {
-    width: min(28rem, 100vw - 2rem);
-  }
-
-  .new-book-open {
-    cursor: pointer;
-  }
-
   /* Which of the two is there is known before the first paint (src/cover/first-paint.ts). */
-  html:not([data-figure="gold"]) .closed-stage > .book-words,
   html[data-figure="gold"] .closed-stage > .joining {
     display: none;
   }
 
+  /* A phone: a smaller line. */
   @media (max-width: 47.999rem) {
+    .closed-stage {
+      --line: 2.5rem;
+      --dock-room: calc(5.75rem + env(safe-area-inset-bottom));
+    }
+
     .joining-line {
       font-size: 2.125rem;
       line-height: 2.5rem;
     }
+  }
 
-    .joining-place {
-      justify-items: center;
-      min-height: 2.75rem;
+  /* A phone so narrow that the line takes two. */
+  @media (max-width: 23rem) {
+    .closed-stage {
+      --line: 5rem;
     }
   }
 
-  /* A control nothing would answer is not shown. */
-  @media (scripting: none) {
-    /* Its space is kept, and the line stays where it is. */
-    .joining-action {
-      visibility: hidden;
+  /* A phone held upright: the book as wide as 72% of the window, and like any other in the
+     middle of it, under the name, unless the line and the dock need the room. */
+  @media (max-width: 47.999rem) and (orientation: portrait) {
+    .closed-stage {
+      --above: calc(max(0.75rem, env(safe-area-inset-top)) + 3rem);
+      --book-w: min(
+        calc(var(--width-share) * 100vw),
+        calc((100dvh - var(--above) - var(--below)) * var(--cover-ratio))
+      );
+    }
+  }
+
+  /* Too narrow for five in a row, as at 320 wide: the two of joining have a row of their own,
+     rather than a word to a line. */
+  @media (max-width: 22.4375rem) {
+    .dock-body:has([data-piece="open"]:not([hidden])) :is(.joining-action, [data-piece="open"]) {
+      flex-basis: calc(50% - 0.25rem);
     }
 
-    .cover-stars {
+    .dock-body:has([data-piece="open"]:not([hidden])) .groove {
       display: none;
     }
   }
 
-  /* A phone held upright: the book in the upper two thirds, the rest in the lower third. */
-  @media (max-width: 47.999rem) and (orientation: portrait) {
-    /* Centred in its two thirds, and never under what stands at the upper edge: where the
-       window is too low for both, as with doubled text, the book is drawn smaller. */
+  /* A window too low for names in the dock. */
+  @media (max-height: 31.249rem) {
     .closed-stage {
-      --clear: calc(max(0.75rem, env(safe-area-inset-top)) + 3rem);
-      --book-w: min(
-        calc(var(--width-share) * 100vw),
-        calc((66.67dvh - var(--clear)) * var(--cover-ratio))
-      );
-      --book-top: max(var(--clear), calc((66.67dvh - var(--book-h)) / 2));
-      --book-y: calc(var(--book-top) + var(--book-h) / 2);
-      grid-template-rows: minmax(66.67dvh, auto) 1fr;
-    }
-
-    .closed-stage > .closed-book {
-      grid-row: 1;
-      align-self: start;
-      margin-top: var(--book-top);
-    }
-
-    .closed-stage > .joining {
-      grid-row: 2;
-      flex-direction: column;
-      align-self: center;
-      margin-top: 0.75rem;
-    }
-
-    .closed-stage > .book-words {
-      grid-row: 2;
-      margin-top: 0.75rem;
+      --dock-room: calc(4.5rem + env(safe-area-inset-bottom));
     }
   }
 
-  /* Theme mode and the way to us: a quiet row at the upper edge; on a phone, behind a button. */
-  .quiet-row {
+  /* ——— The dock: one plate at the bottom, in the middle ——— */
+
+  .dock {
+    position: fixed;
+    z-index: 30;
+    right: 0;
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    left: 0;
+    width: max-content;
+    max-width: calc(100% - 1rem);
+    margin-inline: auto;
+    transition: left var(--duration-panel-open) var(--ease-panel-open);
+  }
+
+  /* The plate is drawn by itself, under the pieces, so that its width can ease while they are
+     laid as they are to stand. */
+  .dock-plate {
     position: absolute;
-    top: max(0.75rem, env(safe-area-inset-top));
-    right: 0.75rem;
-    z-index: 1;
+    bottom: 0;
+    left: 50%;
+    width: 100%;
+    height: 100%;
+    translate: -50% 0;
+    pointer-events: none;
   }
 
-  .quiet-more {
+  .dock-body {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: 0.125rem;
+    padding: 0.5rem;
+  }
+
+  /* What went, fading where it stood. */
+  .dock-ghosts {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .dock-when,
+  .dock-open:not([hidden]) {
+    display: contents;
+  }
+
+  html:not([data-figure]) .dock[data-state="unknown"] [data-when="gold"],
+  html[data-figure] .dock[data-state="unknown"] [data-when="unopened"] {
+    display: none;
+  }
+
+  /* The words and buttons of joining give way as the figure is taken up. */
+  html[data-figure="gilding"] .dock [data-when="unopened"] > .piece {
+    opacity: 0.45;
+    pointer-events: none;
+    transition: opacity var(--duration-panel-close) var(--ease-panel-close);
+  }
+
+  /* One name after another in one button: wide enough for the longest, so that nothing moves
+     under a pointer that presses it again and again. */
+  .dock .joining-action {
+    width: 8.25rem;
+  }
+
+  .dock-nav {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-control);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    cursor: pointer;
+    gap: 0.25rem;
   }
 
-  .quiet-more:focus-visible,
-  .quiet-link:focus-visible {
-    outline: 3px solid var(--color-focus);
-    outline-offset: 2px;
+  .dock-nav .key {
+    align-self: center;
   }
 
-  .quiet-link {
-    display: inline-flex;
+  .turn-controls {
+    display: flex;
     align-items: center;
-    min-height: 2.75rem;
-    padding-inline: 0.5rem;
+    justify-content: center;
+    gap: 0.25rem;
+  }
+
+  /* The page number, in a small window cut into the plate. */
+  .page-count {
+    min-width: 5.5rem;
+    padding: 0.25rem 0.5rem;
     border-radius: var(--radius-control);
-    color: var(--color-text-muted);
+    box-shadow:
+      inset 0 1px 2px color-mix(in oklab, var(--color-black) 35%, transparent),
+      inset 0 0 0 1px color-mix(in oklab, var(--color-brass) 45%, transparent);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
     @apply text-label;
   }
 
-  .quiet-link:hover {
-    color: var(--color-text);
-    text-decoration: underline;
+  .turn-controls[data-compact] .page-count {
+    min-width: 4rem;
   }
 
-  .quiet-menu {
-    position: fixed;
-    inset: auto;
-    top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.25rem);
-    right: 0.75rem;
-    margin: 0;
-    padding: 0.75rem;
-    border: 0;
-    border-radius: var(--radius-panel);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    box-shadow: var(--shadow-2);
-    outline: 1px solid var(--color-border);
-    outline-offset: -4px;
+  .arrange-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
   }
 
-  .quiet-menu:popover-open {
-    display: grid;
-    justify-items: start;
-    gap: 0.5rem;
-  }
-
-  @media (min-width: 48rem) {
-
-    /* On a phone it is in a menu, on the menu's own ground. */
-    .quiet-row .quiet-link {
-      text-shadow: var(--lettering);
+  /* A phone: as wide as the window less 8 px on each side. */
+  @media (max-width: 47.999rem) {
+    .dock {
+      right: 0.5rem;
+      left: 0.5rem !important;
+      width: auto;
+      max-width: none;
     }
 
-    .quiet-more {
+    /* Each takes what the longest word of its name needs, and the rest is shared: the dock's
+       own pieces, not the three over it. Text set so large that one row cannot hold them goes
+       to two. */
+    .dock-body {
+      flex-wrap: wrap;
+    }
+
+    .dock .piece:not(.theme-modes *) {
+      flex: 1 1 auto;
+      width: min-content;
+      min-width: 2.75rem;
+      padding-inline: 0.125rem;
+    }
+
+    /* Wide enough for "Open the" on one line. */
+    .dock :is(.joining-action, .piece[data-variant="primary"]):not(.theme-modes *) {
+      flex-grow: 2;
+      min-width: 4.5rem;
+    }
+
+    /* "New book", and "Draw one for me" before "Open the book" joins it, are one line on every
+       phone: they fit at 320 wide. */
+    .dock [data-piece="new-book"] .piece-name,
+    .dock-body:not(:has([data-piece="open"]:not([hidden]))) [data-piece="figure"] .piece-name {
+      white-space: nowrap;
+    }
+
+    /* "Done" alone: a piece in the middle of the plate, not a bar of gold. */
+    .dock[data-state="titling"] .piece:not(.theme-modes *) {
+      flex: 0 0 auto;
+      width: auto;
+      min-width: 6rem;
+    }
+
+    .dock .piece-name {
+      line-height: 1.125rem;
+      text-wrap: balance;
+    }
+
+    .dock .groove {
+      margin-inline: 0;
+    }
+  }
+
+  /* The open book on a phone held upright: the page buttons are the plate's upper row, and the
+     sky's control stands in the overview of pages. */
+  @media (max-width: 47.999rem) and (min-height: 31.25rem), (max-width: 37.499rem) {
+    .dock[data-state="open"] .dock-body {
+      flex-wrap: wrap;
+    }
+
+    .dock[data-state="open"] .dock-nav {
+      order: -1;
+      flex-basis: 100%;
+    }
+
+    .dock[data-state="open"] :is(.groove, .sky-hold) {
       display: none;
     }
+  }
 
-    .quiet-menu {
-      position: static;
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      overflow: visible;
+  /* A window lower than 500 px: icons without names, which the tooltip then says. */
+  @media (max-height: 31.249rem) {
+    .dock {
+      bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+
+    .dock .piece {
+      min-width: 3rem;
+      min-height: 2.75rem;
+    }
+
+    .dock .piece-name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .dock .joining-action {
       width: auto;
-      height: auto;
-      padding: 0;
-      background: none;
-      box-shadow: none;
-      outline: none;
+    }
+  }
+
+  /* Too tall to lie over a closed book (ui/dock.tsx): after the page, where a scroll finds it. */
+  .closed-stage:has(~ .dock[data-flows]) {
+    --dock-room: 1rem;
+  }
+
+  .dock[data-flows]:is([data-state="unknown"], [data-state="unopened"], [data-state="gold"]) {
+    position: relative;
+    right: 0;
+    bottom: 0;
+    left: 0 !important;
+    width: auto;
+    margin: 0.5rem 0.5rem max(0.5rem, env(safe-area-inset-bottom));
+  }
+
+  /* While the title is typed the dock stands on the keyboard, with "Done" alone. */
+  .dock[data-state="titling"] {
+    bottom: calc(var(--keyboard, 0px) + max(0.5rem, env(safe-area-inset-bottom)));
+  }
+
+  /* ——— The name of a piece that shows its icon alone ——— */
+
+  .tip {
+    position: fixed;
+    inset: auto;
+    z-index: 60;
+    display: none;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.375rem 0.75rem;
+    overflow: visible;
+    pointer-events: none;
+    white-space: nowrap;
+    @apply text-label;
+  }
+
+  .tip[data-shown] {
+    display: flex;
+    animation: fade-in var(--duration-feedback) var(--ease-feedback);
+  }
+
+  /* Its key, on a small cap. */
+  .tip kbd {
+    min-width: 1.5rem;
+    padding: 0 0.375rem;
+    border-radius: var(--radius-control);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--color-brass) 60%, transparent),
+      0 1px 0 color-mix(in oklab, var(--color-brass) 60%, transparent);
+    color: var(--color-text-muted);
+    font-family: inherit;
+    text-align: center;
+  }
+
+  /* ——— The three theme modes, over the dock ——— */
+
+  .theme-modes {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0.5rem;
+    overflow: visible;
+    translate: -50% 0;
+  }
+
+  .theme-modes:popover-open {
+    animation: fade-in var(--duration-panel-open) var(--ease-panel-open);
+  }
+
+  .theme-modes fieldset {
+    display: flex;
+    gap: 0.125rem;
+    border: 0;
+  }
+
+  .theme-modes label:has(:checked) {
+    border-image: var(--cut-inlay) 10 fill / 10px / 0 stretch;
+    color: var(--color-on-action);
+  }
+
+  .theme-modes label:has(:focus-visible)::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    border: 0 solid transparent;
+    border-image: var(--cut-ring) 14 / 14px / 0 stretch;
+    pointer-events: none;
+  }
+
+  .theme-modes label {
+    position: relative;
+  }
+
+  @media (forced-colors: active) {
+    .theme-modes label:has(:checked) {
+      border-image: none;
+      background: Highlight;
+      color: HighlightText;
+      forced-color-adjust: none;
     }
   }
 
   /* ——— "Hold the sky still" ——— */
 
-  .sky-hold {
-    cursor: pointer;
-  }
-
-  .sky-hold:focus-visible {
-    outline: 3px solid var(--color-focus);
-    outline-offset: 2px;
-  }
-
-  /* In the lower right corner of the sky, over either book. */
-  .sky-hold-round {
-    position: fixed;
-    right: max(1.25rem, env(safe-area-inset-right));
-    bottom: max(1.25rem, env(safe-area-inset-bottom));
-    z-index: 20;
+  /* Both of its marks are there; the one that says what a press will do is shown. */
+  .sky-hold-pause,
+  .sky-hold-play {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    border: 1px solid var(--color-border);
-    border-radius: 50%;
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-  }
-
-  .sky-hold-line {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 2.75rem;
-    padding-inline: 0.5rem;
-    border-radius: var(--radius-control);
-    color: var(--color-text-muted);
-    @apply text-label;
   }
 
   .sky-hold-play,
@@ -350,17 +472,12 @@
   }
 
   :root[data-sky-still] .sky-hold-play {
-    display: block;
+    display: flex;
   }
 
-  @media (max-width: 47.999rem) {
-    .sky-hold-round {
-      display: none;
-    }
-  }
-
+  /* In the overview of a phone only; in the dock everywhere else. */
   @media (min-width: 48rem) {
-    .sky-hold-line {
+    .key.sky-hold {
       display: none;
     }
   }
@@ -372,6 +489,17 @@
 
   @media (prefers-reduced-motion: reduce), (forced-colors: active) {
     .sky-hold {
+      display: none;
+    }
+  }
+
+  /* A control nothing would answer is not shown. */
+  @media (scripting: none) {
+    .dock :is([data-when="unopened"] > .piece, .sky-hold, .theme-piece) {
+      display: none;
+    }
+
+    .cover-stars {
       display: none;
     }
   }
@@ -545,25 +673,6 @@
     }
   }
 
-  /* A button at work: a line drawn along its edge. */
-  .busy-line {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    height: 2px;
-    background: currentColor;
-    transform-origin: left;
-    animation: drawn calc(var(--duration-page-turn) + var(--duration-handover)) var(--ease-panel-close) infinite
-      alternate;
-  }
-
-  @keyframes drawn {
-    from {
-      transform: scaleX(0.08);
-    }
-  }
-
   /* Reduced motion: the pages that were give way to those that are. */
   .fading {
     animation: fade-away var(--duration-reduced) linear forwards;
@@ -575,38 +684,24 @@
     }
   }
 
-  /* Over the open book: the way back, its title, and whether it is saved. */
+  /* Over the open book: the way back, its title, and whether it is saved, on a thin plate. */
   .book-top {
     position: absolute;
-    top: 0;
-    right: 0;
-    left: 0;
+    top: max(0.5rem, env(safe-area-inset-top));
+    left: 50%;
     z-index: 20;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    height: 3.5rem;
-    padding-inline: 0.75rem;
-    pointer-events: none;
-  }
-
-  .book-top > * {
-    pointer-events: auto;
+    gap: 0.25rem;
+    width: min(42rem, 100vw - 1rem);
+    height: 3.25rem;
+    padding-inline: 0.25rem;
+    translate: -50% 0;
   }
 
   .book-top > .title-field {
     flex: 1;
     min-width: 0;
-  }
-
-  /* Wider than a phone: the title stands in the middle of the window, whatever is beside it. */
-  @media (min-width: 48rem) {
-    .book-top > .title-field {
-      position: absolute;
-      left: 50%;
-      translate: -50% 0;
-      width: min(24rem, 100vw - 24rem);
-    }
   }
 
   /* The title, written where it is. */
@@ -648,13 +743,9 @@
     display: flex;
     flex: none;
     align-items: center;
-    gap: 0.375rem;
-    margin-left: auto;
-    padding: 0.25rem 0.75rem 0.25rem 0.625rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-control);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
+    gap: 0.25rem;
+    padding-inline: 0.25rem;
+    color: var(--color-text-muted);
     white-space: nowrap;
     @apply text-label;
   }
@@ -663,12 +754,24 @@
     color: var(--color-success);
   }
 
-  .save-status[data-state="saving"] {
-    color: var(--color-text-muted);
+  .save-status[data-state="failed"] {
+    color: var(--color-text);
   }
 
   .save-status[data-state="failed"] svg {
     color: var(--color-danger);
+  }
+
+  /* On a phone the saved state is its sign alone; it is still said as it changes. */
+  @media (max-width: 47.999rem) {
+    .book-top .save-words {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 
   .notices {
@@ -689,12 +792,6 @@
     align-items: start;
     column-gap: 0.75rem;
     padding: 0.5rem 0.5rem 0.5rem 1rem;
-    border-radius: var(--radius-panel);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    box-shadow: var(--shadow-2);
-    outline: 1px solid var(--color-border);
-    outline-offset: -4px;
     pointer-events: auto;
     animation: fade-in var(--duration-panel-open) var(--ease-panel-open);
     @apply text-body;
@@ -721,28 +818,8 @@
   }
 
   .notice-dismiss {
-    display: flex;
     grid-column: 3;
     grid-row: 1;
-    align-items: center;
-    justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    border: 0;
-    border-radius: var(--radius-control);
-    background: none;
-    color: var(--color-text);
-    cursor: pointer;
-    transition: background-color var(--duration-feedback) var(--ease-feedback);
-  }
-
-  .notice-dismiss:hover {
-    background: var(--color-surface-dim);
-  }
-
-  .notice-dismiss:focus-visible {
-    outline: 3px solid var(--color-focus);
-    outline-offset: -1px;
   }
 
   @keyframes fade-in {
@@ -751,109 +828,9 @@
     }
   }
 
-  /* ——— The tools of the open book ——— */
-
-  /* A plate with a hairline inside its edge, as on an engraved chart, and one soft shadow. */
-  .plate {
-    border: 0;
-    border-radius: var(--radius-panel);
-    background: var(--color-surface);
-    color: var(--color-text);
-    box-shadow: var(--shadow-2);
-    outline: 1px solid var(--color-border);
-    outline-offset: -4px;
-  }
-
-  /* The lower edge: the tool strip, and the page buttons or those that arrange a box. */
-  .book-foot {
-    position: absolute;
-    right: 0;
-    bottom: calc(0.75rem + env(safe-area-inset-bottom));
-    z-index: 20;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.5rem;
-    pointer-events: none;
-  }
-
-  .book-foot-context > *,
-  .tool-strip {
-    pointer-events: auto;
-  }
-
-  /* Wide enough for both in one row: the strip in the middle, the buttons beside it. */
-  .book-foot[data-shape="row"] {
-    flex-direction: row;
-    justify-content: center;
-  }
-
-  /* The strip first: it stays put while the buttons beside it change. */
-  .book-foot[data-shape="row"] > .tool-strip {
-    order: -1;
-  }
-
-  .book-foot[data-shape="beside"] {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-  }
-
-  .book-foot[data-shape="beside"] > .book-foot-context {
-    grid-area: 1 / 3;
-    justify-self: center;
-  }
-
-  .book-foot[data-shape="beside"] > .tool-strip {
-    grid-area: 1 / 2;
-  }
-
-  .tool-strip {
-    display: flex;
-    gap: 0.25rem;
-    padding: 0.375rem;
-  }
-
-  .tool {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.125rem;
-    min-width: 4rem;
-    height: 3rem;
-    padding-inline: 0.5rem;
-    border: 1px solid transparent;
-    border-radius: var(--radius-control);
-    cursor: pointer;
-    transition:
-      background-color var(--duration-feedback) var(--ease-feedback),
-      border-color var(--duration-feedback) var(--ease-feedback);
-    @apply text-label;
-  }
-
-  .tool:hover {
-    border-color: var(--color-border);
-  }
-
-  /* The one in use is gold. */
-  .tool[aria-pressed="true"] {
-    border-color: var(--color-action-edge);
-    background: var(--color-action);
-    color: var(--color-on-action);
-  }
-
-  .tool:focus-visible,
-  .paper-choice:focus-visible,
-  .thumbnail:focus-visible {
-    outline: 3px solid var(--color-focus);
-    outline-offset: 2px;
-  }
-
-  .history-controls {
-    display: flex;
+  .history-controls,
+  .book-top > .key {
     flex: none;
-    gap: 0.5rem;
   }
 
   /* ——— A panel beside the book, or below it ——— */
@@ -1082,22 +1059,11 @@
     line-height: 2rem;
   }
 
-  /* On a phone: the book's title, whether it is saved, and the stillness of the sky. */
+  /* On a phone: the stillness of the sky. */
   .overview-book {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
+    justify-content: center;
     padding-top: 0.75rem;
-  }
-
-  .overview-book .title-field {
-    width: 100%;
-  }
-
-  .overview-book .save-status {
-    margin-left: 0;
   }
 
   .overview-grid {
@@ -1148,10 +1114,9 @@
       var(--shadow-1);
   }
 
-  /* The focus ring is not the ring of where the book lies, and shows over it. */
-  .thumbnail[aria-current]:focus-visible {
-    outline: 3px solid var(--color-focus);
-    outline-offset: 4px;
+  /* The focus ring is not the ring of where the book lies, and goes round it. */
+  .thumbnail[aria-current]:focus-visible::after {
+    inset: -11px;
   }
 
   .thumbnail-page {
@@ -1207,27 +1172,6 @@
     translate: -50% 0;
   }
 
-  /* A phone keeps the title and the saved state in the overview of pages; the state is still
-     said here as it changes. */
-  @media (max-width: 47.999rem) {
-    .book-top > .title-field {
-      display: none;
-    }
-
-    .book-top > .save-status {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-
-    .book-top > .history-controls {
-      margin-left: auto;
-    }
-  }
-
   /* ——— A question that waits for its answer ——— */
 
   .dialog {
@@ -1236,13 +1180,6 @@
     margin: auto;
     padding: 1.5rem;
     overflow-y: auto;
-    border: 0;
-    border-radius: var(--radius-panel);
-    background: var(--color-surface);
-    color: var(--color-text);
-    box-shadow: var(--shadow-2);
-    outline: 1px solid var(--color-border);
-    outline-offset: -4px;
     text-align: center;
     animation: fade-in var(--duration-panel-open) var(--ease-panel-open);
     @apply text-body;
@@ -1289,10 +1226,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .busy-line {
-      animation: none;
-    }
-
     .notice,
     .dialog,
     .overview,
@@ -1335,11 +1268,11 @@
     visibility 0s linear var(--duration-panel-open);
 }
 
-.closed-stage[data-moving] > :is(.sky-name, .quiet-row, .book-words, .joining) {
+.closed-stage[data-moving] > :is(.sky-name, .joining) {
   opacity: calc(1 - var(--leave, 0));
 }
 
-/* The words and buttons of joining leave as the figure is taken up. */
+/* The line of joining leaves as the figure is taken up. */
 html[data-figure="gilding"] .closed-stage > .joining {
   visibility: hidden;
   opacity: 0;
@@ -1351,15 +1284,10 @@ html[data-figure="gilding"] .closed-stage > .joining {
 
 /*
  * While a new book takes the old one's place (use-new-book.ts): the book is the scene's, over
- * the whole window; the old one's words leave with its gold, and its page stars go out one
- * after another with the last flecks.
+ * the whole window, and the old one's page stars go out one after another with the last flecks.
  */
 .closed-stage[data-renewing] > .closed-book {
   visibility: hidden;
-}
-
-.closed-stage[data-renewing] > .book-words {
-  opacity: calc(1 - var(--gone, 0));
 }
 
 .closed-stage[data-renewing] .page-star {

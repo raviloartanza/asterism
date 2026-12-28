@@ -239,7 +239,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
   /** Where the texts stand: no racing star burns through one. */
   const hush = () => {
     state.hush.fill(0);
-    boxes("[data-keep-clear]")
+    boxes("[data-keep-clear]:not([data-solid])")
       .slice(0, 4)
       .forEach((box, at) => state.hush.set(box, at * 4));
   };

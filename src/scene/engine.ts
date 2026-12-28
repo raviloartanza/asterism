@@ -65,6 +65,8 @@ export type Scene = {
   tilt(x: number, y: number): void;
   /** The one slow sway of arriving by touch. */
   sway(): void;
+  /** A title has just been written on the closed book: a light runs over it once. */
+  shine(): void;
   /** From now on the open book is drawn, in `host`. */
   open(host: HTMLElement): void;
   /** Gets everything a movement of this view shows built and sent, ahead of it. */
@@ -550,6 +552,11 @@ export async function createScene(onLost: () => void, tell?: (said: string | nul
 
     sway() {
       closed.sway();
+      wake();
+    },
+
+    shine() {
+      closed.shine(durationOf(token("--duration-gilding")));
       wake();
     },
 

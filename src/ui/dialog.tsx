@@ -33,7 +33,7 @@ export function Dialog({
   return (
     <dialog
       ref={dialog}
-      className="dialog"
+      className="dialog plate"
       role="alertdialog"
       aria-labelledby={`${id}-heading`}
       aria-describedby={`${id}-said`}

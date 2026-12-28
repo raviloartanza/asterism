@@ -21,8 +21,10 @@ describe("the shadows of clouds", () => {
     expect(moved).toBeLessThanOrEqual(25);
   });
 
-  it("sends both clouds below the book on a phone held upright, where the sky is seen", () => {
-    // The book stands in the upper two thirds there; its lower edge is near 0.6 of the height.
-    for (const cloud of cloudsAt(0, 390, 844)) expect(cloud.y).toBeGreaterThan(844 * 0.6);
+  it("sends one cloud above the book and one below on a phone held upright, where the sky is seen", () => {
+    // The book stands in the middle there, from near 0.27 of the height to near 0.73.
+    const [high, low] = cloudsAt(0, 390, 844).map((cloud) => cloud.y / 844).sort();
+    expect(high).toBeLessThan(0.27);
+    expect(low).toBeGreaterThan(0.73);
   });
 });

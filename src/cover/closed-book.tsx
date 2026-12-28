@@ -17,6 +17,7 @@ import {
   useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent,
+  type ReactNode,
   type Ref,
   type RefObject,
 } from "react";
@@ -80,6 +81,7 @@ export function ClosedBook({
   onStar,
   onFinish,
   inScene,
+  editor,
   ref,
 }: {
   title: string;
@@ -94,6 +96,8 @@ export function ClosedBook({
   onFinish: (constellation: Constellation, gilded: Promise<void>, byScene: boolean) => void;
   /** Whether the gilding is to run in the leather of the 3D book (joining.ts). */
   inScene?: () => boolean;
+  /** While the title is typed: the field that lies over its place, given the lines it takes. */
+  editor?: (rows: number) => ReactNode;
   ref?: Ref<ClosedBookHandle>;
 }) {
   const id = useId();
@@ -106,6 +110,13 @@ export function ClosedBook({
   /** The one star the Tab key stops at. */
   const [stop, setStop] = useState(0);
   const [joined, setJoined] = useState<readonly number[]>([]);
+  // Once the title has been written a light runs over it.
+  const [wrote, setWrote] = useState(false);
+  const [shine, setShine] = useState(0);
+  if (wrote !== (editor !== undefined)) {
+    setWrote(!wrote);
+    if (wrote) setShine(shine + 1);
+  }
   // The script is in the server's markup, and has run by the time React is here.
   const serverMarkup = useSyncExternalStore(noChanges, () => false, () => true);
 
@@ -306,6 +317,16 @@ export function ClosedBook({
           if (!busy) onOpen();
         }}
       />
+      {shine > 0 && lines.length > 0 && (
+        <span key={shine} className="closed-book-title title-shine" aria-hidden="true" onAnimationEnd={() => setShine(0)}>
+          {lines.map((line, at) => (
+            <span key={at} data-line>
+              {line}
+            </span>
+          ))}
+        </span>
+      )}
+      {editor?.(lines.length)}
       {serverMarkup && (
         // A constant of ours, never a visitor's text. It reads numbers alone (first-paint.ts).
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: coverScript() }} />

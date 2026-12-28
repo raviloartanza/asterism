@@ -15,6 +15,7 @@ import type { ClosedBookHandle } from "@/cover/closed-book";
 import type { Pictures } from "@/page/pictures";
 import type { Movement, MovementView, Scene, Told, Way } from "@/scene";
 import type { Sky } from "@/sky/sky";
+import { swallowClick } from "@/ui/swallow-click";
 
 /** The closed book, as a movement needs it. */
 export type ClosedSide = {
@@ -36,18 +37,6 @@ const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").match
 
 /** What a movement is painted with, fetched when it is first needed, and not with the page. */
 const painting = () => import("./movement-view");
-
-/** The click that goes with a press which hurried a movement reaches nothing. */
-function swallowClick() {
-  const swallow = (event: Event) => {
-    event.stopPropagation();
-    event.preventDefault();
-  };
-  window.addEventListener("click", swallow, true);
-  // Once the press is over, its click has been: whatever comes after is the visitor's.
-  const over = () => void setTimeout(() => window.removeEventListener("click", swallow, true));
-  for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, over, { capture: true, once: true });
-}
 
 export function useMovement({
   scene,

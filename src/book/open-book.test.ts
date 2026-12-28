@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  footShape,
+  dockRows,
   openBookLayout,
   pagesShown,
   panelPlace,
@@ -242,19 +242,22 @@ describe("the lower edge and the panels (DESIGN.md, Layout)", () => {
   const rects = (layout: ReturnType<typeof openBookLayout>) => [layout.left, layout.right].filter((rect) => rect !== null);
   const below = (viewport: Viewport) => viewport.height - (openBookLayout(viewport).right.y + openBookLayout(viewport).right.height);
 
-  it("keeps one row below the book where the tool strip and the page buttons stand side by side, else two", () => {
-    expect(footShape(1440, 900)).toBe("beside");
-    expect(footShape(820, 1180)).toBe("stacked");
-    for (const viewport of [tablet, phone, { width: 1024, height: 700, dpr: 1 }]) {
-      expect(below(viewport)).toBeGreaterThanOrEqual(120);
+  it("keeps room below the book for the dock: two rows on a phone held upright, else one", () => {
+    expect(dockRows(390, 844)).toBe(2);
+    expect(dockRows(320, 568)).toBe(2);
+    expect(dockRows(820, 1180)).toBe(1);
+    expect(dockRows(1440, 900)).toBe(1);
+    // The dock is 68 px high in one row and 114 in two, and stands 12 px from the edge.
+    for (const viewport of [tablet, laptop, { width: 1024, height: 700, dpr: 1 }]) {
+      expect(below(viewport)).toBeGreaterThanOrEqual(88);
     }
-    expect(below(laptop)).toBeLessThan(120);
+    expect(below(phone)).toBeGreaterThanOrEqual(134);
   });
 
   it("keeps one row in a window on its side and low, where two would take a fifth of the page", () => {
-    expect(footShape(844, 390)).toBe("row");
-    expect(footShape(667, 375)).toBe("row");
-    expect(footShape(390, 844)).toBe("stacked");
+    expect(dockRows(844, 390)).toBe(1);
+    expect(dockRows(667, 375)).toBe(1);
+    expect(below({ width: 844, height: 390, dpr: 3 })).toBeGreaterThanOrEqual(68);
     expect(below({ width: 844, height: 390, dpr: 3 })).toBeLessThan(100);
   });
 

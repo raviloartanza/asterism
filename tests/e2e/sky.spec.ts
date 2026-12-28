@@ -1,7 +1,7 @@
 // The sky behind both books (PRD FR-29, FR-41, FR-47, FR-48; DESIGN.md, Theme and Art
 // Direction): what only a real browser can say of it.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { close, cover, open, openBook, showControls, titleField, withoutGraphics, write } from "./helpers";
+import { close, cover, open, openBook, showThemes, titlePiece, withoutGraphics, write } from "./helpers";
 
 // Firefox and WebKit run what is tagged for them (playwright.config.ts).
 test.beforeEach(({ browserName }, info) => test.skip(browserName !== "chromium" && !info.tags.includes("@engines")));
@@ -12,7 +12,7 @@ async function filled(page: Page, count: number) {
   await open(page);
   await close(page);
   // Its write is over once the closed book can be read back with its figure.
-  await expect(titleField(page)).toBeVisible();
+  await expect(titlePiece(page)).toBeVisible();
   await page.evaluate(async (count) => {
     const database = await new Promise<IDBDatabase>((done) => {
       const asked = indexedDB.open("asterism");
@@ -87,8 +87,7 @@ test.describe("the chart as it is drawn", () => {
     await clear();
   });
 
-  test("is parted round each letter of the words that stand on it, so that no star turns into one", async ({ page }, info) => {
-    test.skip(info.project.name === "phone", "the link is behind a button there");
+  test("is parted round each letter of the words that stand on it, so that no star turns into one", async ({ page }) => {
     // Several layers of the ground: one alone lets a bright star through.
     const parted = async (words: Locator) => {
       await expect(words).toBeVisible();
@@ -96,12 +95,8 @@ test.describe("the chart as it is drawn", () => {
       expect(layers).toBeGreaterThan(5);
     };
     await page.goto("/");
-    // The line of a first visit, then what stands beside the book once it has its gold.
+    // The line of a first visit is all that stands on it bare: every control is on a plate.
     await parted(page.locator(".joining-line"));
-    await open(page);
-    await close(page);
-    await parted(page.getByRole("link", { name: "Report a problem" }));
-    await parted(titleField(page));
   });
 
   test("has a gold star for each of 60 pages, none under the book, a text, or a control (FR-41)", async ({ page }) => {
@@ -154,7 +149,6 @@ test.describe("the chart as it is drawn", () => {
     await expect(page.locator("html")).toHaveAttribute("data-sky", "none");
     await expect(page.locator(".sky-canvas")).toHaveCount(0);
     await expect(depth(page)).toBeVisible();
-    await showControls(page);
     await expect(page.getByRole("button", { name: "Hold the sky still" })).toHaveCount(0);
   });
 
@@ -175,14 +169,18 @@ test.describe("the chart as it is drawn", () => {
   test("passes from night to day, and a press during it still counts", async ({ page }, info) => {
     test.skip(info.project.name !== "laptop", "the control stands in sight, and the change is at its longest");
     await page.goto("/");
-    const middle = async (name: string) => {
-      const box = (await page.getByRole("group", { name: "Theme mode" }).getByText(name).boundingBox())!;
+    const theme = page.getByRole("button", { name: "Theme", exact: true });
+    await showThemes(page);
+    const middle = async (of: Locator) => {
+      const box = (await of.boundingBox())!;
       return [box.x + box.width / 2, box.y + box.height / 2] as const;
     };
-    const [light, dark] = [await middle("Light"), await middle("Dark")];
+    const modes = page.getByRole("group", { name: "Theme mode" });
+    const [piece, light, dark] = [await middle(theme), await middle(modes.getByText("Light")), await middle(modes.getByText("Dark"))];
     await page.mouse.click(...light);
     await expect(page.locator("html")).toHaveAttribute("data-turning", "reveal");
     // Where the pointer is: nothing waits for the change to end.
+    await page.mouse.click(...piece);
     await page.mouse.click(...dark);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
@@ -224,10 +222,7 @@ async function living(page: Page) {
 }
 
 async function hold(page: Page, name: "Hold the sky still" | "Let the sky move") {
-  await showControls(page);
   await page.getByRole("button", { name }).click();
-  // On a phone the button is in the menu, which lies over the sky until it is put away.
-  await page.keyboard.press("Escape");
 }
 
 test.describe("the living sky", () => {
@@ -280,7 +275,6 @@ test.describe("the living sky", () => {
     await page.mouse.move(300, 300);
     await page.waitForTimeout(2000);
     expect((await corner(page)).equals(stood)).toBe(true);
-    await showControls(page);
     await expect(page.getByRole("button", { name: "Hold the sky still" })).toHaveCount(0);
   });
 

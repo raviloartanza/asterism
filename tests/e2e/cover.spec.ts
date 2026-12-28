@@ -1,7 +1,7 @@
 // The joining of the stars on the cover (PRD FR-38, FR-47): by mouse, touch, and keyboard, on
 // request, taken back, and found again in gold. Nothing is drawn in 3D (scene.spec.ts is).
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { close, joinStars, open, openBook, openButton, star, titleField, withoutGraphics } from "./helpers";
+import { close, joinStars, open, openBook, openButton, star, titlePiece, withoutGraphics } from "./helpers";
 
 test.describe.configure({ timeout: 120_000 });
 test.beforeEach(({ page }) => page.addInitScript(withoutGraphics));
@@ -192,7 +192,7 @@ test("is found in gold after a reload, painted before the application's scripts 
 
   await page.reload();
   await expect(openButton(page)).toBeVisible();
-  await expect(titleField(page)).toBeVisible();
+  await expect(titlePiece(page)).toBeVisible();
   await expect(gold(page)).toHaveCount(stars);
 
   // With the built scripts held back only the script of the first paint has run.

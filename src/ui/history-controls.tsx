@@ -1,9 +1,12 @@
 "use client";
 
 /** Taking a change back and doing it again (PRD FR-20). */
-import Redo from "lucide-react/icons/redo-2";
-import Undo from "lucide-react/icons/undo-2";
 import { Button } from "./button";
+import { Icon } from "./icons/icon";
+import { redo, undo } from "./icons/open";
+
+/** The key as this machine writes it. */
+const keys = (key: string) => (typeof navigator !== "undefined" && /Mac|iP(ad|hone)/.test(navigator.userAgent) ? `⌘${key.replace("Shift+", "⇧")}` : `Ctrl+${key}`);
 
 export function HistoryControls({
   canUndo,
@@ -18,11 +21,27 @@ export function HistoryControls({
 }) {
   return (
     <div className="history-controls">
-      <Button aria-label="Undo" title="Undo" className="size-11" disabled={!canUndo} onClick={onUndo}>
-        <Undo size={20} strokeWidth={1.75} aria-hidden="true" />
+      <Button
+        variant="quiet"
+        aria-label="Undo"
+        data-tip="Undo"
+        data-key={keys("Z")}
+        className="size-11"
+        disabled={!canUndo}
+        onClick={onUndo}
+      >
+        <Icon cut={undo} />
       </Button>
-      <Button aria-label="Redo" title="Redo" className="size-11" disabled={!canRedo} onClick={onRedo}>
-        <Redo size={20} strokeWidth={1.75} aria-hidden="true" />
+      <Button
+        variant="quiet"
+        aria-label="Redo"
+        data-tip="Redo"
+        data-key={keys("Shift+Z")}
+        className="size-11"
+        disabled={!canRedo}
+        onClick={onRedo}
+      >
+        <Icon cut={redo} />
       </Button>
     </div>
   );

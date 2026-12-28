@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createFollower, sway, tiltFor, toward, TILT_MAX } from "./motion";
+import { createFollower, shineAt, sway, tiltFor, toward, TILT_MAX } from "./motion";
 
 const window_ = { width: 1440, height: 900 };
 const book = { left: 494, top: 144, width: 453, height: 612 };
@@ -92,5 +92,27 @@ describe("what a frame asks of the movement", () => {
     expect(sway(0.5, into)).toBe(into);
     expect(into.x).toBeLessThan(0);
     expect(sway(1, into)).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe("the light over a title just written", () => {
+  it("runs from the spine to past the fore edge, rising and falling on its way", () => {
+    expect(shineAt(0).glow).toBe(0);
+    expect(shineAt(1).glow).toBeCloseTo(0);
+    expect(shineAt(0).across).toBeLessThan(0);
+    expect(shineAt(1).across).toBeGreaterThan(1);
+    expect(shineAt(0.5).glow).toBeCloseTo(1);
+    let last = -Infinity;
+    for (let at = 0; at <= 20; at++) {
+      const { across } = shineAt(at / 20);
+      expect(across).toBeGreaterThanOrEqual(last);
+      last = across;
+    }
+  });
+
+  it("is written where it is given, so that a frame allocates nothing", () => {
+    const into = { across: 0, glow: 0 };
+    expect(shineAt(0.3, into)).toBe(into);
+    expect(into.glow).toBeGreaterThan(0);
   });
 });

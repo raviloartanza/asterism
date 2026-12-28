@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { newBook, newTextBox } from "@/book/new";
 import { MAX_PAGES, type Book, type TextBox } from "@/book/types";
 import { createBookStore } from "@/store/book-store";
@@ -25,7 +25,13 @@ beforeAll(() => {
   };
 });
 afterAll(() => void vi.restoreAllMocks());
-afterEach(cleanup);
+/** The open book's part of the dock, which the stage gives it. */
+const dock = document.createElement("div");
+beforeEach(() => void document.body.append(dock));
+afterEach(() => {
+  cleanup();
+  dock.remove();
+});
 
 function open(change: (book: Book) => void = () => {}) {
   const store = createBookStore();
@@ -41,7 +47,7 @@ function open(change: (book: Book) => void = () => {}) {
     sketch: vi.fn<Session["sketch"]>(),
     close: vi.fn(async () => {}),
   } satisfies Session;
-  render(<BookView scene={null} graphics="none" session={session} live onReady={() => {}} onClose={() => {}} />);
+  render(<BookView scene={null} graphics="none" session={session} live onReady={() => {}} onClose={() => {}} dock={dock} />);
   return { store, pages: () => store.book()!.pages, items: (page: number) => store.book()!.pages[page].items as TextBox[] };
 }
 
@@ -56,11 +62,15 @@ const turnedTo = () => screen.getByRole("status").getAttribute("aria-label");
 const page = (number: number) => screen.getByRole("group", { name: `Page ${number}. Press Enter to write.` });
 const INVITATION = "Write, stick, draw. It's yours.";
 
-describe("the tool strip (DESIGN.md, Layout)", () => {
+describe("the tools in the dock (DESIGN.md, Layout)", () => {
   it("holds the tools that work, and no other", () => {
     open();
-    const strip = within(screen.getByRole("toolbar", { name: "Tools" }));
-    expect(strip.getAllByRole("button").map((tool) => tool.textContent)).toEqual(["Write", "Paper", "Pages"]);
+    const strip = within(dock);
+    expect(strip.getAllByRole("button").filter((tool) => tool.dataset.tool).map((tool) => tool.textContent)).toEqual([
+      "Write",
+      "Paper",
+      "Pages",
+    ]);
   });
 
   it("starts a text box by Write, on the page in view", async () => {
@@ -78,7 +88,7 @@ describe("the tool strip (DESIGN.md, Layout)", () => {
 describe("the Paper panel (PRD FR-16)", () => {
   const panel = () => within(screen.getByRole("complementary", { name: "Paper" }));
 
-  it("opens and closes from the strip, and by Escape, which gives the keyboard back", async () => {
+  it("opens and closes from the dock, and by Escape, which gives the keyboard back", async () => {
     open();
     await press("Paper");
     expect(button("Paper").getAttribute("aria-pressed")).toBe("true");

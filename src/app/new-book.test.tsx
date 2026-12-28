@@ -95,7 +95,7 @@ async function kept(title: string, filled = 2) {
 }
 
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
-const startButton = () => screen.queryByRole("button", { name: "Start a new book" });
+const startButton = () => screen.queryByRole("button", { name: "New book" });
 const titleField = () => screen.queryByRole<HTMLInputElement>("textbox", { name: "Title" });
 const dialog = () => screen.queryByRole("alertdialog");
 const main = () => document.querySelector("main")!;
@@ -105,11 +105,12 @@ const onCover = () => document.querySelector(".closed-book-title")!.textContent;
 async function arrive(title = "Summer in Bandung", filled = 2) {
   const book = await kept(title, filled);
   render(<Stage />);
-  await waitFor(() => expect(titleField()!.value).toBe(title));
+  await waitFor(() => expect(startButton()).not.toBeNull());
+  await waitFor(() => expect(onCover()).toBe(title));
   return book;
 }
 
-/** "Start a new book" pressed under the closed book. */
+/** "New book" pressed in the dock. */
 const ask = async () =>
   act(async () => {
     startButton()!.focus();
@@ -145,15 +146,15 @@ describe("Start a new book", () => {
     await waitFor(() => expect(fake.ready).toHaveBeenCalled());
   });
 
-  it("stands below a closed book that has its figure", async () => {
+  it("stands in the dock of a closed book that has its figure", async () => {
     await arrive();
     expect(startButton()).not.toBeNull();
   });
 
   it("is not on an unopened book", async () => {
     render(<Stage />);
-    await waitFor(() => expect(titleField()).toBeNull());
-    expect(startButton()).toBeNull();
+    await waitFor(() => expect(startButton()).toBeNull());
+    expect(titleField()).toBeNull();
   });
 
   it.each([
@@ -181,7 +182,7 @@ describe("Start a new book", () => {
     await answer();
     expect(dialog()).toBeNull();
     expect(document.activeElement).toBe(startButton());
-    expect(titleField()!.value).toBe("Summer in Bandung");
+    expect(onCover()).toBe("Summer in Bandung");
     expect([...storage.stores.books.keys()]).toEqual([book.id]);
   });
 });
@@ -211,7 +212,7 @@ describe("a new book, where the book cannot be drawn", () => {
     await confirm();
     expect(dialog()).toBeNull();
     expect(screen.getByText("This browser has no room left. Your last change isn't saved.")).toBeDefined();
-    expect(titleField()!.value).toBe("Summer in Bandung");
+    expect(onCover()).toBe("Summer in Bandung");
     expect(document.documentElement.dataset.figure).toBe("gold");
     expect(localStorage.getItem("asterism.figure")).not.toBeNull();
     storage.fail(null);
@@ -224,7 +225,7 @@ describe("a new book, where the book cannot be drawn", () => {
     await ask();
     await confirm();
     expect(screen.getByText("Your book is open in another tab. Fill it there.")).toBeDefined();
-    expect(titleField()!.value).toBe("Summer in Bandung");
+    expect(onCover()).toBe("Summer in Bandung");
     expect([...storage.stores.books.keys()]).toEqual([book.id]);
   });
 });
@@ -247,7 +248,7 @@ describe("a new book, on the closed book in the scene", () => {
     // What stands round the movement is the old book's still, and answers nothing.
     expect(main().hasAttribute("inert")).toBe(true);
     expect(main().hasAttribute("data-renewing")).toBe(true);
-    expect(titleField()!.value).toBe("Summer in Bandung");
+    expect(onCover()).toBe("Summer in Bandung");
     expect(document.documentElement.dataset.figure).toBe("gold");
     act(() => played[0].told.moment(moment({ gone: 0.5, stars: 0.25 })));
     expect(main().style.getPropertyValue("--gone")).toBe("0.5");

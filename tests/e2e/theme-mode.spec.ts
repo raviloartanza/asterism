@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { cover, showControls, withoutGraphics } from "./helpers";
+import { cover, showThemes, withoutGraphics } from "./helpers";
 
 test.use({ colorScheme: "light" });
 // The theme mode is the same with or without the 3D book, which would only slow this down.
@@ -13,7 +13,7 @@ test("is dark at a first visit, even on a device that prefers light (FR-29)", as
 
 test("remembers light and sets it before the application's scripts run", async ({ page }) => {
   await page.goto("/");
-  await showControls(page);
+  await showThemes(page);
   await page.getByRole("group", { name: "Theme mode" }).getByText("Light").click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
@@ -26,7 +26,7 @@ test("remembers light and sets it before the application's scripts run", async (
 
 test("follows the device in system mode", async ({ page }) => {
   await page.goto("/");
-  await showControls(page);
+  await showThemes(page);
   await page.getByRole("group", { name: "Theme mode" }).getByText("System").click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.emulateMedia({ colorScheme: "dark" });
@@ -35,7 +35,7 @@ test("follows the device in system mode", async ({ page }) => {
 
 test("can be changed with the keyboard", async ({ page }) => {
   await page.goto("/");
-  await showControls(page);
+  await showThemes(page);
   await page.getByRole("radio", { name: "Dark" }).focus();
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("radio", { name: "Light" })).toBeChecked();
@@ -45,7 +45,7 @@ test("can be changed with the keyboard", async ({ page }) => {
 test("still shows which mode is chosen when the device forces its colours", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await page.goto("/");
-  await showControls(page);
+  await showThemes(page);
   const fill = (name: string) =>
     page
       .locator("label", { hasText: name })

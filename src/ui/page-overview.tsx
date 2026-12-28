@@ -5,14 +5,11 @@
  * one, take one out, or put them in another order, by dragging, by buttons, or by keys
  * (WCAG 2.2, 2.5.7).
  */
-import ChevronLeft from "lucide-react/icons/chevron-left";
-import ChevronRight from "lucide-react/icons/chevron-right";
-import Plus from "lucide-react/icons/plus";
-import Trash from "lucide-react/icons/trash-2";
-import X from "lucide-react/icons/x";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { MAX_PAGES, type Page } from "@/book/types";
 import { Button } from "./button";
+import { Icon } from "./icons/icon";
+import { add, cross, nextPage, previousPage, remove as removeCut } from "./icons/open";
 import { Notice } from "./notice";
 import { createPainter, PageThumbnail } from "./page-thumbnail";
 
@@ -47,7 +44,7 @@ export function PageOverview({
   onMove: (pageId: string, to: number) => void;
   onRemove: (pageId: string) => void;
   onClose: () => void;
-  /** What a phone keeps here: the title, the saved state, the stillness of the sky. */
+  /** What a phone keeps here: the stillness of the sky. */
   children?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -162,11 +159,11 @@ export function PageOverview({
       <div className="overview-head">
         <h2>Pages</h2>
         <Button className="gap-2 px-3" disabled={pages.length >= MAX_PAGES} onClick={onAdd}>
-          <Plus size={20} strokeWidth={1.75} aria-hidden="true" />
+          <Icon cut={add} />
           Add a page
         </Button>
-        <Button aria-label="Close pages" className="size-11" onClick={onClose}>
-          <X size={20} strokeWidth={1.75} aria-hidden="true" />
+        <Button variant="quiet" aria-label="Close pages" data-tip="Close pages" data-key="Esc" className="size-11" onClick={onClose}>
+          <Icon cut={cross} />
         </Button>
       </div>
       {children && <div className="overview-book">{children}</div>}
@@ -217,35 +214,35 @@ export function PageOverview({
               <div className="thumbnail-actions">
                 <Button
                   aria-label={`Move page ${number} earlier`}
-                  title="Move earlier"
+                  data-tip="Move earlier"
                   data-action="earlier"
                   variant="quiet"
                   className="size-11"
                   disabled={index === 0}
                   onClick={() => move(page.id, index - 1, "earlier")}
                 >
-                  <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
+                  <Icon cut={previousPage} />
                 </Button>
                 <Button
                   aria-label={`Remove page ${number}`}
-                  title="Remove"
+                  data-tip="Remove"
                   variant="quiet"
                   className="size-11"
                   disabled={pages.length === 1}
                   onClick={() => remove(index)}
                 >
-                  <Trash size={20} strokeWidth={1.75} aria-hidden="true" />
+                  <Icon cut={removeCut} />
                 </Button>
                 <Button
                   aria-label={`Move page ${number} later`}
-                  title="Move later"
+                  data-tip="Move later"
                   data-action="later"
                   variant="quiet"
                   className="size-11"
                   disabled={index === pages.length - 1}
                   onClick={() => move(page.id, index + 1, "later")}
                 >
-                  <ChevronRight size={20} strokeWidth={1.75} aria-hidden="true" />
+                  <Icon cut={nextPage} />
                 </Button>
               </div>
             </li>

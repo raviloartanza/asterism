@@ -1,0 +1,163 @@
+"use client";
+
+/**
+ * The tooltip (DESIGN.md, Interface Components): a small engraved plate with the name of a piece
+ * that shows its icon alone, and its key where it has one. It comes after a while under a pointer,
+ * at once with the keyboard's focus, and with a long press of a finger; Escape and a press take it
+ * away. A piece with its name under it has none. Any control with `data-tip` has one, and
+ * `data-key` is its key. One tooltip serves the page.
+ */
+import { useEffect, useRef } from "react";
+import { swallowClick } from "./swallow-click";
+
+/** How long a pointer rests, or a finger presses, before it comes. */
+const DELAY = 500;
+/** How long it stays after a long press is let go. */
+const LINGER = 1500;
+/** How far a finger may move and still be pressing. */
+const SLACK = 10;
+const GAP = 8;
+
+export function Tooltip() {
+  const tip = useRef<HTMLDivElement>(null);
+  useEffect(() => attach(tip.current!), []);
+  // The name is the control's own to a screen reader: said once is enough.
+  return <div ref={tip} className="tip plate" popover="manual" aria-hidden="true" />;
+}
+
+/** The piece that `target` stands on, where it has a tooltip to show. */
+function pieceOf(target: EventTarget | null): HTMLElement | null {
+  const piece = target instanceof Element ? target.closest<HTMLElement>("[data-tip]") : null;
+  if (!piece) return null;
+  const name = piece.querySelector(".piece-name, .save-words");
+  // A name that is seen says it already.
+  return name && name.getBoundingClientRect().width > 1 ? null : piece;
+}
+
+function attach(tip: HTMLElement) {
+  let shown: HTMLElement | null = null;
+  let waiting: ReturnType<typeof setTimeout> | undefined;
+  let leaving: ReturnType<typeof setTimeout> | undefined;
+  /** The finger that presses, and where it began. */
+  let finger: { piece: HTMLElement; x: number; y: number; answered: boolean } | null = null;
+  /** Whether the keyboard moved last, and not a press. */
+  let keys = false;
+
+  const hide = () => {
+    clearTimeout(waiting);
+    clearTimeout(leaving);
+    if (!shown) return;
+    shown = null;
+    tip.removeAttribute("data-shown");
+    tip.hidePopover?.();
+  };
+
+  const show = (piece: HTMLElement) => {
+    hide();
+    if (!piece.isConnected) return;
+    shown = piece;
+    const key = piece.dataset.key;
+    const name = document.createTextNode(piece.dataset.tip!);
+    if (key) {
+      const cap = document.createElement("kbd");
+      cap.textContent = key;
+      tip.replaceChildren(name, cap);
+    } else tip.replaceChildren(name);
+    tip.setAttribute("data-shown", "");
+    tip.showPopover?.();
+    place(tip, piece);
+  };
+
+  const soon = (piece: HTMLElement) => {
+    hide();
+    waiting = setTimeout(() => show(piece), DELAY);
+  };
+
+  const lift = () => {
+    clearTimeout(waiting);
+    finger = null;
+  };
+
+  const over = (event: PointerEvent) => {
+    if (event.pointerType === "touch") return;
+    const piece = pieceOf(event.target);
+    if (piece && piece !== shown) soon(piece);
+  };
+  const out = (event: PointerEvent) => {
+    if (event.pointerType === "touch") return;
+    const piece = pieceOf(event.target);
+    if (piece && !piece.contains(event.relatedTarget as Node | null)) hide();
+  };
+  const down = (event: PointerEvent) => {
+    keys = false;
+    hide();
+    lift();
+    if (event.pointerType !== "touch") return;
+    const piece = pieceOf(event.target);
+    if (!piece) return;
+    finger = { piece, x: event.clientX, y: event.clientY, answered: false };
+    waiting = setTimeout(() => {
+      if (!finger) return;
+      finger.answered = true;
+      show(finger.piece);
+      // What the finger lifts from is not pressed by it: the press asked for the name.
+      swallowClick();
+    }, DELAY);
+  };
+  const move = (event: PointerEvent) => {
+    if (finger && !finger.answered && Math.hypot(event.clientX - finger.x, event.clientY - finger.y) > SLACK) lift();
+  };
+  const up = () => {
+    if (finger?.answered) leaving = setTimeout(hide, LINGER);
+    else clearTimeout(waiting);
+    finger = null;
+  };
+  const menu = (event: Event) => {
+    // A long press would open the browser's own menu over the name.
+    if (finger) event.preventDefault();
+  };
+  const key = (event: KeyboardEvent) => {
+    keys = true;
+    if (event.key !== "Escape" || !shown) return;
+    event.preventDefault();
+    event.stopPropagation();
+    hide();
+  };
+  const focused = (event: FocusEvent) => {
+    const piece = keys ? pieceOf(event.target) : null;
+    if (piece) show(piece);
+  };
+  const blurred = (event: FocusEvent) => {
+    if (event.target === shown) hide();
+  };
+
+  const stop = new AbortController();
+  // Before anyone else hears them: Escape is the tooltip's first.
+  const how = { capture: true, signal: stop.signal };
+  document.addEventListener("pointerover", over, how);
+  document.addEventListener("pointerout", out, how);
+  window.addEventListener("pointerdown", down, how);
+  window.addEventListener("pointermove", move, how);
+  window.addEventListener("pointerup", up, how);
+  window.addEventListener("pointercancel", lift, how);
+  window.addEventListener("contextmenu", menu, how);
+  window.addEventListener("keydown", key, how);
+  document.addEventListener("focusin", focused, how);
+  document.addEventListener("focusout", blurred, how);
+  window.addEventListener("scroll", hide, how);
+  window.addEventListener("resize", hide, how);
+  return () => {
+    hide();
+    stop.abort();
+  };
+}
+
+/** Over the piece, in its middle, or under it where there is no room above. */
+function place(tip: HTMLElement, piece: HTMLElement) {
+  const at = piece.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = tip;
+  const left = Math.min(Math.max(GAP, at.left + (at.width - width) / 2), window.innerWidth - width - GAP);
+  const top = at.top - height - GAP;
+  tip.style.left = `${Math.max(GAP, left)}px`;
+  tip.style.top = `${top >= GAP ? top : at.bottom + GAP}px`;
+}

@@ -17,10 +17,24 @@ export const openBook = (page: Page) => page.getByRole("region", { name: "Open b
 /** A sheet of the open book that nothing is written on yet. */
 export const emptyPage = (page: Page, number = 1) => page.getByRole("group", { name: `Page ${number}. Press Enter to write.` });
 
-/** On a phone the theme mode and the link to us are behind one button. */
-export async function showControls(page: Page) {
-  const more = page.getByRole("button", { name: "More" });
-  if (await more.isVisible()) await more.click();
+/** The three theme modes are behind the dock's "Theme". */
+export async function showThemes(page: Page) {
+  if (!(await page.getByRole("group", { name: "Theme mode" }).isVisible())) {
+    await page.getByRole("button", { name: "Theme", exact: true }).click();
+  }
+}
+
+/** The dock's "Title", on a closed book that has its figure. */
+export const titlePiece = (page: Page) => page.getByRole("button", { name: "Title", exact: true });
+/** The closed book's title as its cover shows it. */
+export const coverTitle = (page: Page) => page.locator(".closed-book-title").first();
+
+/** Writes the closed book's title on its cover: "Title", the words, Enter. */
+export async function writeTitle(page: Page, title: string) {
+  await titlePiece(page).click();
+  await titleField(page).fill(title);
+  await titleField(page).press("Enter");
+  await expect(titleField(page)).toHaveCount(0);
 }
 
 /** The closed book as it is drawn, unopened or in gold. */

@@ -2,7 +2,7 @@
 // Most of it needs no graphics and no movement. All of it runs on the laptop; its heart, tagged,
 // also on the phone and in the other engines, which keeps CI short.
 import { expect, test, type Page } from "@playwright/test";
-import { close, emptyPage, open, openBook, openButton, titleField, withoutGraphics, write } from "./helpers";
+import { close, coverTitle, emptyPage, open, openBook, openButton, titlePiece, withoutGraphics, write, writeTitle } from "./helpers";
 
 test.describe.configure({ timeout: 120_000 });
 test.use({ contextOptions: { reducedMotion: "reduce" } });
@@ -45,8 +45,7 @@ async function make(page: Page, title: string, text = "") {
 async function name(page: Page, title: string) {
   await open(page);
   await close(page);
-  await titleField(page).fill(title);
-  await titleField(page).press("Enter");
+  await writeTitle(page, title);
 }
 
 /** What the database holds, read behind the app's back. */
@@ -79,7 +78,7 @@ test("a reload keeps what was written, the title, and the page it lies open at",
   await close(page);
 
   await page.reload();
-  await expect(titleField(page)).toHaveValue("Tides");
+  await expect(coverTitle(page)).toHaveText("Tides");
   await open(page);
   await expect(counter(page)).toHaveAttribute("aria-label", at!);
   while (await page.getByRole("button", { name: "Previous page" }).isEnabled()) {
@@ -148,7 +147,7 @@ test("a book open in one tab is not opened in another until it is closed there",
   const other = await context.newPage();
   await other.addInitScript(withoutGraphics);
   await other.goto("/");
-  await expect(titleField(other)).toHaveValue("Tides");
+  await expect(coverTitle(other)).toHaveText("Tides");
 
   await open(page);
   await openButton(other).click();
@@ -169,11 +168,10 @@ test("a tab with an old copy never writes over what another tab saved", async ({
   const other = await context.newPage();
   await other.addInitScript(withoutGraphics);
   await other.goto("/");
-  await expect(titleField(other)).toHaveValue("Old name");
+  await expect(coverTitle(other)).toHaveText("Old name");
 
   // Renamed and written in the second tab, while the first still shows what it read before.
-  await titleField(other).fill("New name");
-  await titleField(other).press("Enter");
+  await writeTitle(other, "New name");
   await open(other);
   await write(other, "From the second tab");
   await expect(saved(other)).toHaveText("Saved");
@@ -182,7 +180,7 @@ test("a tab with an old copy never writes over what another tab saved", async ({
   await open(page);
   await expect(page.getByRole("group", { name: "From the second tab" })).toBeVisible();
   await close(page);
-  await expect(titleField(page)).toHaveValue("New name");
+  await expect(coverTitle(page)).toHaveText("New name");
   expect(await stored(page, "books")).toMatchObject([{ title: "New name" }]);
 });
 
@@ -237,7 +235,7 @@ test("a browser that keeps nothing is said, and the visitor can go on", async ({
   await write(page, "Gone with the tab");
   await expect(saved(page)).toHaveText("Not saved");
   await close(page);
-  await expect(titleField(page)).toHaveValue("For now");
+  await expect(coverTitle(page)).toHaveText("For now");
   await open(page);
   await expect(page.getByRole("group", { name: "Gone with the tab" })).toBeVisible();
   await close(page);
@@ -275,7 +273,7 @@ test("a book that cannot be read is said, left as it is, and gives way to a new 
   );
   await page.reload();
   await expect(notice(page, DAMAGED)).toBeVisible();
-  await expect(titleField(page)).toBeDisabled();
+  await expect(titlePiece(page)).toHaveCount(0);
   await openButton(page).click();
   await expect(openBook(page)).toHaveCount(0);
 
@@ -287,11 +285,11 @@ test("a book that cannot be read is said, left as it is, and gives way to a new 
   expect(await stored(page, "books")).toHaveLength(2);
 });
 
-const newBookControl = (page: Page) => page.getByRole("button", { name: "Start a new book" });
+const newBookControl = (page: Page) => page.getByRole("button", { name: "New book", exact: true });
 const question = (page: Page) => page.getByRole("alertdialog");
 const unopened = (page: Page) => page.getByText("Join the stars to open it.", { exact: true });
 
-/** "Start a new book" under the closed book, and in the question that answers. */
+/** "New book" in the dock, and "Start a new book" in the question that answers. */
 async function startOver(page: Page) {
   await newBookControl(page).click();
   await question(page).getByRole("button", { name: "Start a new book" }).click();
@@ -305,11 +303,11 @@ test("a new book takes the old one's place, and a reload shows it", engines, asy
   await expect(question(page)).toContainText("‘Tides’ and its 1 filled page are gone for good.");
   await question(page).getByRole("button", { name: "Keep this one" }).click();
   await expect(question(page)).toHaveCount(0);
-  await expect(titleField(page)).toHaveValue("Tides");
+  await expect(coverTitle(page)).toHaveText("Tides");
 
   await startOver(page);
   await expect(unopened(page)).toBeVisible();
-  await expect(titleField(page)).toHaveCount(0);
+  await expect(titlePiece(page)).toHaveCount(0);
   const books = await stored(page, "books");
   expect(books).toHaveLength(1);
   expect(books[0].id).not.toBe(id);
@@ -322,7 +320,7 @@ test("a new book takes the old one's place, and a reload shows it", engines, asy
   await expect(emptyPage(page)).toBeVisible();
 });
 
-test("on a low window the words under the closed book stay in sight", async ({ page }) => {
+test("on a low window the dock stays in sight, and nothing is scrolled for", async ({ page }) => {
   await make(page, "Tides");
   // A short laptop window, and a phone held sideways.
   for (const size of [{ width: 1366, height: 650 }, { width: 844, height: 390 }]) {
@@ -343,11 +341,11 @@ test("a full browser keeps the old book, and says why", async ({ page }) => {
   await startOver(page);
   await expect(notice(page, FULL)).toBeVisible();
   await expect(question(page)).toHaveCount(0);
-  await expect(titleField(page)).toHaveValue("Tides");
+  await expect(coverTitle(page)).toHaveText("Tides");
   expect([await stored(page, "books"), await stored(page, "pages")]).toEqual(before);
 
   await page.reload();
-  await expect(titleField(page)).toHaveValue("Tides");
+  await expect(coverTitle(page)).toHaveText("Tides");
 });
 
 test("a book open in one tab is not replaced from another, which shows the new one later", engines, async ({ page, context }) => {
@@ -355,12 +353,12 @@ test("a book open in one tab is not replaced from another, which shows the new o
   const other = await context.newPage();
   await other.addInitScript(withoutGraphics);
   await other.goto("/");
-  await expect(titleField(other)).toHaveValue("Tides");
+  await expect(coverTitle(other)).toHaveText("Tides");
 
   await open(page);
   await startOver(other);
   await expect(notice(other, ELSEWHERE)).toBeVisible();
-  await expect(titleField(other)).toHaveValue("Tides");
+  await expect(coverTitle(other)).toHaveText("Tides");
   await close(page);
 
   await startOver(other);
@@ -368,5 +366,5 @@ test("a book open in one tab is not replaced from another, which shows the new o
   // The first tab comes back into view.
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(unopened(page)).toBeVisible();
-  await expect(titleField(page)).toHaveCount(0);
+  await expect(titlePiece(page)).toHaveCount(0);
 });

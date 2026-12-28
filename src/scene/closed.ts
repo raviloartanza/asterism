@@ -31,7 +31,7 @@ import { BANDS, CLASP, closedBookInPieces, SPINE_MIDDLE, strapShade, UNDER_CLASP
 import { studio } from "./environment";
 import { leather, type Skin } from "./leather";
 import { brass, engraved, gilt, shade } from "./metals";
-import { createFollower, sway, tiltFor, type Toward } from "./motion";
+import { createFollower, shineAt, sway, tiltFor, type Toward } from "./motion";
 import type { Moment } from "./opening";
 import { PIVOT, stance, stanceAt, type Rising } from "./rising";
 import { colourOf } from "./tokens";
@@ -77,6 +77,8 @@ const OPEN_ROOM = 1.4;
 /** The light the wave takes with it, and the one that falls on the clasp after. */
 const WAVE_LAMP = 0.5;
 const CLASP_LAMP = 0.8;
+/** The light over a title just written: how long it takes, and how strong it is at its most. */
+const SHINE_LAMP = 0.6;
 /** How much of its fall the clasp makes where it is only unlatched. */
 const UNLATCHED = 0.55;
 
@@ -243,10 +245,16 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   const lit = createFollower(LAMP * 3);
   let swaying: number | null = null;
   let tilting = false;
+  /** How far a light over the title has come, ms, and how long it takes. */
+  let shining: number | null = null;
+  let shineLasts = 0;
 
   // Written anew in every frame, so that a frame makes nothing.
   const tilt = { x: 0, y: 0 };
   const swung = { x: 0, y: 0 };
+  const run = { across: 0, glow: 0 };
+  /** The title's height on the cover. */
+  const written = (0.5 - CLOSED_BOOK.title.y / CLOSED_BOOK.height) * BOOK.height;
 
   const pose = () => {
     tiltFor(turn, tilt);
@@ -308,6 +316,7 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   /** Put straight at once: nothing of a movement is left. */
   const still = () => {
     swaying = null;
+    shining = null;
     tilting = false;
     turn.put(0, 0);
     glow.put(0, 0);
@@ -538,6 +547,12 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       swaying = 0;
     },
 
+    /** A title has just been written: a light runs over it once. */
+    shine(lasts: number) {
+      shineLasts = lasts;
+      shining = 0;
+    },
+
     /** One frame's worth of movement; false once nothing moves. */
     step(passed: number) {
       if (swaying !== null) {
@@ -550,7 +565,17 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       glow.step(passed);
       lit.step(passed);
       pose();
-      return swaying !== null || !turn.resting || !glow.resting || !lit.resting;
+      if (shining !== null) {
+        shining += passed;
+        if (shining >= shineLasts) shining = null;
+        else {
+          shineAt(shining / shineLasts, run);
+          lamp.position.x = run.across * BOOK.width;
+          lamp.position.y = written;
+          lamp.intensity += SHINE_LAMP * run.glow;
+        }
+      }
+      return shining !== null || swaying !== null || !turn.resting || !glow.resting || !lit.resting;
     },
 
     still,

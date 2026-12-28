@@ -12,7 +12,8 @@ const SIZES = [
 const WRITTEN = "Where the walk began";
 
 const counter = (page: Page) => page.getByRole("status");
-const button = (page: Page, name: string) => openBook(page).getByRole("button", { name, exact: true });
+/** A piece of the dock. */
+const button = (page: Page, name: string) => page.getByRole("toolbar", { name: "Tools" }).getByRole("button", { name, exact: true });
 
 /**
  * A picture of what is on the screen, small enough to be kept with every run. It is written to a

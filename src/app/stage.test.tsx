@@ -88,8 +88,6 @@ describe("whoever arrives", () => {
     const heading = screen.getByRole("heading", { level: 1, name: "Asterism" });
     expect(heading.classList.contains("sr-only")).toBe(false);
     expect(heading.querySelectorAll(".sky-logo")).toHaveLength(2);
-    // Behind one button on a phone, and in sight on wider screens: the styles say which.
-    expect(screen.getByRole("button", { name: "More" })).toBeDefined();
     expect(screen.getByRole("group", { name: "Theme mode", hidden: true })).toBeDefined();
     expect(screen.getByRole("link", { name: "Report a problem", hidden: true }).getAttribute("href")).toBe("https://piloo.site/#contacts");
     expect(storage.stores.books.size).toBe(0);
@@ -98,7 +96,7 @@ describe("whoever arrives", () => {
   it("finds their figure in gold on the cover, its title on it and below it", async () => {
     await kept("Summer");
     render(<Stage />);
-    await waitFor(() => expect(titleField().value).toBe("Summer"));
+    await waitFor(() => expect(button("Title")).toBeDefined());
     expect(onCover()).toBe("Summer");
     expect(document.documentElement.dataset.figure).toBe("gold");
     expect(document.querySelectorAll("[data-gold] .gold-star")).toHaveLength(3);
@@ -182,7 +180,7 @@ describe("joining the stars", () => {
     expect(document.documentElement.dataset.figure).toBe("gold");
     // The focus is moved by an effect, which may run after the open book is out of the page.
     await waitFor(() => expect(document.activeElement).toBe(openButton()));
-    expect(titleField()).toBeDefined();
+    expect(button("Title")).toBeDefined();
   });
 
   it("keeps a figure that was finished when Back is taken during the wave", async () => {
@@ -316,12 +314,12 @@ describe("the sky round the closed book", () => {
   });
 });
 
-describe("the title below the closed book", () => {
+describe("the title of the closed book", () => {
   it("is kept once written, and shows on the book", async () => {
     await kept("");
     render(<Stage />);
     await waitFor(() => expect(document.documentElement.dataset.figure).toBe("gold"));
-    fireEvent.focus(titleField());
+    await act(async () => fireEvent.click(button("Title")));
     fireEvent.change(titleField(), { target: { value: "Winter" } });
     await waitFor(() => expect(onCover()).toBe("Winter"));
     fireEvent.blur(titleField());
@@ -338,7 +336,7 @@ describe("a book that cannot be read", () => {
     storage.stores.books.set("id0", { id: "id0", title: 7 } as never);
     render(<Stage />);
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Your book can't be read. Nothing was deleted."));
-    expect(titleField().disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Title" })).toBeNull();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Start a new one" })));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
     // An unopened book: it has its stars, and no title yet.

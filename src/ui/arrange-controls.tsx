@@ -1,25 +1,19 @@
 "use client";
 
-import ArrowDown from "lucide-react/icons/arrow-down";
-import ArrowLeft from "lucide-react/icons/arrow-left";
-import ArrowRight from "lucide-react/icons/arrow-right";
-import ArrowUp from "lucide-react/icons/arrow-up";
-import FoldHorizontal from "lucide-react/icons/fold-horizontal";
-import RotateCcw from "lucide-react/icons/rotate-ccw";
-import RotateCw from "lucide-react/icons/rotate-cw";
-import UnfoldHorizontal from "lucide-react/icons/unfold-horizontal";
 import type { Step } from "@/page/use-editing";
 import { Button } from "./button";
+import { Icon } from "./icons/icon";
+import { moveDown, moveLeft, moveRight, moveUp, narrower, tiltLeft, tiltRight, wider } from "./icons/open";
 
 const STEPS = [
-  { step: "left", name: "Move left", Icon: ArrowLeft },
-  { step: "up", name: "Move up", Icon: ArrowUp },
-  { step: "down", name: "Move down", Icon: ArrowDown },
-  { step: "right", name: "Move right", Icon: ArrowRight },
-  { step: "narrower", name: "Narrower", Icon: FoldHorizontal },
-  { step: "wider", name: "Wider", Icon: UnfoldHorizontal },
-  { step: "tilt-left", name: "Tilt left", Icon: RotateCcw },
-  { step: "tilt-right", name: "Tilt right", Icon: RotateCw },
+  { step: "left", name: "Move left", cut: moveLeft },
+  { step: "up", name: "Move up", cut: moveUp },
+  { step: "down", name: "Move down", cut: moveDown },
+  { step: "right", name: "Move right", cut: moveRight },
+  { step: "narrower", name: "Narrower", cut: narrower },
+  { step: "wider", name: "Wider", cut: wider },
+  { step: "tilt-left", name: "Tilt left", cut: tiltLeft },
+  { step: "tilt-right", name: "Tilt right", cut: tiltRight },
 ] as const;
 
 /**
@@ -34,19 +28,21 @@ export function ArrangeControls({ onStep }: { onStep: (step: Step) => void }) {
       data-chrome
       role="group"
       aria-label="Arrange the text box"
-      className="flex flex-wrap items-center justify-center gap-0.5 px-1"
+      className="arrange-controls"
     >
-      {STEPS.map(({ step, name, Icon }) => (
+      {STEPS.map(({ step, name, cut }) => (
         <Button
           key={step}
+          variant="quiet"
           aria-label={name}
-          title={name}
+          data-piece={step}
+          data-tip={name}
           className="size-11"
           // The box keeps the focus, and with it its selection.
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => onStep(step)}
         >
-          <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+          <Icon cut={cut} />
         </Button>
       ))}
     </div>

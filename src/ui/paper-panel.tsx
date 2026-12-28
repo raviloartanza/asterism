@@ -1,9 +1,10 @@
 "use client";
 
 /** The Paper panel (PRD FR-16): five papers in four colours, shown as pieces of the real paper. */
-import Check from "lucide-react/icons/check";
 import { PAPER_KINDS, PAPER_TONES, type Paper } from "@/book/types";
 import { Button } from "./button";
+import { done } from "./icons/closed";
+import { Icon } from "./icons/icon";
 import { PaperPiece } from "./paper-piece";
 
 const KINDS: Record<Paper["kind"], string> = {
@@ -17,11 +18,11 @@ const TONES: Record<Paper["tone"], string> = { white: "White", cream: "Cream", g
 
 function Piece({ name, paper, chosen, onChoose }: { name: string; paper: Paper; chosen: boolean; onChoose: () => void }) {
   return (
-    <button type="button" aria-label={name} title={name} aria-pressed={chosen} className="paper-choice" onClick={onChoose}>
+    <button type="button" aria-label={name} data-tip={name} aria-pressed={chosen} className="paper-choice" onClick={onChoose}>
       <PaperPiece paper={paper} />
       {chosen && (
         <span className="paper-chosen" aria-hidden="true">
-          <Check size={14} strokeWidth={2.5} />
+          <Icon cut={done} size={16} />
         </span>
       )}
     </button>

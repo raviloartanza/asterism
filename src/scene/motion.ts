@@ -96,3 +96,14 @@ export function sway(share: number, into: Toward = { x: 0, y: 0 }): Toward {
   const swell = Math.sin(Math.PI * share) ** 2;
   return write(into, -0.75 * swell, -0.55 * swell);
 }
+
+/** Where the light over a title just written is across the cover, 0 at the spine, and how strong. */
+export type Shine = { across: number; glow: number };
+
+/** `share` of the way of that light: from beyond the spine to beyond the fore edge (DESIGN.md, Title). */
+export function shineAt(share: number, into: Shine = { across: 0, glow: 0 }): Shine {
+  const at = Math.min(1, Math.max(0, share));
+  into.across = -0.2 + 1.4 * at * at * (3 - 2 * at);
+  into.glow = Math.sin(Math.PI * at) ** 2;
+  return into;
+}

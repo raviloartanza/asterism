@@ -5,8 +5,16 @@
  * stars are joined there (PRD FR-38); once it has its figure its title is below it, and the open
  * book comes over them when it is opened.
  */
-import Ellipsis from "lucide-react/icons/ellipsis";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
 import { CLOSED_BOOK } from "@/book/closed-book";
 import type { Constellation } from "@/book/constellation";
 import { filledPages } from "@/book/filled";
@@ -21,10 +29,14 @@ import { newBook } from "@/book/new";
 import { createIndexedStorage } from "@/storage/indexed-db";
 import { createLocks } from "@/store/locks";
 import { createVisitorBook } from "@/store/visitor-book";
+import { CoverTitle } from "@/ui/cover-title";
+import { Dock, Piece } from "@/ui/dock";
+import { done, newBook as newBookCut, report, title as titleCut } from "@/ui/icons/closed";
+import { Tooltip } from "@/ui/tooltip";
+import { Icon } from "@/ui/icons/icon";
 import { SkyHoldControl } from "@/ui/sky-hold-control";
 import { ThemeModeControl } from "@/ui/theme-mode-control";
-import { TitleField } from "@/ui/title-field";
-import { JoiningControls } from "./joining-controls";
+import { JoiningLine, JoiningPieces } from "./joining-controls";
 import { lazyPictures } from "./lazy-pictures";
 import { NewBookDialog } from "./new-book-dialog";
 import { Notices } from "./notices";
@@ -37,24 +49,6 @@ import { useScene } from "./use-scene";
 
 /** The contact section of the main application, where a problem is reported. */
 const CONTACT = "https://piloo.site/#contacts";
-
-/** Theme mode and the way to us: a quiet row, on a phone all behind one button. */
-function QuietRow() {
-  return (
-    <div className="quiet-row">
-      <button type="button" className="quiet-more" popoverTarget="more" aria-label="More" data-keep-clear>
-        <Ellipsis size={20} strokeWidth={1.75} aria-hidden="true" />
-      </button>
-      <div id="more" popover="auto" className="quiet-menu" data-keep-clear>
-        <a href={CONTACT} className="quiet-link">
-          Report a problem
-        </a>
-        <ThemeModeControl />
-        <SkyHoldControl inMenu />
-      </div>
-    </div>
-  );
-}
 
 const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
@@ -99,6 +93,14 @@ export function Stage({ nonce }: { nonce?: string }) {
     () => 0,
   );
   const [joining, setJoining] = useState<Joining>(UNJOINED);
+  /** The title is being typed on the cover. */
+  const [titling, setTitling] = useState(false);
+  /** The keyboard is to go back to "Title" once it is typed. */
+  const titlePiece = useRef<HTMLButtonElement>(null);
+  const backToTitle = useRef(false);
+  /** Where the open book's tools go in the dock, and what a panel beside it takes of the window. */
+  const [tools, setTools] = useState<HTMLDivElement | null>(null);
+  const [aside, setAside] = useState(0);
   const cover = useRef<ClosedBookHandle>(null);
   const openFigure = useRef<HTMLButtonElement>(null);
   /** A figure could not be kept: the keyboard goes back to the button that ends it. */
@@ -222,6 +224,42 @@ export function Stage({ nonce }: { nonce?: string }) {
     [open, intoLeather],
   );
 
+  const titled = useCallback(
+    (back: boolean) => {
+      backToTitle.current = back;
+      setTitling(false);
+      // A light over the title just written: the scene's, where its book stands; else the cover's.
+      if (visitor.book()?.title && !calm()) scene?.shine();
+      void visitor.settle();
+    },
+    [visitor, scene],
+  );
+  // Before the dock looks for a neighbour of the "Done" that is gone.
+  useLayoutEffect(() => {
+    if (titling || !backToTitle.current) return;
+    backToTitle.current = false;
+    titlePiece.current?.focus({ preventScroll: true });
+  }, [titling]);
+  // Only a closed book has its title typed on it.
+  if (titling && at !== "closed") setTitling(false);
+
+  /** What is before the visitor, by which the dock is laid out. */
+  const before = titling
+    ? "titling"
+    : opened && (at === "opening" || at === "open")
+      ? "open"
+      : gold === true
+        ? "gold"
+        : gold === false
+          ? "unopened"
+          : "unknown";
+
+  /** Backspace takes the last joined star back, also from the dock; not while text is written. */
+  const takeBack = useCallback((event: KeyboardEvent) => {
+    const writing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
+    if (event.key === "Backspace" && !writing) cover.current?.take();
+  }, []);
+
   // A new book: the keyboard is on its stars. After the cover has been given it, above.
   useEffect(() => {
     if (renewal.started) cover.current?.focusStar();
@@ -237,9 +275,6 @@ export function Stage({ nonce }: { nonce?: string }) {
 
   return (
     <>
-      {/* Beside both books, and ahead of them: whoever wants the sky to stand finds it first.
-          The stars' script, further down, must find it laid out to keep clear of it. */}
-      <SkyHoldControl />
       <main
         ref={stage}
         className="closed-stage"
@@ -248,10 +283,7 @@ export function Stage({ nonce }: { nonce?: string }) {
         data-renewing={renewal.renewing || undefined}
         data-renewed={renewal.started > 0 || undefined}
         inert={at === "open" || at === "closing" || renewal.renewing}
-        onKeyDown={(event) => {
-          // In the title field Backspace takes a letter away, not a star.
-          if (event.key === "Backspace" && !(event.target instanceof HTMLInputElement)) cover.current?.take();
-        }}
+        onKeyDown={takeBack}
       >
         <div ref={skyHost} className="sky" aria-hidden="true">
           <SkyPlate />
@@ -272,7 +304,6 @@ export function Stage({ nonce }: { nonce?: string }) {
           </svg>
           <span className="sr-only">Asterism</span>
         </h1>
-        <QuietRow />
         <ClosedBook
           ref={cover}
           title={title}
@@ -283,46 +314,28 @@ export function Stage({ nonce }: { nonce?: string }) {
           onStar={onStar}
           onFinish={onFinish}
           inScene={inScene}
+          editor={
+            titling
+              ? (rows) => (
+                  <CoverTitle
+                    title={title}
+                    rows={rows}
+                    onRename={(next) => void visitor.rename(next)}
+                    onDone={titled}
+                  />
+                )
+              : undefined
+          }
         />
         {filled ? <p className="sr-only">{filled === 1 ? "1 filled page." : `${filled} filled pages.`}</p> : null}
-        <JoiningControls
-          joining={joining}
-          hidden={gold === true}
-          openRef={openFigure}
-          onOpen={() => cover.current?.finish()}
-          onTake={() => cover.current?.take()}
-          onDraw={() => cover.current?.draw()}
-        />
-        {/* The title is written once the cover has gold, and a new book can be started from then
-            on; the styles hide both until it shows. */}
-        {gold !== false && (
-          <div className="book-words">
-            <TitleField
-              title={title}
-              disabled={damaged}
-              onRename={(next) => void visitor.rename(next)}
-              onDone={() => void visitor.settle()}
-            />
-            {!damaged && (
-              <button
-                type="button"
-                className="quiet-link new-book-open"
-                data-keep-clear
-                onClick={() => {
-                  setWanted(true);
-                  renewal.ask();
-                }}
-              >
-                Start a new book
-              </button>
-            )}
-          </div>
-        )}
+        <JoiningLine joining={joining} hidden={gold === true} />
         {/* The stars of the last visit, placed round what is laid out above. */}
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: starsScript() }} />
       </main>
       {opened && (
         <opened.View
+          dock={tools}
+          onAside={setAside}
           scene={scene}
           graphics={graphics}
           ref={openBook}
@@ -335,8 +348,69 @@ export function Stage({ nonce }: { nonce?: string }) {
           onGone={gone}
         />
       )}
+      <Dock state={before} aside={before === "open" ? aside : 0} onKeyDown={takeBack}>
+        {titling ? (
+          <Piece
+            id="done"
+            variant="primary"
+            cut={done}
+            name="Done"
+            data-title-done
+            // The field keeps the keyboard until the press is over, and a phone its keyboard.
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => titled(true)}
+          />
+        ) : (
+          <>
+            {/* Until the book is read both are there: the styles show the one the first paint does. */}
+            {(before === "unopened" || before === "unknown") && (
+              <div className="dock-when" data-when="unopened" inert={at !== "closed"}>
+                <JoiningPieces
+                  joining={joining}
+                  openRef={openFigure}
+                  onOpen={() => cover.current?.finish()}
+                  onTake={() => cover.current?.take()}
+                  onDraw={() => cover.current?.draw()}
+                />
+              </div>
+            )}
+            {(before === "gold" || before === "unknown") && !damaged && (
+              <div className="dock-when" data-when="gold" inert={at !== "closed"}>
+                <Piece id="title" ref={titlePiece} cut={titleCut} name="Title" onClick={() => setTitling(true)} />
+                <Piece
+                  id="new-book"
+                  cut={newBookCut}
+                  name="New book"
+                  onClick={() => {
+                    setWanted(true);
+                    renewal.ask();
+                  }}
+                />
+              </div>
+            )}
+          </>
+        )}
+        {/* The open book puts its tools here (book-view.tsx). */}
+        <div ref={setTools} className="dock-open" hidden={before !== "open"} inert={at !== "open"} />
+        {!titling && (
+          <>
+            <span className="groove" data-piece="groove" aria-hidden="true" />
+            <SkyHoldControl />
+          </>
+        )}
+        {!titling && before !== "open" && (
+          <>
+            <ThemeModeControl />
+            <a href={CONTACT} className="piece" data-piece="report" data-tip="Report a problem" aria-label="Report a problem">
+              <Icon cut={report} size={22} />
+              <span className="piece-name">Report</span>
+            </a>
+          </>
+        )}
+      </Dock>
       <Notices visitor={visitor} stalled={stalled} onDismissStalled={unstall} />
       <div ref={flight} className="new-book-flight" aria-hidden="true" />
+      <Tooltip />
       <p className="sr-only" aria-live="polite">
         {renewal.said}
       </p>

@@ -614,7 +614,8 @@ const places = {
   wide: placesFor({ left: -950, top: -640, right: 950, bottom: 690 }, 118),
   upright: placesFor({ left: -495, top: -700, right: 495, bottom: 700 }, 72),
   // A phone has little to spare beside its book: most of its stars are above it and below.
-  phone: placesFor({ left: -500, top: -700, right: 500, bottom: 1400 }, 66, (x, y) => Math.abs(x) < 420 && y > 850 && y < 1110),
+  // The book stands in the middle there: the line is just under it, the dock at the window's edge.
+  phone: placesFor({ left: -500, top: -1100, right: 500, bottom: 1100 }, 66, (x, y) => Math.abs(x) < 420 && y > 540 && y < 720),
 };
 
 writeFileSync(

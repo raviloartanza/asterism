@@ -6,13 +6,9 @@
  * under less motion or without graphics, it gives way by a cross-fade. Until it is shown, and as
  * it goes, it is out of reach.
  */
-import ArrowLeft from "lucide-react/icons/arrow-left";
-import File from "lucide-react/icons/file";
-import LayoutGrid from "lucide-react/icons/layout-grid";
-import SquarePen from "lucide-react/icons/square-pen";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type Ref } from "react";
-import { flushSync } from "react-dom";
-import { coverRect, footShape, panelPlace, viewOf, type Layout, type Viewport } from "@/book/open-book";
+import { createPortal, flushSync } from "react-dom";
+import { coverRect, panelPlace, viewOf, type Layout, type Viewport } from "@/book/open-book";
 import { createPictures, type Pictures } from "@/page/pictures";
 import { cleanTitle } from "@/book/title";
 import { MAX_PAGES } from "@/book/types";
@@ -24,11 +20,13 @@ import { useEditing } from "@/page/use-editing";
 import type { Session } from "@/store/visitor-book";
 import { ArrangeControls } from "@/ui/arrange-controls";
 import { Button } from "@/ui/button";
+import { Piece } from "@/ui/dock";
 import { FlatBookFrame } from "@/ui/flat-book-frame";
 import { HistoryControls } from "@/ui/history-controls";
+import { Icon } from "@/ui/icons/icon";
+import { closeBook, pages as pagesCut, paper, write } from "@/ui/icons/open";
 import { ItemBar } from "@/ui/item-bar";
 import { SkyHoldControl } from "@/ui/sky-hold-control";
-import { ToolStrip } from "@/ui/tool-strip";
 import { SaveStatus } from "@/ui/save-status";
 import { TitleField } from "@/ui/title-field";
 import { TurnControls } from "@/ui/turn-controls";
@@ -61,6 +59,8 @@ export function BookView({
   onReady,
   onClose,
   onGone,
+  dock,
+  onAside,
   ref,
 }: {
   /** The one scene, closed book and open, once it is there; and what it draws with. */
@@ -80,6 +80,10 @@ export function BookView({
   onClose: () => void;
   /** It has gone, by the movement or by the cross-fade. */
   onGone?: () => void;
+  /** Where its tools stand: its part of the dock. */
+  dock?: HTMLElement | null;
+  /** What a panel beside the book takes of the window's left, so that the dock makes way. */
+  onAside?: (width: number) => void;
   ref?: Ref<BookHandle>;
 }) {
   const { store, saver } = session;
@@ -253,6 +257,8 @@ export function BookView({
   const free = (viewport?.width ?? 0) - (aside && place?.side === "left" ? place.size : 0);
   const inUse = panel !== null || editing.selection !== null;
   const narrow = (viewport?.width ?? 1024) < 768;
+  const taken = (viewport?.width ?? 0) - free;
+  useLayoutEffect(() => onAside?.(taken), [taken, onAside]);
 
   /** Where something of a page's box lies on the screen, in CSS pixels. */
   const onScreen = () => {
@@ -290,14 +296,6 @@ export function BookView({
     />
   );
   const fromBelow = leavingPaper !== null && place?.side === "bottom";
-  const titleField = (
-    <TitleField
-      title={book.title}
-      onRename={(title) => store.apply({ type: "set-title", title: cleanTitle(title) })}
-      onDone={() => {}}
-    />
-  );
-
   return (
     <div
       ref={root}
@@ -320,11 +318,15 @@ export function BookView({
     >
       <div ref={host} data-scene-host aria-hidden="true" className="absolute inset-0" />
       {/* Over the open book: the way back, its title, and whether it is saved. */}
-      <div data-chrome className="book-top">
-        <Button aria-label="Close the book" className="size-11" onClick={onClose}>
-          <ArrowLeft size={20} strokeWidth={1.75} aria-hidden="true" />
+      <div data-chrome data-keep-clear data-solid className="book-top plate">
+        <Button variant="quiet" aria-label="Close the book" data-tip="Close the book" className="size-11" onClick={onClose}>
+          <Icon cut={closeBook} />
         </Button>
-        {titleField}
+        <TitleField
+          title={book.title}
+          onRename={(title) => store.apply({ type: "set-title", title: cleanTitle(title) })}
+          onDone={() => {}}
+        />
         <SaveStatus state={saved} />
         <HistoryControls
           canUndo={store.canUndo()}
@@ -406,44 +408,48 @@ export function BookView({
           </Button>
         </div>
       )}
-      {layout && (
-        <div
-          className="book-foot"
-          data-shape={footShape(free, viewport?.height ?? 0)}
-          style={{ left: (viewport?.width ?? 0) - free }}
-        >
-          <div className="book-foot-context">
-            {chosen ? (
-              <ArrangeControls onStep={(step) => editing.arrange(chosen.pageId, chosen.itemId, step)} />
-            ) : (
-              !(aside && fromBelow) && turnControls(false)
+      {layout &&
+        dock &&
+        createPortal(
+          <>
+            <Piece id="write" data-tool="write" cut={write} name="Write" onClick={tools.write} />
+            <Piece
+              id="paper"
+              data-tool="paper"
+              cut={paper}
+              name="Paper"
+              aria-pressed={panel === "paper"}
+              onClick={() => setPanel(panel === "paper" ? null : "paper")}
+            />
+            <Piece
+              id="pages"
+              data-tool="pages"
+              cut={pagesCut}
+              name="Pages"
+              aria-pressed={panel === "pages"}
+              onClick={() => {
+                turns.finish();
+                editing.finish();
+                setPanel("pages");
+              }}
+            />
+            {/* The page buttons, or those that arrange a selected box; a panel from below holds
+                the page buttons in its head. */}
+            {(chosen || !(aside && fromBelow)) && (
+              <>
+                <span className="groove dock-groove-nav" data-piece="groove-nav" aria-hidden="true" />
+                <div className="dock-nav" data-arrange={chosen ? true : undefined}>
+                  {chosen ? (
+                    <ArrangeControls onStep={(step) => editing.arrange(chosen.pageId, chosen.itemId, step)} />
+                  ) : (
+                    turnControls(false)
+                  )}
+                </div>
+              </>
             )}
-          </div>
-          <ToolStrip
-            tools={[
-              { id: "write", label: "Write", Icon: SquarePen, onPress: tools.write },
-              {
-                id: "paper",
-                label: "Paper",
-                Icon: File,
-                pressed: panel === "paper",
-                onPress: () => setPanel(panel === "paper" ? null : "paper"),
-              },
-              {
-                id: "pages",
-                label: "Pages",
-                Icon: LayoutGrid,
-                pressed: panel === "pages",
-                onPress: () => {
-                  turns.finish();
-                  editing.finish();
-                  setPanel("pages");
-                },
-              },
-            ]}
-          />
-        </div>
-      )}
+          </>,
+          dock,
+        )}
       {layout && leavingPaper !== null && place && panels && (
         <panels.SidePanel
           title="Paper"
@@ -474,7 +480,7 @@ export function BookView({
           }
           onClose={() => {
             setPanel(null);
-            root.current?.querySelector<HTMLElement>('[data-tool="paper"]')?.focus();
+            document.querySelector<HTMLElement>('[data-tool="paper"]')?.focus();
           }}
         >
           <panels.PaperPanel paper={book.pages[tools.current].paper} onPaper={tools.setPaper} onAll={tools.paperAll} />
@@ -496,13 +502,7 @@ export function BookView({
             setPanel(null);
           }}
         >
-          {narrow && (
-            <>
-              {titleField}
-              <SaveStatus state={saved} />
-              <SkyHoldControl inMenu />
-            </>
-          )}
+          {narrow && <SkyHoldControl inMenu />}
         </panels.PageOverview>
       )}
     </div>
