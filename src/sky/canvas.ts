@@ -225,7 +225,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   const placed = () => ({ view, ratio, across: element.width, down: element.height, level });
   /** Makes the day's sky, once. */
   const wantDay = () => {
-    making ??= makeDay(gl, styles.one, fine).then((made) => {
+    making ??= makeDay(gl, styles.one, fine, level).then((made) => {
       day = made;
       without = !made;
       if (without) host.toggleAttribute("data-clouds", true);

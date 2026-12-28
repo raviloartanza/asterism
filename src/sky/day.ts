@@ -53,7 +53,10 @@ const TAU = 2 * Math.PI;
     screen's angle grows that way), with the leap of the surges of the sky. */
 const turned = (frame: Frame, every: number, leap: number) => ((TAU * frame.mist) / every + leap * frame.surged) % TAU;
 
+/** What the last step draws with: the canvas's own shapes over the still picture. */
+const LIFE = { birds: BIRDS, seeds: SEEDS, open: PUFF_OPEN };
 const SOURCES = {
+  ...LIFE,
   noise: NOISE_BAKE,
   puffs: PUFFS,
   density: DENSITY,
@@ -61,9 +64,6 @@ const SOURCES = {
   streaks: STREAK_BAKE,
   soft: SOFT,
   spread: SPREAD,
-  birds: BIRDS,
-  seeds: SEEDS,
-  open: PUFF_OPEN,
 };
 type Name = keyof typeof SOURCES;
 
@@ -99,8 +99,10 @@ type Read = (name: string, into: Float32Array, at: number) => void;
 /** The colours of the styles the day is drawn in (sky.css). */
 const TONES = ["cloud", "cloud-shade", "cloud-rim", "ray", "rose", "haze-day", "gilt", "bird", "seed", "seed-shade", "seed-grain"] as const;
 
-export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: boolean): Promise<Day | null> {
-  const made = await programs<Name>(gl, SOURCES);
+/** `level` is the step the sky stands at: steps are only ever lowered, so a sky that starts at the
+    last, as on a machine with no graphics chip, never has the rest to compile. */
+export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: boolean, level = 0): Promise<Day | null> {
+  const made = await programs<Name>(gl, (STEPS[level].day.soft ? SOURCES : LIFE) as typeof SOURCES);
   if (!made) return null;
 
   const tones = new Float32Array(TONES.length * 4);

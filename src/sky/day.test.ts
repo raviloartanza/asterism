@@ -10,11 +10,13 @@ import type { Frame } from "./sky";
 const told: Record<string, number> = {};
 let drawn: string[] = [];
 let using = "";
+/** The programs asked of the card. */
+let asked: string[] = [];
 
 vi.mock("./programs", () => ({
   programs: async (_gl: unknown, sources: Record<string, unknown>) =>
     Object.fromEntries(
-      Object.keys(sources).map((name) => [name, { program: name, at: new Proxy({}, { get: (_, uniform) => `${name}.${String(uniform)}` }) }]),
+      (asked = Object.keys(sources)).map((name) => [name, { program: name, at: new Proxy({}, { get: (_, uniform) => `${name}.${String(uniform)}` }) }]),
     ),
 }));
 vi.mock("./sprites", () => ({ drawBirds: () => null, drawSeeds: () => null }));
@@ -76,7 +78,7 @@ function make(day: Day) {
   return frames;
 }
 async function aDay(place = PLACE) {
-  const day = (await makeDay(gl, () => {}, true))!;
+  const day = (await makeDay(gl, () => {}, true, place.level))!;
   day.layout(place);
   return day;
 }
@@ -175,5 +177,32 @@ describe("nothing of the day is there all at once", () => {
     expect(whole).toBeGreaterThan(0.9);
     expect(halo(0.05)).toBeGreaterThan(0.9 * whole);
     expect(halo(1)).toBe(0);
+  });
+});
+
+describe("a sky that starts at the last step, as on a machine with no graphics chip", () => {
+  it("compiles only what that step draws with", async () => {
+    await aDay({ ...PLACE, level: LAST });
+    expect(asked).toEqual(["birds", "seeds", "open"]);
+  });
+
+  it("flies its birds and blows its seeds with those alone", async () => {
+    const day = await aDay({ ...PLACE, level: LAST });
+    const flock = { ...aFlock(), count: 3, was: 3 };
+    const gusts = new Float32Array(GUSTS * 4).fill(-1);
+    gusts.set([200, 200, 0.5, 4.5]);
+    for (let at = 0; at < 3; at++) {
+      draw(day, aFrame({ time: peak(), flock, gusts, flight: { age: 2, seed: 1 } }));
+      now += 500;
+    }
+    expect(drawn).toContain("birds");
+    expect(drawn).toContain("seeds");
+    expect(day.ready()).toBe(true);
+  });
+
+  it("compiles the whole of it where the sky stands higher", async () => {
+    await aDay();
+    expect(asked).toEqual(expect.arrayContaining(["noise", "puffs", "density", "light", "streaks", "soft", "spread"]));
+    expect(asked).toHaveLength(10);
   });
 });
