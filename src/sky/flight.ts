@@ -20,6 +20,19 @@ export type Flock = {
       flying out of the book. */
   was: number;
   changed: number;
+  /** How clear of the texts each bird was last seen, and when, s of the sky: one that a text
+      hid comes back over a moment. */
+  clear: Float32Array;
+  looked: number;
 };
 
-export const aFlock = (): Flock => ({ count: 0, from: MOST_BIRDS, since: -Infinity, gone: 0, was: 0, changed: -Infinity });
+export const aFlock = (): Flock => ({
+  count: 0,
+  from: MOST_BIRDS,
+  since: -Infinity,
+  gone: 0,
+  was: 0,
+  changed: -Infinity,
+  clear: new Float32Array(MOST_BIRDS).fill(1),
+  looked: -Infinity,
+});

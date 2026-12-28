@@ -40,6 +40,8 @@ const APART = 0.08;
 const ONE_BY_ONE = 8;
 /** A bird newly counted, or no longer, comes out of the haze or goes into it over this long, s. */
 const FADES = 1.6;
+/** One that a text hid comes back over this long, s. */
+const RETURNS = 0.8;
 
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -55,6 +57,9 @@ function clearOf(keeps: readonly Box[], x: number, y: number) {
   }
   return clear;
 }
+
+/** How much of a bird is seen for the texts: hidden at once, back over a moment. */
+const returned = (was: number, clear: number, since: number) => Math.min(clear, was + Math.max(0, since) / RETURNS);
 
 /** The wing pose at `time` for a bird that beats its wings `share` of each `every` s. */
 function beat(time: number, every: number, at: number, share: number) {
@@ -112,6 +117,8 @@ export function placeFlock(
   const gone = smooth(clamp(flock.gone));
   // The wave puts them all up, and they come down again.
   const wing = wave >= 0 ? Math.sin(Math.PI * clamp(wave / WAVE_BY_DAY)) : 0;
+  const passed = time - flock.looked;
+  flock.looked = time;
   for (let index = 0; index < many; index++) {
     const own = OWN[index];
     const group = GROUPS[Math.floor(index / 3) % GROUPS.length];
@@ -160,7 +167,8 @@ export function placeFlock(
       pose = beat(time, 0.45, own[7], 1);
       seen *= 1 - gone;
     }
-    seen *= clearOf(keeps, x, y);
+    flock.clear[index] = returned(flock.clear[index], clearOf(keeps, x, y), passed);
+    seen *= flock.clear[index];
     if (come < 1) seen *= index >= was ? come : index >= count ? 1 - come : 1;
 
     const at = index * BIRD;
@@ -174,8 +182,9 @@ export function placeFlock(
   return many;
 }
 
-/** A flight's own numbers, made when it first comes and kept, so that a frame makes nothing. */
-const flight = { seed: -1, count: 0, away: 0, from: 0, own: new Float32Array(9 * 4) };
+/** A flight's own numbers, made when it first comes and kept, so that a frame makes nothing;
+    and how clear of the texts each of its birds was last seen, and when. */
+const flight = { seed: -1, count: 0, away: 0, from: 0, own: new Float32Array(9 * 4), clear: new Float32Array(9), looked: 0 };
 
 function flightOf(seed: number) {
   if (flight.seed === seed) return flight;
@@ -184,6 +193,8 @@ function flightOf(seed: number) {
   flight.count = 5 + Math.floor(next() * 5);
   flight.away = 640 + 240 * next();
   flight.from = next() * TAU;
+  flight.clear.fill(1);
+  flight.looked = 0;
   for (let at = 0; at < flight.count * 4; at++) flight.own[at] = next();
   return flight;
 }
@@ -235,6 +246,8 @@ export function placeStrangers(
 ) {
   if (age < 0 || age > STRANGERS_LAST) return 0;
   const { count, own } = flightOf(seed);
+  const passed = age - flight.looked;
+  flight.looked = age;
   for (let index = 0; index < count; index++) {
     const c = own[index * 4 + 2];
     const d = own[index * 4 + 3];
@@ -258,7 +271,8 @@ export function placeStrangers(
     into[at + 2] = heading;
     into[at + 3] = sizeFor(0.15 + 0.5 * d, view.scale);
     into[at + 4] = pose;
-    into[at + 5] = 0.85 * clearOf(keeps, x, y);
+    flight.clear[index] = returned(flight.clear[index], clearOf(keeps, x, y), passed);
+    into[at + 5] = 0.85 * flight.clear[index];
   }
   return count;
 }

@@ -211,3 +211,23 @@ describe("the strangers", () => {
     }
   });
 });
+
+describe("a page bird that a text hid", () => {
+  it("is gone at once and comes back over a moment, not at once", () => {
+    const flock = { ...aFlock(), count: 3 };
+    const data = new Float32Array(MOST_BIRDS * BIRD);
+    const seen = (time: number, keeps: Box[]) => {
+      placeFlock(data, flock, time, VIEW, keeps, aStirred(), -1);
+      return data[5];
+    };
+    const everywhere: Box[] = [[0, 0, 1440, 900]];
+    expect(seen(10, [])).toBeCloseTo(0.9);
+    expect(seen(10.02, everywhere)).toBe(0);
+    // The text goes: the bird does not pop.
+    expect(seen(10.1, [])).toBeLessThan(0.25);
+    const halfway = seen(10.4, []);
+    expect(halfway).toBeGreaterThan(0.2);
+    expect(halfway).toBeLessThan(0.8);
+    expect(seen(11.2, [])).toBeCloseTo(0.9);
+  });
+});
