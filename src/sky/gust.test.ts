@@ -33,6 +33,15 @@ describe("a gust", () => {
     expect(running(gusts, 500).map(([x]) => x).sort((a, b) => a - b)).toEqual([20, 30, 40]);
   });
 
+  it("is as broad as it was blown: a tap's is narrower than a click's", () => {
+    const gusts = aGusts();
+    const [into, across] = [new Float32Array(GUSTS * 4), new Float32Array(GUSTS)];
+    blow(gusts, 0, 0, 0);
+    blow(gusts, 0, 0, 0, 180);
+    readGusts(gusts, 100, into, across);
+    expect([...across]).toEqual([240, 180, 240]);
+  });
+
   it("says whether any still runs", () => {
     const gusts = aGusts();
     const into = new Float32Array(GUSTS * 4);

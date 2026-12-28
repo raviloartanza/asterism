@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { haloAt, morningAt, paleAt, strangersGap, SUNRISE, turnSun } from "./dawn";
+import { DAWN_STOPS, dawnRamp, haloAt, morningAt, paleAt, RAMP, strangersGap, SUNRISE, turnSun } from "./dawn";
 
 describe("a sunrise and a sunset", () => {
   it("takes 2 s from one sky to the other", () => {
@@ -106,5 +106,18 @@ describe("the strangers that fly through", () => {
     expect(Math.min(...all)).toBeGreaterThanOrEqual(least);
     expect(Math.max(...all)).toBeLessThanOrEqual(most);
     expect(Math.max(...all) - Math.min(...all)).toBeGreaterThan(5);
+  });
+});
+
+describe("the dawn's colours, outward from the sun", () => {
+  it("run from each stop to the next, evenly, one row for each end of the drift", () => {
+    const stops = (value: number) => DAWN_STOPS.map((_, at) => [value + at * 0.1, value, value]);
+    const made = dawnRamp(stops(0), stops(0.4));
+    expect(made).toHaveLength(RAMP * 2 * 4);
+    const red = (row: number, away: number) => made[(row * RAMP + Math.round(away * (RAMP - 1))) * 4] / 255;
+    DAWN_STOPS.forEach((away, at) => expect(red(0, away)).toBeCloseTo(at * 0.1, 1));
+    expect(red(0, (DAWN_STOPS[1] + DAWN_STOPS[2]) / 2)).toBeCloseTo(0.15, 1);
+    expect(red(1, 0)).toBeCloseTo(0.4, 2);
+    expect(made[3]).toBe(255);
   });
 });
