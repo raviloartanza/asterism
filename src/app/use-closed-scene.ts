@@ -97,12 +97,14 @@ export function useClosedScene(
   useEffect(() => {
     if (!scene || !here) return;
     let box: DOMRect | null = null;
+    let tilted = false;
     const answer = (x: number, y: number) => {
       if (!standing.current) return;
       box ??= coverRef.current!.frame().parentElement!.getBoundingClientRect();
       const at = toward({ x, y }, box, { width: window.innerWidth, height: window.innerHeight });
       // While its stars are joined it holds still, so that they stay under the drawing's.
-      if (coverRef.current!.holds() && !reduced()) scene.tilt(at.x, at.y);
+      tilted = !!coverRef.current!.holds() && !reduced();
+      if (tilted) scene.tilt(at.x, at.y);
       else scene.light(at.x, at.y);
     };
     const move = (event: PointerEvent) => {
@@ -118,6 +120,8 @@ export function useClosedScene(
     window.addEventListener("scroll", moved, { capture: true, passive: true });
     document.documentElement.addEventListener("pointerleave", rest);
     return () => {
+      // Left level: the light an opening is waited with is laid flat along its leaves.
+      if (tilted) scene.light(0, 0);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("touchmove", touch);
       window.removeEventListener("resize", moved);

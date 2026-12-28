@@ -132,6 +132,18 @@ describe("the 3D book taking the drawing's place", () => {
 });
 
 describe("what answers the pointer", () => {
+  it("is let go level as an opening begins, so that the light waited with lies along its leaves", async () => {
+    gold = true;
+    const scene = fakeScene();
+    const hook = await mount({ scene, figured: true });
+    await settle();
+    move(900, 80);
+    log = [];
+    await act(async () => hook.rerender({ scene, ...atRest, figured: true, here: false }));
+    expect(log).toEqual(["light"]);
+    expect(scene.light).toHaveBeenLastCalledWith(0, 0);
+  });
+
   it("is the light alone while the book holds still for its stars", async () => {
     await mount({ scene: fakeScene() });
     await settle();
