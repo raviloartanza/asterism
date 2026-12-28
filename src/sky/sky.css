@@ -128,18 +128,31 @@
     opacity: calc(var(--sky-sun, 0) * (1 - var(--sky-dim, 0) * 0.42));
   }
 
-  /* Ten steps a second, which no eye tells from smooth at this pace. */
-  .sky[data-clouds] .sky-clouds {
-    animation: sky-turn 420s steps(4200) infinite;
+  /* It comes up out of the haze where it is first shown, never all at once: on `filter`, since
+     `opacity` is the sunrise's. Ten steps a second turn it, which no eye tells from smooth at
+     this pace. */
+  :root[data-sky="none"] .sky-clouds {
+    animation: sky-form 1.6s ease-out backwards;
   }
 
+  .sky[data-clouds] .sky-clouds {
+    animation: sky-form 1.6s ease-out backwards, sky-turn 420s steps(4200) infinite;
+  }
+
+  /* A held sky does not turn, but what is coming up comes up whole. */
   :root[data-sky-still] .sky-clouds {
-    animation-play-state: paused;
+    animation-play-state: running, paused;
   }
 
   @media (prefers-reduced-motion: reduce) {
     .sky[data-clouds] .sky-clouds {
-      animation: none;
+      animation: sky-form 1.6s ease-out backwards;
+    }
+  }
+
+  @keyframes sky-form {
+    from {
+      filter: opacity(0);
     }
   }
 

@@ -349,15 +349,34 @@ test.describe("the living sky", () => {
     }
   });
 
+  test("brings the picture of the clouds up out of the haze, never all at once", async ({ page }, info) => {
+    test.skip(info.project.name !== "laptop", "drawn in software, one size is enough");
+    await page.addInitScript(() => {
+      localStorage.setItem("asterism.themeMode", "light");
+      // How much of it shows the moment it is first there.
+      new MutationObserver((_, observer) => {
+        const clouds = document.querySelector(".sky[data-clouds] .sky-clouds");
+        if (!clouds) return;
+        document.documentElement.dataset.cloudsFirst = getComputedStyle(clouds).filter;
+        observer.disconnect();
+      }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-clouds"] });
+    });
+    await page.goto("/");
+    await living(page);
+    await expect(page.locator("html")).toHaveAttribute("data-clouds-first", /^opacity\(0(\.0\d*)?\)$/);
+    await expect(page.locator(".sky-clouds")).toHaveCSS("filter", "none");
+  });
+
   test("holds the picture of the clouds still with the rest of the sky", async ({ page }, info) => {
     test.skip(info.project.name !== "laptop", "drawn in software, one size is enough");
     await page.addInitScript(() => localStorage.setItem("asterism.themeMode", "light"));
     await page.goto("/");
     await living(page);
     const clouds = page.locator(".sky-clouds");
-    await expect(clouds).toHaveCSS("animation-play-state", "running");
+    // It stops turning; its coming up out of the haze is not stopped half way.
+    await expect(clouds).toHaveCSS("animation-play-state", "running, running");
     await hold(page, "Hold the sky still");
-    await expect(clouds).toHaveCSS("animation-play-state", "paused");
+    await expect(clouds).toHaveCSS("animation-play-state", "running, paused");
   });
 
   test("goes on behind the open book", async ({ page }, info) => {
