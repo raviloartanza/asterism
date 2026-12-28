@@ -95,6 +95,8 @@ test.describe("the chart as it is drawn", () => {
     await filled(page, 1);
     await expect(page.getByText("1 filled page.")).toBeAttached();
     await expect.poll(async () => (await aura(page)).seen).toBeCloseTo(0.22, 2);
+    // The streamers come with the scripts, after the styles' own light.
+    await expect.poll(async () => (await aura(page)).streamers).toBeGreaterThan(0);
     const faint = await aura(page);
     await filled(page, 60);
     await expect(page.getByText("60 filled pages.")).toBeAttached();
@@ -109,7 +111,8 @@ test.describe("the chart as it is drawn", () => {
     await page.route("**/_next/static/**/*.js", (route) => route.abort());
     await page.reload();
     await expect.poll(async () => (await aura(page)).strength).toBeGreaterThan(0.8);
-    expect((await aura(page)).seen).toBeGreaterThan(0.8);
+    // It wells in, as it does on every arrival.
+    await expect.poll(async () => (await aura(page)).seen).toBeGreaterThan(0.8);
   });
 
   test("grows the aura as the book is closed on a page more", async ({ page }, info) => {
