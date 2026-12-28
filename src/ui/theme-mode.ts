@@ -39,12 +39,17 @@ export function themeModeScript(): string {
   return `(${startThemeMode})(${applyThemeMode}, ${JSON.stringify(THEME_MODE_KEY)})`;
 }
 
-/** How the change from night to day, or back, is seen (DESIGN.md, Night to day). */
+/**
+ * How the plates and the rest of the interface change (DESIGN.md, Sunrise and sunset; Motion:
+ * reduced motion). Over a sky that moves they are quick, and the sky rises or sets on its own
+ * canvas; where it cannot, everything gives way in one cross-fade.
+ */
 function passage() {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return "calm";
-  // In an open book the interface changes quickly, and the sky follows unseen.
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return "fade";
+  // In an open book the interface changes quickly, and the sky follows behind it.
   if (document.querySelector(".open-book")) return "quick";
-  return matchMedia("(min-width: 64rem) and (pointer: fine)").matches ? "reveal" : "fade";
+  const rises = document.querySelector(".sky[data-live]") && !document.documentElement.hasAttribute("data-sky-still");
+  return rises ? "quick" : "fade";
 }
 
 /** Stops listening for a press, for the transition under way. */

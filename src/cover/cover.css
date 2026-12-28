@@ -16,7 +16,9 @@
     border-radius: 0.6% 2.8% 2.8% 0.6% / 0.45% 2.1% 2.1% 0.45%;
     container-type: inline-size;
     isolation: isolate;
-    --cover-picture: url("/cover/night-720.avif");
+    --cover-night: url("/cover/night-720.avif");
+    --cover-day: url("/cover/day-720.avif");
+    --cover-picture: var(--cover-night);
   }
 
   /* ——— The book itself: its picture, and the 3D book that takes its place ——— */
@@ -39,27 +41,35 @@
   }
 
   [data-theme="light"] .closed-book {
-    --cover-picture: url("/cover/day-720.avif");
+    --cover-picture: var(--cover-day);
   }
 
   @media (min-resolution: 2.5dppx), (min-height: 62.5rem) {
     .closed-book {
-      --cover-picture: url("/cover/night-1080.avif");
-    }
-
-    [data-theme="light"] .closed-book {
-      --cover-picture: url("/cover/day-1080.avif");
+      --cover-night: url("/cover/night-1080.avif");
+      --cover-day: url("/cover/day-1080.avif");
     }
   }
 
   @media (min-resolution: 1.5dppx) and (min-width: 48rem) {
     .closed-book {
-      --cover-picture: url("/cover/night-1440.avif");
+      --cover-night: url("/cover/night-1440.avif");
+      --cover-day: url("/cover/day-1440.avif");
     }
+  }
 
-    [data-theme="light"] .closed-book {
-      --cover-picture: url("/cover/day-1440.avif");
-    }
+  /* While the sun rises or sets (sky.ts) the book's light goes with the sky: the day's picture
+     under, the night's over it, giving way as far as the sun is up. */
+  .closed-stage:has(> .sky[data-sun]) .closed-book {
+    --cover-picture: var(--cover-day);
+  }
+
+  .closed-stage:has(> .sky[data-sun]) .closed-book:not([data-scene]) .closed-book-frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--cover-night) center / 100% 100% no-repeat;
+    opacity: calc(1 - var(--sky-sun, 0));
   }
 
   /* The 3D book has drawn itself in the very place: it shows, and the picture goes. */

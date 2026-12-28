@@ -249,13 +249,17 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
   const still = () => calm.matches || root.hasAttribute("data-sky-still");
   /** 1 where the plate asks for the day. */
   const sunTo = () => (root.dataset.theme === "light" ? 1 : 0);
-  /** While the sun rises the styles keep the night under the canvas, which fades it out. */
+  /**
+   * While the sun moves, up or down. Rising, the styles keep the night under the canvas, which
+   * fades it out; either way they part the name from the sky that is changing behind it.
+   */
   const mark = () => {
-    host.toggleAttribute("data-sun", sunTo() === 1 && state.day < 1);
+    host.toggleAttribute("data-sun", state.day !== sunTo());
     // How far the sun is up, for what is the styles' to fade with it.
     if (state.day === sunned) return;
     sunned = state.day;
-    host.style.setProperty("--sky-sun", String(Math.round(state.day * 1000) / 1000));
+    // On the stage round the plate, where the cover's light reads it too (cover.css).
+    (host.parentElement ?? host).style.setProperty("--sky-sun", String(Math.round(state.day * 1000) / 1000));
   };
   /** Whether anything is left to move. */
   const moving = () =>
@@ -626,6 +630,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     lost() {
       live = false;
       host.removeAttribute("data-live");
+      host.removeAttribute("data-sun");
       rest();
     },
     restored: take,

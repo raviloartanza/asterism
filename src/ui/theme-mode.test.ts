@@ -133,8 +133,12 @@ describe("night to day", () => {
     return made;
   }
 
+  /** A sky the canvas has taken over, which draws its own sunrise. */
+  const LIVE = '<div class="sky" data-live></div>';
+
   beforeEach(() => {
     delete root.dataset.turning;
+    root.removeAttribute("data-sky-still");
     document.body.innerHTML = "";
     root.dataset.theme = "dark";
   });
@@ -143,11 +147,12 @@ describe("night to day", () => {
   const over = () => new Promise((done) => setTimeout(done));
 
   it.each([
-    ["a laptop, from the middle outward", ["min-width"], "reveal"],
-    ["a tablet or a phone, by a cross-fade", [], "fade"],
-    ["a device that asks for less motion, shortly", ["min-width", "reduced-motion"], "calm"],
-  ])("is seen on %s", async (_, yes, way) => {
+    ["the plates changing quickly over a sky that rises", LIVE, [], "quick"],
+    ["a cross-fade where no sky can rise", "", [], "fade"],
+    ["a cross-fade on a device that asks for less motion", LIVE, ["reduced-motion"], "fade"],
+  ])("is seen as %s", async (_, sky, yes, way) => {
     answers(yes);
+    document.body.innerHTML = sky;
     const made = browser();
     setThemeMode("light");
     expect(made).toHaveLength(1);
@@ -156,6 +161,15 @@ describe("night to day", () => {
     made[0].end();
     await over();
     expect(root.dataset.turning).toBeUndefined();
+  });
+
+  it("is a cross-fade while the sky is held still", () => {
+    answers([]);
+    browser();
+    document.body.innerHTML = LIVE;
+    root.setAttribute("data-sky-still", "");
+    setThemeMode("light");
+    expect(root.dataset.turning).toBe("fade");
   });
 
   it("is quick in an open book", () => {

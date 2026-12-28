@@ -216,6 +216,7 @@ export async function createScene(onLost: () => void, tell?: (said: string | nul
   };
 
   const begin = (way: Way, view: MovementView, told: Told): Movement => {
+    passed();
     stop();
     mode = "open";
     const open = openStage();
@@ -399,6 +400,7 @@ export async function createScene(onLost: () => void, tell?: (said: string | nul
 
   const renew = ({ host, frame: from_, sheet }: Leaving, told: NonNullable<typeof rising>["told"]): Renewal | null => {
     if (!drawable || mode !== "closed" || playing || rising) return null;
+    passed();
     stop();
     const from = closed.tilted();
     closed.still();
@@ -480,10 +482,43 @@ export async function createScene(onLost: () => void, tell?: (said: string | nul
     if (!request) redraw();
   });
 
+  /**
+   * As the theme mode changes, the last picture in the old light lies over the new one and
+   * gives way as long as the sky's sunrise takes (DESIGN.md, Sunrise and sunset). Changed
+   * back on the way, it starts from what is seen.
+   */
+  let passing: HTMLCanvasElement | null = null;
+  const passed = () => {
+    passing?.remove();
+    passing = null;
+  };
+  /** What is seen now, copied: drawn again first, for a canvas keeps no frame once shown. */
+  const seen = () => {
+    redraw();
+    const copy = createCanvas();
+    copy.width = canvas.width;
+    copy.height = canvas.height;
+    const to = copy.getContext("2d")!;
+    to.drawImage(canvas, 0, 0);
+    if (passing) {
+      to.globalAlpha = Number(getComputedStyle(passing).opacity);
+      to.drawImage(passing, 0, 0, copy.width, copy.height);
+    }
+    return copy;
+  };
+  const passOver = (old: HTMLCanvasElement) => {
+    passing = old;
+    old.style.cssText = `position:absolute;left:${canvas.offsetLeft}px;top:${canvas.offsetTop}px;width:${canvas.offsetWidth}px;height:${canvas.offsetHeight}px;pointer-events:none`;
+    canvas.after(old);
+    const done = () => void (passing === old && passed());
+    void old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: durationOf(token("--duration-sunrise")), fill: "forwards" }).finished.then(done, done);
+  };
+
   /** The canvas goes to `host`; where it was, what it last showed stays. */
   const place = (host: HTMLElement) => {
     const from = canvas.parentElement;
     if (from === host) return;
+    passed();
     still?.remove();
     still = null;
     if (from) {
@@ -579,11 +614,20 @@ export async function createScene(onLost: () => void, tell?: (said: string | nul
     },
 
     turn(spec, done) {
+      passed();
       return opened!.turn(spec, done);
     },
 
     theme() {
       judge.unsettle();
+      // At rest and in view, the light goes over with the sky. In a movement, where the sky is
+      // held still, or where less motion is asked for, it changes at once.
+      const goes =
+        drawable && !playing && !rising && canvas.parentElement && canvas.width > 0 &&
+        !document.documentElement.hasAttribute("data-sky-still") &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const old = goes ? seen() : null;
+      passed();
       closed.theme();
       opened?.theme();
       movement?.theme();
@@ -591,12 +635,14 @@ export async function createScene(onLost: () => void, tell?: (said: string | nul
       if (playing) render();
       else if (rising) paint();
       else if (!request) redraw();
+      if (old) passOver(old);
     },
 
     dispose() {
       gone = true;
       playing = null;
       rising = null;
+      passed();
       document.removeEventListener("visibilitychange", aside);
       stop();
       sized.disconnect();

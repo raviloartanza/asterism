@@ -140,9 +140,8 @@
   --duration-sky-breath: 12s;
   --stagger-page-star: 80ms;
   /* Night to day: from the middle outward on a wide screen, a cross-fade on a small one. */
-  --duration-night: 900ms;
-  --ease-night: cubic-bezier(0.3, 0.2, 0.4, 1);
   --duration-night-fade: 400ms;
+  --duration-sunrise: 2000ms; /* the sky's and the book's light, from night to day and back */
   --duration-lap: 1400ms; /* a light once round an edge, while something is waited for */
 }
 

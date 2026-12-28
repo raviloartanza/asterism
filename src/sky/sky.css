@@ -427,6 +427,12 @@
     font-size: min(1.0625rem, 6.5vw);
   }
 
+  /* While the sun moves the plate is already the new one and the sky not yet: the name
+     carries its ground with it. */
+  .sky[data-sun] ~ .sky-name {
+    filter: drop-shadow(0 0 0.3em var(--color-surface)) drop-shadow(0 0 0.15em var(--color-surface));
+  }
+
   /* The name in Antonio 700, as the outlines of its letters (wordmark.ts). */
   .sky-word {
     display: block;
@@ -504,13 +510,6 @@
 
 /* ——— Night to day (src/ui/theme-mode.ts) ——— */
 
-/* How far the new plate has come from the middle. */
-@property --reveal {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
 @layer components {
   :root[data-turning="fade"]::view-transition-old(root),
   :root[data-turning="fade"]::view-transition-new(root) {
@@ -525,27 +524,5 @@
   :root[data-turning="calm"]::view-transition-old(root),
   :root[data-turning="calm"]::view-transition-new(root) {
     animation-duration: var(--duration-reduced);
-  }
-
-  /* The old plate stays whole under the new one, which comes over it from the book outward. */
-  :root[data-turning="reveal"]::view-transition-old(root) {
-    animation: none;
-    mix-blend-mode: normal;
-  }
-
-  :root[data-turning="reveal"]::view-transition-new(root) {
-    animation: night-reveal var(--duration-night) var(--ease-night) both;
-    mask-image: radial-gradient(circle at 50% 50%, black calc(var(--reveal) - 12vmax), transparent var(--reveal));
-    mix-blend-mode: normal;
-  }
-
-  @keyframes night-reveal {
-    from {
-      --reveal: 8vmax;
-    }
-
-    to {
-      --reveal: 90vmax;
-    }
   }
 }

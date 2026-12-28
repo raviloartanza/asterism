@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DAWN_STOPS, dawnRamp, haloAt, morningAt, paleAt, RAMP, strangersGap, SUNRISE, turnSun } from "./dawn";
 
@@ -120,4 +121,9 @@ describe("the dawn's colours, outward from the sun", () => {
     expect(red(1, 0)).toBeCloseTo(0.4, 2);
     expect(made[3]).toBe(255);
   });
+});
+
+it("takes as long as the styles and the scene are told a sunrise takes", () => {
+  const tokens = readFileSync("src/app/tokens.css", "utf8");
+  expect(tokens).toContain(`--duration-sunrise: ${SUNRISE}ms;`);
 });

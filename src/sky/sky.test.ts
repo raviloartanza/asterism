@@ -899,9 +899,18 @@ describe("the sky by day", () => {
     expect(last().day).toBe(0);
   });
 
-  it("marks the plate while the sun rises, so that the styles keep the night under it", async () => {
+  it("marks the plate while the sun moves, so that the styles can stand by it", async () => {
     const { sky } = await kept();
     await attribute("data-theme", "light");
+    expect(sky.hasAttribute("data-sun")).toBe(true);
+    seconds(1);
+    // How far the sun is up stands on the stage, where the cover's light can read it too.
+    const up = Number(sky.parentElement!.style.getPropertyValue("--sky-sun"));
+    expect(up).toBeGreaterThan(0.45);
+    expect(up).toBeLessThan(0.55);
+    seconds(1.2);
+    expect(sky.hasAttribute("data-sun")).toBe(false);
+    await attribute("data-theme", "dark");
     expect(sky.hasAttribute("data-sun")).toBe(true);
     seconds(2.2);
     expect(sky.hasAttribute("data-sun")).toBe(false);
