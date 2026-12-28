@@ -106,10 +106,18 @@ vec2 aura(vec2 at, vec2 bend) {
   float out_ = max(d, 0.0);
   // Clockwise, once in three minutes, its outer ends trailing.
   float turn = atan(p.y * 0.78, p.x) / TAU - t / 180.0 + 0.1 * out_;
+#ifdef AURA_ONE_READ
+  // By day, where it is worked out for every pixel, one read serves both widths: the sun's
+  // rays are soft, and bend only a little, as a wave does.
+  float bent = turn + sin(turn * TAU * 3.0 + out_ * 7.0 - t * 0.06) * (0.004 + 0.035 * out_);
+  vec4 broad = noise(ringed(bent, 3.6) + vec2(7.3, 2.9) + out_ * vec2(0.9, 0.55) - t * vec2(0.03, 0.018));
+  vec4 fine = broad.wzxy;
+#else
   vec4 broad = noise(ringed(turn, 1.45) + vec2(7.3, 2.9) + out_ * vec2(0.9, 0.6) - t * vec2(0.011, 0.007));
   // The folds: each way bends the more the farther out it is.
   float bent = turn + (broad.y - 0.5) * (0.035 + 0.26 * out_);
   vec4 fine = noise(ringed(bent - t / 1500.0, 5.2 / u_flow.z) + vec2(31.7, 17.1) + out_ * vec2(2.1, 1.2) - t * vec2(0.052, 0.03));
+#endif
 
   // Streamers of two widths, with dark between them, and fine threads of light along them.
   float streams = smoothstep(0.37, 0.66, fine.x * 0.56 + broad.x * 0.44);
@@ -127,6 +135,8 @@ vec2 aura(vec2 at, vec2 bend) {
   float here = smoothstep(0.25, 0.75, broad.w * 0.65 + fine.w * 0.35);
   light += exp(-out_ / (0.006 + 0.022 * here)) * here * 0.65;
   light *= u_look.z * (0.45 + 0.85 * here);
+  // Gone before the bound past which nothing is reckoned, so that nowhere does it end in an edge.
+  light *= 1.0 - smoothstep(1.3, 1.75, d / max(reach, 0.001));
   // What adds up past most of the whole is brought under it softly: nothing is cut flat.
   if (light > 0.55) light = 1.0 - 0.45 * exp((0.55 - light) / 0.45);
   return vec2(light, u);

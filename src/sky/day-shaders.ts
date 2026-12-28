@@ -108,7 +108,9 @@ uniform vec2 u_shafts;       // how far out they have fallen (CSS px), seconds s
 ${BOW}
 ${BEHIND}
 ${GAP}
-${NOISE}${OUTLINE}${FIELD}
+${NOISE}${OUTLINE}
+#define AURA_ONE_READ
+${FIELD}
 out vec4 color;
 
 vec2 px, from, way, across, pull;
@@ -376,19 +378,25 @@ void main() {
   if (u_shown > 0.0) {
     vec2 p = (px - u_place.xy) / u_place.z;
     float d = outline(p);
-    if (d < u_look.x * 1.35) {
+    if (d < u_look.x * 1.75) {
       float open_ = u_shown * hushed(px);
       vec2 stood = stands(p, found.a);
       float light = min(1.0, stood.x) * open_;
+      // The sun itself, behind the book: it grows with the pages, and takes a gold.
+      float sun = exp(-max(d, 0.0) / (u_look.x * 0.5 + 0.02)) * (1.0 - smoothstep(1.2, 1.75, d / max(u_look.x, 0.001)));
       // The blue round it is deeper, so that it stands out; the white of the clouds is left be.
       float round_ = smoothstep(-0.02, 0.05, d) * (1.0 - smoothstep(u_look.x * 0.6, u_look.x * 1.35, d));
       float blue = 1.0 - smoothstep(0.55, 0.85, sky.r);
-      sky = mix(sky, u_blue, round_ * blue * min(1.0, u_look.z) * open_ * (0.3 + 0.2 * u_look.w) * (1.0 - light));
+      sky = mix(sky, u_blue, round_ * blue * min(1.0, u_look.z) * open_ * (0.3 + 0.4 * u_look.w) * (1.0 - light) * (1.0 - sun));
       // Sunlight by the edge, gold farther out.
-      vec3 own = mix(u_sunlight, u_gilt, smoothstep(0.01, 0.015 + u_look.x * 0.35, d));
+      vec3 own = mix(u_sunlight, u_gilt, smoothstep(0.02, 0.02 + u_look.x * 0.75, d));
       // A fuller book's is deeper gold, and hides more of what is behind it.
       own = mix(own, u_gold, smoothstep(u_look.x * 0.3, u_look.x * 0.9, d) * (0.6 + 0.4 * u_look.w) * smoothstep(0.1, 0.5, light));
-      sky = mix(sky, own, min(1.0, light * (1.1 + 0.5 * u_look.w)));
+      sky = mix(sky, mix(u_sunlight, u_gilt, 0.6 * u_look.w), sun * min(1.0, u_look.z) * open_ * (0.45 + 0.4 * u_look.w));
+      // The blue passes into the cream of the sun and only then into gold, which mixed
+      // thin with the blue would be olive.
+      float lit = min(1.0, light * (1.0 + 0.3 * u_look.w));
+      sky = mix(mix(sky, u_sunlight, lit), own, smoothstep(0.3, 1.0, lit) * 0.85);
       // The light of its deep breath, white.
       sky = mix(sky, vec3(1.0), min(1.0, stood.y * open_));
     }
