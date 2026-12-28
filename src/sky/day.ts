@@ -36,7 +36,7 @@ const TURNS = { high: 720, mid: 420, low: 240, rays: 480, streaks: [170, 300] };
 /** How far a surge of the sky carries each height on, radians. */
 const LEAPS = { high: 0.12, mid: 0.2, low: 0.3, streaks: 0.42 };
 /** How much of each height is let be: the higher, the less of its pictures is seen. */
-const COVER = [0.07, 0.17, 0.2] as const;
+const COVER = [0.07, 0.19, 0.23] as const;
 /** The closed book's half size, chart units, and how far beyond its corners the halo stands. */
 const BOOK = { half: 370, tall: 500, clear: 44 };
 /** The wave of gold by day: how long its front takes to the window's corner, s. */
@@ -66,6 +66,8 @@ export type Place = {
   across: number;
   down: number;
   level: number;
+  /** For the still picture of the clouds (sky-lab): them alone, over black (1) or white (2). */
+  bare?: 1 | 2;
 };
 
 export type Day = {
@@ -464,6 +466,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
     gl.uniform1f(of.at.u_scale, view.scale);
     gl.uniform1f(of.at.u_far, far);
     gl.uniform1f(of.at.u_extent, extent);
+    gl.uniform1f(of.at.u_bare, place!.bare ?? 0);
     // The heights part from one another as the pointer crosses: the lowest moves farthest.
     for (let depth = 0; depth < 3; depth++) {
       shiftAt[depth * 2] = shifts[depth * 2];

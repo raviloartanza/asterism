@@ -27,18 +27,18 @@ const DEG = Math.PI / 180;
     far it is drawn out the way round. Spread so that whichever way they have turned, a window
     wide or tall holds a few, of unlike sizes, with calm sky between. */
 const HEAPS = [
-  [-830, 320, 280, 1.3],
-  [690, -560, 230, 1.6],
-  [1060, 430, 170, 1.2],
-  [-400, -760, 190, 1.9],
-  [240, 860, 160, 1.4],
-  [-1340, -360, 250, 1.5],
-  [170, -1240, 260, 1.2],
-  [-520, 1090, 240, 1.7],
-  [600, 610, 95, 1.8],
-  [-660, -300, 80, 2.2],
-  [1330, -180, 200, 1.4],
-  [-120, -600, 62, 2.6],
+  [-880, 430, 330, 1.3],
+  [800, -560, 200, 1.7],
+  [1210, 130, 100, 2],
+  [-330, -720, 150, 2],
+  [330, 720, 190, 1.5],
+  [-1290, -390, 230, 1.5],
+  [120, -1160, 280, 1.2],
+  [-430, 1150, 240, 1.7],
+  [540, 390, 72, 2.4],
+  [-590, -120, 58, 2.6],
+  [1340, 690, 260, 1.4],
+  [-150, -500, 44, 3],
 ] as const;
 
 /** The fields of small clouds in rows, at the middle height: degrees, distance, half their size,

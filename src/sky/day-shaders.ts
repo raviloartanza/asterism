@@ -125,7 +125,7 @@ void main() {
     float hair = texture(u_noise, vec2(theta * 17.0, out_ / 105.0) + 0.3).g - 0.55;
     float there = smoothstep(0.0, 0.26, s);
     float edge = there * (1.0 - smoothstep(0.3, 0.75, s));
-    d = s * 0.86 + there * (big * 0.5 + mid * 0.3 + small * 0.13) + edge * (wisp * 0.42 + hair * 0.2) + torn * 0.04 * there;
+    d = s * 0.9 + there * (big * 0.48 + mid * 0.24 + small * 0.07) + edge * (wisp * 0.34 + hair * 0.12);
     high = s * 0.42 + there * (0.2 + big * 0.55 + mid * 0.62 + small * 0.36 + wisp * 0.14);
   } else if (u_layer == 1) {
     vec2 bent = c + near * 30.0 + fine * 14.0;
@@ -256,7 +256,7 @@ export const SOFT = {
   vertex: COVER,
   fragment: `${HEAD}
 uniform vec2 u_css, u_buf, u_pole;
-uniform float u_scale, u_far, u_extent;
+uniform float u_scale, u_far, u_extent, u_bare;
 uniform vec2 u_shift[3];
 uniform sampler2D u_sky, u_low, u_mid, u_high, u_streaks, u_rays, u_noise;
 uniform vec4 u_turn;       // high, middle, low, rays: how far round, radians
@@ -338,7 +338,8 @@ void main() {
 
   // ——— The sky itself, and the sun behind the book.
   vec3 ground = texture(u_sky, vec2(away, mix(0.25, 0.75, u_morning))).rgb;
-  vec3 sky = ground;
+  // For the still picture, the clouds are laid over black and over white instead of the sky.
+  vec3 sky = u_bare > 0.5 ? vec3(u_bare - 1.0) : ground;
   float sunNear = exp(-units * units / 640000.0);
   float alive = smoothstep(0.0, 0.9, u_woken);
   float bloom = exp(-units * units / 250000.0) * (0.8 + 0.2 * u_breath) * alive;
@@ -402,8 +403,8 @@ void main() {
       // Its picture made small: the breath of vapour round each cloud.
       vapour = textureLod(u_mid, at * unit + 0.5, 3.2).r;
       let_ = u_cover.y;
-      soft = 0.46;
-      most = 0.66;
+      soft = 0.5;
+      most = 0.54;
     } else {
       at = lowAt;
       t = low;
@@ -418,7 +419,7 @@ void main() {
     float deep = t.r - let_ - weather * 0.22;
     float edge = 1.0 - smoothstep(0.0, 0.3, deep);
     // Its edge never stands still: wisps come off it and go.
-    deep += ((fine.g - 0.56) * 0.09 * edge + (fine.r - 0.62) * 0.08) * smoothstep(-0.14, 0.06, deep);
+    deep += ((fine.g - 0.56) * 0.07 * edge + (fine.r - 0.62) * 0.05) * smoothstep(-0.14, 0.06, deep);
     deep -= thin * 0.16 * fine.g;
     float body = smoothstep(-0.03, soft, deep);
     float breath = smoothstep(-0.16, 0.3, vapour - let_ - weather * 0.22 + (fine.r - 0.6) * 0.22) * 0.42;
@@ -430,9 +431,11 @@ void main() {
     // Lit from the sun behind the book: the side turned to it warm and bright, the far side and
     // the thick middle cool.
     float faces = t.g - 0.5 + (fine.r - 0.62) * 0.12;
-    float dark = smoothstep(-0.34, 1.08, 0.2 + t.b * 0.46 + smoothstep(0.1, 0.75, deep) * 0.34 - faces * 1.6);
+    // Inside it billow on billow, each with a lit side and a shaded one.
+    float billow = texture(u_noise, at / 190.0 + vec2(0.31, u_time * 0.0013)).r - 0.62;
+    float dark = smoothstep(-0.34, 1.08, 0.2 + t.b * 0.46 + smoothstep(0.1, 0.75, deep) * 0.34 - faces * 1.6 - billow * 0.55);
     vec3 lit = mix(u_lit, u_rim, clamp(sunNear * 0.85 + faces * 0.4, 0.0, 1.0));
-    vec3 cool = mix(mix(u_shade, ground, 0.42), u_rose, sunNear * 0.3);
+    vec3 cool = mix(mix(u_shade, ground, 0.3), u_rose, sunNear * 0.18);
     vec3 tone = mix(lit, cool, dark * (h == 0 ? 0.6 : 0.95));
     // The thin edge toward the sun shines.
     float shine = (1.0 - smoothstep(0.03, 0.24, deep)) * smoothstep(0.5, 0.82, t.g);
