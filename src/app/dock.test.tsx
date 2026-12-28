@@ -109,7 +109,7 @@ describe("the dock", () => {
 
   it("holds, for a closed book with its gold, its title, a new book, and the rest", async () => {
     await gold();
-    expect(pieces()).toEqual(["Title", "New book", "Hold the sky still", "Theme", "Report a problem"]);
+    expect(pieces()).toEqual(["Title", "Start a new book", "Hold the sky still", "Theme", "Report a problem"]);
     // The title is on the cover, and no field stands under the book.
     expect(onCover()).toBe("Summer");
     expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
@@ -127,7 +127,7 @@ describe("the dock", () => {
     await gold();
     await open();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Close the book" })));
-    await waitFor(() => expect(pieces()).toEqual(["Title", "New book", "Hold the sky still", "Theme", "Report a problem"]));
+    await waitFor(() => expect(pieces()).toEqual(["Title", "Start a new book", "Hold the sky still", "Theme", "Report a problem"]));
   });
 
   it("holds the sky still and lets it go", async () => {
@@ -138,14 +138,121 @@ describe("the dock", () => {
     expect(piece("Let the sky move")).toBeDefined();
   });
 
-  it("opens the three theme modes from Theme, and applies the one taken", async () => {
+  const modes = () => screen.getByRole("group", { name: "Theme mode" });
+  const mode = (name: string) => within(modes()).getByRole<HTMLInputElement>("radio", { name });
+  const chosen = () => screen.queryByRole("group", { name: "Theme mode" });
+  /** The time the dock stays after a mode is taken: tokens.css, which jsdom does not load. */
+  const withChoice = async (run: () => Promise<void>) => {
+    const tokens = document.documentElement.style;
+    tokens.setProperty("--duration-choice", "400ms");
+    try {
+      await run();
+    } finally {
+      tokens.removeProperty("--duration-choice");
+    }
+  };
+  const theming = async () => {
     render(<Stage />);
     await unread();
     await press("Theme");
-    const modes = screen.getByRole("group", { name: "Theme mode", hidden: true });
-    expect(within(modes).getAllByRole("radio", { hidden: true })).toHaveLength(3);
-    await act(async () => fireEvent.click(within(modes).getByRole("radio", { name: "Light", hidden: true })));
-    expect(document.documentElement.dataset.theme).toBe("light");
+  };
+
+  it("becomes the three theme modes at Theme, the keyboard on the one in use", async () => {
+    await theming();
+    expect(within(modes()).getAllByRole("radio")).toHaveLength(3);
+    expect(document.activeElement).toBe(mode("Dark"));
+    // They are pieces of the dock itself, in its own change, and nothing opens over it.
+    expect(dock().contains(modes())).toBe(true);
+    expect(modes().querySelectorAll("[data-piece]")).toHaveLength(3);
+    expect(document.querySelector("[popover]:not(.tip)")).toBeNull();
+    expect(within(dock()).queryByRole("button", { name: "Theme" })).toBeNull();
+  });
+
+  it("takes the mode that is pressed, and is as it was 400 ms later", async () => {
+    await theming();
+    await withChoice(async () => {
+      await act(async () => fireEvent.click(mode("Light"), { detail: 1 }));
+      expect(document.documentElement.dataset.theme).toBe("light");
+      expect(chosen()).not.toBeNull();
+      await waitFor(() => expect(chosen()).toBeNull(), { timeout: 2000 });
+      expect(document.activeElement).toBe(piece("Theme"));
+    });
+  });
+
+  it("is as it was after a press on the mode already in use", async () => {
+    await theming();
+    await act(async () => fireEvent.click(mode("Dark"), { detail: 1 }));
+    await waitFor(() => expect(chosen()).toBeNull());
+  });
+
+  it("stays while the arrows choose, and ends at Enter or Space", async () => {
+    for (const key of ["Enter", " "]) {
+      await theming();
+      fireEvent.keyDown(mode("Dark"), { key: "ArrowLeft" });
+      // As a browser does it: the arrow moves to the next of the group and clicks it.
+      await act(async () => fireEvent.click(mode("Light")));
+      expect(document.documentElement.dataset.theme).toBe("light");
+      await act(() => new Promise((done) => setTimeout(done, 20)));
+      expect(chosen()).not.toBeNull();
+      await act(async () => fireEvent.keyDown(mode("Light"), { key }));
+      await waitFor(() => expect(chosen()).toBeNull());
+      expect(document.activeElement).toBe(piece("Theme"));
+      cleanup();
+      localStorage.clear();
+    }
+  });
+
+  it("is brought back by a press anywhere else, which does nothing more", async () => {
+    await gold();
+    await press("Theme");
+    const book = screen.getByRole("button", { name: "Open the book" });
+    let down = true;
+    await act(async () => void (down = fireEvent.pointerDown(book)));
+    // Refused, so that neither the focus nor anything under it hears of it.
+    expect(down).toBe(false);
+    await act(async () => void fireEvent.click(book));
+    fireEvent.pointerUp(book);
+    expect(chosen()).toBeNull();
+    expect(openBook()).toBeNull();
+    expect(document.activeElement).toBe(piece("Theme"));
+    // The press after it is the visitor's again.
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    await open();
+  });
+
+  it("is brought back by a press on the plate itself", async () => {
+    await theming();
+    await act(async () => void fireEvent.pointerDown(document.querySelector(".dock-body")!));
+    fireEvent.pointerUp(window);
+    expect(chosen()).toBeNull();
+  });
+
+  it("joins no star by the press that brings it back", async () => {
+    await theming();
+    await act(async () => void fireEvent.pointerDown(star(1)));
+    await act(async () => void fireEvent.click(star(1)));
+    fireEvent.pointerUp(star(1));
+    expect(chosen()).toBeNull();
+    expect(pieces()).toContain("Draw one for me");
+    expect(pieces()).not.toContain("Take back");
+  });
+
+  it("is brought back by Escape, and by the keyboard leaving it", async () => {
+    await theming();
+    await act(async () => void fireEvent.keyDown(mode("Dark"), { key: "Escape" }));
+    expect(chosen()).toBeNull();
+    expect(document.activeElement).toBe(piece("Theme"));
+    await press("Theme");
+    const away = screen.getByRole<HTMLButtonElement>("button", { name: (name) => name.startsWith("Star 1,") });
+    await act(async () => away.focus());
+    expect(chosen()).toBeNull();
+    expect(document.activeElement).toBe(away);
+  });
+
+  it("stands in a landmark of its own", async () => {
+    render(<Stage />);
+    await unread();
+    expect(screen.getByRole("region", { name: "Dock" }).contains(dock())).toBe(true);
   });
 
   it("leads to us by its report", async () => {
@@ -156,9 +263,14 @@ describe("the dock", () => {
     expect(report.textContent).toBe("Report");
   });
 
+  it("calls a new book New, and says to a screen reader what it does", async () => {
+    await gold();
+    expect(piece("Start a new book").textContent).toBe("New");
+  });
+
   it("asks before a new book takes this one's place", async () => {
     await gold();
-    await press("New book");
+    await press("Start a new book");
     expect(screen.getByRole("heading", { name: "Start a new book?" })).toBeDefined();
   });
 
@@ -170,8 +282,13 @@ describe("the dock", () => {
     const eased: Keyframe[][] = [];
     const slid: Keyframe[][] = [];
     const timed: unknown[] = [];
+    const cut: { of: string; frames: Keyframe[] }[] = [];
+    // As the styles have it: the sky's piece goes with the sky, and the three theme modes put
+    // the others away.
     const seen = (part: Element) =>
-      !part.closest("[hidden]") && !(document.documentElement.dataset.sky === "none" && part.matches(".sky-hold"));
+      !part.closest("[hidden]") &&
+      !(document.documentElement.dataset.sky === "none" && part.matches(".sky-hold")) &&
+      !(!part.closest(".theme-modes") && part.closest(".dock-body")?.querySelector(":scope > .theme-modes"));
     const wide = function (this: HTMLElement) {
       const body = this.matches(".dock-body, .dock-plate") ? this.parentElement!.querySelector(".dock-body")! : null;
       return body ? 100 * [...body.querySelectorAll("[data-piece]")].filter(seen).length : 0;
@@ -186,6 +303,8 @@ describe("the dock", () => {
       if (this.matches(".dock-plate")) {
         eased.push(frames as Keyframe[]);
         timed.push(how);
+      } else if ((frames as Keyframe[]).some((frame) => frame.clipPath)) {
+        cut.push({ of: this.className, frames: frames as Keyframe[] });
       } else if ((frames as Keyframe[]).some((frame) => frame.translate)) slid.push(frames as Keyframe[]);
       return { finished: Promise.resolve(), cancel: () => {} } as unknown as Animation;
     };
@@ -197,7 +316,7 @@ describe("the dock", () => {
       delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
       delete (HTMLElement.prototype as Partial<HTMLElement>).getAnimations;
     };
-    return { eased, slid, timed, restore };
+    return { eased, slid, timed, cut, restore };
   };
   const bodyWidth = () => document.querySelector<HTMLElement>(".dock-body")!.offsetWidth;
 
@@ -214,6 +333,36 @@ describe("the dock", () => {
       await waitFor(() => expect(eased.length).toBeGreaterThan(0));
       expect(eased.at(-1)!.map((frame) => frame.width)).toEqual([`${had}px`, `${takes}px`]);
       expect(slid.length).toBeGreaterThan(0);
+    } finally {
+      restore();
+    }
+  });
+
+  it.each([
+    ["grows", [1, 5], [8]],
+    ["shrinks", [1, 5, 8], []],
+  ])("shows nothing past the plate's edge while it %s", async (way, first, then) => {
+    const { eased, cut, restore } = laidOut();
+    try {
+      render(<Stage />);
+      await unread();
+      join(...first);
+      // The dock hears of what changed once the act is over.
+      await act(async () => {});
+      const had = bodyWidth();
+      cut.length = 0;
+      eased.length = 0;
+      if (way === "grows") join(...then);
+      else await press("Theme");
+      const takes = bodyWidth();
+      expect(way === "grows" ? takes > had : takes < had).toBe(true);
+      await waitFor(() => expect(cut.length).toBeGreaterThan(1));
+      // What is laid as it is to stand, and what fades where it stood: both are cut at the
+      // plate's own edge, frame for frame.
+      const frames = [{ clipPath: `inset(0px ${(takes - had) / 2}px 0px)` }, { clipPath: "inset(0px 0px 0px)" }];
+      expect(cut.map((one) => one.of).sort()).toEqual(["dock-body", "dock-ghosts"]);
+      for (const one of cut) expect(one.frames).toEqual(frames);
+      expect(eased.at(-1)!.map((frame) => frame.width)).toEqual([`${had}px`, `${takes}px`]);
     } finally {
       restore();
     }
@@ -276,8 +425,8 @@ describe("the dock", () => {
     await gold();
     piece("Title").focus();
     fireEvent.keyDown(piece("Title"), { key: "ArrowRight" });
-    expect(document.activeElement).toBe(piece("New book"));
-    fireEvent.keyDown(piece("New book"), { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(piece("Start a new book"));
+    fireEvent.keyDown(piece("Start a new book"), { key: "ArrowLeft" });
     expect(document.activeElement).toBe(piece("Title"));
     fireEvent.keyDown(piece("Title"), { key: "End" });
     expect(document.activeElement).toBe(within(dock()).getByRole("link", { name: "Report a problem" }));

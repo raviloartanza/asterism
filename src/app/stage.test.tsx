@@ -88,7 +88,7 @@ describe("whoever arrives", () => {
     const heading = screen.getByRole("heading", { level: 1, name: "Asterism" });
     expect(heading.classList.contains("sr-only")).toBe(false);
     expect(heading.querySelectorAll(".sky-logo")).toHaveLength(2);
-    expect(screen.getByRole("group", { name: "Theme mode", hidden: true })).toBeDefined();
+    expect(button("Theme")).toBeDefined();
     expect(screen.getByRole("link", { name: "Report a problem", hidden: true }).getAttribute("href")).toBe("https://piloo.site/#contacts");
     expect(storage.stores.books.size).toBe(0);
   });

@@ -133,6 +133,7 @@
   --ease-camera: cubic-bezier(0.45, 0, 0.18, 1);
   --duration-closing: 1350ms;
   --duration-new-book: 2000ms; /* always seen in full */
+  --duration-choice: 400ms; /* the dock stays on the theme just taken */
   --duration-draw-step: 170ms;
   --duration-sink: 600ms;
   /* The sky: a page star lit, and the next one after it. */

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { constellationOf, NO_FIGURE, step } from "@/book/constellation";
 import { newBook, newTextBox } from "@/book/new";
@@ -95,7 +95,8 @@ async function kept(title: string, filled = 2) {
 }
 
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
-const startButton = () => screen.queryByRole("button", { name: "New book" });
+/** The dock's "New": the question it asks has a button of the same name. */
+const startButton = () => within(screen.getByRole("toolbar", { name: "Tools" })).queryByRole("button", { name: "Start a new book" });
 const titleField = () => screen.queryByRole<HTMLInputElement>("textbox", { name: "Title" });
 const dialog = () => screen.queryByRole("alertdialog");
 const main = () => document.querySelector("main")!;
@@ -110,7 +111,7 @@ async function arrive(title = "Summer in Bandung", filled = 2) {
   return book;
 }
 
-/** "New book" pressed in the dock. */
+/** "New" pressed in the dock. */
 const ask = async () =>
   act(async () => {
     startButton()!.focus();

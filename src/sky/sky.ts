@@ -479,12 +479,8 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
   const answers = () => !elsewhere && !(held && dimTo === 0) && !document.activeElement?.matches(WRITING);
   /** Whether a click would close something that lies over the page. */
   const dismisses = () => {
-    if (document.querySelector("dialog[open], .side-panel")) return true;
-    try {
-      return document.querySelector("[popover]:popover-open") !== null;
-    } catch {
-      return false;
-    }
+    // The dock's theme modes are one: a press elsewhere only brings the dock back.
+    return document.querySelector("dialog[open], .side-panel, .theme-modes") !== null;
   };
   const stirred = () => {
     stirring = true;

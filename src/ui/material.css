@@ -133,7 +133,14 @@
     }
   }
 
+  /* Pressed, a piece sinks into the plate: a hollow with its shade at the top, not the hairline
+     of a hover. What is gold already only dulls. */
   .piece:not(:disabled):active {
+    border-image: none;
+    background: color-mix(in oklab, var(--color-black) 24%, transparent);
+    box-shadow:
+      inset 0 2px 5px color-mix(in oklab, var(--color-black) 55%, transparent),
+      inset 0 -1px 0 color-mix(in oklab, var(--color-gold) 45%, transparent);
     translate: 0 1px;
   }
 
@@ -153,6 +160,19 @@
   .piece:is([aria-pressed="true"], [aria-expanded="true"]) {
     border-image: var(--cut-inlay) 10 fill / 10px / 0 stretch;
     color: var(--color-on-action);
+  }
+
+  .piece:is([data-variant="primary"], [aria-pressed="true"], [aria-expanded="true"]):not(:disabled):active {
+    filter: brightness(0.84);
+  }
+
+  .piece[data-variant="primary"]:not(:disabled):active {
+    border-image: var(--cut-primary) 10 fill / 10px / 0 stretch;
+    box-shadow: none;
+  }
+
+  .piece:is([aria-pressed="true"], [aria-expanded="true"]):not(:disabled):active {
+    border-image: var(--cut-inlay) 10 fill / 10px / 0 stretch;
   }
 
   .piece:disabled {

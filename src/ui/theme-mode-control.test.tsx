@@ -5,8 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { themeModeScript, THEME_MODE_KEY } from "./theme-mode";
 import { ThemeModeControl } from "./theme-mode-control";
 
-// The three lie in what "Theme" opens, which is shut until it is pressed.
-const radio = (name: string) => screen.getByRole<HTMLInputElement>("radio", { name, hidden: true });
+// The three take the place of "Theme" once it is pressed.
+const radio = (name: string) => screen.getByRole<HTMLInputElement>("radio", { name });
+const show = () => {
+  render(<ThemeModeControl />);
+  act(() => screen.getByRole("button", { name: "Theme" }).click());
+};
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {} }));
@@ -19,16 +23,16 @@ afterEach(cleanup);
 
 describe("ThemeModeControl", () => {
   it("offers light, dark, and system, with the current one selected", () => {
-    render(<ThemeModeControl />);
-    expect(screen.getByRole("group", { name: "Theme mode", hidden: true })).toBeDefined();
-    expect(screen.getAllByRole("radio", { hidden: true })).toHaveLength(3);
+    show();
+    expect(screen.getByRole("group", { name: "Theme mode" })).toBeDefined();
+    expect(screen.getAllByRole("radio")).toHaveLength(3);
     expect(radio("Dark").checked).toBe(true);
     expect(radio("Light").checked).toBe(false);
     expect(radio("System").checked).toBe(false);
   });
 
   it("applies and remembers the mode that is picked", async () => {
-    render(<ThemeModeControl />);
+    show();
     await act(async () => fireEvent.click(radio("Light")));
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(localStorage.getItem(THEME_MODE_KEY)).toBe("light");
@@ -38,7 +42,7 @@ describe("ThemeModeControl", () => {
 
   it("offers no mode in the server's page, where nothing would answer it without JavaScript", () => {
     const page = renderToString(<ThemeModeControl />);
-    // Only the piece that opens them is there, so that the dock does not jump; the styles
+    // Only the piece that brings them is there, so that the dock does not jump; the styles
     // take it away where no script runs.
     expect(page).toContain(">Theme<");
     expect(page).not.toContain("radio");

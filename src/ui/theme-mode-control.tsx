@@ -1,13 +1,18 @@
 "use client";
 
 /**
- * Theme in the dock (DESIGN.md, Layout: the dock): one piece that opens three over the dock,
- * light, dark, and system. The pieces are radios of one group, so that the arrows go from one
- * mode to the next and the mode is seen at once; a press on one puts them away again.
+ * Theme in the dock (DESIGN.md, Layout: the dock): one piece at whose press the dock shrinks to
+ * three, light, dark, and system, the one in use in gold. It opens nothing over itself: while
+ * the three stand here the dock's other pieces are put away by the styles. They are radios of
+ * one group, so that the arrows go from one mode to the next and the mode is seen at once; a
+ * press on one, Enter, or Space takes it, and a moment later the dock is as it was. A press
+ * anywhere else brings the dock back and does nothing more.
  */
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { durationOf } from "./dock";
 import { dark, light, system, theme } from "./icons/closed";
 import { Icon } from "./icons/icon";
+import { swallowClick } from "./swallow-click";
 import { setThemeMode } from "./theme-mode";
 
 const MODES = [
@@ -24,70 +29,113 @@ export function ThemeModeControl() {
   // Which mode is chosen only the browser knows: the three appear once JavaScript can answer.
   const current = useSyncExternalStore(noChanges, chosenMode, unknownOnTheServer);
   const piece = useRef<HTMLButtonElement>(null);
-  const pieces = useRef<HTMLDivElement>(null);
+  const modes = useRef<HTMLFieldSetElement>(null);
   const [open, setOpen] = useState(false);
-  const away = () => pieces.current?.hidePopover?.();
+  /** The last key was an arrow: the click that comes of it only chooses, and ends nothing. */
+  const arrowed = useRef(false);
+  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** The keyboard is to go back to "Theme" once the three are gone. */
+  const back = useRef(false);
 
-  return (
-    <>
+  const close = useCallback((toPiece: boolean) => {
+    clearTimeout(leaving.current);
+    back.current = toPiece;
+    setOpen(false);
+  }, []);
+
+  /** A mode is taken: the sky begins to change, and a moment later the dock is as it was. */
+  const taken = () => {
+    clearTimeout(leaving.current);
+    leaving.current = setTimeout(() => close(true), durationOf("--duration-choice"));
+  };
+
+  // Before the dock looks for a neighbour of what is gone: in to the mode in use, and back.
+  useLayoutEffect(() => {
+    if (open) modes.current!.querySelector<HTMLInputElement>("input:checked")?.focus({ preventScroll: true });
+    else if (back.current) {
+      back.current = false;
+      piece.current!.focus({ preventScroll: true });
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const press = (event: PointerEvent) => {
+      arrowed.current = false;
+      // While the sky changes, the browser gives every press to the page's root (theme-mode.ts).
+      const at =
+        event.target === document.documentElement
+          ? document.elementFromPoint(event.clientX, event.clientY)
+          : (event.target as Element);
+      if (at?.closest(".theme-modes label")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      swallowClick();
+      close(true);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+    };
+    window.addEventListener("pointerdown", press, true);
+    window.addEventListener("keydown", escape, true);
+    return () => {
+      clearTimeout(leaving.current);
+      window.removeEventListener("pointerdown", press, true);
+      window.removeEventListener("keydown", escape, true);
+    };
+  }, [open, close]);
+
+  if (!open || !current) {
+    return (
       <button
         ref={piece}
         type="button"
         className="piece theme-piece"
         data-piece="theme"
         data-tip="Theme"
-        popoverTarget="theme-modes"
-        aria-expanded={open}
+        onClick={() => setOpen(true)}
       >
         <Icon cut={theme} size={22} />
         <span className="piece-name">Theme</span>
       </button>
-      <div
-        ref={pieces}
-        id="theme-modes"
-        popover="auto"
-        className="theme-modes plate"
-        data-controls
-        data-chrome
-        onBeforeToggle={(event) => {
-          if (event.newState !== "open") return;
-          // Over the piece that opened them, within the window.
-          const at = piece.current!.getBoundingClientRect();
-          const middle = Math.min(Math.max(at.left + at.width / 2, 120), window.innerWidth - 120);
-          Object.assign(pieces.current!.style, { left: `${middle}px`, bottom: `${window.innerHeight - at.top + 14}px` });
-        }}
-        onToggle={(event) => {
-          const opened = event.newState === "open";
-          setOpen(opened);
-          if (opened) pieces.current?.querySelector<HTMLInputElement>("input:checked")?.focus({ preventScroll: true });
-          else if (document.activeElement === document.body || pieces.current?.contains(document.activeElement)) {
-            piece.current?.focus({ preventScroll: true });
-          }
-        }}
-      >
-        {current && (
-          <fieldset>
-            <legend className="sr-only">Theme mode</legend>
-            {MODES.map(({ mode, name, cut }) => (
-              <label key={mode} className="piece">
-                <input
-                  type="radio"
-                  name="theme-mode"
-                  value={mode}
-                  defaultChecked={mode === current}
-                  onChange={() => setThemeMode(mode)}
-                  // A press takes the mode and is done; the arrows go on choosing.
-                  onClick={(event) => event.detail > 0 && away()}
-                  onKeyDown={(event) => event.key === "Enter" && away()}
-                  className="sr-only"
-                />
-                <Icon cut={cut} size={22} />
-                <span className="piece-name">{name}</span>
-              </label>
-            ))}
-          </fieldset>
-        )}
-      </div>
-    </>
+    );
+  }
+  return (
+    <fieldset
+      ref={modes}
+      className="theme-modes"
+      // Gone on by the Tab key. A press takes no focus anywhere, so it says nothing here.
+      onBlur={(event) => {
+        const to = event.relatedTarget;
+        if (to && !event.currentTarget.contains(to)) close(false);
+      }}
+    >
+      <legend className="sr-only">Theme mode</legend>
+      {MODES.map(({ mode, name, cut }) => (
+        <label key={mode} className="piece" data-piece={`theme-${mode}`} data-tip={name}>
+          <input
+            type="radio"
+            name="theme-mode"
+            value={mode}
+            defaultChecked={mode === current}
+            className="sr-only"
+            onChange={() => setThemeMode(mode)}
+            // A press takes the mode and is done; the arrows go on choosing.
+            onClick={(event) => (event.detail > 0 || !arrowed.current) && taken()}
+            onKeyDown={(event) => {
+              arrowed.current = event.key.startsWith("Arrow");
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              taken();
+            }}
+          />
+          <Icon cut={cut} size={22} />
+          <span className="piece-name">{name}</span>
+        </label>
+      ))}
+    </fieldset>
   );
 }

@@ -21,7 +21,7 @@ const COMES = 0.25;
 
 /** A token of tokens.css as the page has it; the built page writes "280ms" as ".28s". */
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const durationOf = (name: string) => {
+export const durationOf = (name: string) => {
   const value = token(name);
   return parseFloat(value) * (value.endsWith("ms") ? 1 : 1000) || 0;
 };
@@ -120,14 +120,14 @@ function play(dock: HTMLElement, plate: HTMLElement, body: HTMLElement, ghosts: 
     const easing = plate.getAnimations();
     const from = easing.length ? { width: plate.offsetWidth, height: plate.offsetHeight } : size;
     easing.forEach((running) => running.cancel());
+    for (const held of [body, ghosts]) held.getAnimations().forEach((running) => running.id === "dock" && running.cancel());
     if (!calm && resized) {
-      plate.animate(
-        [
-          { width: `${from.width}px`, height: `${from.height}px` },
-          { width: `${body.offsetWidth}px`, height: `${body.offsetHeight}px` },
-        ],
-        timing,
-      );
+      const to = { width: body.offsetWidth, height: body.offsetHeight };
+      plate.animate([{ width: `${from.width}px`, height: `${from.height}px` }, { width: `${to.width}px`, height: `${to.height}px` }], timing);
+      // What the plate holds, and what fades where it stood, are cut at its edge as it goes:
+      // nothing hangs over it on either side of the change.
+      const edge = (at: typeof from) => ({ clipPath: `inset(${to.height - at.height}px ${(to.width - at.width) / 2}px 0px)` });
+      for (const held of [body, ghosts]) animate(held, [edge(from), edge(to)]);
     }
     read();
   };
@@ -242,28 +242,31 @@ export function Dock({
   }, []);
 
   return (
-    <div
-      ref={dock}
-      className="dock"
-      data-state={state}
-      role="toolbar"
-      aria-label="Tools"
-      data-controls
-      data-chrome
-      data-keep-clear
-      data-solid
-      style={aside ? { left: aside } : undefined}
-      onKeyDown={(event) => {
-        along(event);
-        onKeyDown?.(event);
-      }}
-    >
-      <span ref={plate} className="dock-plate plate" aria-hidden="true" />
-      <div ref={body} className="dock-body">
-        {children}
+    // What stands on the page is to be found by its landmarks, the dock too.
+    <section aria-label="Dock">
+      <div
+        ref={dock}
+        className="dock"
+        data-state={state}
+        role="toolbar"
+        aria-label="Tools"
+        data-controls
+        data-chrome
+        data-keep-clear
+        data-solid
+        style={aside ? { left: aside } : undefined}
+        onKeyDown={(event) => {
+          along(event);
+          onKeyDown?.(event);
+        }}
+      >
+        <span ref={plate} className="dock-plate plate" aria-hidden="true" />
+        <div ref={body} className="dock-body">
+          {children}
+        </div>
+        <div ref={ghosts} className="dock-ghosts" aria-hidden="true" />
       </div>
-      <div ref={ghosts} className="dock-ghosts" aria-hidden="true" />
-    </div>
+    </section>
   );
 }
 

@@ -228,6 +228,12 @@
     width: 8.25rem;
   }
 
+  /* Groups are parted by the engraved line with 16 px free on each side of it, the row's own
+     gap among them. */
+  .dock .groove {
+    margin-inline: 0.875rem;
+  }
+
   .dock-nav {
     display: flex;
     align-items: center;
@@ -300,13 +306,6 @@
       min-width: 4.5rem;
     }
 
-    /* "New book", and "Draw one for me" before "Open the book" joins it, are one line on every
-       phone: they fit at 320 wide. */
-    .dock [data-piece="new-book"] .piece-name,
-    .dock-body:not(:has([data-piece="open"]:not([hidden]))) [data-piece="figure"] .piece-name {
-      white-space: nowrap;
-    }
-
     /* "Done" alone: a piece in the middle of the plate, not a bar of gold. */
     .dock[data-state="titling"] .piece:not(.theme-modes *) {
       flex: 0 0 auto;
@@ -314,13 +313,22 @@
       min-width: 6rem;
     }
 
+    /* A name is one line on every phone; where the row cannot hold them, a piece goes to the
+       next one. */
     .dock .piece-name {
       line-height: 1.125rem;
-      text-wrap: balance;
+      white-space: nowrap;
     }
 
+    /* 10 px free beside the line. */
     .dock .groove {
-      margin-inline: 0;
+      margin-inline: 0.5rem;
+    }
+
+    /* The three theme modes: the plate draws in to them. */
+    .dock:has(.theme-modes) {
+      width: max-content;
+      max-width: calc(100% - 1rem);
     }
   }
 
@@ -367,7 +375,7 @@
   }
 
   /* Too tall to lie over a closed book (ui/dock.tsx): after the page, where a scroll finds it. */
-  .closed-stage:has(~ .dock[data-flows]) {
+  body:has(.dock[data-flows]) .closed-stage {
     --dock-room: 1rem;
   }
 
@@ -420,33 +428,33 @@
     text-align: center;
   }
 
-  /* ——— The three theme modes, over the dock ——— */
+  /* ——— Theme, a state of the dock (ui/theme-mode-control.tsx) ——— */
+
+  /* While the three stand in the dock, what else it holds is put away. */
+  .dock-body:has(> .theme-modes) > :not(.theme-modes) {
+    display: none;
+  }
 
   .theme-modes {
-    position: fixed;
-    inset: auto;
-    margin: 0;
-    padding: 0.5rem;
-    overflow: visible;
-    translate: -50% 0;
-  }
-
-  .theme-modes:popover-open {
-    animation: fade-in var(--duration-panel-open) var(--ease-panel-open);
-  }
-
-  .theme-modes fieldset {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 0.125rem;
+    min-width: 0;
     border: 0;
   }
 
-  .theme-modes label:has(:checked) {
+  .theme-modes .piece {
+    position: relative;
+    min-width: 4.5rem;
+  }
+
+  .theme-modes .piece:has(:checked) {
     border-image: var(--cut-inlay) 10 fill / 10px / 0 stretch;
     color: var(--color-on-action);
   }
 
-  .theme-modes label:has(:focus-visible)::after {
+  .theme-modes .piece:has(:focus-visible)::after {
     content: "";
     position: absolute;
     inset: -5px;
@@ -455,12 +463,8 @@
     pointer-events: none;
   }
 
-  .theme-modes label {
-    position: relative;
-  }
-
   @media (forced-colors: active) {
-    .theme-modes label:has(:checked) {
+    .theme-modes .piece:has(:checked) {
       border-image: none;
       background: Highlight;
       color: HighlightText;

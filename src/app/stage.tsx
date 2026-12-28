@@ -379,7 +379,8 @@ export function Stage({ nonce }: { nonce?: string }) {
                 <Piece
                   id="new-book"
                   cut={newBookCut}
-                  name="New book"
+                  name="New"
+                  aria-label="Start a new book"
                   onClick={() => {
                     setWanted(true);
                     renewal.ask();
