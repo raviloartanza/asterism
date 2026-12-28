@@ -13,8 +13,8 @@
 | Race | The lap that the stars round a click run, each at its own pace | Ripple, wave, burst |
 | Comet | A star of the sky that runs one lap brighter and faster than its own pace | Falling star, meteor, shooting star |
 | Pole | The point the sky turns round, behind the middle of the book | Centre, origin |
-| Page star | A star in the night sky that stands for one filled page | Reward, progress, level |
-| Page bird | A bird of the day's flock that stands for one filled page, the counterpart of the page star | Reward, progress, level |
+| Aura | The moving light round the closed book, stronger the more pages were filled | Halo (the rainbow ring of the day's sky), glow, progress, level |
+| Page bird | A bird of the day's flock that stands for one filled page | Reward, progress, level |
 | Streak | A long feathery arc of high cloud in the day's sky | Trail, line, beam |
 | Gust | What a click does by day: the clouds open at that place and close again | Ripple, race, burst |
 | Gilding | The movement in which the finished figure becomes foil and light runs over it | Stamping animation, morph |
@@ -28,10 +28,13 @@
 | Unit | The length pages are measured in: 1/1080 of a page's width | Pixel |
 | Item | Anything placed on a page: a text box, a sticker, a piece of tape, a photo, or a drawing | Element, object, layer, node |
 | Text box | An item that holds text in one style | Text layer, note |
-| Dock | The one plate at the lower edge that holds everything that can be done, and changes with what is before the visitor | Toolbar, tool strip, text bar, menu |
+| Dock | The one plate at the lower edge that holds what can be added to a page and what can be done with the book | Toolbar, tool strip, menu |
+| Item bar | The short plate at a selected item with what is done with it most | Contextual toolbar, floating menu, text bar |
+| Properties panel | The panel at the right with every setting of the selected item, or of the page when nothing is selected | Text panel, paper panel, sidebar, inspector |
+| Catalogue | A panel at the left from which something is put on the page: stickers, tape, photos | Library, drawer, asset panel |
 | Top row | The thin plate above an open book: close, title, saved state, undo, redo, Share | Header, navbar |
 | Handle | A small piece on the edge of a selected item that changes its size, its tilt, or its width | Knob, grip, control point |
-| Text panel | The panel beside the book with every setting of a text box | Sidebar, inspector |
+| Guide line | The fine line that shows where a dragged item meets the middle of the page or another item | Snap line, ruler, grid |
 | Ready style | A named, finished set of a text box's settings | Preset, template |
 | Finish | What writing is made of: ink, gold foil, or silver foil | Effect, texture |
 | Sticker | An item taken from the sticker catalogue: an object, an engraving, or a cut-out | Decoration, asset, clip art |
