@@ -1,7 +1,7 @@
 /**
  * The still aura's streamers (DESIGN.md, Effects: Aura): where no canvas draws the aura, what
- * stands on the styles' soft light round the book (sky.css). Long faint ellipses, each soft to
- * every edge by its own gradient, so that no filter is needed and a processor paints them once.
+ * stands on the styles' soft light round the book (sky.css). Faint ellipses, swept the way the
+ * aura flows, each soft to every edge by its own gradient, so that no filter is needed and a processor paints them once.
  * Fetched with the standing sky (still.ts).
  */
 import { chance } from "./chance";
@@ -16,6 +16,10 @@ const ROUND = 2 * (ACROSS + DOWN) + 4 * ARC;
 /** At least and at most so many streamers, and so many more of the crown. */
 const MANY = { least: 18, most: 58 };
 const CROWN = 16;
+
+/** How far a streamer is swept from the straight way out, clockwise: enough that they read as
+    folds that flow and not as rays. */
+const SWEPT = 0.55;
 
 /** Numbers of their own for each streamer, drawn once, so that one more moves none. */
 const roll = Float32Array.from({ length: (MANY.most + CROWN) * 4 }, chance(2203));
@@ -52,21 +56,21 @@ function onOutline(at: number): [x: number, y: number, outX: number, outY: numbe
 /** One streamer: it leaves the outline at `at`, leaning the way the aura flows. */
 function streamer(at: number, long: number, wide: number, out: number, seen: number, of: string) {
   const [x, y, outX, outY] = onOutline(at);
-  const lean = Math.atan2(outY, outX) + 0.22;
+  const lean = Math.atan2(outY, outX) + SWEPT;
   // Less below the book, where the words are.
   const length = long * (1 - 0.45 * Math.max(0, Math.sin(lean)));
   const n = (value: number) => Math.round(value * 1000) / 1000;
   const [cx, cy] = [n(x + Math.cos(lean) * length * out), n(y + Math.sin(lean) * length * out)];
   return (
     `<ellipse transform="translate(${cx} ${cy}) rotate(${n((lean * 180) / Math.PI)})" ` +
-    `rx="${n(length * 0.72)}" ry="${n(wide)}" opacity="${n(seen)}" fill="url(#aura-${of})"/>`
+    `rx="${n(length * 0.68)}" ry="${n(wide)}" opacity="${n(seen)}" fill="url(#aura-${of})"/>`
   );
 }
 
 /** A colour of the aura's, strongest at a streamer's middle and gone at its edges. */
 const gradient = (of: string) =>
   `<radialGradient id="aura-${of}">` +
-  `<stop class="aura-${of}" offset="0"/><stop class="aura-${of}" offset="0.45" stop-opacity="0.6"/>` +
+  `<stop class="aura-${of}" offset="0"/><stop class="aura-${of}" offset="0.5" stop-opacity="0.45"/>` +
   `<stop class="aura-${of}" offset="1" stop-opacity="0"/></radialGradient>`;
 
 /** The streamers of an aura as strong as `strength`, in the styles' still aura in `host`. */
@@ -86,9 +90,9 @@ export function standAura(host: HTMLElement, strength: number) {
         // Each takes the next place of a row that never comes round even.
         i * 0.618034 + (aside - 0.5) * 0.05,
         reach * (0.45 + 1.1 * long * long),
-        0.03 + 0.075 * wide * wide,
+        0.05 + 0.09 * wide * wide,
         0.34,
-        Math.min(1, count - i) * (0.24 + 0.42 * strong),
+        Math.min(1, count - i) * (0.2 + 0.36 * strong),
         i % 4 === 1 ? "pale" : "near",
       ),
     );
@@ -98,7 +102,7 @@ export function standAura(host: HTMLElement, strength: number) {
   for (let i = 0; crown > 0 && i < CROWN; i++) {
     const [long, wide, strong] = roll.subarray((MANY.most + i) * 4, (MANY.most + i) * 4 + 3);
     drawn.push(
-      streamer(i * 0.618034 + 0.31, reach * (0.5 + 0.55 * long), 0.018 + 0.022 * wide, 0.72, crown * (0.3 + 0.35 * strong), "far"),
+      streamer(i * 0.618034 + 0.31, reach * (0.5 + 0.55 * long), 0.03 + 0.03 * wide, 0.68, crown * (0.24 + 0.3 * strong), "far"),
     );
   }
   const picture = document.createElementNS("http://www.w3.org/2000/svg", "svg");
