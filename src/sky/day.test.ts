@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { haloAt } from "./dawn";
+import { haloAt } from "./dawn-light";
 import { makeDay, type Day, type Place } from "./day";
 import { aFlock } from "./flock";
 import { GUSTS } from "./gust";

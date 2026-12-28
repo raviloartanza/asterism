@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DAWN_STOPS, dawnRamp, haloAt, morningAt, paleAt, RAMP, strangersGap, SUNRISE, turnSun } from "./dawn";
+import { paleAt, strangersGap, SUNRISE, turnSun } from "./dawn";
+import { DAWN_STOPS, dawnRamp, haloAt, morningAt, RAMP } from "./dawn-light";
 
 describe("a sunrise and a sunset", () => {
   it("takes 2 s from one sky to the other", () => {

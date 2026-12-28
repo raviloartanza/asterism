@@ -9,7 +9,8 @@
  */
 import { composePuffs, composeRays, composeStreaks, composeVeils, EXTENT, PUFF, RAY_STEPS, STREAK } from "./day-art";
 import { BIRDS, DENSITY, LIGHT, NOISE_BAKE, PUFF_OPEN, PUFFS, SEEDS, SOFT, SPREAD, STREAK_BAKE, STREAK_VERTICES } from "./day-shaders";
-import { DAWN_STOPS, dawnRamp, haloAt, morningAt, RAMP, WAVE_BY_DAY } from "./dawn";
+import { WAVE_BY_DAY } from "./dawn";
+import { DAWN_STOPS, dawnRamp, haloAt, morningAt, RAMP } from "./dawn-light";
 import { BIRD, MOST_BIRDS, placeFlock, placeStrangers, type View } from "./flock";
 import { gustShape, GUSTS } from "./gust";
 import { WAKE } from "./hand";

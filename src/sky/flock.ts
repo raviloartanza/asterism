@@ -5,37 +5,20 @@
  * eight numbers to a bird: x, y (CSS px), heading, size (px across), wing pose (0 gliding),
  * how strongly it is seen, and two left over.
  */
-import { MAX_PAGES } from "@/book/types";
 import { chance } from "./chance.ts";
 import { WAVE_BY_DAY } from "./dawn.ts";
+import { MOST_BIRDS, STRANGERS_LAST, type Flock } from "./flight.ts";
 import type { Stirred } from "./hand";
 import type { Box } from "./time";
 
+export { aFlock, MOST_BIRDS, STRANGERS_LAST, type Flock } from "./flight.ts";
+
 export const BIRD = 8;
-export const MOST_BIRDS = MAX_PAGES;
 /** The wing poses of one beat (sprites.ts), besides the glide. */
 export const BEATS = 7;
-/** A flight of strangers is gone after this long, s. */
-export const STRANGERS_LAST = 9.5;
 
 /** Where the chart lies on a window: the pole, px for one of its units, and the window. */
 export type View = { x: number; y: number; scale: number; width: number; height: number };
-
-export type Flock = {
-  /** The filled pages. */
-  count: number;
-  /** Birds from this one on fly out of the book, which closed at `since` s of the sky. */
-  from: number;
-  since: number;
-  /** How far they have flown off as a new book is started, 0 to 1. */
-  gone: number;
-  /** How many there were before the count changed, at `changed` s of the sky, without any
-      flying out of the book. */
-  was: number;
-  changed: number;
-};
-
-export const aFlock = (): Flock => ({ count: 0, from: MOST_BIRDS, since: -Infinity, gone: 0, was: 0, changed: -Infinity });
 
 const TAU = 2 * Math.PI;
 /** A loose group each at its own distance (chart units) and pace (s to a turn). */

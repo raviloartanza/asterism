@@ -8,7 +8,7 @@
  * draws and nothing else (canvas.ts); its code comes after the first paint.
  */
 import { strangersGap, turnSun, WAVE_BY_DAY } from "./dawn";
-import { aFlock, MOST_BIRDS, STRANGERS_LAST, type Flock } from "./flock";
+import { aFlock, MOST_BIRDS, STRANGERS_LAST, type Flock } from "./flight";
 import { aGusts, blow, GUSTS, readGusts } from "./gust";
 import { aStirred, makeHand, type Stirred } from "./hand";
 import { aLaps, type Laps } from "./laps";
