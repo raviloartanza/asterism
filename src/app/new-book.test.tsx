@@ -46,7 +46,7 @@ let locks = createMemoryLocks();
 vi.mock("@/storage/indexed-db", () => ({ createIndexedStorage: () => storage }));
 vi.mock("@/store/locks", () => ({ createLocks: () => locks }));
 /** What the sky was asked to do. */
-const sky = { show: vi.fn(), light: vi.fn(), hold: vi.fn(), dim: vi.fn(), busy: vi.fn(), wave: vi.fn(), dispose: vi.fn() };
+const sky = { show: vi.fn(), light: vi.fn(), hold: vi.fn(), dim: vi.fn(), busy: vi.fn(), wave: vi.fn(), depart: vi.fn(), dispose: vi.fn() };
 vi.mock("@/sky/sky", () => ({ createSky: () => sky }));
 
 beforeAll(() => {
@@ -253,6 +253,8 @@ describe("a new book, on the closed book in the scene", () => {
     act(() => played[0].told.moment(moment({ gone: 0.5, stars: 0.25 })));
     expect(main().style.getPropertyValue("--gone")).toBe("0.5");
     expect(main().style.getPropertyValue("--stars-out")).toBe("0.25");
+    // By day the page birds fly off as the page stars go out (DESIGN.md, Gold that rises).
+    expect(sky.depart).toHaveBeenLastCalledWith(0.25);
     // A press neither skips it nor is kept for later.
     fireEvent.pointerDown(window);
     fireEvent.keyDown(window, { key: "Escape" });

@@ -112,7 +112,9 @@ export function Stage({ nonce }: { nonce?: string }) {
   // first star, so that it is there when the figure is finished.
   const [wanted, setWanted] = useState(false);
   const { scene, graphics } = useScene(joining.joined.length > 0 || at !== "closed" || wanted);
-  const renewal = useNewBook({ visitor, scene, cover, stage, flight });
+  /** The sky behind the closed book, once it is made. */
+  const alive = useRef<Sky | null>(null);
+  const renewal = useNewBook({ visitor, scene, cover, stage, flight, sky: alive });
   // While a new book takes the old one's place, the closed book shows the old one.
   const { title, constellation, filled } = renewal.held ?? { title: keptTitle, constellation: keptFigure, filled: keptMost };
   /** Whether the cover has its figure; null until the book has been read. */
@@ -132,7 +134,6 @@ export function Stage({ nonce }: { nonce?: string }) {
   /** The gilding runs in the leather of the 3D book, where there is, or may yet be, one. */
   const inScene = useCallback(() => graphics !== "none" && !calm(), [graphics]);
   const skyHost = useRef<HTMLDivElement>(null);
-  const alive = useRef<Sky | null>(null);
   /** How many stars the sky was last told of, and whether the book was open since. */
   const burning = useRef<number | null>(null);
   const wentIn = useRef(false);

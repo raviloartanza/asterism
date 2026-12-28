@@ -13,6 +13,7 @@ import type { ClosedBookHandle } from "@/cover/closed-book";
 import { rememberFigure } from "@/cover/first-paint";
 import type { Renewal, Scene } from "@/scene";
 import { rememberStars } from "@/sky/page-stars";
+import type { Sky } from "@/sky/sky";
 import type { VisitorBook } from "@/store/visitor-book";
 import { crossFade } from "@/ui/cross-fade";
 
@@ -30,6 +31,7 @@ export function useNewBook({
   cover,
   stage,
   flight,
+  sky,
 }: {
   visitor: VisitorBook;
   scene: Scene | null;
@@ -38,6 +40,8 @@ export function useNewBook({
   stage: RefObject<HTMLElement | null>;
   /** Over the whole window: the scene draws there while the gold rises. */
   flight: RefObject<HTMLDivElement | null>;
+  /** By day the page birds fly off as the page stars go out. */
+  sky: RefObject<Sky | null>;
 }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -128,6 +132,7 @@ export function useNewBook({
                 moment({ gone, stars }) {
                   stage.current!.style.setProperty("--gone", String(gone));
                   stage.current!.style.setProperty("--stars-out", String(stars));
+                  sky.current?.depart(stars);
                 },
                 done: () => flushSync(settle),
               },
