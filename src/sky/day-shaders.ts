@@ -321,7 +321,8 @@ void main() {
   // through: the air beside it a shade deeper, the nearest clouds a little before it.
   if (u_shafts.x > 0.0) {
     float unlit = max(0.0, beside - beam) * smoothstep(-0.4, 0.5, v);
-    sky *= 1.0 - unlit * vec3(0.26, 0.18, 0.07);
+    // Never deeper than the deepest blue of the day, on which black text still reads (4.5:1).
+    sky = max(sky * (1.0 - unlit * vec3(0.26, 0.18, 0.07)), min(sky, u_deep));
     sky = mix(sky, mix(u_sunlight, u_gilt, 0.2), beam * (1.0 - 0.2 * before) * 0.28);
   }
 
