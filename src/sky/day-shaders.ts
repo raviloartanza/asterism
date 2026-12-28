@@ -445,7 +445,7 @@ void main() {
     tone = mix(tone, u_rim, shine * (0.35 + 0.65 * sunNear));
     tone += (1.0 - tone) * shine * (0.2 + 0.55 * sunNear);
     // Lit in gold by the hand, or by the wave.
-    tone = mix(tone, u_gilt, max(warm, front) * (0.15 + 0.6 * edge));
+    tone = mix(tone, u_gilt, max(warm, front) * (0.2 + 0.75 * edge));
     sky = mix(sky, tone, alpha);
     cover = cover + alpha * (1.0 - cover);
   }
@@ -456,7 +456,7 @@ void main() {
     float brim = smoothstep(0.02, 0.2, cover) * (1.0 - smoothstep(0.3, 0.75, cover));
     // Light more than paint, or it browns the blue.
     sky += (1.0 - sky) * u_gilt * brim * lit_ * 0.65;
-    sky = mix(sky, u_gilt, brim * lit_ * 0.3);
+    sky = mix(sky, u_gilt, brim * lit_ * 0.55);
   }
 
   // ——— The halo, clear where the cloud is thin and lost where it is thick.
