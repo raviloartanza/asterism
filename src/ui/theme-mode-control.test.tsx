@@ -40,6 +40,23 @@ describe("ThemeModeControl", () => {
     expect(radio("Dark").checked).toBe(false);
   });
 
+  // While the sky changes, the browser gives every press to the page's root: where the press
+  // was made says what was meant.
+  it("knows a press on one of the three while the sky changes, and one that is elsewhere", () => {
+    show();
+    screen.getAllByRole("radio").forEach((input, at) => {
+      vi.spyOn(input.closest("label")!, "getBoundingClientRect").mockReturnValue(new DOMRect(100 * at, 0, 90, 44));
+    });
+    const press = (clientX: number) =>
+      act(() => {
+        document.documentElement.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true, clientX, clientY: 20 }));
+      });
+    press(150);
+    expect(screen.getByRole("group", { name: "Theme mode" })).toBeDefined();
+    press(400);
+    expect(screen.queryByRole("group", { name: "Theme mode" })).toBeNull();
+  });
+
   it("offers no mode in the server's page, where nothing would answer it without JavaScript", () => {
     const page = renderToString(<ThemeModeControl />);
     // Only the piece that brings them is there, so that the dock does not jump; the styles

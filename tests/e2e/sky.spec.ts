@@ -200,20 +200,21 @@ test.describe("the chart as it is drawn", () => {
     await expect(page.locator("html")).toHaveAttribute("data-sky", "none");
     await dockAtRest(page);
     await showThemes(page);
+    await dockAtRest(page);
     const middle = async (of: Locator) => {
       const box = (await of.boundingBox())!;
       return [box.x + box.width / 2, box.y + box.height / 2] as const;
     };
     const modes = page.getByRole("group", { name: "Theme mode" });
-    const [piece, light, dark] = [await middle(theme), await middle(modes.getByText("Light")), await middle(modes.getByText("Dark"))];
+    const [light, dark] = [await middle(modes.getByText("Light")), await middle(modes.getByText("Dark"))];
     await page.mouse.click(...light);
     // No sky can rise here, so the whole page gives way in one cross-fade.
     await expect(page.locator("html")).toHaveAttribute("data-turning", "fade");
     // Where the pointer is: nothing waits for the change to end.
-    await page.mouse.click(...piece);
     await page.mouse.click(...dark);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    // The three close at the choice.
+    // The dock is as it was a moment after the last choice.
+    await expect(theme).toBeVisible();
     await showThemes(page);
     await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
     await expect(page.locator("html")).not.toHaveAttribute("data-turning");

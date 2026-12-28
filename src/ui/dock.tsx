@@ -192,8 +192,9 @@ function keep(dock: HTMLElement) {
   };
 }
 
-/** More of the window's height than this, and the dock would lie over the book. */
-const TALL = 0.4;
+/** More of the window's height than this, and the dock would lie over the book: the least
+    book is a third of the window high and stands in its middle (app/globals.css). */
+const TALL = 0.3;
 
 /**
  * The arrows go along a toolbar as well as the Tab key (WAI-ARIA, Toolbar); on the page buttons
@@ -230,14 +231,21 @@ export function Dock({
 
   useEffect(() => {
     const stop = [play(dock.current!, plate.current!, body.current!, ghosts.current!), keep(dock.current!)];
-    // Text set so large that the dock would lie over the book: the styles then lay it after the
-    // page, to be scrolled to.
-    const room = () => dock.current!.toggleAttribute("data-flows", dock.current!.offsetHeight > window.innerHeight * TALL);
+    // The closed book keeps room under it for the dock as it stands, however large the text is
+    // set; where the dock would lie over the book, the styles lay it after the page, to be
+    // scrolled to.
+    const page = document.documentElement.style;
+    const room = () => {
+      const { offsetHeight: tall, dataset } = dock.current!;
+      dock.current!.toggleAttribute("data-flows", tall > window.innerHeight * TALL);
+      if (dataset.state !== "open") page.setProperty("--dock-tall", `${tall}px`);
+    };
     const sizes = window.ResizeObserver ? new ResizeObserver(room) : null;
     sizes?.observe(dock.current!);
     return () => {
       stop.forEach((end) => end());
       sizes?.disconnect();
+      page.removeProperty("--dock-tall");
     };
   }, []);
 

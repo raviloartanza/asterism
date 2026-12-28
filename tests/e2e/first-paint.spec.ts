@@ -1,6 +1,6 @@
 // What whoever arrives sees (PRD FR-01): the closed book, at once.
 import { expect, test, type Locator } from "@playwright/test";
-import { cover, dockAtRest, joinStars, openButton, showThemes, titlePiece, withoutGraphics } from "./helpers";
+import { close, cover, dockAtRest, joinStars, open, openButton, showThemes, star, titlePiece, withoutGraphics } from "./helpers";
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
@@ -24,20 +24,13 @@ test("the first paint shows the closed book, and says what this is", async ({ pa
   const book = await box(cover(page));
   if (info.project.name === "phone") expect(book.width).toBeCloseTo(window_.width * 0.72, -1);
   else expect(book.height).toBeCloseTo(window_.height * (info.project.name === "tablet" ? 0.6 : 0.68), -1);
-  // In the middle of the window, both ways, with what to do below it. Only on the laptop, 900
-  // high, do the line and the dock need some of that room: the book stands higher there, and by
-  // no more than leaves the line just over the dock.
-  expect(book.x + book.width / 2).toBeCloseTo(window_.width / 2, -1);
+  // In the exact middle of the window, both ways, with what to do between it and the dock.
+  expect(Math.abs(book.x + book.width / 2 - window_.width / 2)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(book.y + book.height / 2 - window_.height / 2)).toBeLessThanOrEqual(0.5);
   const line = await box(page.getByText("Join the stars to open it."));
   expect(line.y).toBeGreaterThanOrEqual(book.y + book.height);
-  const above = window_.height / 2 - (book.y + book.height / 2);
-  if (info.project.name !== "laptop") expect(Math.abs(above)).toBeLessThan(5);
-  else {
-    expect(above).toBeGreaterThan(-5);
-    const dock = await box(page.getByRole("toolbar", { name: "Tools" }));
-    expect(dock.y - (line.y + line.height)).toBeGreaterThanOrEqual(0);
-    if (above >= 5) expect(dock.y - (line.y + line.height)).toBeLessThan(32);
-  }
+  const dock = await box(page.getByRole("toolbar", { name: "Tools" }));
+  expect(line.y + line.height).toBeLessThanOrEqual(dock.y);
 });
 
 test("the contact link leads to the main application and can be tapped", async ({ page }) => {
@@ -85,17 +78,53 @@ test("every control of theme mode is at least 44 by 44 px", async ({ page }) => 
   }
 });
 
-// Every size the dock must share a window with (DESIGN.md, Layout).
+// Every size the dock must share a window with (DESIGN.md, Layout): phones upright and lying,
+// tablets both ways, and laptops, also with the bars of a browser.
 const SIZES = [
   [320, 568],
+  [360, 640],
   [360, 800],
   [390, 844],
+  [667, 375],
   [844, 390],
+  [768, 1024],
+  [1024, 768],
   [820, 1180],
   [1180, 820],
+  [1280, 640],
+  [1366, 768],
   [1440, 900],
   [1920, 1080],
 ] as const;
+
+test("the closed book stands at one place in the exact middle: unopened, in gold, and titled", async ({ page }, info) => {
+  test.skip(info.project.name !== "laptop", "the sizes are set here");
+  await page.addInitScript(withoutGraphics);
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-sky", "none");
+  const stands = async () => {
+    const places: number[][] = [];
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      await dockAtRest(page);
+      const book = await box(cover(page));
+      expect(Math.abs(book.x + book.width / 2 - width / 2), `${width}x${height} across`).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(book.y + book.height / 2 - height / 2), `${width}x${height} down`).toBeLessThanOrEqual(0.5);
+      places.push([book.x, book.y, book.width, book.height]);
+    }
+    return places;
+  };
+  const unopened = await stands();
+  await open(page);
+  await close(page);
+  await expect(titlePiece(page)).toBeVisible();
+  expect(await stands()).toEqual(unopened);
+  // The title is typed on the cover: the book holds its place under the typing.
+  const before = await box(cover(page));
+  await titlePiece(page).click();
+  await dockAtRest(page);
+  expect(await box(cover(page))).toEqual(before);
+});
 
 test("nothing lies over anything at any size, unopened or with its stars joined", async ({ page }, info) => {
   test.skip(info.project.name !== "laptop", "the sizes are set here");
@@ -108,7 +137,7 @@ test("nothing lies over anything at any size, unopened or with its stars joined"
       await dockAtRest(page);
       const found = await page.evaluate(() => {
         const seen = [...document.querySelectorAll(".sky-name, .closed-book, .joining-line, .dock .piece, .dock .key")]
-          .filter((element) => element.checkVisibility() && !element.closest(".theme-modes"))
+          .filter((element) => element.checkVisibility({ visibilityProperty: true }))
           .map((element) => {
             const box = element.getBoundingClientRect();
             return { is: element.getAttribute("aria-label") || element.textContent || element.getAttribute("class"), box };
@@ -129,8 +158,29 @@ test("nothing lies over anything at any size, unopened or with its stars joined"
     }
   };
   await clear();
+  // By hand: three joined, and one taken back, where the dock still offers to open.
+  for (const number of [1, 5, 8]) await star(page, number).dispatchEvent("click");
+  await clear();
+  await page.getByRole("button", { name: "Take back" }).click();
+  await clear();
   await joinStars(page);
   await clear();
+  // With the sky's piece in it, as where graphics run, a name in the dock is one line at every
+  // one of these sizes, and the dock lies over neither the book nor what stands in sight.
+  await page.evaluate(() => document.documentElement.removeAttribute("data-sky"));
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await dockAtRest(page);
+    const under = await box(cover(page));
+    const plate = await box(page.getByRole("toolbar", { name: "Tools" }));
+    expect(under.y + under.height, `${width}x${height}`).toBeLessThanOrEqual(plate.y);
+    const tall = await page.evaluate(() =>
+      [...document.querySelectorAll(".dock .piece-name")]
+        .filter((name) => name.checkVisibility() && name.getBoundingClientRect().height > 24)
+        .map((name) => name.textContent),
+    );
+    expect(tall, `${width}x${height}`).toEqual([]);
+  }
 });
 
 test("nothing of the 3D engine is in the first load", async ({ page }) => {

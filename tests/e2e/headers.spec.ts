@@ -1,5 +1,6 @@
 // The headers of docs/SECURITY.md (Content Security Policy), on the built application.
 import { expect, test, type Page } from "@playwright/test";
+import { showThemes } from "./helpers";
 
 const nonceIn = (policy: string) => policy.match(/'nonce-([^']+)'/)![1];
 
@@ -73,9 +74,11 @@ for (const mode of ["light", "dark"]) {
     await page.addInitScript((chosen) => localStorage.setItem("asterism.themeMode", chosen), mode);
     await page.goto("/", { waitUntil: "networkidle" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
-    await expect(page.getByRole("group", { name: "Theme mode", includeHidden: true })).toBeAttached();
     // The 3D book, with the worker that draws its grain, is part of what must pass.
     await expect(page.locator(".closed-book")).toHaveAttribute("data-scene", "blind", { timeout: 60_000 });
+    // The application's scripts answer: the three theme modes come only from them.
+    await showThemes(page);
+    await expect(page.getByRole("group", { name: "Theme mode" })).toBeVisible();
     expect(found).toEqual([]);
   });
 }

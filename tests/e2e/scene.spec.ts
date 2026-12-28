@@ -92,7 +92,7 @@ test("starts a new book: the gold rises over the whole window, and the blank boo
   await close(page);
   await stands(page, "gold");
 
-  await page.getByRole("button", { name: "New book", exact: true }).click();
+  await page.getByRole("toolbar", { name: "Tools" }).getByRole("button", { name: "Start a new book" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Start a new book" }).click();
   // The confirming press is at once here, before the movement's programs are built, and in
   // software each frame still being drawn takes most of a second.

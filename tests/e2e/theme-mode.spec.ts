@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { cover, showThemes, withoutGraphics } from "./helpers";
+import { cover, dockAtRest, showThemes, star, withoutGraphics } from "./helpers";
 
 test.use({ colorScheme: "light" });
 // The theme mode is the same with or without the 3D book, which would only slow this down.
@@ -8,7 +8,43 @@ test.beforeEach(({ page }) => page.addInitScript(withoutGraphics));
 test("is dark at a first visit, even on a device that prefers light (FR-29)", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.getByRole("radio", { name: "Dark", includeHidden: true })).toBeChecked();
+  await showThemes(page);
+  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+});
+
+test("makes theme a state of the dock, which a press elsewhere only brings back", async ({ page }) => {
+  await page.goto("/");
+  const dock = page.getByRole("toolbar", { name: "Tools" });
+  const theme = page.getByRole("button", { name: "Theme", exact: true });
+  // With no graphics the sky's piece leaves the dock: waited for, before the dock is measured.
+  await expect(page.locator("html")).toHaveAttribute("data-sky", "none");
+  await dockAtRest(page);
+  const width = async () => (await dock.boundingBox())!.width;
+  const whole = await width();
+  await showThemes(page);
+  await dockAtRest(page);
+  expect(await width()).toBeLessThan(whole);
+  await expect(page.locator(".dock-body .piece:visible")).toHaveText(["Light", "Dark", "System"]);
+  await expect(page.getByRole("radio", { name: "Dark" })).toBeFocused();
+
+  // A press on a star brings the dock back, and joins nothing.
+  const at = (await star(page, 1).boundingBox())!;
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await expect(page.getByRole("group", { name: "Theme mode" })).toHaveCount(0);
+  await expect(theme).toBeFocused();
+  await expect(page.locator(".joining [role=status]")).toHaveText("");
+
+  await showThemes(page);
+  await page.keyboard.press("Escape");
+  await expect(theme).toBeFocused();
+
+  // A choice: the dock stays on it for a moment, then is as it was.
+  await showThemes(page);
+  await page.getByRole("group", { name: "Theme mode" }).getByText("Light").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(theme).toBeVisible();
+  await dockAtRest(page);
+  expect(await width()).toBe(whole);
 });
 
 test("remembers light and sets it before the application's scripts run", async ({ page }) => {

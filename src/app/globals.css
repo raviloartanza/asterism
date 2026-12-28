@@ -21,28 +21,37 @@
   /* ——— The closed stage: the book in the middle, the line under it, and the dock ——— */
 
   /* Where the closed book stands, said once for the book and for the sky round it: its width,
-     its height, and how far down its top and its middle are. Below it stand its tail, one line
-     of what to do while it is unopened, and the dock; on a window too low for them the book
-     gives way and stands a little higher (DESIGN.md, Layout). The same with its gold, so that
-     it does not move as the figure is kept. */
+     its height, and how far down its top and its middle are. It stands in the exact middle of
+     the window both ways, unopened and with its gold alike, so as much lies over it as under
+     it. Under it go its tail, one line of what to do, and the dock: where they need more room
+     than that leaves, the line is the first to give way, in size, and then the book, in size
+     and never in place (DESIGN.md, Layout). */
   .closed-stage {
     /* The frame round the book may reach past a narrow window: nothing is scrolled for it. */
     overflow-x: clip;
     --height-share: var(--laptop-share);
-    --line: 3.375rem;
-    --tail: calc(1rem + 2.4dvh);
-    --dock-room: calc(6rem + env(safe-area-inset-bottom));
-    --above: max(0.75rem, env(safe-area-inset-top));
-    /* Never more than this, so that text at twice its size leaves a book to see: the line then
+    /* The line: its size at least and at most, and the height of its row for a size of one. */
+    --line-least: 1.75rem;
+    --line-most: 3rem;
+    --leading: 1.125;
+    /* Between the book's tail and the line. */
+    --tail: 0.25rem;
+    /* The dock from the window's lower edge, with what stands free above it: the height kept
+       for it, or the height it has where text is set large (ui/dock.tsx). */
+    --dock-kept: 4.5rem;
+    --dock-room: calc(max(var(--dock-kept), var(--dock-tall, 0px)) + max(0.75rem, env(safe-area-inset-bottom)));
+    /* What has to fit under the book. */
+    --under: calc(var(--tail) + var(--leading) * var(--line-least) + var(--dock-room));
+    /* The book's tail shows below its cover by this share of its width. Never less than a third
+       of the window high, so that text at twice its size leaves a book to see: the line then
        runs on below, and the page scrolls to it. */
-    --below: min(calc(var(--tail) + var(--line) + var(--dock-room)), 45dvh);
     --book-w: min(
       calc(var(--height-share) * var(--cover-ratio) * 100dvh),
-      calc((100dvh - var(--above) - var(--below)) * var(--cover-ratio)),
+      calc(max(34dvh, (100dvh - 2 * var(--under)) / (1 + 0.09 * var(--cover-ratio))) * var(--cover-ratio)),
       calc(100vw - 2rem)
     );
     --book-h: calc(var(--book-w) / var(--cover-ratio));
-    --middle: max(var(--above), min(calc((100dvh - var(--book-h)) / 2), calc(100dvh - var(--below) - var(--book-h))));
+    --middle: calc((100dvh - var(--book-h)) / 2);
     --book-top: var(--middle);
     --book-y: calc(var(--book-top) + var(--book-h) / 2);
     position: relative;
@@ -83,15 +92,23 @@
     align-self: start;
     max-width: 100%;
     /* Under the book's tail and back board, which show below its cover. */
-    margin-top: calc(1rem + var(--book-w) * 0.045);
+    margin-top: calc(var(--tail) + var(--book-w) * 0.045);
     padding: 0 1rem var(--dock-room);
     text-align: center;
   }
 
+  /* As large as the room under the book allows, and on one row of the window's width. */
   .joining-line {
     font-family: var(--font-title);
-    font-size: 3rem;
-    line-height: 3.375rem;
+    font-size: clamp(
+      var(--line-least),
+      min(
+        ((100dvh - var(--book-h)) / 2 - var(--dock-room) - var(--tail) - var(--book-w) * 0.045) / var(--leading),
+        (100vw - 2rem) / 9.4
+      ),
+      var(--line-most)
+    );
+    line-height: var(--leading);
     text-wrap: balance;
   }
 
@@ -112,54 +129,38 @@
     display: none;
   }
 
-  /* A phone: a smaller line. */
-  @media (max-width: 47.999rem) {
+  /* A phone, and one lying down: a smaller line. */
+  @media (max-width: 47.999rem), (max-height: 31.249rem) {
     .closed-stage {
-      --line: 2.5rem;
-      --dock-room: calc(5.75rem + env(safe-area-inset-bottom));
-    }
-
-    .joining-line {
-      font-size: 2.125rem;
-      line-height: 2.5rem;
+      --line-least: 1.5rem;
+      --line-most: 2.125rem;
+      --leading: 1.1765;
     }
   }
 
-  /* A phone so narrow that the line takes two. */
-  @media (max-width: 23rem) {
-    .closed-stage {
-      --line: 5rem;
-    }
-  }
-
-  /* A phone held upright: the book as wide as 72% of the window, and like any other in the
-     middle of it, under the name, unless the line and the dock need the room. */
+  /* A phone held upright: the book as wide as 72% of the window. */
   @media (max-width: 47.999rem) and (orientation: portrait) {
     .closed-stage {
-      --above: calc(max(0.75rem, env(safe-area-inset-top)) + 3rem);
       --book-w: min(
         calc(var(--width-share) * 100vw),
-        calc((100dvh - var(--above) - var(--below)) * var(--cover-ratio))
+        calc(max(34dvh, (100dvh - 2 * var(--under)) / (1 + 0.09 * var(--cover-ratio))) * var(--cover-ratio))
       );
     }
   }
 
-  /* Too narrow for five in a row, as at 320 wide: the two of joining have a row of their own,
-     rather than a word to a line. */
-  @media (max-width: 22.4375rem) {
-    .dock-body:has([data-piece="open"]:not([hidden])) :is(.joining-action, [data-piece="open"]) {
-      flex-basis: calc(50% - 0.25rem);
-    }
-
-    .dock-body:has([data-piece="open"]:not([hidden])) .groove {
-      display: none;
+  /* A phone too narrow for one row of the dock (below): room for two under the line, unopened
+     and in gold alike, so that the book keeps its place and its size. */
+  @media (max-width: 26.1875rem) and (min-height: 31.25rem) {
+    .closed-stage {
+      --dock-kept: 6.25rem;
     }
   }
 
-  /* A window too low for names in the dock. */
+  /* A window too low for names in the dock: it lies lower and flatter. */
   @media (max-height: 31.249rem) {
     .closed-stage {
-      --dock-room: calc(4.5rem + env(safe-area-inset-bottom));
+      --tail: 0rem;
+      --dock-room: calc(max(3.625rem, var(--dock-tall, 0px)) + max(0.25rem, env(safe-area-inset-bottom)));
     }
   }
 
@@ -332,6 +333,52 @@
     }
   }
 
+  /* Too narrow for the two of joining beside the rest: theirs is a row of their own, the lower
+     one, so that the button under the finger stays where it was. Each name stands beside its
+     icon, so that two rows stay low. From 360 px wide the dock is one row until it offers to
+     open; on a narrower window the joining button has its own from the start. */
+  @media (max-width: 26.1875rem) and (min-height: 31.25rem) {
+    .dock-body:has([data-piece="open"]:not([hidden])) {
+      padding-block: 0.25rem;
+    }
+
+    .dock-body:has([data-piece="open"]:not([hidden])) .piece:not(.theme-modes *) {
+      flex-direction: row;
+      gap: 0.375rem;
+      min-height: 2.75rem;
+    }
+
+    .dock-body:has([data-piece="open"]:not([hidden])) .piece:is(.joining-action, .joining-open) {
+      order: 1;
+      flex-basis: calc(50% - 0.25rem);
+    }
+
+    .dock-body:has([data-piece="open"]:not([hidden])) .groove {
+      display: none;
+    }
+  }
+
+  @media (max-width: 22.4375rem) and (min-height: 31.25rem) {
+    .dock-body:has([data-when="unopened"]:not([hidden])) {
+      padding-block: 0.25rem;
+    }
+
+    .dock-body:has([data-when="unopened"]:not([hidden])) .piece:not(.theme-modes *) {
+      flex-direction: row;
+      gap: 0.375rem;
+      min-height: 2.75rem;
+    }
+
+    .dock-body:has([data-when="unopened"]:not([hidden])) .joining-action {
+      order: 1;
+      flex-basis: 100%;
+    }
+
+    .dock-body:has([data-when="unopened"]:not([hidden])) .groove {
+      display: none;
+    }
+  }
+
   /* The open book on a phone held upright: the page buttons are the plate's upper row, and the
      sky's control stands in the overview of pages. */
   @media (max-width: 47.999rem) and (min-height: 31.25rem), (max-width: 37.499rem) {
@@ -352,7 +399,11 @@
   /* A window lower than 500 px: icons without names, which the tooltip then says. */
   @media (max-height: 31.249rem) {
     .dock {
-      bottom: max(0.5rem, env(safe-area-inset-bottom));
+      bottom: max(0.25rem, env(safe-area-inset-bottom));
+    }
+
+    .dock-body {
+      padding-block: 0.3125rem;
     }
 
     .dock .piece {

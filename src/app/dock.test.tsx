@@ -10,6 +10,7 @@ import { newBook } from "@/book/new";
 import { recordOf } from "@/book/record";
 import { createMemoryStorage } from "@/storage/memory";
 import { createMemoryLocks } from "@/store/memory-locks";
+import { Dock } from "@/ui/dock";
 import { Stage } from "./stage";
 
 vi.mock("@/page/typefaces", () => ({
@@ -532,6 +533,49 @@ describe("the title typed on the cover", () => {
     await press("Title");
     await act(async () => fireEvent.change(field(), { target: { value: "Sea\nair" } }));
     expect(field().value).toBe("Sea air");
+  });
+});
+
+describe("the room the dock needs", () => {
+  /** Has the dock measured as `tall` px in a window 768 px high, in the state `state`. */
+  function measured(state: string, tall: number) {
+    let heard = () => {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private readonly tell: () => void) {}
+        observe(part: Element) {
+          if (part.classList.contains("dock")) heard = this.tell;
+        }
+        disconnect() {}
+      },
+    );
+    const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(tall);
+    render(
+      <Dock state={state}>
+        <button type="button">One</button>
+      </Dock>,
+    );
+    act(() => heard());
+    height.mockRestore();
+    return {
+      flows: document.querySelector(".dock")!.hasAttribute("data-flows"),
+      kept: document.documentElement.style.getPropertyValue("--dock-tall"),
+    };
+  }
+
+  // The closed book keeps room under it for the dock as it stands; with text so large that the
+  // dock would lie over the least book, the dock goes after the page.
+  it.each([
+    ["a dock of one row", 68, false],
+    ["a dock of rows that text at twice its size made, short of the book", 220, false],
+    ["a dock that would lie over the book", 240, true],
+  ])("is said to the page for %s", (_, tall, flows) => {
+    expect(measured("gold", tall)).toEqual({ flows, kept: `${tall}px` });
+  });
+
+  it("is not said for an open book, which keeps its own", () => {
+    expect(measured("open", 130).kept).toBe("");
   });
 });
 

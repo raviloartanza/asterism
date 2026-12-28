@@ -21,6 +21,17 @@ const MODES = [
   { mode: "system", name: "System", cut: system },
 ] as const;
 
+/** Whether a press was made on one of `labels`. */
+function onOneOf(labels: NodeListOf<Element>, { target, clientX: x, clientY: y }: PointerEvent) {
+  // While the sky changes, the browser gives every press to the page's root (theme-mode.ts),
+  // and only where it was made says what was meant.
+  if (target !== document.documentElement) return (target as Element).closest(".theme-modes label") !== null;
+  return [...labels].some((label) => {
+    const at = label.getBoundingClientRect();
+    return x >= at.left && x <= at.right && y >= at.top && y <= at.bottom;
+  });
+}
+
 const noChanges = () => () => {};
 const chosenMode = () => document.documentElement.dataset.themeMode ?? "dark";
 const unknownOnTheServer = () => null;
@@ -62,12 +73,7 @@ export function ThemeModeControl() {
     if (!open) return;
     const press = (event: PointerEvent) => {
       arrowed.current = false;
-      // While the sky changes, the browser gives every press to the page's root (theme-mode.ts).
-      const at =
-        event.target === document.documentElement
-          ? document.elementFromPoint(event.clientX, event.clientY)
-          : (event.target as Element);
-      if (at?.closest(".theme-modes label")) return;
+      if (onOneOf(modes.current!.querySelectorAll("label"), event)) return;
       event.preventDefault();
       event.stopPropagation();
       swallowClick();

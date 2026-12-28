@@ -285,11 +285,13 @@ test("a book that cannot be read is said, left as it is, and gives way to a new 
   expect(await stored(page, "books")).toHaveLength(2);
 });
 
-const newBookControl = (page: Page) => page.getByRole("button", { name: "New book", exact: true });
+// "New" in the dock: to a screen reader it starts a new book, as the question's answer does.
+const newBookControl = (page: Page) =>
+  page.getByRole("toolbar", { name: "Tools" }).getByRole("button", { name: "Start a new book", exact: true });
 const question = (page: Page) => page.getByRole("alertdialog");
 const unopened = (page: Page) => page.getByText("Join the stars to open it.", { exact: true });
 
-/** "New book" in the dock, and "Start a new book" in the question that answers. */
+/** "New" in the dock, and "Start a new book" in the question that answers. */
 async function startOver(page: Page) {
   await newBookControl(page).click();
   await question(page).getByRole("button", { name: "Start a new book" }).click();
