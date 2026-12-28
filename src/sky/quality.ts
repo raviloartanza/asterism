@@ -1,26 +1,50 @@
 /**
- * The steps of the living sky's quality (docs/ARCHITECTURE.md, The living sky): what each
- * draws, and at which one a browser starts.
+ * How much the living sky draws (docs/ARCHITECTURE.md, The living sky): the night's steps and
+ * the day's on a graphics chip, and the lighter night of a browser that has none.
  */
 
-/** Each step: how much smaller than the canvas the night's haze is drawn (0, not at all), the
-    share of the dust drawn, the most pixels to a CSS px, and the most stars. The haze gives way
-    first, then the dust, then the pixels, and at the last the haze altogether and the fainter
-    stars.
+/** A night sky: canvas px to a pixel of the haze's buffer, each way (0, no haze), how many frames
+    a drawing of the haze stands, the most pixels to a CSS px, the share of the dust drawn, and
+    the most stars. */
+export type Night = { small: number; every: number; ratio: number; dust: number; stars: number };
 
-    And by day: CSS px to a pixel of the buffer the soft sky is drawn on (0, none: the still
-    picture of the clouds turns as a whole), how many frames it stands, and the shares of the
-    streaks and the seeds. The buffer gives way first, then how often, then streaks and seeds. */
-export const STEPS = [
-  { small: 4, dust: 1, ratio: 2, stars: 900, day: { soft: 1.5, every: 2, streaks: 1, seeds: 1 } },
-  { small: 6, dust: 1, ratio: 2, stars: 900, day: { soft: 1.9, every: 2, streaks: 1, seeds: 1 } },
-  { small: 8, dust: 0.65, ratio: 2, stars: 900, day: { soft: 2.3, every: 2, streaks: 1, seeds: 1 } },
-  { small: 8, dust: 0.45, ratio: 1.25, stars: 900, day: { soft: 2.3, every: 3, streaks: 1, seeds: 1 } },
-  { small: 8, dust: 0.45, ratio: 1, stars: 900, day: { soft: 2.8, every: 3, streaks: 0.6, seeds: 0.6 } },
-  { small: 0, dust: 0.3, ratio: 1, stars: 350, day: { soft: 0, every: 3, streaks: 0, seeds: 0.5 } },
+const ALL = { dust: 1, stars: 900 };
+
+/** The night on a graphics chip. A step gives up only what the eye does not miss: the haze's
+    buffer first, then how often it is drawn, then pixels. Haze, dust, and stars all stay. */
+export const NIGHT: readonly Night[] = [
+  { small: 4, every: 2, ratio: 2, ...ALL },
+  { small: 6, every: 2, ratio: 2, ...ALL },
+  { small: 8, every: 2, ratio: 2, ...ALL },
+  { small: 8, every: 4, ratio: 2, ...ALL },
+  { small: 8, every: 4, ratio: 1.5, ...ALL },
+];
+
+/** Where the processor does the drawing, having no use of a graphics chip: a sky of its own, from
+    the first frame, so that it takes no time from the book. */
+export const LIGHT: Night = { small: 0, every: 2, ratio: 1, dust: 0.3, stars: 350 };
+
+/** The day: the most pixels to a CSS px, CSS px to a pixel of the buffer the soft sky is drawn on
+    (0, none: the still picture of the clouds turns as a whole), how many frames it stands, and the
+    shares of the streaks and the seeds. The buffer gives way first, then how often, then streaks
+    and seeds. A browser with no graphics chip starts at the last. */
+export const DAY = [
+  { ratio: 2, soft: 1.5, every: 2, streaks: 1, seeds: 1 },
+  { ratio: 2, soft: 1.9, every: 2, streaks: 1, seeds: 1 },
+  { ratio: 2, soft: 2.3, every: 2, streaks: 1, seeds: 1 },
+  { ratio: 1.25, soft: 2.3, every: 3, streaks: 1, seeds: 1 },
+  { ratio: 1, soft: 2.8, every: 3, streaks: 0.6, seeds: 0.6 },
+  { ratio: 1, soft: 0, every: 3, streaks: 0, seeds: 0.5 },
 ] as const;
 
-/** Where the processor does the drawing, having no use of a graphics chip, the sky starts at
-    its lightest, so that it takes no time from the book. `renderer` is what WebGL says draws. */
-export const startingStep = (renderer: string) =>
-  /swiftshader|llvmpipe|softpipe|software/i.test(renderer) ? STEPS.length - 1 : 0;
+/** The night's next step that changes anything on a screen that gives `most` pixels to a CSS px,
+    from step `at`; -1 where none does. */
+export const nightAfter = (at: number, most: number) =>
+  NIGHT.findIndex(
+    ({ small, every, ratio }, next) =>
+      next > at &&
+      (small !== NIGHT[at].small || every !== NIGHT[at].every || Math.min(most, ratio) !== Math.min(most, NIGHT[at].ratio)),
+  );
+
+/** `renderer` is what WebGL says draws. */
+export const byProcessor = (renderer: string) => /swiftshader|llvmpipe|softpipe|software/i.test(renderer);

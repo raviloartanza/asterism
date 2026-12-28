@@ -13,7 +13,7 @@ import { COMET, cometGap, startComet, startRace, type Laps, type Sight } from ".
 import { DUST as GRAIN_OF_DUST, dust, grain, LAP, packLaps, packStars, STAR } from "./pack";
 import { COMETS, DUST, FLASH, HAZE, HEADS, LAY, SEGMENTS, SHED, SPARKS, TRAILS } from "./shaders";
 import { pause, programs, type Program } from "./programs";
-import { startingStep, STEPS } from "./quality";
+import { byProcessor, DAY, LIGHT, NIGHT, nightAfter } from "./quality";
 import type { Frame, SkyCanvas, Told } from "./sky";
 import { SHIFT, type Box } from "./time";
 import { farAway, isPhone, makeTrails, PHONE_LIFT, shownTrails, starsFor, type View } from "./trails";
@@ -29,6 +29,13 @@ const GRAIN = 256;
 const ACROSS = 1.2;
 /** How much of the sky is left behind the open book. */
 const BEHIND = 1 / 2;
+/** After a step, the haze of the new buffer takes over from the one before in this time, ms. */
+const FADES = 1000;
+/** The texture unit of the buffer that fades out: the night has 0 and 1, the day 2 to 11. */
+const BEFORE = 12;
+
+/** A buffer the haze is drawn on. */
+type Buffer = { frame: WebGLFramebuffer; texture: WebGLTexture; width: number; height: number };
 
 const SOURCES = { trails: TRAILS, heads: HEADS, dust: DUST, shed: SHED, flash: FLASH, haze: HAZE, lay: LAY };
 type Name = keyof typeof SOURCES;
@@ -59,14 +66,22 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
   const grains = grain(GRAIN);
   const info = gl.getExtension("WEBGL_debug_renderer_info");
-  let level = startingStep(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
-  /** It starts below the first step only where the processor draws. */
-  const software = level > 0;
+  const software = byProcessor(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+  /** The steps the two skies stand at: a step is tried on the sky that is asked for. */
+  let nightStep = 0;
+  let dayStep: number = software ? DAY.length - 1 : 0;
+  const look = () => (software ? LIGHT : NIGHT[nightStep]);
+  /** Puts back the step last taken. */
+  let putBack = () => {};
   let made: Record<Name, Program>;
   let arrays: { stars: WebGLVertexArrayObject; dust: WebGLVertexArrayObject; none: WebGLVertexArrayObject };
   let buffers: { stars: WebGLBuffer; laps: WebGLBuffer; dust: WebGLBuffer };
   let grainTexture: WebGLTexture;
-  let small: { frame: WebGLFramebuffer; texture: WebGLTexture; width: number; height: number };
+  // The haze's buffer, and the one of the step before, which fades out from `faded` on.
+  let small: Buffer;
+  let before: Buffer;
+  let faded = -Infinity;
+  let stepping = false;
 
   // The stars this window draws, and their laps as they were last written.
   let drawn: number[] = [];
@@ -103,6 +118,16 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     return one;
   };
 
+  const size = (buffer: Buffer, across: number, down: number) => {
+    buffer.width = across;
+    buffer.height = down;
+    gl.bindTexture(gl.TEXTURE_2D, buffer.texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, across, down, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, buffer.frame);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, buffer.texture, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  };
+
   const build = async () => {
     const compiled = await programs(gl, SOURCES);
     if (!compiled) return false;
@@ -122,9 +147,15 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     grainTexture = texture(gl.REPEAT);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, GRAIN, GRAIN, 0, gl.RGBA, gl.UNSIGNED_BYTE, grains);
     gl.activeTexture(gl.TEXTURE0);
-    small = { frame: gl.createFramebuffer(), texture: texture(gl.CLAMP_TO_EDGE), width: 0, height: 0 };
+    const buffer = () => ({ frame: gl.createFramebuffer(), texture: texture(gl.CLAMP_TO_EDGE), width: 0, height: 0 });
+    small = buffer();
+    before = buffer();
+    size(before, 1, 1);
+    faded = -Infinity;
     gl.useProgram(made.haze.program);
     gl.uniform1i(made.haze.at.u_grain, 1);
+    gl.useProgram(made.lay.program);
+    gl.uniform1i(made.lay.at.u_was, BEFORE);
     return true;
   };
   if (!(await build())) return null;
@@ -148,6 +179,8 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   let width = 0;
   let height = 0;
   let ratio = 1;
+  /** The most pixels to a CSS px this screen gives the canvas. */
+  let most = 1;
   let view: View = { x: 0, y: 0, scale: 0, width: 0, height: 0 };
   let phone = false;
   let stale = true;
@@ -167,7 +200,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     const far = farAway(view);
     const number = starsFor(width, height, !fine);
     phone = isPhone(number);
-    const list = shownTrails(trails, far, Math.min(number, STEPS[level].stars));
+    const list = shownTrails(trails, far, Math.min(number, look().stars));
     if (list.length !== drawn.length || list.some((at, slot) => at !== drawn[slot])) {
       drawn = list;
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers.stars);
@@ -195,7 +228,8 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     width = from.width;
     height = from.height;
     const area = Math.max(1, width * height);
-    ratio = Math.min(devicePixelRatio || 1, STEPS[level].ratio, Math.sqrt((fine ? MOST.fine : MOST.touch) / area));
+    most = Math.min(devicePixelRatio || 1, Math.sqrt((fine ? MOST.fine : MOST.touch) / area));
+    ratio = Math.min(most, light ? DAY[dayStep].ratio : look().ratio);
     const across = Math.max(1, Math.round(width * ratio));
     const down = Math.max(1, Math.round(height * ratio));
     if (element.width !== across) element.width = across;
@@ -204,28 +238,27 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     view = { x: chart.left - from.left - CHART_BOX.left * scale, y: chart.top - from.top - CHART_BOX.top * scale, scale, width, height };
     if (scale) stars();
 
-    const smallAcross = Math.ceil(across / (STEPS[level].small || 8));
-    const smallDown = Math.ceil(down / (STEPS[level].small || 8));
+    const per = look().small || 8;
+    const smallAcross = Math.ceil(across / per);
+    const smallDown = Math.ceil(down / per);
     if (small.width !== smallAcross || small.height !== smallDown) {
-      small.width = smallAcross;
-      small.height = smallDown;
-      gl.bindTexture(gl.TEXTURE_2D, small.texture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, smallAcross, smallDown, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, small.frame);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, small.texture, 0);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      // A step's new buffer takes over from the old one gently; a new window has it at once.
+      if (stepping) [small, before] = [before, small];
+      faded = stepping ? performance.now() : -Infinity;
+      size(small, smallAcross, smallDown);
     }
     stale = true;
     // Where the processor draws, the styles turn a picture of the clouds instead.
-    host.toggleAttribute("data-clouds", without || !STEPS[level].day.soft);
+    host.toggleAttribute("data-clouds", without || !DAY[dayStep].soft);
     day?.layout(placed());
     if (light) void wantDay();
   };
 
-  const placed = () => ({ view, ratio, across: element.width, down: element.height, level });
+  const placed = () => ({ view, ratio, across: element.width, down: element.height, level: dayStep });
   /** Makes the day's sky, once. */
   const wantDay = () => {
-    making ??= makeDay(gl, styles.one, fine, level).then((made) => {
+    // Only the processor's sky never goes back to what it starts without.
+    making ??= makeDay(gl, styles.one, fine, software ? DAY.length - 1 : 0).then((made) => {
       day = made;
       without = !made;
       if (without) host.toggleAttribute("data-clouds", true);
@@ -373,10 +406,11 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, lapData);
     }
 
-    // The haze is drawn every other frame, and not at all while the book moves; at the lightest
-    // step it is left out.
-    const hazy = STEPS[level].small > 0;
-    if (hazy && (stale || (!frame.busy && (count++ & 1) === 0))) {
+    // The haze is drawn every other frame or less often, and not at all while the book moves; the
+    // processor's sky is without it.
+    const { small: per, every, dust: share } = look();
+    const hazy = per > 0;
+    if (hazy && (stale || (!frame.busy && count++ % every === 0))) {
       stale = false;
       haze(frame);
     }
@@ -389,7 +423,11 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       const veil = level_ * Math.min(1, frame.woken * 1.5) * (1 - frame.day);
       for (let at = 0; at < tones.length; at++) scaled[at] = tones[at] * veil;
       gl.useProgram(made.lay.program);
+      gl.activeTexture(gl.TEXTURE0 + BEFORE);
+      gl.bindTexture(gl.TEXTURE_2D, before.texture);
+      gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, small.texture);
+      gl.uniform1f(made.lay.at.u_new, Math.min(1, (performance.now() - faded) / FADES));
       gl.uniform2f(made.lay.at.u_res, element.width, element.height);
       four(made.lay.at.u_low, scaled, tone("haze-low"));
       four(made.lay.at.u_mid, scaled, tone("haze"));
@@ -429,7 +467,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     four(speck.at.u_glint, tones, tone("glint"));
     four(speck.at.u_gold, tones, tone("gold"));
     gl.bindVertexArray(arrays.dust);
-    gl.drawArrays(gl.POINTS, 0, Math.round(grainsMade * STEPS[level].dust));
+    gl.drawArrays(gl.POINTS, 0, Math.round(grainsMade * share));
 
     gl.bindVertexArray(arrays.stars);
     moving(made.trails, frame, awake, level_);
@@ -459,6 +497,39 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
 
   const sight = (time: number, surged: number): Sight => ({ trails, drawn, view, time, surged, phone });
 
+  // ——— Steps ———
+
+  /** Lays the canvas out for the step now taken, the haze fading over to it. */
+  const stepped = () => {
+    stepping = true;
+    layout();
+    stepping = false;
+  };
+  const lower = () => {
+    // The processor's sky is a sky of its own, with no steps.
+    if (software) return false;
+    const [fromNight, fromDay] = [nightStep, dayStep];
+    if (light) {
+      if (dayStep === DAY.length - 1) return false;
+      dayStep++;
+    } else {
+      const next = nightAfter(nightStep, most);
+      if (next < 0) return false;
+      nightStep = next;
+    }
+    putBack = () => {
+      nightStep = fromNight;
+      dayStep = fromDay;
+    };
+    stepped();
+    return true;
+  };
+  const raise = () => {
+    putBack();
+    putBack = () => {};
+    stepped();
+  };
+
   // ——— The graphics taken away, and given back ———
 
   const lost = (event: Event) => {
@@ -486,7 +557,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     layout,
     draw,
     ready: () => !light || without || (day ? day.ready() : false),
-    fading: () => day?.fading() ?? false,
+    fading: () => performance.now() - faded < FADES || (light && (day?.fading() ?? false)),
     race(laps: Laps, x: number, y: number, time: number, surged: number) {
       if (view.scale) startRace(laps, sight(time, surged), x, y);
     },
@@ -495,13 +566,9 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       if (!view.scale || !startComet(laps, sight(time, surged), k, keeps)) return 3;
       return cometGap(k, phone, open);
     },
-    lower() {
-      if (level === STEPS.length - 1) return false;
-      level++;
-      layout();
-      return true;
-    },
-    quality: () => ({ step: level, software }),
+    lower,
+    raise,
+    quality: () => ({ step: light ? dayStep : nightStep, software }),
     dispose() {
       element.removeEventListener("webglcontextlost", lost);
       element.removeEventListener("webglcontextrestored", restored);

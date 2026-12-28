@@ -60,6 +60,7 @@ function fake() {
         }),
     ),
     lower: vi.fn(() => true),
+    raise: vi.fn(),
     quality: vi.fn(() => ({ step: 0, software: false })),
     dispose: vi.fn(),
   };
@@ -580,39 +581,91 @@ describe("the light over all the stars", () => {
   });
 });
 
-describe("the sky's own frames", () => {
-  it("steps down when it is slow, one step for each stretch, and not at a steady thirty", async () => {
-    const slow = await kept();
-    // Awake, and not long judged: the frames before the sky has woken do not count.
-    seconds(2.1);
-    expect(slow.canvas.lower).not.toHaveBeenCalled();
-    for (let i = 0; i < 70; i++) run(1, i % 3 ? 24 : 60);
-    expect(slow.canvas.lower).toHaveBeenCalledTimes(1);
-    for (let i = 0; i < 60; i++) run(1, i % 3 ? 24 : 60);
-    expect(slow.canvas.lower).toHaveBeenCalledTimes(2);
-    slow.made.dispose();
+/** A sky over a canvas that has steps to go down and back up. */
+async function stepped(tell?: (said: string | null) => void) {
+  let step = 0;
+  const all = await live(tell, (spy) => {
+    spy.canvas.quality.mockImplementation(() => ({ step, software: false }));
+    spy.canvas.lower.mockImplementation(() => !!++step);
+    spy.canvas.raise.mockImplementation(() => void step--);
+  });
+  made.push(all.made);
+  // Awake, and not long judged: the frames before the sky has woken do not count.
+  seconds(2.1);
+  return all;
+}
 
-    // A screen that is shown thirty times a second is not a slow sky.
-    frames = [];
-    const capped = await kept();
-    seconds(20, 33);
-    expect(capped.canvas.lower).not.toHaveBeenCalled();
+/** Slow frames until a step is asked for. */
+const untilLowered = (canvas: ReturnType<typeof fake>["canvas"]) => {
+  for (let i = 0; i < 1000 && !canvas.lower.mock.calls.length; i++) run(1, 40);
+  expect(canvas.lower).toHaveBeenCalledTimes(1);
+};
+
+describe("the sky's own frames", () => {
+  it("tries a step where it is slow, and takes it back where that brings nothing", async () => {
+    const tell = vi.fn();
+    const { canvas } = await stepped(tell);
+    seconds(30, 40);
+    expect(canvas.lower).toHaveBeenCalledTimes(1);
+    expect(canvas.raise).toHaveBeenCalledTimes(1);
+    expect(tell).toHaveBeenLastCalledWith("25 fps · step 0 · step taken back");
+  });
+
+  it("keeps a step that helps", async () => {
+    const tell = vi.fn();
+    const { canvas } = await stepped(tell);
+    untilLowered(canvas);
+    seconds(10);
+    expect(canvas.raise).not.toHaveBeenCalled();
+    expect(tell).toHaveBeenLastCalledWith("63 fps · step 1");
+  });
+
+  it("draws a canvas made anew in the same frame, so that it is never shown empty", async () => {
+    const { canvas } = await stepped();
+    const last = (mock: { mock: { invocationCallOrder: number[] } }) => mock.mock.invocationCallOrder.at(-1)!;
+    untilLowered(canvas);
+    expect(last(canvas.draw)).toBeGreaterThan(last(canvas.lower));
+    for (let i = 0; i < 200 && !canvas.raise.mock.calls.length; i++) run(1, 40);
+    expect(last(canvas.draw)).toBeGreaterThan(last(canvas.raise));
+  });
+
+  it("tries nothing on a screen the device holds at about thirty, and says so", async () => {
+    const tell = vi.fn();
+    const { canvas } = await stepped(tell);
+    for (let i = 0; i < 600; i++) run(1, [30.5, 36.6, 33.3][i % 3]);
+    expect(canvas.lower).not.toHaveBeenCalled();
+    expect(tell).toHaveBeenLastCalledWith("30 fps · step 0 · held screen");
   });
 
   it("does not wait for a full stretch of frames on a machine that hardly draws", async () => {
-    const { canvas } = await kept();
-    seconds(2.1);
-    // Four frames a second: two seconds of them say enough.
-    for (let i = 0; i < 9; i++) run(1, 250);
+    const { canvas } = await stepped();
+    // Four frames a second: two stretches of two seconds say enough.
+    for (let i = 0; i < 18; i++) run(1, 250);
     expect(canvas.lower).toHaveBeenCalledTimes(1);
   });
 
   it("does not judge itself while the book moves", async () => {
-    const { made: sky, canvas } = await kept();
-    seconds(3);
+    const { made: sky, canvas } = await stepped();
+    seconds(1);
     sky.busy(true);
-    for (let i = 0; i < 400; i++) run(1, i % 3 ? 24 : 60);
+    for (let i = 0; i < 400; i++) run(1, 40);
     expect(canvas.lower).not.toHaveBeenCalled();
+  });
+
+  it("does not judge the frames in which a step fades in", async () => {
+    const { canvas } = await stepped();
+    canvas.fading.mockReturnValue(true);
+    seconds(30, 40);
+    expect(canvas.lower).not.toHaveBeenCalled();
+  });
+
+  it("takes back the step it is trying when the other sky is asked for", async () => {
+    const tell = vi.fn();
+    const { canvas } = await stepped(tell);
+    untilLowered(canvas);
+    await attribute("data-theme", "light");
+    expect(canvas.raise).toHaveBeenCalledTimes(1);
+    expect(tell).toHaveBeenLastCalledWith(expect.not.stringContaining("taken back"));
   });
 });
 
@@ -849,22 +902,10 @@ describe("what the sky tells of its frames, for the staging readout", () => {
     expect(tell).toHaveBeenLastCalledWith("50 fps · step 0");
   });
 
-  it("names the step it went down to", async () => {
+  it("says that the processor draws, where there is no graphics chip", async () => {
     const tell = vi.fn();
-    let step = 0;
-    const { canvas } = await live(tell, (spy) => {
-      spy.canvas.quality.mockImplementation(() => ({ step, software: false }));
-      spy.canvas.lower.mockImplementation(() => !!++step);
-    });
-    seconds(6, 40);
-    expect(canvas.lower).toHaveBeenCalled();
-    expect(tell).toHaveBeenLastCalledWith(`25 fps · step ${step}`);
-  });
-
-  it("says that it started at the software step", async () => {
-    const tell = vi.fn();
-    await live(tell, (spy) => spy.canvas.quality.mockReturnValue({ step: 5, software: true }));
-    expect(tell).toHaveBeenLastCalledWith("– fps · step 5 · software");
+    await live(tell, (spy) => spy.canvas.quality.mockReturnValue({ step: 0, software: true }));
+    expect(tell).toHaveBeenLastCalledWith("– fps · software");
   });
 
   it("says that it stands still, and takes its line back once it is gone", async () => {

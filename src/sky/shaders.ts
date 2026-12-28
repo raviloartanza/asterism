@@ -519,14 +519,17 @@ void main() {
 export const LAY = {
   vertex: COVER,
   fragment: `${HEAD}
-uniform sampler2D u_mist;
+uniform sampler2D u_mist, u_was;
+uniform float u_new; // how far the buffer of this step has taken over from the one before, 0 to 1
 uniform vec2 u_res;
 uniform vec4 u_low, u_mid, u_high; // the colours at its thinnest and thickest
 uniform vec4 u_light; // the light behind the book
 uniform vec4 u_at;    // its middle and reach, px from the bottom left, and how much of it
 out vec4 color;
 void main() {
-  vec2 found = texture(u_mist, gl_FragCoord.xy / u_res).rg;
+  vec2 uv = gl_FragCoord.xy / u_res;
+  vec2 found = texture(u_mist, uv).rg;
+  if (u_new < 1.0) found = mix(texture(u_was, uv).rg, found, u_new);
   float d = found.r;
   vec4 tone = mix(mix(u_low, u_mid, smoothstep(0.05, 0.5, d)), u_high,
     smoothstep(0.45, 1.0, d) * smoothstep(0.3, 0.7, found.g));

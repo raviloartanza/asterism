@@ -11,6 +11,7 @@ import { strangersGap, turnSun, WAVE_BY_DAY } from "./dawn";
 import { aFlock, MOST_BIRDS, STRANGERS_LAST, type Flock } from "./flight";
 import { aGusts, blow, GUSTS, readGusts } from "./gust";
 import { aStirred, makeHand, type Stirred } from "./hand";
+import { makeJudge, type Verdict } from "./judge";
 import { aLaps, type Laps } from "./laps";
 import { surgeSpeed, surgeWay } from "./motion";
 import { chooseStars, paintStars } from "./page-stars";
@@ -80,9 +81,11 @@ export type SkyCanvas = {
   ready(): boolean;
   /** Whether something of the day is still coming up or going, so that frames are wanted. */
   fading(): boolean;
-  /** One step less of quality; false when there is none left. */
+  /** One step less for the sky that is asked for; false when none is left that would change it. */
   lower(): boolean;
-  /** The step it draws at, and whether it started there for want of a graphics chip. */
+  /** Takes back the last step. */
+  raise(): void;
+  /** The step it draws at, and whether the processor draws, which has a sky of its own. */
   quality(): { step: number; software: boolean };
   dispose(): void;
 };
@@ -122,10 +125,6 @@ const DIMS = 300;
 const SLOWED = 0.5;
 /** Half the frames of a screen: enough while the book moves, and at rest behind it, ms. */
 const HALF = 1000 / 30;
-/** How many of its own frames the sky judges itself by; where they come so slowly that this
-    takes long, as few as will say enough, once this much time is in them, ms. */
-const JUDGED = 120;
-const ENOUGH = { frames: 8, time: 2000 };
 /** A change of the dimming this great in one step is a jump, not a movement to surge with. */
 const JUMP = 0.2;
 /** A closing surges this much as strongly as an opening. */
@@ -225,11 +224,9 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
   let last = 0;
   let drawn = 0;
   let drawnDim = 0;
-  const intervals = new Float32Array(JUDGED);
-  let judged = 0;
-  let spent = 0;
-  /** The middle frame of the last stretch judged, ms. */
-  let pace = 0;
+  const judge = makeJudge();
+  /** What was last said of the frames. */
+  let said: Verdict | null = null;
 
   // What happens on the sky: the comets, the flashes of the races, the light after the gilding.
   let due = FIRST_COMET;
@@ -355,8 +352,9 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
   const report = () => {
     if (!tell || !canvas) return;
     const { step, software } = canvas.quality();
-    const rate = still() ? "still" : `${pace ? Math.round(1000 / pace) : "–"} fps`;
-    tell(`${rate} · step ${step}${software ? " · software" : ""}`);
+    const rate = still() ? "still" : `${said ? Math.round(1000 / said.pace) : "–"} fps`;
+    const sky = software ? "software" : `step ${step}`;
+    tell([rate, sky, said?.held && "held screen", said?.taken && "step taken back"].filter(Boolean).join(" · "));
   };
 
   const draw = (now: number) => {
@@ -375,21 +373,19 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     canvas!.draw(state);
   };
 
-  /** Slow for a stretch: one step down, and never up again. A steady thirty is the screen's. */
-  const judge = (interval: number) => {
-    // While the book moves, the sky rests behind it, the sun rises or sets, or the day's clouds
-    // are being made, the frames are not the sky's own.
-    if (state.busy || state.dim > 0 || state.woken < 1 || (state.day > 0 && state.day < 1) || !canvas!.ready())
-      return (judged = spent = 0);
-    intervals[judged++] = interval;
-    spent += interval;
-    if (judged < JUDGED && (judged < ENOUGH.frames || spent < ENOUGH.time)) return;
-    const sorted = intervals.subarray(0, judged).sort();
-    const median = sorted[judged >> 1];
-    const capped = Math.abs(median - HALF) < 2 && sorted[Math.floor(judged * 0.9)] < HALF + 3;
-    judged = spent = 0;
-    pace = median;
-    if (median > 20 && !capped) canvas!.lower();
+  /** What the judge says of the frames (judge.ts), done. A step down is a trial. */
+  const weigh = (interval: number, now: number) => {
+    // While the book moves, the sky rests behind it, the sun rises or sets, or something of the
+    // sky is still being made or fading in, the frames are not the sky's own.
+    const own = !state.busy && state.dim === 0 && state.woken === 1 && (state.day === 0 || state.day === 1);
+    if (!own || !canvas!.ready() || canvas!.fading()) return judge.rest();
+    const verdict = judge.frame(interval);
+    if (!verdict) return;
+    said = verdict;
+    if (verdict.act === "lower" && !canvas!.lower()) judge.stay();
+    else if (verdict.act === "raise") canvas!.raise();
+    // A canvas made anew is empty: drawn again before the browser shows it.
+    if (verdict.act) draw(now);
     report();
   };
 
@@ -427,7 +423,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
 
     const resting = state.dim === 1 && drawnDim === 1 && !stirring;
     if (!(state.busy || resting) || now - drawn >= HALF - 2 || !moving()) draw(now);
-    judge(interval);
+    weigh(interval, now);
     wake();
   };
 
@@ -439,7 +435,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     cancelAnimationFrame(frame);
     frame = 0;
     last = 0;
-    judged = 0;
+    judge.rest();
   };
   /** Something it is drawn by changed: seen at once, also where nothing moves. */
   const again = () => {
@@ -610,10 +606,13 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     if (records.some((record) => record.attributeName === "data-theme") && live) {
       // Where the sky is to stand it changes at once, and the styles cross-fade.
       if (still()) state.day = sunTo();
+      // A step still on trial was the other sky's: it is taken back, and nothing is concluded.
+      if (judge.abandon()) canvas!.raise();
       // Before the colours are read again: a rising sun has the night's under it.
       mark();
       canvas!.layout();
       again();
+      report();
     }
     if (records.some((record) => record.attributeName === "data-sky-still")) report();
     wake();

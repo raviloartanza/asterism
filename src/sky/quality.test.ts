@@ -1,47 +1,77 @@
 import { describe, expect, it } from "vitest";
-import { startingStep, STEPS } from "./quality";
+import { byProcessor, DAY, LIGHT, NIGHT, nightAfter } from "./quality";
 
-describe("the sky's steps of quality", () => {
-  it("give way by day in the clouds' buffer, then how often, then streaks and seeds, and last the still picture", () => {
-    for (let at = 1; at < STEPS.length - 1; at++) {
-      const [more, less] = [STEPS[at - 1].day, STEPS[at].day];
+describe("the night's steps on a graphics chip", () => {
+  it("take away no haze, no dust, and no stars", () => {
+    expect(NIGHT[0]).toMatchObject({ dust: 1, stars: 900 });
+    for (const step of NIGHT) {
+      expect(step.small).toBeGreaterThan(0);
+      expect(step.dust).toBe(NIGHT[0].dust);
+      expect(step.stars).toBe(NIGHT[0].stars);
+    }
+  });
+
+  it("give way in the haze's buffer, then in how often it is drawn, and last in pixels", () => {
+    const [least, rarest] = [NIGHT[NIGHT.length - 1].small, NIGHT[NIGHT.length - 1].every];
+    for (let at = 1; at < NIGHT.length; at++) {
+      const [more, less] = [NIGHT[at - 1], NIGHT[at]];
+      expect(less.small).toBeGreaterThanOrEqual(more.small);
+      expect(less.every).toBeGreaterThanOrEqual(more.every);
+      expect(less.ratio).toBeLessThanOrEqual(more.ratio);
+      // Each is a step: something of it is less.
+      expect(less).not.toEqual(more);
+      if (less.every > NIGHT[0].every) expect(less.small).toBe(least);
+      if (less.ratio < NIGHT[0].ratio) expect([less.small, less.every]).toEqual([least, rarest]);
+    }
+  });
+
+  it("pass over those that would change nothing on this screen", () => {
+    const whole = NIGHT.findLastIndex((step) => step.ratio === NIGHT[0].ratio);
+    expect(nightAfter(0, 2)).toBe(1);
+    // A screen of one pixel to a CSS px has no pixels to give.
+    expect(nightAfter(whole, 1)).toBe(-1);
+    expect(nightAfter(whole, 2)).toBe(whole + 1);
+    expect(nightAfter(NIGHT.length - 1, 2)).toBe(-1);
+  });
+});
+
+describe("the day's steps", () => {
+  it("give way in the clouds' buffer, then how often, then streaks and seeds, and last the still picture", () => {
+    for (let at = 1; at < DAY.length - 1; at++) {
+      const [more, less] = [DAY[at - 1], DAY[at]];
       expect(less.soft).toBeGreaterThanOrEqual(more.soft);
       expect(less.every).toBeGreaterThanOrEqual(more.every);
       expect(less.streaks).toBeLessThanOrEqual(more.streaks);
       expect(less.seeds).toBeLessThanOrEqual(more.seeds);
-    }
-    // At the last, where checks and machines without a graphics chip begin, no sky of the
-    // card's own is made: the still picture turns as a whole.
-    expect(STEPS[STEPS.length - 1].day.soft).toBe(0);
-    expect(STEPS.slice(0, -1).every((step) => step.day.soft > 0)).toBe(true);
-    // The buffer shrinks before anything else is given up.
-    expect(STEPS[1].day).toEqual({ ...STEPS[0].day, soft: STEPS[1].day.soft });
-    expect(STEPS[1].day.soft).toBeGreaterThan(STEPS[0].day.soft);
-  });
-
-  it("never draw more at a lower step: haze, dust, pixels, or stars", () => {
-    for (let at = 1; at < STEPS.length; at++) {
-      const [more, less] = [STEPS[at - 1], STEPS[at]];
-      // The haze is drawn smaller the greater the number, and not at all at 0.
-      if (less.small) expect(less.small).toBeGreaterThanOrEqual(more.small);
-      expect(less.dust).toBeLessThanOrEqual(more.dust);
       expect(less.ratio).toBeLessThanOrEqual(more.ratio);
-      expect(less.stars).toBeLessThanOrEqual(more.stars);
     }
+    // At the last no sky of the card's own is made: the still picture turns as a whole.
+    expect(DAY[DAY.length - 1].soft).toBe(0);
+    expect(DAY.slice(0, -1).every((step) => step.soft > 0)).toBe(true);
+    // The buffer shrinks before anything else is given up.
+    expect(DAY[1]).toEqual({ ...DAY[0], soft: DAY[1].soft });
+    expect(DAY[1].soft).toBeGreaterThan(DAY[0].soft);
+  });
+});
+
+describe("where the processor does the drawing", () => {
+  it("has a lighter sky of its own, which is no step of a graphics chip's", () => {
+    expect(LIGHT).toMatchObject({ small: 0, ratio: 1, dust: 0.3, stars: 350 });
+    expect(NIGHT).not.toContainEqual(LIGHT);
   });
 
   it.each([
     "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
     "llvmpipe (LLVM 15.0.7, 256 bits)",
     "Microsoft Basic Render Driver Software",
-  ])("start at the lightest where the processor does the drawing: %s", (renderer) => {
-    expect(startingStep(renderer)).toBe(STEPS.length - 1);
+  ])("is known by its name: %s", (renderer) => {
+    expect(byProcessor(renderer)).toBe(true);
   });
 
   it.each(["ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)", "Mali-G78", "Apple GPU", ""])(
-    "start at the richest on a graphics chip, and where the browser will not say: %s",
+    "is not a graphics chip, nor where the browser will not say: %s",
     (renderer) => {
-      expect(startingStep(renderer)).toBe(0);
+      expect(byProcessor(renderer)).toBe(false);
     },
   );
 });

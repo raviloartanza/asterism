@@ -15,7 +15,7 @@ import { BIRD, MOST_BIRDS, placeFlock, placeStrangers, type View } from "./flock
 import { gustShape, GUSTS } from "./gust";
 import { WAKE } from "./hand";
 import { programs, type Program } from "./programs";
-import { STEPS } from "./quality";
+import { DAY } from "./quality";
 import { MOST_SEEDS, placeSeeds, SEED, seedsFor } from "./seeds";
 import type { Frame } from "./sky";
 import { drawBirds, drawSeeds } from "./sprites";
@@ -99,10 +99,10 @@ type Read = (name: string, into: Float32Array, at: number) => void;
 /** The colours of the styles the day is drawn in (sky.css). */
 const TONES = ["cloud", "cloud-shade", "cloud-rim", "ray", "rose", "haze-day", "gilt", "bird", "seed", "seed-shade", "seed-grain"] as const;
 
-/** `level` is the step the sky stands at: steps are only ever lowered, so a sky that starts at the
-    last, as on a machine with no graphics chip, never has the rest to compile. */
+/** `level` is the lowest step the sky may stand at: a machine with no graphics chip starts at the
+    last and never leaves it, so it never has the rest to compile. */
 export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: boolean, level = 0): Promise<Day | null> {
-  const made = await programs<Name>(gl, (STEPS[level].day.soft ? SOURCES : LIFE) as typeof SOURCES);
+  const made = await programs<Name>(gl, (DAY[level].soft ? SOURCES : LIFE) as typeof SOURCES);
   if (!made) return null;
 
   const tones = new Float32Array(TONES.length * 4);
@@ -387,7 +387,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
   let lived = 0;
   let many = -1;
 
-  const step = () => STEPS[place!.level].day;
+  const step = () => DAY[place!.level];
   const whole = () => layers.length > 0;
 
   /** The colours as the styles have them now. */
@@ -416,12 +416,12 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, fine: bool
   };
 
   const layout = (next: Place) => {
-    if (next.level !== place?.level) leaving = !STEPS[next.level].day.soft && whole() ? performance.now() : 0;
+    if (next.level !== place?.level) leaving = !DAY[next.level].soft && whole() ? performance.now() : 0;
     place = next;
     touchScreen = !fine;
     colours();
     const { view, level } = next;
-    const { soft: per, streaks: share } = STEPS[level].day;
+    const { soft: per, streaks: share } = DAY[level];
     if (per && view.scale) {
       const far = Math.hypot(Math.max(view.x, view.width - view.x), Math.max(view.y, view.height - view.y));
       const reach = Math.max(EXTENT, Math.ceil((far / view.scale) * 0.0103) * 100);
