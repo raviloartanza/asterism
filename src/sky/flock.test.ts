@@ -78,6 +78,23 @@ describe.each([
     expect(fromCloud).toBeGreaterThan(GROUPS.length * 0.8);
   });
 
+  // DESIGN.md: 8 to 14 s in sight.
+  it("lies in the window, and clear of the book, nearly all its way", () => {
+    const hidden: string[] = [];
+    for (const k of GROUPS) {
+      const way = path(k, view, small);
+      let seen = 0;
+      for (let step = 1; step <= 19; step++) {
+        const { x, y } = middle(fly(way, (way.lasts * step) / 20, view));
+        const onPage = x > 0 && x < view.width && y > 0 && y < view.height;
+        const behind = Math.abs(x - view.x) < BOOK.half * view.scale && Math.abs(y - view.y) < BOOK.tall * view.scale;
+        if (onPage && !behind) seen++;
+      }
+      if (seen < 16) hidden.push(`group ${k}: ${seen} of 19`);
+    }
+    expect(hidden).toEqual([]);
+  });
+
   it("is another place, distance, and way each time", () => {
     const ways = GROUPS.map((k) => path(k, view, small));
     for (const of of ["at", "from", "to"] as const) expect(new Set(ways.map((way) => way[of].toFixed(2))).size).toBeGreaterThan(20);

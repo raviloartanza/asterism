@@ -185,6 +185,82 @@ function cloud(
   return passing > 0;
 }
 
+/** How much of a way is looked at, and how much of it must be in sight. */
+const LOOKS = 19;
+const SIGHT = 17;
+
+/** At how many of `LOOKS` places along its way a group's middle is in the window and not behind
+    the book. */
+function inSight(path: Path, view: View, eye: number) {
+  let seen = 0;
+  for (let step = 1; step <= LOOKS; step++) {
+    const s = step / (LOOKS + 1);
+    const angle = path.at + path.turn * s;
+    const r = eye * Math.exp(path.from + (path.to - path.from) * s + path.bow * Math.sin(Math.PI * s));
+    const x = view.x + r * Math.cos(angle);
+    const y = view.y + r * Math.sin(angle);
+    // The birds stray from the group's way, so it keeps a little clear of both edges.
+    if (x < 14 || x > view.width - 14 || y < 14 || y > view.height - 14) continue;
+    if (Math.abs(x - view.x) < BOOK.half * view.scale + 14 && Math.abs(y - view.y) < BOOK.tall * view.scale + 14) continue;
+    seen++;
+  }
+  return seen;
+}
+
+/** The best way yet, while one is looked for. */
+const best = { at: 0, turn: 0, from: 0, to: 0, score: 0 };
+
+/** Keeps the way `into` now has, if it is better than the best: more of it in sight, and, of
+    two much alike, the one that sets out from a cloud. */
+function weigh(into: Path, view: View, eye: number, clouded: boolean) {
+  const seen = inSight(into, view, eye);
+  const score = seen + (clouded ? 0.5 : 0);
+  if (score > best.score) {
+    best.score = score;
+    best.at = into.at;
+    best.turn = into.turn;
+    best.from = into.from;
+    best.to = into.to;
+  }
+  return seen >= SIGHT;
+}
+
+/**
+ * A way from one cloud to another that will stand ahead of it when it arrives, nearly all of it
+ * in sight. Where the window allows none, as beside the book on a narrow one, the best of those
+ * tried, or a shorter way over the open sky.
+ */
+function seek(into: Path, next: () => number, stands: readonly Stands[], view: View, eye: number, keeps: readonly Box[]) {
+  best.score = -1;
+  for (let go = 0; go < 8; go++) {
+    if (!cloud(next, stands, view, eye, keeps, 0, null)) break;
+    into.at = found.at;
+    into.from = found.v;
+    if (cloud(next, stands, view, eye, keeps, into.lasts, found.at, found.v)) {
+      into.turn = (((found.at - into.at) % TAU) + TAU) % TAU;
+      into.to = found.v;
+      if (weigh(into, view, eye, true)) return;
+    }
+    // From that cloud, a way of its own.
+    for (let other = 0; other < 6; other++) {
+      into.turn = 0.7 + 1.4 * next();
+      into.to = into.from + (next() - 0.5) * 0.6;
+      if (weigh(into, view, eye, true)) return;
+    }
+  }
+  for (let go = 0; go < 240; go++) {
+    into.at = next() * TAU;
+    into.from = -0.4 + next();
+    into.turn = 0.65 + 0.9 * next();
+    into.to = into.from + (next() - 0.5) * 0.6;
+    if (weigh(into, view, eye, false)) return;
+  }
+  into.at = best.at;
+  into.turn = best.turn;
+  into.from = best.from;
+  into.to = best.to;
+}
+
 /**
  * Lays the way of the `k`th group, the rings standing as `stands` says now. With `burst`, as
  * the great wave breaks them out: from the clouds by the eye outward.
@@ -207,6 +283,7 @@ export function layPath(
   into.lasts = group.lasts;
   into.looked = 0;
   into.clear.fill(1);
+  into.bow = (next() - 0.5) * 0.3;
   if (burst) {
     into.at = next() * TAU;
     into.from = 0.05;
@@ -214,24 +291,8 @@ export function layPath(
     into.to = 0.95 + 0.2 * next();
     into.lasts = 7;
   } else {
-    // From one cloud to another that will stand ahead of it when it arrives.
-    if (cloud(next, stands, view, eye, keeps, 0, null)) {
-      into.at = found.at;
-      into.from = found.v;
-    } else {
-      into.at = next() * TAU;
-      into.from = 0.2 + 0.4 * next();
-    }
-    const [start, v] = [into.at, into.from];
-    if (cloud(next, stands, view, eye, keeps, into.lasts, start, v)) {
-      into.turn = (((found.at - start) % TAU) + TAU) % TAU;
-      into.to = found.v;
-    } else {
-      into.turn = 1 + 0.8 * next();
-      into.to = v + (next() - 0.5) * 0.5;
-    }
+    seek(into, next, stands, view, eye, keeps);
   }
-  into.bow = (next() - 0.5) * 0.3;
   // Near ones are large and far apart; far ones small and close.
   const near = next();
   const scale = small ? 0.75 : 1;
