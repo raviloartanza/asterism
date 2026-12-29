@@ -20,6 +20,7 @@ import { byProcessor, DAY, dayAfter, LIGHT, NIGHT, nightAfter } from "./quality"
 import type { Frame, SkyCanvas, Told } from "./sky";
 import { SHIFT, type Box } from "./time";
 import { farAway, isPhone, makeTrails, PHONE_LIFT, shownTrails, starsFor, type View } from "./trails";
+import { BOOK } from "./whirl";
 
 /** The most pixels the canvas is drawn at, for its memory's sake: a laptop, and a touch screen. */
 const MOST = { fine: 2.9e6, touch: 1.7e6 };
@@ -303,7 +304,9 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       the book's edge and how long that takes, and how strong it is (shaders.ts). */
   const wave = (frame: Frame) => {
     waveAt[0] = frame.wave;
-    waveAt[1] = (farthest() - 370 * view.scale + 240) * ratio;
+    // Measured as the front runs: round the book's outline, so taller than wide (shaders.ts).
+    const corner = Math.hypot(Math.max(view.x, width - view.x), (Math.max(view.y, height - view.y) * BOOK.half) / BOOK.tall);
+    waveAt[1] = (corner - BOOK.half * view.scale + 240) * ratio;
     waveAt[2] = frame.small ? RING_LASTS : WAVE_CROSSES;
     waveAt[3] = frame.small ? RING_STRENGTH : 1;
     return waveAt;
@@ -449,8 +452,8 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     for (let at = 0; at < 16; at++) hushAt[at] = frame.hush[at] * ratio;
     book[0] = view.x * ratio + shifts[2];
     book[1] = view.y * ratio + shifts[3];
-    book[2] = 370 * view.scale * ratio;
-    book[3] = 500 * view.scale * ratio;
+    book[2] = BOOK.half * view.scale * ratio;
+    book[3] = BOOK.tall * view.scale * ratio;
 
     if (frame.laps.version !== lapVersion) {
       lapVersion = frame.laps.version;

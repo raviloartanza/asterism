@@ -722,7 +722,7 @@ void main() {
     vec2 px = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y);
     float d = fromBook(px);
     float since = sincePassed(d);
-    float glow = since > 0.0 && d > 0.0 ? smoothstep(0.0, 0.2, since) * exp(-1.9 * since) * u_wave.w : 0.0;
+    float glow = since > 0.0 && d > 0.0 ? smoothstep(0.0, 0.2, since) * exp(-1.5 * since) * u_wave.w : 0.0;
     float front = waved(d);
     // Its edge is white hot, and rays run through its wake, so that it is light and no paint.
     float rim = pow(front / max(u_wave.w, 0.001), 8.0) * u_wave.w;
@@ -731,7 +731,7 @@ void main() {
     float rays = 0.86 + 0.3 * sin(around * 13.0 + 1.3) * sin(around * 29.0 + 4.1) * sin(around * 7.0 + 0.4);
     float shown = u_night * mix(0.45, 1.0, hushed(px)) * step(0.0, d);
     vec3 warm = mix(u_gold.rgb, u_pale.rgb, 0.35) * vec3(1.1, 0.98, 0.78);
-    vec3 light = (u_gold.rgb * (0.3 * front + 0.14 * glow) * rays + warm * 0.55 * rim) * shown;
+    vec3 light = (u_gold.rgb * (0.3 * front + 0.22 * glow) * rays + warm * 0.55 * rim) * shown;
     color += vec4(light, max(light.r, light.g) * 0.55) * (1.0 - color.a * 0.5);
   }
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
