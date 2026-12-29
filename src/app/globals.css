@@ -506,7 +506,7 @@
 
   @media (forced-colors: active) {
     .dock .piece:has(> input:checked) {
-      border-image: none;
+      border-image-source: none;
       background: Highlight;
       color: HighlightText;
       forced-color-adjust: none;
