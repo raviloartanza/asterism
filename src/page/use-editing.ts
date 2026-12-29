@@ -8,7 +8,7 @@ import { useMemo, useRef, useState } from "react";
 import type { Command } from "@/book/commands";
 import { newTextBox, textHeight, TEXT_DEFAULTS } from "@/book/new";
 import { nearestFace, type TypefaceId } from "@/book/typefaces";
-import { PAGE_HEIGHT, PAGE_WIDTH, SIZE, type Book, type Paper, type TextBox } from "@/book/types";
+import { PAGE_HEIGHT, PAGE_WIDTH, SIZE, type Book, type Look, type Paper, type TextBox } from "@/book/types";
 import { longestThatFits } from "./fit";
 import { ACROSS, bounds, keptOnPage, MIN_WIDTH, moved, resized, ruledUnder, sizedFromTop, tilted, withinBottom, type Point } from "./geometry";
 import { layOut, measureLines } from "./measure-lines";
@@ -33,12 +33,6 @@ export type Editing = ReturnType<typeof useEditing>;
 
 /** What writing needs of the open book: to read it, and to change it by a command. */
 type Changes = { book(): Book | null; apply(command: Command, hold?: object): unknown };
-
-/** What a box can be given from its bar and its panel: everything but its words and its place. */
-export type Look = Pick<
-  TextBox,
-  "typeface" | "size" | "weight" | "italic" | "underline" | "colour" | "finish" | "align" | "letterSpacing" | "lineSpacing"
->;
 
 /** One step of a text box, by a key or a button: no dragging needed. */
 export type Step = "left" | "right" | "up" | "down" | "narrower" | "wider" | "tilt-left" | "tilt-right";
@@ -264,8 +258,28 @@ export function useEditing(store: Changes) {
     const fitted = (pageId: string, draft: TextBox, value: string) =>
       longestThatFits(draft.text, value, (text) => holds(laidOut(draft, text), paperOf(pageId)));
 
+    /**
+     * Another look, once its typeface is there: till then the box is as it was, and no word
+     * jumps. False where the typeface cannot be fetched.
+     */
+    const wear = async (pageId: string, itemId: string, look: Partial<Look>): Promise<boolean> => {
+      const own = standing(pageId, itemId);
+      if (!own) return false;
+      const asked = ++latestFace;
+      const worn = (box: TextBox) => {
+        const typeface = look.typeface ?? box.typeface;
+        return { ...look, ...nearestFace(typeface, look.weight ?? box.weight, look.italic ?? box.italic) };
+      };
+      const there = await loadTypeface({ ...own, ...worn(own) });
+      // Another has been asked for meanwhile: that one has the say.
+      if (asked !== latestFace) return true;
+      if (there) restyle(pageId, itemId, worn);
+      return there;
+    };
+
     return {
       current: () => latest.current,
+      wear,
       finish,
       pending,
 
@@ -386,21 +400,7 @@ export function useEditing(store: Changes) {
         restyle(pageId, itemId, () => patch, hold);
       },
 
-      /**
-       * Another typeface, once it is there: till then the old one stands, and no word jumps.
-       * False where it cannot be fetched, and the box is as it was.
-       */
-      async typeface(pageId: string, itemId: string, typeface: TypefaceId): Promise<boolean> {
-        const own = standing(pageId, itemId);
-        if (!own) return false;
-        const asked = ++latestFace;
-        const face = (box: TextBox) => ({ typeface, ...nearestFace(typeface, box.weight, box.italic) });
-        const there = await loadTypeface({ ...own, ...face(own) });
-        // Another has been asked for meanwhile: that one has the say.
-        if (asked !== latestFace) return true;
-        if (there) restyle(pageId, itemId, face);
-        return there;
-      },
+      typeface: (pageId: string, itemId: string, typeface: TypefaceId) => wear(pageId, itemId, { typeface }),
 
       bold(pageId: string, itemId: string) {
         restyle(pageId, itemId, (box) => ({ weight: nearestFace(box.typeface, box.weight >= 600 ? 400 : 700, box.italic).weight }));

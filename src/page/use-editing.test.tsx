@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { newBook, newTextBox } from "@/book/new";
+import { READY_STYLES } from "@/book/styles";
 import { PAGE_WIDTH, type TextBox } from "@/book/types";
 import { createBookStore } from "@/store/book-store";
 import { useEditing } from "./use-editing";
@@ -263,5 +264,29 @@ describe("another typeface for a box", () => {
     const { pageId, editing, box } = open({ typeface, weight });
     act(() => editing().bold(pageId, "t"));
     expect(box().weight).toBe(to);
+  });
+});
+
+describe("a ready style (DESIGN.md, Ready Styles)", () => {
+  it("is put on in one step, once its typeface is there", async () => {
+    let next = 0;
+    const store = createBookStore();
+    const book = newBook({ title: "", now: 1, makeId: () => `id${next++}` });
+    book.pages[0].items.push(newTextBox({ id: "t", x: 540, y: 300, width: 400, text: "Sea", lines: ["Sea"] }));
+    store.open(book);
+    const pageId = book.pages[0].id;
+    let arrive!: (there: boolean) => void;
+    faces.load = () => new Promise((resolve) => (arrive = resolve));
+    onTestFinished(() => void (faces.load = null));
+    const { result } = renderHook(() => useEditing(store));
+    const box = () => store.book()!.pages[0].items[0] as TextBox;
+    const [gold] = READY_STYLES;
+
+    act(() => void result.current.wear(pageId, "t", gold.look));
+    expect(box().size).toBe(44);
+    await act(async () => arrive(true));
+    expect(box()).toMatchObject({ typeface: "cinzel", size: 84, weight: 600, finish: "gold", letterSpacing: 0.04, lineSpacing: 1.1 });
+    act(() => void store.undo());
+    expect(box()).toMatchObject({ typeface: "caveat", size: 44, finish: "ink" });
   });
 });

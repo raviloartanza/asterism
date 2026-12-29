@@ -54,6 +54,12 @@ type ItemBase = {
 /** The sizes letters may have, in page units. */
 export const SIZE = { min: 8, max: 400 } as const;
 
+/** What a box can be given from its bar and its panel: everything but its words and its place. */
+export type Look = Pick<
+  TextBox,
+  "typeface" | "size" | "weight" | "italic" | "underline" | "colour" | "finish" | "align" | "letterSpacing" | "lineSpacing"
+>;
+
 export type TextBox = ItemBase & {
   kind: "text";
   text: string;
