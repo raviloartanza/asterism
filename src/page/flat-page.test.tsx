@@ -178,9 +178,9 @@ describe("a text box by keyboard (DESIGN.md, Accessibility)", () => {
     const store = start();
     key(chosen(), "]");
     key(chosen(), "]");
-    expect(items(store)[0].tilt).toBe(6);
+    expect(items(store)[0].tilt).toBe(2);
     key(chosen(), "[");
-    expect(items(store)[0].tilt).toBe(3);
+    expect(items(store)[0].tilt).toBe(1);
   });
 
   it("is removed with Delete, and the page takes the focus", () => {

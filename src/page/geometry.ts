@@ -7,8 +7,6 @@ export type Point = { x: number; y: number };
 type Box = { x: number; y: number; width: number; height: number; tilt: number };
 
 export const MIN_WIDTH = 120;
-/** Degrees either side of level where a tilt settles level. */
-const SNAP = 3;
 
 /** Turns an offset by a tilt in degrees, clockwise as the page is seen. */
 export function turned({ x, y }: Point, tilt: number): Point {
@@ -75,8 +73,7 @@ export const moved = <T extends Box>(box: T, dx: number, dy: number) =>
   keptOnPage({ ...box, x: box.x + dx, y: box.y + dy });
 
 export function tilted<T extends Box>(box: T, degrees: number): T {
-  let tilt = ((((Math.round(degrees) + 180) % 360) + 360) % 360) - 180;
-  if (Math.abs(tilt) < SNAP) tilt = 0;
+  const tilt = ((((Math.round(degrees) + 180) % 360) + 360) % 360) - 180;
   return keptOnPage({ ...box, tilt });
 }
 

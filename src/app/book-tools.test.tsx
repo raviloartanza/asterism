@@ -415,6 +415,78 @@ describe("Place (DESIGN.md, Layout)", () => {
   });
 });
 
+describe("Place, by figures and by steps", () => {
+  const start = async () => {
+    const opened = two();
+    await select("one");
+    await press("Details");
+    return opened;
+  };
+  const field = (name: string) => inPanel().getByRole<HTMLInputElement>("textbox", { name });
+  const type = async (name: string, value: string, end = "Enter") => {
+    fireEvent.focus(field(name));
+    fireEvent.change(field(name), { target: { value } });
+    await key(end, {}, field(name));
+  };
+
+  it("says the size and the tilt, and takes them as they are typed", async () => {
+    const { store, items } = await start();
+    expect([field("Size").value, field("Tilt").value]).toEqual(["44", "0°"]);
+    await type("Size", "60");
+    expect([items(0)[0].size, field("Size").value]).toEqual([60, "60"]);
+    await type("Tilt", "-15");
+    expect([items(0)[0].tilt, field("Tilt").value]).toEqual([-15, "-15°"]);
+    act(() => void store.undo());
+    expect(items(0)[0].tilt).toBe(0);
+  });
+
+  it("keeps the figure within what a box may be, and drops what is no figure", async () => {
+    const { items } = await start();
+    await type("Size", "9000");
+    expect(items(0)[0].size).toBeLessThanOrEqual(400);
+    const now = items(0)[0].size;
+    await type("Size", "big");
+    expect([items(0)[0].size, field("Size").value]).toEqual([now, String(now)]);
+    await type("Tilt", "90", "Escape");
+    expect(items(0)[0].tilt).toBe(0);
+    expect(screen.queryByRole("complementary", { name: "Writing" })).not.toBeNull();
+  });
+
+  it("steps by 8 units, by 1 with Alt, and tilts by 1 degree, by 5 while held", async () => {
+    const { store, items } = await start();
+    const was = items(0)[0];
+    await inPlace("Move right");
+    await act(async () => fireEvent.click(inPanel().getByRole("button", { name: "Move right" }), { altKey: true }));
+    expect(items(0)[0].x).toBe(was.x + 9);
+    await inPlace("Narrower");
+    expect(items(0)[0].width).toBe(was.width - 8);
+    await inPlace("Larger");
+    expect(items(0)[0].size).toBe(52);
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const tilt = inPanel().getByRole("button", { name: "Tilt right" });
+    act(() => void fireEvent.pointerDown(tilt, { button: 0 }));
+    act(() => void vi.advanceTimersByTime(400 + 80));
+    act(() => void fireEvent.pointerUp(tilt));
+    expect(items(0)[0].tilt).toBe(1 + 5 + 5);
+    act(() => void store.undo());
+    expect(items(0)[0].tilt).toBe(0);
+  });
+
+  it("takes the steps of a held arrow key back at once", async () => {
+    const { store, items } = two();
+    await select("one");
+    const item = screen.getByRole("group", { name: "one" });
+    const was = items(0)[0].x;
+    await key("ArrowRight", {}, item);
+    await key("ArrowRight", { repeat: true }, item);
+    await key("ArrowRight", { repeat: true }, item);
+    expect(items(0)[0].x).toBe(was + 24);
+    act(() => void store.undo());
+    expect(items(0)[0].x).toBe(was);
+  });
+});
+
 describe("a copy of a text box", () => {
   const copyOf = async (name: string) => {
     await select(name);

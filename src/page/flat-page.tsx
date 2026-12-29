@@ -144,6 +144,8 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
   const shade = useRef<HTMLCanvasElement>(null);
   /** The last tap on an empty place, for a double one. */
   const tapped = useRef<{ at: number; x: number; y: number } | null>(null);
+  /** The key held down on an item: its steps are one to take back. */
+  const keyHold = useRef<object>({});
   /** The drag that gives a new box its width. */
   const reach = useRef<{ pointer: number; from: Point; to: number; moved: boolean } | null>(null);
   const reachLine = useRef<HTMLDivElement>(null);
@@ -329,10 +331,12 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     if (event.key === "Tab" && !event.shiftKey && toBar()) return event.preventDefault();
     const step = KEYS[event.key];
     const size = SIZES[event.key];
+    if (!event.repeat) keyHold.current = {};
+    const hold = keyHold.current;
     const action = step
-      ? () => editing.arrange(page.id, box.id, step, event.altKey)
+      ? () => editing.arrange(page.id, box.id, step, { fine: event.altKey, held: event.repeat, hold })
       : size
-        ? () => editing.resize(page.id, box.id, size * (event.altKey ? 1 : 8))
+        ? () => editing.resize(page.id, box.id, size * (event.altKey ? 1 : 8), hold)
         : others[event.key];
     if (!action) return;
     event.preventDefault();

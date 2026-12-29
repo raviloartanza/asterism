@@ -4,7 +4,7 @@
  * A new kind of item brings its line here, with whatever new pieces it names.
  */
 import type { Item, TextBox } from "@/book/types";
-import type { Step } from "@/page/use-editing";
+import type { How, Step } from "@/page/use-editing";
 
 /** The pieces of the item bar; "typeface" and "colour" come before "size" and after it. */
 export type BarPiece = "size" | "bold" | "italic" | "remove" | "details";
@@ -27,7 +27,9 @@ export type ItemActions = {
   /** It lies under every other item, or over every other. */
   first: boolean;
   last: boolean;
-  step: (step: Step) => void;
+  step: (step: Step, how?: How) => void;
+  /** A size or a tilt given as a figure. */
+  set: (figures: { size?: number; tilt?: number }) => void;
   order: (by: 1 | -1) => void;
   duplicate: () => void;
   remove: () => void;

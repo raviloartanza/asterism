@@ -71,7 +71,7 @@ describe("a box on the page", () => {
 
   it("tilts about its centre, snapping straight near level, and stays on the page", () => {
     expect(tilted(box(), 33.4)).toMatchObject({ tilt: 33, x: 540, y: 720 });
-    expect(tilted(box(), 2).tilt).toBe(0);
+    expect(tilted(box(), 2).tilt).toBe(2);
     expect(tilted(box(), -181).tilt).toBe(179);
     expect(bounds(tilted(box({ x: 210, y: 30 }), 90)).top).toBeGreaterThanOrEqual(-1e-6);
   });

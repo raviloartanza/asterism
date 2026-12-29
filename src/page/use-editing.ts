@@ -36,10 +36,11 @@ type Changes = { book(): Book | null; apply(command: Command, hold?: object): un
 /** One step of a text box, by a key or a button: no dragging needed. */
 export type Step = "left" | "right" | "up" | "down" | "narrower" | "wider" | "tilt-left" | "tilt-right";
 
-/** A step's size: page units, and degrees for a tilt. `fine` moves by one unit. */
+/** A step: 8 page units, 1 when fine; for a tilt 1 degree, 5 while the step is held. */
 const MOVE = 8;
-const WIDEN = 24;
-const TILT = 3;
+const TILT = { once: 1, held: 5 };
+/** How a step is taken: finely, as one of a button or key held down, and as part of which hold. */
+export type How = { fine?: boolean; held?: boolean; hold?: object };
 
 /** Room a new box leaves to the page's edges, and the narrowest one a tap starts. */
 const EDGE = 72;
@@ -339,11 +340,12 @@ export function useEditing(store: Changes) {
         restyle(pageId, itemId, (box) => ({ italic: !box.italic }));
       },
 
-      arrange(pageId: string, itemId: string, step: Step, fine = false) {
-        const own = boxOf(pageId, itemId);
+      arrange(pageId: string, itemId: string, step: Step, { fine, held, hold }: How = {}) {
+        const own = standing(pageId, itemId);
         if (!own) return;
         const box = shownOn(own, paperOf(pageId));
         const by = fine ? 1 : MOVE;
+        const turn = held ? TILT.held : TILT.once;
         // On lines, up and down go a line at a time: anything less would settle back.
         const down = ruledUnder(own, paperOf(pageId)) ? box.size * box.lineSpacing : by;
         const steps: Record<Step, () => TextBox> = {
@@ -351,12 +353,22 @@ export function useEditing(store: Changes) {
           right: () => moved(box, by, 0),
           up: () => moved(box, 0, -down),
           down: () => moved(box, 0, down),
-          narrower: () => reflowed(box, box.width - WIDEN),
-          wider: () => reflowed(box, box.width + WIDEN),
-          "tilt-left": () => tilted(box, box.tilt - TILT),
-          "tilt-right": () => tilted(box, box.tilt + TILT),
+          narrower: () => reflowed(box, box.width - by),
+          wider: () => reflowed(box, box.width + by),
+          "tilt-left": () => tilted(box, box.tilt - turn),
+          "tilt-right": () => tilted(box, box.tilt + turn),
         };
-        change(pageId, steps[step]());
+        change(pageId, steps[step](), hold);
+      },
+
+      /** A size or a tilt given as a figure. */
+      set(pageId: string, itemId: string, { size, tilt }: { size?: number; tilt?: number }) {
+        if (size !== undefined) {
+          const within = Math.min(SIZE.max, Math.max(SIZE.min, Math.round(size)));
+          restyle(pageId, itemId, () => ({ size: within }));
+        }
+        const own = tilt === undefined ? undefined : standing(pageId, itemId);
+        if (own) change(pageId, tilted(shownOn(own, paperOf(pageId)), tilt!));
       },
 
       remove(pageId: string, itemId: string) {

@@ -1,16 +1,20 @@
 "use client";
 
 /**
- * *Place*, the part every item has in the properties panel (DESIGN.md, Layout): its order, a
- * copy, and its removal, and every movement by a press, so that nothing needs a drag
- * (WCAG 2.2, 2.5.7).
+ * *Place*, the part every item has in the properties panel (DESIGN.md, Layout): its size and
+ * tilt as figures, its movements, its order, a copy, and its removal, every one by a press,
+ * so that nothing needs a drag (WCAG 2.2, 2.5.7).
  */
-import type { Cut } from "./icons/burin.mts";
+import type { ReactNode } from "react";
 import { Button } from "./button";
+import { FigureField } from "./figure-field";
+import type { Cut } from "./icons/burin.mts";
 import { Icon } from "./icons/icon";
 import {
+  add,
   bringForward,
   duplicate,
+  minus,
   moveDown,
   moveLeft,
   moveRight,
@@ -23,6 +27,19 @@ import {
   wider,
 } from "./icons/open";
 import type { ItemActions } from "./offers";
+import { useHold, type Held } from "./use-hold";
+
+/** A step of a size or a place, in page units; Alt takes the fine one. */
+const STEP = 8;
+
+/** A button that steps, again and again while it is held. */
+function Stepper({ name, cut, off, step }: { name: string; cut: Cut; off?: boolean; step: Held }) {
+  return (
+    <Button aria-label={name} data-tip={name} className="size-11" disabled={off} {...useHold(step)}>
+      <Icon cut={cut} />
+    </Button>
+  );
+}
 
 /** One button of the part: the press keeps the writing where it is. */
 function Act({ name, cut, off = false, press }: { name: string; cut: Cut; off?: boolean; press: () => void }) {
@@ -41,28 +58,63 @@ function Act({ name, cut, off = false, press }: { name: string; cut: Cut; off?: 
   );
 }
 
+/** A row of the part, named at its left. */
+function Row({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={name} className="place-row">
+      <span aria-hidden="true" className="place-name">
+        {name}
+      </span>
+      {children}
+    </div>
+  );
+}
+
 export function PlacePart({ actions }: { actions: ItemActions }) {
-  const { step, order } = actions;
+  const { item, step, order, size, set } = actions;
+  const move = (way: "left" | "right" | "up" | "down" | "narrower" | "wider"): Held => (hold, fine) =>
+    step(way, { fine, hold });
+  const tilt = (way: "tilt-left" | "tilt-right"): Held => (hold, fine, held) => step(way, { fine, held, hold });
   return (
     <section aria-labelledby="part-place" className="panel-part">
       <h3 id="part-place">Place</h3>
-      <div className="place-row">
-        <Act name="Move left" cut={moveLeft} press={() => step("left")} />
-        <Act name="Move up" cut={moveUp} press={() => step("up")} />
-        <Act name="Move down" cut={moveDown} press={() => step("down")} />
-        <Act name="Move right" cut={moveRight} press={() => step("right")} />
-      </div>
-      <div className="place-row">
-        <Act name="Narrower" cut={narrower} press={() => step("narrower")} />
-        <Act name="Wider" cut={wider} press={() => step("wider")} />
-        <Act name="Tilt left" cut={tiltLeft} press={() => step("tilt-left")} />
-        <Act name="Tilt right" cut={tiltRight} press={() => step("tilt-right")} />
-      </div>
-      <div className="place-row">
+      <Row name="Size">
+        <Stepper name="Smaller" cut={minus} step={(hold, fine) => size(fine ? -1 : -STEP, hold)} />
+        <FigureField name="Size" value={item.size} take={(figure) => set({ size: figure })} />
+        <Stepper name="Larger" cut={add} step={(hold, fine) => size(fine ? 1 : STEP, hold)} />
+      </Row>
+      <Row name="Tilt">
+        <Stepper name="Tilt left" cut={tiltLeft} step={tilt("tilt-left")} />
+        <FigureField name="Tilt" value={item.tilt} unit="°" take={(figure) => set({ tilt: figure })} />
+        <Stepper name="Tilt right" cut={tiltRight} step={tilt("tilt-right")} />
+      </Row>
+      <Row name="Move">
+        <Stepper name="Move left" cut={moveLeft} step={move("left")} />
+        <Stepper name="Move up" cut={moveUp} step={move("up")} />
+        <Stepper name="Move down" cut={moveDown} step={move("down")} />
+        <Stepper name="Move right" cut={moveRight} step={move("right")} />
+      </Row>
+      <Row name="Width">
+        <Stepper name="Narrower" cut={narrower} step={move("narrower")} />
+        <Stepper name="Wider" cut={wider} step={move("wider")} />
+      </Row>
+      <Row name="Order">
         <Act name="Bring forward" cut={bringForward} off={actions.last} press={() => order(1)} />
         <Act name="Send back" cut={sendBack} off={actions.first} press={() => order(-1)} />
-        <Act name="Duplicate" cut={duplicate} press={actions.duplicate} />
-        <Act name="Remove" cut={remove} press={actions.remove} />
+      </Row>
+      <div className="place-row place-last">
+        <Button
+          className="px-3"
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={actions.duplicate}
+        >
+          <Icon cut={duplicate} />
+          Duplicate
+        </Button>
+        <Button className="px-3" onPointerDown={(event) => event.preventDefault()} onClick={actions.remove}>
+          <Icon cut={remove} />
+          Remove
+        </Button>
       </div>
     </section>
   );

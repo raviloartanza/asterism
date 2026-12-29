@@ -131,9 +131,9 @@ describe("the open book without graphics", () => {
     await place_("Narrower");
     expect(place()[0]).toBe(left + 8);
     expect(place()[1]).toBe(top + 8);
-    expect(place()[2]).toBe(width - 24);
+    expect(place()[2]).toBe(width - 8);
     await place_("Tilt right");
-    expect(box().style.transform).toBe("rotate(3deg)");
+    expect(box().style.transform).toBe("rotate(1deg)");
     await place_("Tilt left");
     await place_("Move left");
     await place_("Move up");

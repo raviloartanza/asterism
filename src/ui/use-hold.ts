@@ -11,7 +11,8 @@ import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent
 const WAIT = 400;
 const EVERY = 80;
 
-export type Held = (hold: object, fine: boolean) => void;
+/** One step of a hold: `fine` where Alt asks for the small one, `held` for each after the first. */
+export type Held = (hold: object, fine: boolean, held: boolean) => void;
 
 export function useHold(step: Held) {
   const latest = useRef(step);
@@ -33,10 +34,10 @@ export function useHold(step: Held) {
       stop.current();
       const hold = {};
       const fine = event.altKey;
-      latest.current(hold, fine);
+      latest.current(hold, fine, false);
       const again = (after: number) => {
         timer.current = window.setTimeout(() => {
-          latest.current(hold, fine);
+          latest.current(hold, fine, true);
           again(EVERY);
         }, after);
       };
@@ -52,7 +53,7 @@ export function useHold(step: Held) {
       // Stepped here, so that a key held down is one hold, and the click it makes is not.
       event.preventDefault();
       if (!event.repeat || !key.current) key.current = {};
-      latest.current(key.current, event.altKey);
+      latest.current(key.current, event.altKey, event.repeat);
     },
     onKeyUp(event: KeyboardEvent) {
       if (!pressed(event)) return;
@@ -61,7 +62,7 @@ export function useHold(step: Held) {
     },
     /** A press with no pointer and no key, as a screen reader makes it; a pointer's is done. */
     onClick(event: MouseEvent) {
-      if (event.detail === 0) latest.current({}, event.altKey);
+      if (event.detail === 0) latest.current({}, event.altKey, false);
     },
   };
 }
