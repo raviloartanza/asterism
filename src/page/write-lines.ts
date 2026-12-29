@@ -11,8 +11,8 @@ type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 const ALIGN = { start: "left", middle: "center", end: "right" } as const;
 
-/** In the colour the context is set to fill with. */
-export function writeLines(context: Context, box: TextBox) {
+/** In the colour the context is set to fill with, or, stroked, their outlines in its line. */
+export function writeLines(context: Context, box: TextBox, how: "fill" | "stroke" = "fill") {
   const font = fontOf(box);
   context.font = font;
   context.textBaseline = "alphabetic";
@@ -21,26 +21,26 @@ export function writeLines(context: Context, box: TextBox) {
   for (const line of layoutLines(box, fontMetrics(font, box.size))) {
     if (!box.letterSpacing) {
       context.textAlign = ALIGN[line.anchor];
-      context.fillText(line.text, line.x, line.baseline);
+      context[`${how}Text`](line.text, line.x, line.baseline);
     } else {
       const { x, spacing } = placed(line, box, font);
       context.textAlign = "left";
       if ("letterSpacing" in context) {
         context.letterSpacing = `${spacing}px`;
-        context.fillText(line.text, x, line.baseline);
+        context[`${how}Text`](line.text, x, line.baseline);
         context.letterSpacing = "0px";
       } else {
         // Each where the ones before it end.
         let before = "";
         for (const [index, letter] of graphemes(line.text).entries()) {
-          (context as Context).fillText(letter, x + (context as Context).measureText(before).width + index * spacing, line.baseline);
+          (context as Context)[`${how}Text`](letter, x + (context as Context).measureText(before).width + index * spacing, line.baseline);
           before += letter;
         }
       }
     }
     if (box.underline && line.text) {
       const under = underlineOf(line, box, font);
-      context.fillRect(under.x, under.y, under.width, under.height);
+      context[`${how}Rect`](under.x, under.y, under.width, under.height);
     }
   }
 }

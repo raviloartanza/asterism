@@ -113,133 +113,96 @@ function crackle() {
   return (surface = made);
 }
 
-/** A canvas of so many pixels, its context set to the box's units. */
-function sheet(pixels: { width: number; height: number }) {
-  const canvas = document.createElement("canvas");
-  canvas.width = pixels.width;
-  canvas.height = pixels.height;
-  return { canvas, context: canvas.getContext("2d") as Context | null };
-}
-
-/** `shape` filled with one colour. */
-function inColour(shape: HTMLCanvasElement, colour: string) {
-  const { canvas, context } = sheet(shape);
-  context!.drawImage(shape, 0, 0);
-  context!.globalCompositeOperation = "source-in";
-  context!.fillStyle = colour;
-  context!.fillRect(0, 0, canvas.width, canvas.height);
-  return canvas;
-}
-
-/** The parts of `from` that `shape`, set over by so much, leaves: its edge on the near side. */
-function edgeOf(shape: HTMLCanvasElement, colour: string, by: number) {
-  const { canvas, context } = sheet(shape);
-  context!.fillStyle = colour;
-  context!.fillRect(0, 0, canvas.width, canvas.height);
-  context!.globalCompositeOperation = "destination-out";
-  context!.drawImage(shape, by, by);
-  return canvas;
-}
-
-/** The letters, cut out of black, with small gaps eaten into their edges. */
-function cut(box: TextBox, scale: number, frame: ReturnType<typeof foilFrame>) {
-  const { canvas, context } = sheet(frame.pixels);
-  if (!context) return null;
-  context.setTransform(scale, 0, 0, scale, -frame.x * scale, -frame.y * scale);
-  context.fillStyle = pageColour("black");
+/** The letters and their rules, moved `by` units down and to the right, in one colour. */
+function inColour(context: Context, box: TextBox, colour: string, alpha: number, by = 0) {
+  context.globalAlpha = alpha;
+  context.fillStyle = context.strokeStyle = colour;
+  context.translate(by, by);
   writeLines(context, box);
-
-  // What lies within a unit or so of an edge: the letters less what stays of them when set
-  // over to each side.
-  const inner = sheet(frame.pixels);
-  inner.context!.drawImage(canvas, 0, 0);
-  inner.context!.globalCompositeOperation = "destination-in";
-  const depth = Math.max(1, 1.3 * scale);
-  for (const [x, y] of [[depth, 0], [-depth, 0], [0, depth], [0, -depth]]) inner.context!.drawImage(canvas, x, y);
-
-  const bites = sheet(frame.pixels);
-  const random = randomFrom(`gaps ${box.id}`);
-  bites.context!.setTransform(scale, 0, 0, scale, -frame.x * scale, -frame.y * scale);
-  bites.context!.fillStyle = pageColour("black");
-  const count = Math.round((box.width * box.height) / 70);
-  for (let i = 0; i < count; i++) {
-    const r = (0.6 + random() * 1.3) * Math.sqrt(box.size / 56);
-    bites.context!.beginPath();
-    bites.context!.ellipse(random() * box.width, random() * box.height, r, r * (0.4 + random() * 0.6), random() * Math.PI, 0, Math.PI * 2);
-    bites.context!.fill();
-  }
-  bites.context!.setTransform(1, 0, 0, 1, 0, 0);
-  bites.context!.globalCompositeOperation = "destination-out";
-  bites.context!.drawImage(inner.canvas, 0, 0);
-
-  context.setTransform(1, 0, 0, 1, 0, 0);
-  context.globalCompositeOperation = "destination-out";
-  context.drawImage(bites.canvas, 0, 0);
-  return canvas;
+  context.translate(-by, -by);
 }
 
-/** The leaf laid over the whole of a box: its reflections, its crackle, and its grain. */
-function leaf(shape: HTMLCanvasElement, box: TextBox, finish: Metal, scale: number, frame: ReturnType<typeof foilFrame>) {
-  const { canvas, context } = sheet(shape);
-  const c = context!;
+/** Their outlines only, `width` units wide. */
+function outline(context: Context, box: TextBox, colour: string, alpha: number, width: number, by = 0) {
+  context.globalAlpha = alpha;
+  context.strokeStyle = colour;
+  context.lineWidth = width;
+  context.translate(by, by);
+  writeLines(context, box, "stroke");
+  context.translate(-by, -by);
+}
+
+/**
+ * Small gaps eaten into the edges of the leaf, where the rim beneath shows through: the
+ * letter keeps its outline, and its edge is uneven.
+ */
+function bite(context: Context, box: TextBox) {
+  const random = randomFrom(`gaps ${box.id}`);
+  const size = Math.sqrt(box.size / 56);
+  // Short nicks and uneven stretches between, so that no rhythm is seen.
+  context.setLineDash(Array.from({ length: 24 }, (_, i) => (i % 2 ? 6 + random() ** 2 * 40 : 0.8 + random() * 3) * size));
+  context.globalCompositeOperation = "destination-out";
+  outline(context, box, pageColour("black"), 1, 2.8 * size);
+  context.setLineDash([]);
+}
+
+/**
+ * The leaf in the shape of the letters: its reflections, its crackle, and the press into the
+ * paper. Each is laid inside what is there already, so that nothing is copied to cut it.
+ */
+function leaf(context: Context, box: TextBox, finish: Metal, scale: number, frame: ReturnType<typeof foilFrame>) {
   const colours = metal(finish);
   const random = randomFrom(`leaf ${box.id}`);
-  c.setTransform(scale, 0, 0, scale, -frame.x * scale, -frame.y * scale);
+  inColour(context, box, colours.body, 1);
+  context.globalCompositeOperation = "source-atop";
   // Broad reflections from the upper left, as wide as a few letters and never alike.
   const span = Math.max(box.width, box.size * 3);
-  const sweep = c.createLinearGradient(0, 0, span, span * 0.42);
+  const sweep = context.createLinearGradient(0, 0, span, span * 0.42);
   const stops = [colours.body, colours.glint, colours.lit, colours.body, colours.deep, colours.lit, colours.glint, colours.body, colours.deep];
   let at = 0;
   stops.forEach((colour, index) => {
     sweep.addColorStop(Math.min(1, at), colour);
     at += (index === stops.length - 2 ? 1 - at : (0.6 + random() * 0.8) / (stops.length - 1));
   });
-  c.fillStyle = sweep;
-  c.fillRect(frame.x, frame.y, frame.width, frame.height);
-  const pattern = c.createPattern(crackle(), "repeat")!;
+  context.fillStyle = sweep;
+  context.fillRect(frame.x, frame.y, frame.width, frame.height);
+  const pattern = context.createPattern(crackle(), "repeat")!;
   pattern.setTransform(new DOMMatrix([GRAIN, 0, 0, GRAIN, random() * TILE, random() * TILE]));
-  c.fillStyle = pattern;
-  c.fillRect(frame.x, frame.y, frame.width, frame.height);
-
-  c.setTransform(1, 0, 0, 1, 0, 0);
+  context.fillStyle = pattern;
+  context.fillRect(frame.x, frame.y, frame.width, frame.height);
   // Pressed in: shade along its upper left, a lit lip along its lower right.
-  const press = Math.max(1, 1.2 * scale);
-  c.globalCompositeOperation = "source-atop";
-  c.globalAlpha = 0.5;
-  c.drawImage(edgeOf(shape, colours.edge, press), 0, 0);
-  c.globalAlpha = 0.6;
-  c.drawImage(edgeOf(shape, colours.glint, -press), 0, 0);
-  c.globalAlpha = 1;
-  c.globalCompositeOperation = "destination-in";
-  c.drawImage(shape, 0, 0);
-  return canvas;
+  const press = Math.max(1, 1.2 * scale) / scale;
+  outline(context, box, colours.edge, 0.5, press * 1.6, press);
+  outline(context, box, colours.glint, 0.6, press * 1.6, -press);
+  bite(context, box);
 }
 
 /**
- * The picture of a box in foil at `scale` pixels to a unit; null where the browser draws no
- * canvas. It is laid at its frame, in the box's own units (foilFrame).
+ * Paints the foil of a box on a canvas of its frame's pixels (foilFrame), at `scale` pixels
+ * to a unit; false where the browser draws no canvas. The leaf is laid first and the rest
+ * under it, so that no second canvas is painted and copied onto the first: a key or a drag
+ * costs the script almost nothing.
  */
-export function foilPicture(box: TextBox, finish: Metal, scale: number): HTMLCanvasElement | null {
+export function paintFoil(canvas: HTMLCanvasElement, box: TextBox, finish: Metal, scale: number) {
+  const context = canvas.getContext("2d") as Context | null;
+  if (!context) return false;
   const frame = foilFrame(box, scale);
-  const shape = cut(box, scale, frame);
-  if (!shape) return null;
-  const { canvas, context } = sheet(frame.pixels);
-  const c = context!;
-  const colours = metal(finish);
-  const unit = Math.max(1, scale);
-  // The paper pressed down round the letters: shaded on the side of the light, lit across.
-  c.globalAlpha = 0.3;
-  c.drawImage(inColour(shape, pageColour("black")), -0.8 * unit, -0.8 * unit);
-  c.globalAlpha = 0.7;
-  c.drawImage(inColour(shape, pageColour("white")), unit, unit);
+  context.save();
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.setTransform(scale, 0, 0, scale, -frame.x * scale, -frame.y * scale);
+  context.lineJoin = "round";
+  leaf(context, box, finish, scale, frame);
+  context.globalCompositeOperation = "destination-over";
   // A fine dark edge all round, by which the leaf is read on the lightest paper.
-  c.globalAlpha = 0.85;
-  const edge = inColour(shape, colours.edge);
-  const r = Math.max(0.7, 0.75 * scale);
-  for (const [x, y] of [[r, 0], [-r, 0], [0, r], [0, -r], [r * 0.7, r * 0.7], [-r * 0.7, -r * 0.7]]) c.drawImage(edge, x, y);
-  c.globalAlpha = 1;
-  c.drawImage(leaf(shape, box, finish, scale, frame), 0, 0);
-  return canvas;
+  outline(context, box, metal(finish).edge, 0.85, (2 * Math.max(0.7, 0.75 * scale)) / scale);
+  // The paper pressed down round the letters: lit across, shaded on the side of the light.
+  // A pixel, or a unit where pixels are finer than units.
+  const unit = Math.max(1, scale) / scale;
+  inColour(context, box, pageColour("white"), 0.7, unit);
+  inColour(context, box, pageColour("black"), 0.3, -0.8 * unit);
+  context.restore();
+  return true;
 }
 
 /**
@@ -249,11 +212,13 @@ export function foilPicture(box: TextBox, finish: Metal, scale: number): HTMLCan
 export function drawFoil(context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, box: TextBox, finish: Metal) {
   const { a = 1, b = 0 } = context.getTransform?.() ?? {};
   const scale = Math.hypot(a, b);
-  const picture = foilPicture(box, finish, scale);
-  if (!picture) {
+  const { x, y, width, height, pixels } = foilFrame(box, scale);
+  const picture = document.createElement("canvas");
+  picture.width = pixels.width;
+  picture.height = pixels.height;
+  if (!paintFoil(picture, box, finish, scale)) {
     context.fillStyle = pageColour(finish);
     return writeLines(context, box);
   }
-  const { x, y, width, height } = foilFrame(box, scale);
   context.drawImage(picture, x, y, width, height);
 }

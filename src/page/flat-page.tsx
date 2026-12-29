@@ -20,7 +20,7 @@ import type { Rect } from "@/book/open-book";
 import { TEXT_DEFAULTS } from "@/book/new";
 import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Page, type Paper, type TextBox } from "@/book/types";
 import { pageColour } from "./colours";
-import { foilFrame, foilPicture, type Metal } from "./foil";
+import { foilFrame, paintFoil, type Metal } from "./foil";
 import { layoutLines, moved, ruledUnder, tilted, topLeft, turned, type Point } from "./geometry";
 import { FREE, guideMove, guidesOf, guideTilt, lean, PULL, type Held } from "./guides";
 import { frameOf, GRIPS, pinched, scaled, turnedToward, widened, type Grip } from "./handles";
@@ -164,10 +164,8 @@ function Foil({ box, finish, density }: { box: TextBox; finish: Metal; density: 
   useLayoutEffect(() => {
     if (painted.current === look) return;
     painted.current = look;
-    const context = canvas.current!.getContext("2d");
-    const picture = context && there ? foilPicture(box, finish, density) : null;
-    context?.clearRect(0, 0, pixels.width, pixels.height);
-    if (picture) context!.drawImage(picture, 0, 0);
+    if (there) paintFoil(canvas.current!, box, finish, density);
+    else canvas.current!.getContext("2d")?.clearRect(0, 0, pixels.width, pixels.height);
   });
   return (
     <canvas
