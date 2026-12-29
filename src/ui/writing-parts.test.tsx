@@ -122,6 +122,17 @@ describe("Colour (DESIGN.md, Color)", () => {
     expect(actions.look).toHaveBeenLastCalledWith({ finish: "gold" });
   });
 
+  it("takes the keyboard into the picker where it was opened by a key", async () => {
+    open();
+    const colour = part("Colour");
+    const any = () => colour.getByRole("button", { name: "Any colour" });
+    fireEvent.click(any(), { detail: 1 });
+    expect(document.activeElement).not.toBe(colour.getByRole("slider", { name: "Hue" }));
+    fireEvent.click(any());
+    fireEvent.click(any());
+    expect(document.activeElement).toBe(colour.getByRole("slider", { name: "Hue" }));
+  });
+
   it("finds any colour by its hue, its depth, or its code", async () => {
     const actions = open({ colour: "#aa3311" });
     const colour = part("Colour");

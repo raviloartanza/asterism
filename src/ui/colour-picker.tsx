@@ -1,14 +1,27 @@
 "use client";
 
 /** Any colour: found by its hue and its depth, or given as its code (DESIGN.md, Color). */
-import { useState, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { codeOf, figuresOf, hexOf } from "@/book/colour";
 import { Slider } from "./slider";
 
 /** Where the sliders stand for writing that is in a named colour: a red of middle depth. */
 const BEGIN = { hue: 30, depth: 55 };
 
-export function ColourPicker({ colour, onPick }: { colour: string; onPick: (code: string, hold: object) => void }) {
+export function ColourPicker({
+  colour,
+  enter,
+  onPick,
+}: {
+  colour: string;
+  /** The keyboard goes into it as it opens. */
+  enter: boolean;
+  onPick: (code: string, hold: object) => void;
+}) {
+  const picker = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (enter) picker.current!.querySelector("input")!.focus();
+  }, [enter]);
   const own = colour.startsWith("#") ? colour.toLowerCase() : null;
   // The two figures are kept as they were set: found again from a code, a rounding would
   // move the slider under the visitor's hand.
@@ -32,7 +45,7 @@ export function ColourPicker({ colour, onPick }: { colour: string; onPick: (code
     onPick(code, {});
   };
   return (
-    <div className="picker" style={{ "--hue": figures.hue, "--shown": shown, "--pale": hexOf(figures.hue, 0), "--full": hexOf(figures.hue, 55), "--deep": hexOf(figures.hue, 100) } as CSSProperties}>
+    <div ref={picker} className="picker" style={{ "--hue": figures.hue, "--shown": shown, "--pale": hexOf(figures.hue, 0), "--full": hexOf(figures.hue, 55), "--deep": hexOf(figures.hue, 100) } as CSSProperties}>
       <Slider
         name="Hue"
         className="picker-hue"

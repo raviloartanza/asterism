@@ -8,7 +8,8 @@ import { Part } from "./panel-row";
 import { Finishes, Inks } from "./swatches";
 
 export function ColourPart({ actions }: { actions: ItemActions }) {
-  const [picking, setPicking] = useState(false);
+  // Opened by a key, the picker takes the keyboard: the swatches stand between them.
+  const [picking, setPicking] = useState<"key" | "pointer" | null>(null);
   const { item, paper, look } = actions;
   const any = item.colour.startsWith("#");
   return (
@@ -20,17 +21,17 @@ export function ColourPart({ actions }: { actions: ItemActions }) {
             type="button"
             aria-label="Any colour"
             data-tip="Any colour"
-            aria-expanded={picking}
+            aria-expanded={picking !== null}
             aria-pressed={item.finish === "ink" && any}
             className="swatch swatch-any"
             style={any ? ({ "--ink": item.colour } as React.CSSProperties) : undefined}
             onPointerDown={(event) => event.preventDefault()}
-            onClick={() => setPicking(!picking)}
+            onClick={(event) => setPicking(picking ? null : event.detail === 0 ? "key" : "pointer")}
           />
         </Inks>
         {picking && (
           // Another box has its own colour to begin from.
-          <ColourPicker key={item.id} colour={item.colour} onPick={(colour, hold) => look({ colour: colour as `#${string}`, finish: "ink" }, hold)} />
+          <ColourPicker key={item.id} enter={picking === "key"} colour={item.colour} onPick={(colour, hold) => look({ colour: colour as `#${string}`, finish: "ink" }, hold)} />
         )}
       </div>
       <Finishes item={item} paper={paper} onPick={(finish) => look({ finish })} />
