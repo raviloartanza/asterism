@@ -425,3 +425,21 @@ describe("writing in foil (DESIGN.md, Foil)", () => {
     expect(items(store)).toHaveLength(1);
   });
 });
+
+describe("bold, italic, and underline by their usual keys", () => {
+  afterEach(() => localStorage.clear());
+
+  it("act on the whole box while it is written, and on one that is selected", () => {
+    const store = open(newTextBox({ id: "k", x: 540, y: 300, width: 400, text: "Sea", lines: ["Sea"], typeface: "lora" }));
+    const item = () => document.querySelector<HTMLElement>('[data-item="k"]')!;
+    act(() => void fireEvent.click(item()));
+    key(item(), "b", { ctrlKey: true });
+    key(item(), "u", { metaKey: true });
+    expect(items(store)[0]).toMatchObject({ weight: 700, underline: true });
+    key(item(), "Enter");
+    key(field(), "i", { ctrlKey: true });
+    key(field(), "B", { ctrlKey: true });
+    key(field(), "Escape");
+    expect(items(store)[0]).toMatchObject({ italic: true, weight: 400, underline: true, text: "Sea" });
+  });
+});

@@ -24,6 +24,8 @@ export const OFFERS: Record<Item["kind"], Offer> = {
 export type ItemActions = {
   /** The item as it stands. */
   item: TextBox;
+  /** The typefaces last used, the latest first. */
+  recent: readonly TextBox["typeface"][];
   /** The paper it lies on: its ink, and whether its lines set the pace. */
   paper: Paper;
   /** Another look, in one step; those of one `hold` are one step together. */

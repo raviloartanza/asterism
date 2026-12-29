@@ -189,6 +189,7 @@ function reading<T>(reader: Reader<T>) {
   };
 }
 
+export const readColour = reading(colour);
 export const readBook = reading(book);
 export const readRecord = reading(bookRecord);
 export const readPage = reading(page);

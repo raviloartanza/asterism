@@ -11,12 +11,13 @@ import type { ItemActions } from "./offers";
 vi.mock("@/page/typefaces", () => ({ fontOf: () => "18px serif" }));
 afterEach(cleanup);
 
-function open(box: Partial<TextBox> = {}) {
+function open(box: Partial<TextBox> = {}, recent: TextBox["typeface"][] = []) {
   const actions = {
     item: newTextBox({ id: "t", x: 540, y: 300, width: 400, text: "Sea", lines: ["Sea"], ...box }),
     paper: { kind: "plain", tone: "white" },
     first: true,
     last: true,
+    recent,
     look: vi.fn(),
     wear: vi.fn(async () => true),
     size: vi.fn(),
@@ -93,6 +94,13 @@ describe("the item bar's typeface and colour (DESIGN.md, The three places)", () 
     fireEvent.keyDown(within(plate).getByRole("button", { name: "Silver foil" }), { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(piece);
+  });
+
+  it("offers the typefaces last used on top", async () => {
+    open({}, ["lora", "caveat"]);
+    await press(bar().getByRole("button", { name: "Typeface: Caveat" }));
+    const last = within(screen.getByRole("group", { name: "Last used" }));
+    expect(last.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Lora", "Caveat"]);
   });
 
   it("is put away by a press elsewhere", async () => {

@@ -7,13 +7,14 @@
 import { useMemo, useRef, useState } from "react";
 import type { Command } from "@/book/commands";
 import { newTextBox, textHeight, TEXT_DEFAULTS } from "@/book/new";
-import { nearestFace, type TypefaceId } from "@/book/typefaces";
+import { nearestFace } from "@/book/typefaces";
 import { PAGE_HEIGHT, PAGE_WIDTH, SIZE, type Book, type Look, type Paper, type TextBox } from "@/book/types";
 import { longestThatFits } from "./fit";
 import { ACROSS, bounds, keptOnPage, MIN_WIDTH, moved, resized, ruledUnder, sizedFromTop, tilted, withinBottom, type Point } from "./geometry";
 import { layOut, measureLines } from "./measure-lines";
 import { keptFrom, shownOn } from "./shown";
 import { loadTypeface } from "./typefaces";
+import { visitOf } from "./visit";
 
 export type Selection = {
   pageId: string;
@@ -65,9 +66,8 @@ function saying(step: Step, before: TextBox, now: TextBox) {
   return `Moved: ${percent(now.x, PAGE_WIDTH)} across, ${percent(now.y, PAGE_HEIGHT)} down`;
 }
 
-/** What a box's writing looks like, without its words and its place. */
-const styleOf = ({ typeface, size, weight, italic, underline, colour, finish, align, letterSpacing, lineSpacing, follows, width, x }: TextBox) => ({
-  follows,
+/** How a box's writing looks, without its words and its place. */
+const lookOf = ({ typeface, size, weight, italic, underline, colour, finish, align, letterSpacing, lineSpacing }: Look): Look => ({
   typeface,
   size,
   weight,
@@ -78,8 +78,6 @@ const styleOf = ({ typeface, size, weight, italic, underline, colour, finish, al
   align,
   letterSpacing,
   lineSpacing,
-  width,
-  x,
 });
 
 /** Of a text cut off inside a word, the word goes on with what follows it. */
@@ -130,6 +128,7 @@ export function useEditing(store: Changes) {
   const actions = useMemo(() => {
     /** How often a typeface has been asked for. */
     let latestFace = 0;
+    const visit = visitOf(store);
     const set = (next: Selection | null) => {
       if (next?.itemId !== latest.current?.itemId) setSaid("");
       latest.current = next;
@@ -235,7 +234,9 @@ export function useEditing(store: Changes) {
       let next = laidOut({ ...box, ...patch(box) }, box.text);
       const over = bounds(shownOn(next, paper, true)).bottom - PAGE_HEIGHT;
       if (over > 0) next = moved(next, 0, -over);
-      if (holds(next, paper)) put(pageId, next, hold);
+      if (!holds(next, paper)) return;
+      put(pageId, next, hold);
+      visit.use(lookOf(next));
     };
 
     /** A move, a tilt, a new width or size of a box, given as it is shown. */
@@ -290,7 +291,10 @@ export function useEditing(store: Changes) {
        */
       write(pageId: string, at: Point, take = false, dragged?: number) {
         finish();
-        const { size, lineSpacing, align } = TEXT_DEFAULTS;
+        // In the look last used, with a face its typeface has.
+        const last = { ...TEXT_DEFAULTS, ...visit.look() };
+        const look = lookOf({ ...last, ...nearestFace(last.typeface, last.weight, last.italic) });
+        const { size, lineSpacing, align } = look;
         const line = size * lineSpacing;
         const top = Math.min(Math.max(at.y - line / 2, EDGE / 2), PAGE_HEIGHT - EDGE / 2 - line);
         const follows = dragged === undefined;
@@ -301,6 +305,7 @@ export function useEditing(store: Changes) {
         const held = Math.min(Math.max(at.x, EDGE / 2 + before), PAGE_WIDTH - after);
         const width = follows ? size : Math.min(PAGE_WIDTH - EDGE / 2 - held, Math.max(MIN_WIDTH, dragged));
         const draft = newTextBox({
+          ...look,
           id: crypto.randomUUID(),
           x: held + (0.5 - across) * width,
           y: top + line / 2,
@@ -353,7 +358,8 @@ export function useEditing(store: Changes) {
         const from = now.draft;
         set({ ...now, draft: laidOut(from, kept), overflow: null });
         finish();
-        const empty = newTextBox({ ...styleOf(from), id: crypto.randomUUID(), y: 0, text: "", lines: [""] });
+        const { follows, width, x } = from;
+        const empty = newTextBox({ ...lookOf(from), follows, width, x, id: crypto.randomUUID(), y: 0, text: "", lines: [""] });
         const top = { ...empty, y: EDGE + empty.height / 2 };
         const taken = fitted(toPageId, top, rest.replace(/^\s+/, ""));
         const draft = asWritten(toPageId, laidOut(top, taken.text));
@@ -400,14 +406,15 @@ export function useEditing(store: Changes) {
         restyle(pageId, itemId, () => patch, hold);
       },
 
-      typeface: (pageId: string, itemId: string, typeface: TypefaceId) => wear(pageId, itemId, { typeface }),
+      /** The typefaces last used, the latest first. */
+      recent: () => visit.recent(),
 
       bold(pageId: string, itemId: string) {
         restyle(pageId, itemId, (box) => ({ weight: nearestFace(box.typeface, box.weight >= 600 ? 400 : 700, box.italic).weight }));
       },
 
       italic(pageId: string, itemId: string) {
-        restyle(pageId, itemId, (box) => ({ italic: !box.italic }));
+        restyle(pageId, itemId, (box) => ({ italic: nearestFace(box.typeface, box.weight, !box.italic).italic }));
       },
 
       arrange(pageId: string, itemId: string, step: Step, { fine, held, hold }: How = {}) {

@@ -16,6 +16,7 @@ function open(box: Partial<TextBox> = {}, paper: Paper = { kind: "plain", tone: 
     paper,
     first: true,
     last: true,
+    recent: [],
     look: vi.fn(),
     wear: vi.fn(async () => true),
     size: vi.fn(),

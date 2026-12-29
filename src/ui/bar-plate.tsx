@@ -99,7 +99,7 @@ export function BarPlate({
     <div ref={plate} role="dialog" aria-label={NAMES[kind]} data-chrome data-controls className="bar-plate plate" onKeyDown={onKeyDown}>
       <div className="bar-plate-body">
         {kind === "typeface" ? (
-          <TypefaceList chosen={item.typeface} onChoose={(typeface) => void actions.wear({ typeface })} />
+          <TypefaceList chosen={item.typeface} recent={actions.recent} onChoose={(typeface) => void actions.wear({ typeface })} />
         ) : (
           <>
             <Inks item={item} paper={paper} onPick={(colour) => actions.look({ colour, finish: "ink" })} />

@@ -221,7 +221,7 @@ describe("another typeface for a box", () => {
   it("lets the old one stand until the new one is there, in one step to take back", async () => {
     const { store, pageId, editing, box, arrive } = open();
     let done!: Promise<boolean>;
-    act(() => void (done = editing().typeface(pageId, "t", "lora")));
+    act(() => void (done = editing().wear(pageId, "t", { typeface: "lora" })));
     expect(box().typeface).toBe("caveat");
     await arrive("lora");
     expect(box().typeface).toBe("lora");
@@ -233,7 +233,7 @@ describe("another typeface for a box", () => {
   it("keeps the old one where the new one cannot be had, and says so", async () => {
     const { pageId, editing, box, arrive } = open();
     let done!: Promise<boolean>;
-    act(() => void (done = editing().typeface(pageId, "t", "lora")));
+    act(() => void (done = editing().wear(pageId, "t", { typeface: "lora" })));
     await arrive("lora", false);
     expect(await done).toBe(false);
     expect(box().typeface).toBe("caveat");
@@ -241,8 +241,8 @@ describe("another typeface for a box", () => {
 
   it("takes the one asked for last, whichever arrives last", async () => {
     const { pageId, editing, box, arrive } = open();
-    act(() => void editing().typeface(pageId, "t", "lora"));
-    act(() => void editing().typeface(pageId, "t", "rock-salt"));
+    act(() => void editing().wear(pageId, "t", { typeface: "lora" }));
+    act(() => void editing().wear(pageId, "t", { typeface: "rock-salt" }));
     await arrive("rock-salt");
     await arrive("lora");
     expect(box().typeface).toBe("rock-salt");
@@ -250,7 +250,7 @@ describe("another typeface for a box", () => {
 
   it("gives it a face the typeface has", async () => {
     const { pageId, editing, box, arrive } = open({ typeface: "courier-prime", weight: 700, italic: true });
-    act(() => void editing().typeface(pageId, "t", "rock-salt"));
+    act(() => void editing().wear(pageId, "t", { typeface: "rock-salt" }));
     await arrive("rock-salt");
     expect(box()).toMatchObject({ weight: 400, italic: false });
   });
@@ -288,5 +288,34 @@ describe("a ready style (DESIGN.md, Ready Styles)", () => {
     expect(box()).toMatchObject({ typeface: "cinzel", size: 84, weight: 600, finish: "gold", letterSpacing: 0.04, lineSpacing: 1.1 });
     act(() => void store.undo());
     expect(box()).toMatchObject({ typeface: "caveat", size: 44, finish: "ink" });
+  });
+});
+
+describe("a new box (PRD FR-12)", () => {
+  const begin = () => {
+    let next = 0;
+    const store = createBookStore();
+    const book = newBook({ title: "", now: 1, makeId: () => `id${next++}` });
+    book.pages[0].items.push(newTextBox({ id: "t", x: 540, y: 300, width: 400, text: "Sea", lines: ["Sea"] }));
+    store.open(book);
+    const { result } = renderHook(() => useEditing(store));
+    const first = () => store.book()!.pages[0].items[0] as TextBox;
+    return { pageId: book.pages[0].id, editing: () => result.current, first };
+  };
+  afterEach(() => localStorage.clear());
+
+  it("begins in the look last used in this visit", async () => {
+    const { pageId, editing } = begin();
+    await act(async () => void (await editing().wear(pageId, "t", READY_STYLES[0].look)));
+    act(() => void editing().look(pageId, "t", { align: "centre" }));
+    act(() => editing().write(pageId, { x: 540, y: 900 }));
+    expect(editing().selection!.draft).toMatchObject({ ...READY_STYLES[0].look, align: "centre", follows: true });
+    expect(editing().recent()).toEqual(["cinzel"]);
+  });
+
+  it("is slanted only where its typeface has an italic", () => {
+    const { pageId, editing, first } = begin();
+    act(() => editing().italic(pageId, "t"));
+    expect(first()).toMatchObject({ typeface: "caveat", italic: false });
   });
 });

@@ -380,8 +380,24 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     return Boolean(piece);
   };
 
+  /** Bold, italic, and underline by their usual keys act on the whole box (PRD FR-49). */
+  const faceKey = (event: KeyboardEvent, box: TextBox) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return false;
+    const act = {
+      b: () => editing.bold(page.id, box.id),
+      i: () => editing.italic(page.id, box.id),
+      u: () => editing.look(page.id, box.id, { underline: !box.underline }),
+    }[event.key.toLowerCase()];
+    if (!act) return false;
+    // Also where the typeface has no such face: the browser's own command is not wanted.
+    event.preventDefault();
+    event.stopPropagation();
+    act();
+    return true;
+  };
+
   const onBoxKey = (event: KeyboardEvent, box: TextBox) => {
-    if (event.target !== event.currentTarget) return;
+    if (event.target !== event.currentTarget || faceKey(event, box)) return;
     const remove = () => {
       section.current?.focus();
       editing.remove(page.id, box.id);
@@ -719,6 +735,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
                   onCompositionEnd={(event) => editing.type(event.currentTarget.value)}
                   onKeyDown={(event) => {
                     event.stopPropagation();
+                    if (faceKey(event, box)) return;
                     if (event.key === "Tab" && !event.shiftKey && toBar()) event.preventDefault();
                     if (event.key === "Escape") {
                       event.preventDefault();

@@ -334,6 +334,7 @@ export function BookView({
   };
   const actionsOf = (pageId: string, item: TextBox): ItemActions => ({
     item,
+    recent: editing.recent(),
     paper: book.pages.find((page) => page.id === pageId)!.paper,
     look: (patch, hold) => editing.look(pageId, item.id, patch, hold),
     wear: (look) => editing.wear(pageId, item.id, look),
