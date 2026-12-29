@@ -150,14 +150,17 @@ function room(view: View, x: number, y: number, way: number, length: number) {
 /** The farthest the fan's middle turns from straight out: 38 degrees, or 58 above and below the
     book on a narrow window, where straight out soon leaves it. */
 const TURNS = { wide: 3, narrow: 5, step: 0.035 } as const;
+/** The least of the window's height a ray shows beyond its cloud, as a mean of the fan. */
+const SEEN = { wide: 0.095, narrow: 0.045 } as const;
 
 /** How the fan opens from a cloud at `spot`, its middle as turns from straight out: away from
     the book, turned toward where it has the most room. NaN where no way of it would leave the
     book alone and be seen; `aimed.seen` says how much of the window's height a ray of the fan
-    has in sight, as a mean. */
+    has in sight beyond its cloud, as a mean. */
 function aim(spot: Spot, fan: number, view: View, small: boolean) {
   const out = Math.atan2(spot.y - view.y, spot.x - view.x);
   const length = LONG.to * view.height;
+  const own = Math.min(spot.wide, spot.tall);
   const turns = small ? TURNS.narrow : TURNS.wide;
   let best = NaN;
   let most = -Infinity;
@@ -167,11 +170,11 @@ function aim(spot: Spot, fan: number, view: View, small: boolean) {
     for (let i = 0; i <= 8 && !Number.isNaN(seen); i++) {
       const way = out + TAU * (tilt + (i / 8 - 0.5) * fan);
       if (crosses(view, spot.x, spot.y, way, length)) seen = NaN;
-      else seen += room(view, spot.x, spot.y, way, length);
+      else seen += Math.max(0, room(view, spot.x, spot.y, way, length) - own);
     }
     const sight = seen / (9 * view.height);
     // Straight out is as good as a turn that shows a little more.
-    if (sight >= (small ? 0.1 : 0.16) && sight - Math.abs(tilt) / 4 > most) {
+    if (sight >= (small ? SEEN.narrow : SEEN.wide) && sight - Math.abs(tilt) / 4 > most) {
       most = sight - Math.abs(tilt) / 4;
       best = tilt;
       aimed.seen = sight;
@@ -180,6 +183,27 @@ function aim(spot: Spot, fan: number, view: View, small: boolean) {
   return best;
 }
 const aimed = { seen: 0 };
+
+const probe = aSpot();
+
+/** How much of the fan no near cloud stands before, 0 to 1, by a few places along each way of
+    it beyond its own cloud: a ray that another cloud hides is not seen. */
+function unhidden(spot: Spot, tilt: number, fan: number, stands: Stands, view: View, eye: number) {
+  const out = Math.atan2(spot.y - view.y, spot.x - view.x);
+  const own = Math.min(spot.wide, spot.tall);
+  let clear = 0;
+  for (let i = 0; i <= 8; i++) {
+    const way = out + TAU * (tilt + (i / 8 - 0.5) * fan);
+    for (let step = 0; step < 4; step++) {
+      probe.x = spot.x + Math.cos(way) * (own + 24 + 56 * step);
+      probe.y = spot.y + Math.sin(way) * (own + 24 + 56 * step);
+      if (probe.x < 0 || probe.x > view.width || probe.y < 0 || probe.y > view.height) continue;
+      probe.v = Math.log(Math.hypot(probe.x - view.x, probe.y - view.y) / eye);
+      if (!covered(probe, stands, view, eye)) clear++;
+    }
+  }
+  return clear / 36;
+}
 
 /** The fan's rays, each of a width and a length of its own. */
 function lay(into: Burst, next: () => number) {
@@ -239,13 +263,19 @@ export function pickBurst(
             fits = holds(spotOf(at, sheet, heap, n, scratch, view.x, view.y, eye), view, keeps, small);
           }
           if (!fits) continue;
+          // It drifts outward as the rays shine: what counts is how much is in sight by then.
+          const late = shown(at, view);
           spotOf(at, sheet, heap, n, soon[ring], view.x, view.y, eye);
           if (Math.min(at.wide, at.tall) < LEAST || Math.hypot(at.x - last.x, at.y - last.y) <= apart) continue;
+          // Most of the cloud is in sight, so that it is plain which one the rays come from.
+          if (!small && Math.min(late, shown(at, view)) < 0.7) continue;
           if (ring > 0 && covered(at, soon[0], view, eye)) continue;
           const tilt = aim(at, fan, view, small);
           if (Number.isNaN(tilt)) continue;
-          // A great cloud, in sight and with room for its rays, is far likelier than another.
-          const weight = (Math.min(at.wide, at.tall, view.height * 0.2) * aimed.seen * Math.max(0.1, shown(at, view)) ** 2) ** 2;
+          // A great cloud, in sight and with open blue for its rays, is far likelier than
+          // another. On a phone the rays show a little through the clouds (day.ts).
+          const open = small ? 1 : 0.1 + unhidden(at, tilt, fan, soon[0], view, eye);
+          const weight = (Math.min(at.wide, at.tall, view.height * 0.2) * aimed.seen * Math.max(0.1, shown(at, view)) ** 2 * open) ** 4;
           weighed += weight;
           if (next() * weighed >= weight) continue;
           into.ring = ring;

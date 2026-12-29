@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { View } from "./flock";
-import { aSpot, spotOf, type Stands } from "./heaps";
+import { aSpot, heapsOf, spotOf, type Stands } from "./heaps";
 import { RAYS_LAST } from "./moments";
 import { aBurst, MOST_RAYS, MOTE, MOTES, pickBurst, placeMotes, RAYS_WAIT, shineRays, standsLater, type Burst } from "./rays";
-import { BOOK, eyeOf, RINGS } from "./whirl";
+import { BOOK, eyeOf, periodOf, RINGS } from "./whirl";
 
 const LAPTOP: View = { x: 720, y: 450, scale: 0.612, width: 1440, height: 900 };
 const PHONE: View = { x: 195, y: 390, scale: 0.484, width: 390, height: 844 };
@@ -93,6 +93,26 @@ describe.each([
     }
   });
 
+  // A fan that opens off the window is not seen: the rays have to show beyond their own cloud.
+  it("leaves its rays room to be seen beyond the cloud", () => {
+    const { eye, all } = bursts(view, small);
+    for (const { burst, stands } of all) {
+      const spot = spotOf(aSpot(), RINGS[burst.ring].sheet, burst.heap, burst.n, stands[burst.ring], view.x, view.y, eye);
+      const out = Math.atan2(spot.y - view.y, spot.x - view.x);
+      let beyond = 0;
+      for (let i = 0; i <= 8; i++) {
+        const way = out + 2 * Math.PI * (burst.tilt + (i / 8 - 0.5) * burst.fan);
+        // A cloud may stand half off a phone: its rays are seen from where they come in.
+        for (let d = Math.min(spot.wide, spot.tall); d < 0.6 * view.height; d += 6) {
+          const x = spot.x + d * Math.cos(way);
+          const y = spot.y + d * Math.sin(way);
+          if (x >= 0 && x <= view.width && y >= 0 && y <= view.height) beyond += 6;
+        }
+      }
+      expect(beyond / 9).toBeGreaterThan(view.height * (small ? 0.04 : 0.09));
+    }
+  });
+
   it("sends its fan away from the book, never across it", () => {
     const { eye, all } = bursts(view, small);
     for (const { burst, stands } of all) {
@@ -106,6 +126,44 @@ describe.each([
       }
     }
   });
+});
+
+/** Whether a cloud of the near ring stands over a place. */
+function hidden(x: number, y: number, stands: Stands, view: View, eye: number) {
+  const { sheet, band } = RINGS[0];
+  const v = Math.log(Math.hypot(x - view.x, y - view.y) / eye);
+  return heapsOf(sheet).some((heap) => {
+    const n = Math.round(v / periodOf(sheet) + stands.drawn - heap.t);
+    const over = spotOf(aSpot(), sheet, heap, n, stands, view.x, view.y, eye);
+    const out = Math.atan2(over.y - view.y, over.x - view.x);
+    const radial = (x - over.x) * Math.cos(out) + (y - over.y) * Math.sin(out);
+    const along = (y - over.y) * Math.cos(out) - (x - over.x) * Math.sin(out);
+    return over.v >= band[0] && (along / over.wide) ** 2 + (radial / over.tall) ** 2 < 0.6;
+  });
+}
+
+// A ray that another cloud stands before is not seen, so the cloud with open blue about it is
+// taken.
+it("mostly breaks out on a laptop over blue that no near cloud hides", () => {
+  const { eye, all } = bursts(LAPTOP, false);
+  let open = 0;
+  let places = 0;
+  for (const { burst, stands } of all) {
+    const spot = spotOf(aSpot(), RINGS[burst.ring].sheet, burst.heap, burst.n, stands[burst.ring], LAPTOP.x, LAPTOP.y, eye);
+    const out = Math.atan2(spot.y - LAPTOP.y, spot.x - LAPTOP.x);
+    for (let i = 0; i <= 8; i++) {
+      const way = out + 2 * Math.PI * (burst.tilt + (i / 8 - 0.5) * burst.fan);
+      for (let d = Math.min(spot.wide, spot.tall) + 30; d < 0.5 * LAPTOP.height; d += 40) {
+        const x = spot.x + d * Math.cos(way);
+        const y = spot.y + d * Math.sin(way);
+        if (x < 0 || x > LAPTOP.width || y < 0 || y > LAPTOP.height) continue;
+        places++;
+        if (!hidden(x, y, stands[0], LAPTOP, eye)) open++;
+      }
+    }
+  }
+  // By chance it would be three fifths.
+  expect(open / places).toBeGreaterThan(0.65);
 });
 
 it("comes on a phone from a cloud above or below the book", () => {
