@@ -223,6 +223,14 @@
     visibility: hidden;
   }
 
+  /* Away too while the book travels beside a panel, and back as it arrives. Seen through, not
+     hidden: the keyboard can be sent back to its "Details" meanwhile. */
+  .open-book[data-gliding] .item-bar {
+    opacity: 0;
+    pointer-events: none;
+    transition: none;
+  }
+
   .carry-on {
     position: absolute;
     z-index: 20;

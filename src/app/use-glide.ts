@@ -26,6 +26,7 @@ export function useGlide({
   at = null,
   prepare,
   layers,
+  stage,
 }: {
   layout: Layout | null;
   setLayout: (layout: Layout) => void;
@@ -36,8 +37,12 @@ export function useGlide({
   prepare: (layout: Layout) => Promise<void>;
   /** What travels: the canvas and the flat pages, each as large as the view. */
   layers: readonly RefObject<HTMLElement | null>[];
+  /** Marked `data-gliding` until the book has arrived: what stands by an item waits for it. */
+  stage?: RefObject<HTMLElement | null>;
 }) {
   const applied = useRef(aside);
+  /** The last movement begun: only its own end says the book has arrived. */
+  const latestRun = useRef<Animation | null>(null);
   const latest = useRef({ setLayout, prepare, layers });
   useLayoutEffect(() => {
     latest.current = { setLayout, prepare, layers };
@@ -54,7 +59,7 @@ export function useGlide({
       if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
       const { x, y, scale } = glide(layout, next);
       const way = aside ? "open" : "close";
-      for (const { current } of latest.current.layers)
+      const moving = latest.current.layers.map(({ current }) =>
         current?.animate?.(
           [
             { transformOrigin: "0 0", transform: `translate(${x}px, ${y}px) scale(${scale})` },
@@ -64,10 +69,18 @@ export function useGlide({
             duration: durationOf(`--duration-panel-${way}`),
             easing: token(`--ease-panel-${way}`) || "ease-out",
           },
-        );
+        ),
+      );
+      const run = moving.find(Boolean);
+      const marked = stage?.current;
+      if (!run || !marked) return;
+      latestRun.current = run;
+      marked.setAttribute("data-gliding", "");
+      const arrived = () => void (latestRun.current === run && marked.removeAttribute("data-gliding"));
+      run.finished.then(arrived, arrived);
     });
     return () => {
       gone = true;
     };
-  }, [aside, at, layout]);
+  }, [aside, at, layout, stage]);
 }
