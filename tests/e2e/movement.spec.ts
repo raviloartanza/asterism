@@ -10,17 +10,16 @@ test.describe.configure({ timeout: 420_000 });
 
 /** One frame of the page's clock. */
 const FRAME = 16;
-/** The first frame looked at: the cover is in the air, a little past a third of its way. A first
-    opening holds still 800 ms for the wave over the sky before its clasp (DESIGN.md). */
-const FROM = 126;
+/** The first frame looked at: the cover is in the air, a little past a third of its way. */
+const FROM = 92;
 /** By this one its edge has swept out of the upper left, which is a large step by rights. */
 const SWUNG = FROM + 12;
 /** By this frame the cover's inside faces the eye, and what is printed on it is seen. */
-const FACE = 142;
+const FACE = 108;
 /** By this frame the cover is well over and the right page is in full view. */
-const LAID = 154;
+const LAID = 120;
 /** By this frame the fold is coming out from under the cover. */
-const BARED = 138;
+const BARED = 104;
 /** The fold from then on: paper and thread, and nothing of the blue leather. */
 const AT_FOLD = { x: 54, y: 262, width: 22, height: 188 };
 /** A part of the cover's inside at FACE, clear of the faded edge of the window. */
@@ -143,6 +142,11 @@ test.describe("under a finger", () => {
 
   test("opens as one book: nothing jumps, the pages lie still, and no second book is left", async ({ page }) => {
     await page.clock.install();
+    // The sky is held still: the book is what is looked at, and a sky that moves under it changes
+    // every pixel round it. Held still, no wave goes out over it either, so the book does not hold
+    // for one, and the frames below are the moments they were made for (opening.test.ts has the
+    // movement after a hold).
+    await page.addInitScript(() => localStorage.setItem("asterism.skyStill", "1"));
     await page.goto("/", { waitUntil: "networkidle" });
     // Three stars joined by hand, not a figure drawn on request: that one is another at each
     // run, and the rays of each of its stars add to what is read in FIGURE below. These three

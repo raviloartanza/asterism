@@ -26,6 +26,17 @@ describe("the opening", () => {
     expect(openingScore({ ...times, hold: 0 }).clasp).toBe(score.clasp);
   });
 
+  it("moves the book after its clasp just as it does without the hold", () => {
+    const held = openingScore({ ...times, hold: 800 });
+    const keys = ["clasp", "cover", "camera", "glow", "arrive", "leave", "exact", "dim"] as const;
+    for (let ms = 0; ms <= score.total - score.clasp; ms += 16) {
+      const plain = at(score.clasp + ms);
+      const late = copy(held.at(held.clasp + ms));
+      for (const key of keys) expect(late[key], `${key} at ${ms}`).toBeCloseTo(plain[key], 6);
+    }
+    expect(held.total - held.clasp).toBeCloseTo(score.total - score.clasp, 6);
+  });
+
   it("flashes the figure from its first star to its last as a book that has its gold opens, in the clasp's time", () => {
     expect(at(start).flash).toBe(0);
     expect(at(start + 150).flash).toBeGreaterThan(0.3);
