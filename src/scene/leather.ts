@@ -54,7 +54,7 @@ const TILE = 0.3;
  * and tilted to a dark part of it would be lost against the skin; the title keeps 3:1 against
  * it in every light, and the lighter skin of the day asks more of the gold.
  */
-const KEPT = { night: 0.38, day: 0.86 };
+const KEPT = { night: 0.38, day: 1 };
 /** How much deeper the day's dye lies where the lamp falls fullest, at the board's head. */
 const LAMPWARD = 0.2;
 /** How deep the stamp's shade lies in the skin beside the foil, by night and by day. */
@@ -294,8 +294,9 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
     // Small gaps where the leaf did not take, and has since worn.
     const gap = ramp(0.66, 0.86, grain.a.mul(0.55).add(mottle.b.mul(0.55)));
     const foil = metal.mul(float(1).sub(gap.mul(0.8))).mul(ramp(0.04, 0.2, height).mul(0.35).add(0.65));
-    const gold = colour("gold");
-    const laid = vec3(gold.r, gold.g, gold.b)
+    // By day a paler gold, as gilding is in sunlight.
+    const [gold, paler] = [colour("gold"), colour("gold-day")];
+    const laid = mix(vec3(gold.r, gold.g, gold.b), vec3(paler.r, paler.g, paler.b), day)
       .mul(height.mul(0.12).add(0.95))
       .mul(broad.r.sub(0.5).mul(0.16).add(1));
 

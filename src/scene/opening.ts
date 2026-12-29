@@ -61,6 +61,12 @@ const straight: Ease = (share) => share;
 const FLASH_RUNS = 350;
 const soft: Ease = (share) => share * share * (3 - 2 * share);
 
+/** How strong the lamp at the clasp is, in shares of its own strength: it lights the clasp as
+    that falls (`clasp`, 0 to 1), and by night goes on to the gold on the swinging cover (`swing`,
+    0 to 1). By day the sun lights the cover already, and a lamp so near would gather on the
+    leather into a white spot: it goes out as the cover begins to move. */
+export const claspLight = (clasp: number, swing: number, night: boolean) => clasp * (night ? 1 + swing : 1 - swing);
+
 /** When the wave is at a share of the figure's length, in milliseconds from the first star. */
 export const reachedAt = (share: number, gilding: number) => gilding * (1 - (1 - share / PAST) ** (1 / 1.5));
 

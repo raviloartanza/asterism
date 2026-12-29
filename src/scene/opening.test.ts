@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRun, openingScore, reachedAt, type Moment } from "./opening";
+import { claspLight, createRun, openingScore, reachedAt, type Moment } from "./opening";
 
 const times = { gilding: 900, clasp: 320, cover: 1500, handover: 200, closing: 1300 };
 const score = openingScore(times);
@@ -314,5 +314,19 @@ describe("a run that is hurried", () => {
     run.step(20);
     expect(from - run.time).toBeGreaterThan(0);
     expect(from - run.time).toBeLessThan(80);
+  });
+});
+
+describe("the lamp at the clasp", () => {
+  it("lights the clasp as it falls, by night and by day alike", () => {
+    expect(claspLight(0, 0, true)).toBe(0);
+    expect(claspLight(1, 0, true)).toBe(1);
+    expect(claspLight(1, 0, false)).toBe(1);
+  });
+
+  it("by night follows the swinging cover, and by day goes out before it can glare on the leather", () => {
+    expect(claspLight(1, 1, true)).toBe(2);
+    expect(claspLight(1, 0.5, false)).toBeLessThan(0.6);
+    expect(claspLight(1, 1, false)).toBe(0);
   });
 });

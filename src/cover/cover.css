@@ -173,9 +173,10 @@
   .gold-star,
   .cover-loupe[data-lit] {
     --wall-lit: color-mix(in oklab, var(--color-gold) 55%, var(--color-white));
-    /* By day the gold catches more of the light: the token stands only just 3:1 on that leather. */
-    --wall-half: color-mix(in oklab, var(--color-white) calc(var(--cover-day-share, 0) * 22%), var(--color-gold));
-    --wall-shade: color-mix(in oklab, var(--color-brass) 82%, var(--color-black));
+    /* By day the gold is paler, as it is in sunlight. */
+    --wall-half: color-mix(in oklab, var(--color-gold-day) calc(var(--cover-day-share, 0) * 100%), var(--color-gold));
+    /* In sunlight the shaded walls are gold too: dark ones would be lost in the day's leather. */
+    --wall-shade: color-mix(in oklab, var(--color-gold) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-brass) 82%, var(--color-black)));
   }
 
   .cover-star[data-lit] .answer {
@@ -276,7 +277,7 @@
   }
 
   .line-gold {
-    stroke: color-mix(in oklab, var(--color-white) calc(var(--cover-day-share, 0) * 16%), var(--color-gold));
+    stroke: color-mix(in oklab, var(--color-gold-day) calc(var(--cover-day-share, 0) * 100%), var(--color-gold));
     stroke-width: 5.4;
   }
 
@@ -374,22 +375,22 @@
 
   /* ——— Foil ——— */
 
-  /* By day the foil is gold and its highlights, with little of the brass: each stop keeps 3:1 on
-     the day's leather, which brass does not. */
+  /* By day the foil is the paler gold and its highlights, with none of the brass: each stop
+     stands well clear of the day's leather. */
   .foil-stop-0 {
-    stop-color: color-mix(in oklab, color-mix(in oklab, var(--color-gold) 86%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-gold) 74%, var(--color-brass)));
+    stop-color: color-mix(in oklab, var(--color-gold-day) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-gold) 74%, var(--color-brass)));
   }
 
   .foil-stop-1 {
-    stop-color: color-mix(in oklab, color-mix(in oklab, var(--color-gold) 50%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-gold) 62%, var(--color-white)));
+    stop-color: color-mix(in oklab, color-mix(in oklab, var(--color-gold-day) 62%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-gold) 62%, var(--color-white)));
   }
 
   .foil-stop-2 {
-    stop-color: color-mix(in oklab, color-mix(in oklab, var(--color-gold) 84%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), var(--color-gold));
+    stop-color: color-mix(in oklab, var(--color-gold-day) calc(var(--cover-day-share, 0) * 100%), var(--color-gold));
   }
 
   .foil-stop-3 {
-    stop-color: color-mix(in oklab, color-mix(in oklab, var(--color-gold) 68%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-gold) 30%, var(--color-brass)));
+    stop-color: color-mix(in oklab, color-mix(in oklab, var(--color-gold-day) 84%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-gold) 30%, var(--color-brass)));
   }
 
   /* Stamped a little under the surface: dark at its upper left, bright at its lower right. */
@@ -892,11 +893,11 @@
     white-space: pre;
     background: linear-gradient(
       112deg,
-      color-mix(in oklab, color-mix(in oklab, var(--color-gold) 86%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-gold) 74%, var(--color-brass))),
-      color-mix(in oklab, color-mix(in oklab, var(--color-gold) 50%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-gold) 62%, var(--color-white))) 34%,
-      color-mix(in oklab, color-mix(in oklab, var(--color-gold) 84%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), var(--color-gold)) 52%,
-      color-mix(in oklab, color-mix(in oklab, var(--color-gold) 76%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-gold) 52%, var(--color-brass))) 72%,
-      color-mix(in oklab, var(--color-gold) 80%, var(--color-white))
+      color-mix(in oklab, var(--color-gold-day) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-gold) 74%, var(--color-brass))),
+      color-mix(in oklab, color-mix(in oklab, var(--color-gold-day) 62%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-gold) 62%, var(--color-white))) 34%,
+      color-mix(in oklab, var(--color-gold-day) calc(var(--cover-day-share, 0) * 100%), var(--color-gold)) 52%,
+      color-mix(in oklab, color-mix(in oklab, var(--color-gold-day) 92%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-gold) 52%, var(--color-brass))) 72%,
+      color-mix(in oklab, color-mix(in oklab, var(--color-gold-day) 88%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-gold) 80%, var(--color-white)))
     );
     -webkit-background-clip: text;
     background-clip: text;

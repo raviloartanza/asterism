@@ -93,6 +93,8 @@ for (const viewport of SIZES) {
       await button(page, "Paper").tap();
       // The panel is fetched on this first asking, while the book just opened is still being drawn.
       await expect(panel.getByRole("button", { name: "Lined paper" })).toHaveAttribute("aria-pressed", "true", { timeout: 60_000 });
+      // It takes the focus a moment after it comes; Escape is its own only from then.
+      await expect(panel).toBeFocused();
       await page.keyboard.press("Escape");
       await button(page, "Previous page").tap();
       await expect(counter(page)).toHaveAttribute("aria-label", first!, { timeout: 60_000 });

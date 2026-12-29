@@ -31,7 +31,7 @@ import { studio } from "./environment";
 import { leather, type Skin } from "./leather";
 import { brass, engraved, gilt } from "./metals";
 import { createFollower, sway, tiltFor, type Toward } from "./motion";
-import type { Moment } from "./opening";
+import { claspLight, type Moment } from "./opening";
 import { PIVOT, stance, stanceAt, type Rising } from "./rising";
 import { colourOf } from "./tokens";
 import { aim, closedFraming, framing } from "./framing";
@@ -205,9 +205,11 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   const prefilter = new PMREMGenerator(renderer);
   let room: ReturnType<PMREMGenerator["fromEquirectangular"]> | null = null;
 
+  /** The theme mode in force, as `theme` found it. */
+  let dark = true;
   /** `picture` is the room of the theme in force, where it was painted beforehand. */
   const theme = (picture = studio(colourOf, night())) => {
-    const dark = night();
+    dark = night();
     skin.dye.theme(dark);
     // Turned in over the block and out of the light: a shadow of the dye itself.
     materials.hollow.color.copy(colourOf(dark ? "leather" : "leather-day")).multiplyScalar(0.35);
@@ -411,13 +413,14 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       lamp.position.x += (BOOK.width + 0.34 - lamp.position.x) * clasped;
       lamp.position.y += (CLASP.y + 0.24 - lamp.position.y) * clasped;
       lamp.position.z += (0.52 + CLOSED_Z - lamp.position.z) * clasped;
-      // And on to the other side, where the gold on the swinging cover catches it.
+      // And on to the other side, where by night the gold on the swinging cover catches it.
       const caught = eased(Math.min(1, moment.cover / SEEN));
       lamp.position.x += (SWEEP.x - lamp.position.x) * caught;
       lamp.position.y += (SWEEP.y - lamp.position.y) * caught;
       lamp.position.z += (SWEEP.z + CLOSED_Z - lamp.position.z) * caught;
       lamp.intensity =
-        (left.lamp * (1 - settled) + WAVE_LAMP * pulse * pulse + CLASP_LAMP * clasped * (1 + caught)) * (1 - handed);
+        (left.lamp * (1 - settled) + WAVE_LAMP * pulse * pulse + CLASP_LAMP * claspLight(clasped, caught, dark)) *
+        (1 - handed);
       // The gilding's wave lays the gold as it goes; over gold that is laid already it runs as
       // a flash alone.
       wave.laid.value = gilding ? 0 : 1;
