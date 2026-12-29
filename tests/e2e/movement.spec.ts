@@ -10,16 +10,17 @@ test.describe.configure({ timeout: 420_000 });
 
 /** One frame of the page's clock. */
 const FRAME = 16;
-/** The first frame looked at: the cover is in the air, a little past a third of its way. */
-const FROM = 92;
+/** The first frame looked at: the cover is in the air, a little past a third of its way. A first
+    opening holds still 800 ms for the wave over the sky before its clasp (DESIGN.md). */
+const FROM = 126;
 /** By this one its edge has swept out of the upper left, which is a large step by rights. */
 const SWUNG = FROM + 12;
 /** By this frame the cover's inside faces the eye, and what is printed on it is seen. */
-const FACE = 108;
+const FACE = 142;
 /** By this frame the cover is well over and the right page is in full view. */
-const LAID = 120;
+const LAID = 154;
 /** By this frame the fold is coming out from under the cover. */
-const BARED = 104;
+const BARED = 138;
 /** The fold from then on: paper and thread, and nothing of the blue leather. */
 const AT_FOLD = { x: 54, y: 262, width: 22, height: 188 };
 /** A part of the cover's inside at FACE, clear of the faded edge of the window. */
