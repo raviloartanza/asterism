@@ -74,6 +74,13 @@ const scratch: Stands = { turn: 0, drawn: 0, asideX: 0, asideY: 0, carried: 0 };
 const at = aSpot();
 const over = aSpot();
 
+/** How much of a cloud at `spot` is in the window, along its narrower sight. */
+const shown = (spot: Spot, view: View) =>
+  Math.min(
+    (Math.min(spot.x + spot.wide, view.width) - Math.max(spot.x - spot.wide, 0)) / (2 * spot.wide),
+    (Math.min(spot.y + spot.tall, view.height) - Math.max(spot.y - spot.tall, 0)) / (2 * spot.tall),
+  );
+
 /** How far a place is from a box, px; 0 inside it. */
 const away = (x: number, y: number, left: number, top: number, right: number, bottom: number) =>
   Math.hypot(Math.max(left - x, x - right, 0), Math.max(top - y, y - bottom, 0));
@@ -237,8 +244,8 @@ export function pickBurst(
           if (ring > 0 && covered(at, soon[0], view, eye)) continue;
           const tilt = aim(at, fan, view, small);
           if (Number.isNaN(tilt)) continue;
-          // A great cloud, with room for its rays, is far likelier than a small one.
-          const weight = (Math.min(at.wide, at.tall, view.height * 0.2) * aimed.seen) ** 3;
+          // A great cloud, in sight and with room for its rays, is far likelier than another.
+          const weight = (Math.min(at.wide, at.tall, view.height * 0.2) * aimed.seen * Math.max(0.1, shown(at, view)) ** 2) ** 2;
           weighed += weight;
           if (next() * weighed >= weight) continue;
           into.ring = ring;

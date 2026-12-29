@@ -152,6 +152,8 @@ uniform vec4 u_gap[${GAPS}];
 // how far the rays reach, px; and each ray: its way from the middle and half its width, turns,
 // its length, px, and how strong.
 uniform vec4 u_burst, u_heap;
+// How much of a ray the clouds before its own hide.
+uniform float u_veil;
 uniform vec4 u_rays[${MOST_RAYS}];
 ${BEHIND}
 ${GAP}
@@ -379,7 +381,7 @@ void main() {
       float unlit = max(0.0, beside * there - beam * 2.5);
       // Never deeper than the deepest blue of the day, on which black text still reads (4.5:1).
       vec3 shaded = max(sky * (1.0 - unlit * vec3(0.24, 0.17, 0.07)), min(sky, u_deep));
-      sky += (mix(shaded, mix(u_sunlight, u_gilt, 0.2), beam) - sky) * (1.0 - hiding.a);
+      sky += (mix(shaded, mix(u_sunlight, u_gilt, 0.2), beam) - sky) * (1.0 - u_veil * hiding.a);
     }
   }
 

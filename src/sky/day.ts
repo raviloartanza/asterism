@@ -436,6 +436,8 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     gl.uniform4f(of.at.u_burst, lit.x, lit.y, frac(lit.middle), lit.level);
     gl.uniform4f(of.at.u_heap, spot.wide, spot.tall, burst.ring, view.height * RAY_REACH);
     gl.uniform4fv(of.at.u_rays, shining);
+    // Over a phone's narrow band of cloud the rays show a little through the clouds before them.
+    gl.uniform1f(of.at.u_veil, small ? 0.6 : 1);
     gl.uniform4fv(of.at.u_run, frame.flow.runs);
     gl.uniform1f(of.at.u_done, frame.flow.done);
     gl.uniform1f(of.at.u_running, running ? 1 : 0);
