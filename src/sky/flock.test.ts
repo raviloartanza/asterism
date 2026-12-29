@@ -46,6 +46,11 @@ const spread = (birds: Bird[]) => {
 };
 const around = (view: View, p: { x: number; y: number }) => Math.atan2(p.y - view.y, p.x - view.x);
 
+/** Whether a bird is in the window and clear of the closed book. */
+const seenAt = (view: View, p: { x: number; y: number }) =>
+  p.x > 0 && p.x < view.width && p.y > 0 && p.y < view.height &&
+  !(Math.abs(p.x - view.x) < BOOK.half * view.scale && Math.abs(p.y - view.y) < BOOK.tall * view.scale);
+
 const GROUPS = [...Array(60).keys()];
 const flockAt = GROUPS.find((k) => groupOf(k, false).flock)!;
 const fewAt = GROUPS.find((k) => !groupOf(k, false).flock && groupOf(k, false).count === 3)!;
@@ -128,6 +133,13 @@ describe("the birds on their way", () => {
     }
   });
 
+  it("are large enough to be made out on a laptop, in a flock as alone", () => {
+    for (const k of GROUPS.slice(0, 30)) {
+      const way = path(k);
+      for (const bird of fly(way, way.lasts / 2)) expect(bird.size).toBeGreaterThanOrEqual(way.flock ? 11 : 13);
+    }
+  });
+
   it("are all of the group, 8 to 20 px across, and never in line", () => {
     for (const k of GROUPS.slice(0, 30)) {
       const way = path(k);
@@ -179,6 +191,15 @@ describe("the birds on their way", () => {
     hand.wake.set([bird.x + 30, bird.y, 0, 0]);
     hand.glow[0] = 1;
     expect(fly(way, 4, LAPTOP, NONE, hand)[0].x).toBeLessThan(bird.x - 20);
+  });
+
+  it("break out in the great wave where they are seen, on a laptop most of them most of the way", () => {
+    for (let k = 10000; k < 10012; k++) {
+      const into = aPath();
+      layPath(into, k, { ...groupOf(flockAt, false) }, standing(20), LAPTOP, eyeFor(LAPTOP), NONE, false, true);
+      const birds = [1.5, 2.5, 3.5, 4.5, 5.5].flatMap((age) => fly(into, age));
+      expect(birds.filter((bird) => seenAt(LAPTOP, bird)).length / birds.length).toBeGreaterThan(0.6);
+    }
   });
 
   it("break out of the clouds by the eye and stream outward with the great wave", () => {

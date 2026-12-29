@@ -285,11 +285,17 @@ export function layPath(
   into.clear.fill(1);
   into.bow = (next() - 0.5) * 0.3;
   if (burst) {
-    into.at = next() * TAU;
     into.from = 0.05;
     into.turn = 1.1 + 0.4 * next();
     into.to = 0.95 + 0.2 * next();
     into.lasts = 7;
+    // Out by whichever side of the book it is seen best.
+    best.score = -1;
+    for (let go = 0; go < 24; go++) {
+      into.at = next() * TAU;
+      if (weigh(into, view, eye, false)) break;
+    }
+    into.at = best.at;
   } else {
     seek(into, next, stands, view, eye, keeps);
   }
@@ -297,7 +303,7 @@ export function layPath(
   const near = next();
   const scale = small ? 0.75 : 1;
   into.apart = (into.flock ? 54 + 26 * near : 26 + 16 * near) * scale;
-  into.size = Math.max(8, (into.flock ? 8.4 + 3.6 * near : 11 + 7.6 * near) * (small ? 0.85 : 1));
+  into.size = (into.flock ? 12.6 + 3.6 * near : 15 + 5 * near) * (small ? 0.85 : 1);
   for (let i = 0; i < 4; i++) into.own[i] = next() * TAU;
   for (let i = 0; i < into.count; i++) {
     // A loose shape, longer along the way than across; one, two, or three stand well apart.
@@ -373,7 +379,7 @@ export function placeBirds(
     into[o + 2] = heading;
     into[o + 3] = Math.min(20, Math.max(8, path.size * (0.88 + 0.24 * laid[from + 4])));
     into[o + 4] = pose;
-    into[o + 5] = 0.85 * path.clear[i] * there * strength;
+    into[o + 5] = 0.95 * path.clear[i] * there * strength;
     into[o + 6] = Math.max(1 - smooth(0.04, 0.26, s), smooth(0.74, 0.96, s));
     into[o + 7] = 0;
   }
