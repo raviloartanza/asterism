@@ -638,8 +638,8 @@ export function createCover(
     }
     // The waiting stars' lights, while they still burn: the leather they lie on goes under the
     // scene's at once. Each ring of the copy goes on from where it was.
-    const { opacity: burning, visibility } = getComputedStyle(waitLayer);
-    if (visibility !== "hidden" && parseFloat(burning) > 0.01) {
+    const { opacity: burning, visibility, display } = getComputedStyle(waitLayer);
+    if (display !== "none" && visibility !== "hidden" && parseFloat(burning) > 0.01) {
       const out = document.createElement("div");
       out.className = "cover-waits-out";
       const copy = waitLayer.cloneNode(true) as HTMLElement;

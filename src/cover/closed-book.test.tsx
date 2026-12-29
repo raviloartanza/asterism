@@ -545,6 +545,10 @@ describe("the cover in gold", () => {
     waits.style.opacity = "0";
     act(() => made.ref.current!.passOn());
     expect(document.querySelector(".cover-waits-out")).toBeNull();
+    // Nor where they are not shown at all, as in forced colours.
+    Object.assign(waits.style, { opacity: "0.5", display: "none" });
+    act(() => made.ref.current!.passOn());
+    expect(document.querySelector(".cover-waits-out")).toBeNull();
   });
 
   it("lets its light go out where the book opens with no movement", async () => {
