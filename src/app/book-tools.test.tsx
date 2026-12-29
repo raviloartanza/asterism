@@ -11,6 +11,18 @@ import { BookView } from "./book-view";
 import "./panels";
 
 vi.mock("@/page/typefaces", () => ({ fontOf: () => "400 28px serif", loadTypeface: () => Promise.resolve() }));
+/** What the turning was told, render by render: whether to leave the invitation off the sheets. */
+const quiet = vi.hoisted(() => [] as boolean[]);
+vi.mock("./use-turning", async (original) => {
+  const real = await original<typeof import("./use-turning")>();
+  return {
+    ...real,
+    useTurning: (props: Parameters<typeof real.useTurning>[0]) => {
+      quiet.push(!!props.quiet);
+      return real.useTurning(props);
+    },
+  };
+});
 
 beforeAll(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1440);
@@ -702,3 +714,12 @@ describe("the invitation (PRD FR-10)", () => {
     expect(screen.queryByText(INVITATION)).toBeNull();
   });
 });
+it("leaves the invitation off a turning page while a tool is in use", async () => {
+  open();
+  expect(quiet.at(-1)).toBe(false);
+  await press("Write");
+  expect(quiet.at(-1)).toBe(true);
+  await press("Write");
+  expect(quiet.at(-1)).toBe(false);
+});
+

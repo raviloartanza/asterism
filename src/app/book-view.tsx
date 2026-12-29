@@ -36,7 +36,7 @@ import type { Scene, Way } from "@/scene";
 import { useMovement, type ClosedSide } from "./use-movement";
 import type { Graphics } from "./use-scene";
 import { useTurnInput } from "./use-turn-input";
-import { useTools } from "./use-tools";
+import { useTools, type Tool } from "./use-tools";
 import { useTurning } from "./use-turning";
 import { useGlide, useGlidingLayout } from "./use-glide";
 import { useLeaving } from "./use-leaving";
@@ -94,6 +94,7 @@ export function BookView({
   const saved = useSyncExternalStore(saver.subscribe, saver.state, saver.state);
   const [start] = useState(book.lastPage);
   const editing = useEditing(store);
+  const [tool, setTool] = useState<Tool>(null);
   const touch = useTouch();
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -138,7 +139,7 @@ export function BookView({
     start,
     pictures: painted,
     held: due !== null,
-    quiet: aside,
+    quiet: aside || tool !== null,
   });
   useGlide({ layout, setLayout, aside, at: stood, prepare: turns.prepare, layers: [host, flat] });
   // The sky gives way while the book moves: an opening, a closing, a sheet in the air.
@@ -255,7 +256,7 @@ export function BookView({
 
   const seen = layout ? viewOf(turns.first, layout.shown, count) : null;
   const inView = [seen?.left, seen?.right].filter((index) => index !== null && index !== undefined);
-  const tools = useTools({ store, book, editing, inView: inView.length ? inView : [0], show: turns.show, live });
+  const tools = useTools({ store, book, editing, inView: inView.length ? inView : [0], show: turns.show, live, tool, setTool });
   const { panel, setPanel } = tools;
   const putAway = useCallback(() => setPanel(null), [setPanel]);
   const panels = usePanels(panel !== null, putAway);

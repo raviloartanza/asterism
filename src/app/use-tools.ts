@@ -37,6 +37,8 @@ export function useTools({
   inView,
   show,
   live,
+  tool,
+  setTool,
 }: {
   store: BookStore;
   book: Book;
@@ -46,9 +48,11 @@ export function useTools({
   /** Brings a page into view. */
   show: (index: number) => void;
   live: boolean;
+  /** The tool in use, held by the view: the turning of the pages is told of it too. */
+  tool: Tool;
+  setTool: (tool: Tool) => void;
 }) {
   const [panel, setPanel] = useState<Panel>(null);
-  const [tool, setTool] = useState<Tool>(null);
   /** Taken by the keyboard, which the line above the dock then speaks to. */
   const [keyed, setKeyed] = useState(false);
   const [used, setWritten] = useState(() => wasUsed("write"));
@@ -75,7 +79,7 @@ export function useTools({
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [tool]);
+  }, [tool, setTool]);
   /** The page last written on, chosen, or picked in a panel. */
   const [last, setLast] = useState<string | null>(null);
   /** A page just taken out, to be put back from the notice. */
