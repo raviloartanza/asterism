@@ -65,7 +65,7 @@ function saying(step: Step, before: TextBox, now: TextBox) {
 }
 
 /** What a box's writing looks like, without its words and its place. */
-const styleOf = ({ typeface, size, weight, italic, underline, colour, align, lineSpacing, follows, width, x }: TextBox) => ({
+const styleOf = ({ typeface, size, weight, italic, underline, colour, finish, align, letterSpacing, lineSpacing, follows, width, x }: TextBox) => ({
   follows,
   typeface,
   size,
@@ -73,7 +73,9 @@ const styleOf = ({ typeface, size, weight, italic, underline, colour, align, lin
   italic,
   underline,
   colour,
+  finish,
   align,
+  letterSpacing,
   lineSpacing,
   width,
   x,

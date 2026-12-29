@@ -10,7 +10,9 @@ export const TEXT_DEFAULTS = {
   italic: false,
   underline: false,
   colour: PAPER_INK,
+  finish: "ink",
   align: "left",
+  letterSpacing: 0,
   lineSpacing: 1.25,
   follows: false,
 } as const;

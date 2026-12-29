@@ -29,6 +29,15 @@ export type Colour = (typeof NAMED_COLOURS)[number] | typeof PAPER_INK | `#${str
 export const inkOn = (colour: Colour, tone: Paper["tone"]): Colour =>
   colour !== PAPER_INK ? colour : tone === "black" ? "white" : "black";
 
+/** What writing is made of: ink in its colour, or foil, which has a colour of its own. */
+export const FINISHES = ["ink", "gold", "silver"] as const;
+export type Finish = (typeof FINISHES)[number];
+
+/** Room between letters, as a share of their size: the slider's range and the schema's. */
+export const LETTER_SPACING = { min: -0.05, max: 0.4 } as const;
+/** A line's height as a multiple of its size. */
+export const LINE_SPACING = { min: 0.8, max: 3 } as const;
+
 export const ALIGNMENTS = ["left", "centre", "right"] as const;
 export type Alignment = (typeof ALIGNMENTS)[number];
 
@@ -56,7 +65,10 @@ export type TextBox = ItemBase & {
   italic: boolean;
   underline: boolean;
   colour: Colour;
+  finish: Finish;
   align: Alignment;
+  /** Room between letters, as a share of the size. */
+  letterSpacing: number;
   /** A multiple of the size. */
   lineSpacing: number;
   /** Its width follows its words, up to the page's margin; else it has the width it was given. */

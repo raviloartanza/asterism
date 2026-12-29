@@ -64,6 +64,10 @@ describe("the schema of a stored or imported book", () => {
     ["pages.0.items.0.align", "justify"],
     ["pages.0.items.0.lineSpacing", Number.POSITIVE_INFINITY],
     ["pages.0.items.0.follows", 1],
+    ["pages.0.items.0.finish", "bronze"],
+    ["pages.0.items.0.letterSpacing", -0.06],
+    ["pages.0.items.0.letterSpacing", 0.41],
+    ["pages.0.items.0.letterSpacing", "4%"],
     ["pages.0.items.0.id", undefined],
     ["pages.0.id", ""],
     ["createdAt", "yesterday"],
@@ -74,10 +78,16 @@ describe("the schema of a stored or imported book", () => {
     if (!read.ok) expect(read.at).toBe(path.split(".").slice(0, read.at.split(".").length).join("."));
   });
 
-  // Written before a box could follow its words: it has the width it has.
-  it("reads a box from before widths followed words as one with a width of its own", () => {
-    const read = readBook(changed("pages.0.items.0.follows", undefined));
+  // Books saved before writing had a finish, letter spacing, or a width that follows its words.
+  it("reads a box from before as it looked then", () => {
+    const before = JSON.parse(JSON.stringify(make()));
+    const box = before.pages[0].items[0];
+    delete box.follows;
+    delete box.finish;
+    delete box.letterSpacing;
+    const read = readBook(before);
     expect(read.ok && read.value).toEqual(make());
+    expect(read.ok && read.value.pages[0].items[0]).toMatchObject({ follows: false, finish: "ink", letterSpacing: 0 });
   });
 
   it.each(["black", "white", "rubric", "rose", "ochre", "verdigris", "dusk", "midnight"])(

@@ -6,7 +6,7 @@
 import { FIGURE_MAX, FIGURE_MIN, SQUARE, type Constellation, type Line, type Point } from "./constellation";
 import type { BookRecord } from "./record";
 import { TYPEFACES } from "./typefaces";
-import { ALIGNMENTS, MAX_PAGES, NAMED_COLOURS, PAGE_HEIGHT, PAGE_WIDTH, PAPER_KINDS, PAPER_TONES, PAPER_INK, SCHEMA_VERSION, type Book, type Colour, type Item, type Page, type Paper, type TextBox, SIZE } from "./types";
+import { ALIGNMENTS, FINISHES, LETTER_SPACING, LINE_SPACING, MAX_PAGES, NAMED_COLOURS, PAGE_HEIGHT, PAGE_WIDTH, PAPER_KINDS, PAPER_TONES, PAPER_INK, SCHEMA_VERSION, type Book, type Colour, type Item, type Page, type Paper, type TextBox, SIZE } from "./types";
 
 export type Read<T> = { ok: true; value: T } | { ok: false; at: string };
 
@@ -109,8 +109,10 @@ const textBox = record<TextBox>({
   italic: flag,
   underline: flag,
   colour,
+  finish: since(oneOf(...FINISHES), "ink"),
   align: oneOf(...ALIGNMENTS),
-  lineSpacing: number(0.8, 3),
+  letterSpacing: since(number(LETTER_SPACING.min, LETTER_SPACING.max), 0),
+  lineSpacing: number(LINE_SPACING.min, LINE_SPACING.max),
   follows: since(flag, false),
 });
 
