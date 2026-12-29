@@ -5,10 +5,8 @@
  * tilt as figures, its movements, its order, a copy, and its removal, every one by a press,
  * so that nothing needs a drag (WCAG 2.2, 2.5.7).
  */
-import type { ReactNode } from "react";
 import { Button } from "./button";
 import { FigureField } from "./figure-field";
-import type { Cut } from "./icons/burin.mts";
 import { Icon } from "./icons/icon";
 import {
   add,
@@ -27,48 +25,11 @@ import {
   wider,
 } from "./icons/open";
 import type { ItemActions } from "./offers";
-import { useHold, type Held } from "./use-hold";
+import { Act, Part, Row, Stepper } from "./panel-row";
+import type { Held } from "./use-hold";
 
 /** A step of a size or a place, in page units; Alt takes the fine one. */
 const STEP = 8;
-
-/** A button that steps, again and again while it is held. */
-function Stepper({ name, cut, off, step }: { name: string; cut: Cut; off?: boolean; step: Held }) {
-  return (
-    <Button aria-label={name} data-tip={name} className="size-11" disabled={off} {...useHold(step)}>
-      <Icon cut={cut} />
-    </Button>
-  );
-}
-
-/** One button of the part: the press keeps the writing where it is. */
-function Act({ name, cut, off = false, press }: { name: string; cut: Cut; off?: boolean; press: () => void }) {
-  return (
-    <Button
-      aria-label={name}
-      data-tip={name}
-      className="size-11"
-      disabled={off}
-      // What is being written keeps the keyboard.
-      onPointerDown={(event) => event.preventDefault()}
-      onClick={press}
-    >
-      <Icon cut={cut} />
-    </Button>
-  );
-}
-
-/** A row of the part, named at its left. */
-function Row({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div role="group" aria-label={name} className="place-row">
-      <span aria-hidden="true" className="place-name">
-        {name}
-      </span>
-      {children}
-    </div>
-  );
-}
 
 export function PlacePart({ actions }: { actions: ItemActions }) {
   const { item, step, order, size, set } = actions;
@@ -76,13 +37,15 @@ export function PlacePart({ actions }: { actions: ItemActions }) {
     step(way, { fine, hold });
   const tilt = (way: "tilt-left" | "tilt-right"): Held => (hold, fine, held) => step(way, { fine, held, hold });
   return (
-    <section aria-labelledby="part-place" className="panel-part">
-      <h3 id="part-place">Place</h3>
-      <Row name="Size">
-        <Stepper name="Smaller" cut={minus} step={(hold, fine) => size(fine ? -1 : -STEP, hold)} />
-        <FigureField name="Size" value={item.size} take={(figure) => set({ size: figure })} />
-        <Stepper name="Larger" cut={add} step={(hold, fine) => size(fine ? 1 : STEP, hold)} />
-      </Row>
+    <Part id="place" name="Place">
+      {/* Writing has its size among its letters: a setting stands in one place only. */}
+      {item.kind !== "text" && (
+        <Row name="Size">
+          <Stepper name="Smaller" cut={minus} step={(hold, fine) => size(fine ? -1 : -STEP, hold)} />
+          <FigureField name="Size" value={item.size} take={(figure) => set({ size: figure })} />
+          <Stepper name="Larger" cut={add} step={(hold, fine) => size(fine ? 1 : STEP, hold)} />
+        </Row>
+      )}
       <Row name="Tilt">
         <Stepper name="Tilt left" cut={tiltLeft} step={tilt("tilt-left")} />
         <FigureField name="Tilt" value={item.tilt} unit="°" take={(figure) => set({ tilt: figure })} />
@@ -116,6 +79,6 @@ export function PlacePart({ actions }: { actions: ItemActions }) {
           Remove
         </Button>
       </div>
-    </section>
+    </Part>
   );
 }

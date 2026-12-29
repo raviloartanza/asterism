@@ -1,0 +1,129 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { newTextBox } from "@/book/new";
+import type { TextBox } from "@/book/types";
+import { BarPlate, placeFor } from "./bar-plate";
+import { ItemBar } from "./item-bar";
+import type { ItemActions } from "./offers";
+
+vi.mock("@/page/typefaces", () => ({ fontOf: () => "18px serif" }));
+afterEach(cleanup);
+
+function open(box: Partial<TextBox> = {}) {
+  const actions = {
+    item: newTextBox({ id: "t", x: 540, y: 300, width: 400, text: "Sea", lines: ["Sea"], ...box }),
+    paper: { kind: "plain", tone: "white" },
+    first: true,
+    last: true,
+    look: vi.fn(),
+    wear: vi.fn(async () => true),
+    size: vi.fn(),
+    bold: vi.fn(),
+    italic: vi.fn(),
+    step: vi.fn(),
+    set: vi.fn(),
+    order: vi.fn(),
+    duplicate: vi.fn(),
+    remove: vi.fn(),
+  } satisfies ItemActions;
+  const asked = vi.fn();
+  function Bar() {
+    const [Plate, setPlate] = useState<typeof BarPlate>();
+    return (
+      <ItemBar
+        actions={actions}
+        detailed={false}
+        onDetails={() => {}}
+        stand={null}
+        Plate={Plate}
+        onPlate={() => {
+          asked();
+          setPlate(() => BarPlate);
+        }}
+      />
+    );
+  }
+  render(<Bar />);
+  return { actions, asked };
+}
+
+const bar = () => within(screen.getByRole("toolbar"));
+const press = (element: Element) => act(async () => void fireEvent.click(element));
+
+describe("the item bar's typeface and colour (DESIGN.md, The three places)", () => {
+  it("has its pieces in the order of the offer", () => {
+    open();
+    expect(bar().getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Typeface: Caveat",
+      "Smaller",
+      "Larger",
+      "Colour: The paper’s own ink",
+      "Bold",
+      "Remove",
+      "Details",
+    ]);
+  });
+
+  it("opens a small plate at the bar for the typeface, and never the panel", async () => {
+    const { actions, asked } = open();
+    const piece = bar().getByRole("button", { name: "Typeface: Caveat" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await press(piece);
+    expect(asked).toHaveBeenCalled();
+    expect(piece.getAttribute("aria-expanded")).toBe("true");
+    const plate = within(screen.getByRole("dialog", { name: "Typeface" }));
+    await press(plate.getByRole("button", { name: "Lora" }));
+    expect(actions.wear).toHaveBeenCalledWith({ typeface: "lora" });
+    // A second press puts it away.
+    await press(piece);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens one for the colour with the inks and the finishes, put away by Escape", async () => {
+    const { actions } = open({ finish: "gold" });
+    const piece = bar().getByRole("button", { name: "Colour: Gold foil" });
+    await press(piece);
+    const plate = screen.getByRole("dialog", { name: "Colour" });
+    await press(within(plate).getByRole("button", { name: "Dusk blue" }));
+    expect(actions.look).toHaveBeenCalledWith({ colour: "dusk", finish: "ink" });
+    await press(within(plate).getByRole("button", { name: "Silver foil" }));
+    expect(actions.look).toHaveBeenLastCalledWith({ finish: "silver" });
+    fireEvent.keyDown(within(plate).getByRole("button", { name: "Silver foil" }), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(piece);
+  });
+
+  it("is put away by a press elsewhere", async () => {
+    open();
+    await press(bar().getByRole("button", { name: "Typeface: Caveat" }));
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("where the plate stands", () => {
+  it("is over the bar where there is room, and else clear of the item beyond the bar", () => {
+    // A phone: the bar above the dock, the item up on the page.
+    expect(placeFor({ bar: { top: 560, bottom: 612 }, item: { top: 200, bottom: 260 }, height: 844, wanted: 240 })).toEqual({
+      above: true,
+      edge: 552,
+      room: 284,
+    });
+    // A laptop: the bar over an item near the top of the window: the plate goes under the item.
+    expect(placeFor({ bar: { top: 90, bottom: 142 }, item: { top: 154, bottom: 190 }, height: 900, wanted: 240 })).toEqual({
+      above: false,
+      edge: 198,
+      room: 694,
+    });
+  });
+
+  it("takes the roomier side where neither is clear of the item", () => {
+    expect(placeFor({ bar: { top: 300, bottom: 352 }, item: { top: 40, bottom: 290 }, height: 420, wanted: 240 })).toEqual({
+      above: true,
+      edge: 292,
+      room: 284,
+    });
+  });
+});

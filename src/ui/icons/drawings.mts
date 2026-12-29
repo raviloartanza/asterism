@@ -192,6 +192,29 @@ export const OPEN = {
     { d: "M14.6 4.6 L9.6 19.6", weight: 1.35, anew: true },
     { d: "M6 19.8 L13.2 19.6" },
   ],
+  underline: [
+    { d: "M7 4.2 L7.1 11.4 C7.1 14.9 9 16.8 12 16.8 C15 16.8 16.9 14.9 16.9 11.4 L16.8 4.2", weight: 1.12, anew: true },
+    { d: "M5.2 20.3 L18.8 20.1" },
+  ],
+  /** The alignments: four lines of writing, set against one side or about their middle. */
+  alignLeft: [
+    { d: "M4 5.2 L20 5.1" },
+    { d: "M4 9.8 L14.2 9.7", weight: 1.12, anew: true },
+    { d: "M4 14.4 L20 14.3" },
+    { d: "M4 19 L12.6 18.9" },
+  ],
+  alignCentre: [
+    { d: "M4 5.2 L20 5.1" },
+    { d: "M7 9.8 L17.2 9.7", weight: 1.12, anew: true },
+    { d: "M4 14.4 L20 14.3" },
+    { d: "M7.8 19 L16.4 18.9" },
+  ],
+  alignRight: [
+    { d: "M4 5.2 L20 5.1" },
+    { d: "M9.8 9.8 L20 9.7", weight: 1.12, anew: true },
+    { d: "M4 14.4 L20 14.3" },
+    { d: "M11.4 19 L20 18.9" },
+  ],
   /** "Details": three rules with a mark set on each. */
   details: [
     { d: "M3.6 5.8 L20.4 5.7" },

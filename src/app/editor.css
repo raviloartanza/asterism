@@ -218,6 +218,45 @@
     @apply text-label;
   }
 
+  /* The typeface by its name, set in itself; a long one ends where its room does. */
+  .bar-face {
+    display: block;
+    overflow: hidden;
+    min-width: 2.75rem;
+    max-width: 12rem;
+    padding-inline: 0.5rem;
+    font-weight: 400;
+    line-height: 2.75rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* A dab of what the writing is made of. */
+  .bar-dab {
+    display: block;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    box-shadow:
+      inset 0 2px 3px color-mix(in oklab, var(--color-white) 45%, transparent),
+      inset 0 -2px 3px color-mix(in oklab, var(--color-black) 35%, transparent),
+      0 0 0 1px var(--color-brass);
+  }
+
+  .bar-dab[data-finish="gold"] {
+    background: linear-gradient(135deg, var(--color-brass), var(--color-gold-day) 38%, var(--color-gold) 55%, var(--color-brass) 78%, var(--color-gold));
+  }
+
+  .bar-dab[data-finish="silver"] {
+    background: linear-gradient(135deg, var(--color-text-muted), var(--color-white) 38%, var(--color-silver) 55%, var(--color-text-muted) 78%, var(--color-silver));
+  }
+
+  .bar-typeface,
+  .bar-colour {
+    flex: none;
+    padding: 0;
+  }
+
   /* Out of the way while the item is being dragged, resized, or tilted. */
   .open-book:has([data-gesture]) .item-bar {
     visibility: hidden;

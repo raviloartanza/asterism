@@ -310,11 +310,19 @@ describe("the bar of a selected item (PRD FR-19)", () => {
   const inBar = (name: string, more: object = {}) =>
     act(async () => fireEvent.click(bar("one").getByRole("button", { name }), more));
 
-  it("is a toolbar named after the item: size, bold, remove, and Details", async () => {
+  it("is a toolbar named after the item: typeface, size, colour, bold, remove, and Details", async () => {
     two();
     await select("one");
     // Caveat, the typeface a box starts with, has no italic.
-    expect(names("one")).toEqual(["Smaller", "Larger", "Bold", "Remove", "Details"]);
+    expect(names("one")).toEqual([
+      "Typeface: Caveat",
+      "Smaller",
+      "Larger",
+      "Colour: The paper’s own ink",
+      "Bold",
+      "Remove",
+      "Details",
+    ]);
     expect(bar("one").getByRole("status").textContent).toBe("44");
   });
 
@@ -398,12 +406,12 @@ describe("the bar of a selected item (PRD FR-19)", () => {
     await select("one");
     const item = screen.getByRole("group", { name: "one" });
     await key("Tab", {}, item);
-    const first = bar("one").getByRole("button", { name: "Smaller" });
+    const first = bar("one").getByRole("button", { name: "Typeface: Caveat" });
     expect(document.activeElement).toBe(first);
     // One stop for Tab; the arrows go along it.
     expect(bar("one").getAllByRole("button").filter((one) => one.tabIndex === 0)).toEqual([first]);
     await key("ArrowRight", {}, first);
-    expect(document.activeElement).toBe(bar("one").getByRole("button", { name: "Larger" }));
+    expect(document.activeElement).toBe(bar("one").getByRole("button", { name: "Smaller" }));
     await key("End", {}, document.activeElement!);
     expect(document.activeElement).toBe(bar("one").getByRole("button", { name: "Details" }));
     await key("Tab", { shiftKey: true }, document.activeElement!);

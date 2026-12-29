@@ -4,14 +4,26 @@
  * The item bar (DESIGN.md, The three places of an open book; PRD FR-19): what is used most on
  * the selected item, by its kind. A toolbar named after the item, reached from it with Tab.
  */
-import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { facesOf } from "@/book/typefaces";
-import { SIZE } from "@/book/types";
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { facesOf, TYPEFACES } from "@/book/typefaces";
+import { inkOn, SIZE } from "@/book/types";
+import { fontOf } from "@/page/typefaces";
+import type { BarPlate, Plate } from "./bar-plate";
 import { Button } from "./button";
 import type { Cut } from "./icons/burin.mts";
 import { Icon } from "./icons/icon";
 import { add, bold, details, italic, minus, remove } from "./icons/open";
 import { OFFERS, type BarPiece, type ItemActions } from "./offers";
+import { swatchName } from "./swatches";
 import { useHold, type Held } from "./use-hold";
 
 /** A step of the letters, in page units, and the fine one that Alt takes. */
@@ -56,6 +68,40 @@ function Stepper({ name, cut, off, step }: { name: string; cut: Cut; off: boolea
   return (
     <Button aria-label={name} data-tip={name} variant="quiet" className="size-11" disabled={off} {...useHold(step)}>
       <Icon cut={cut} />
+    </Button>
+  );
+}
+
+/** A piece that opens its plate, and puts it away again. */
+function Opener({
+  ref,
+  kind,
+  label,
+  open,
+  press,
+  children,
+}: {
+  ref: RefObject<HTMLButtonElement | null>;
+  kind: Plate;
+  label: string;
+  open: boolean;
+  press: (byKey: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <Button
+      ref={ref}
+      aria-label={label}
+      data-tip={label}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      variant="quiet"
+      className={`bar-${kind}`}
+      // The item keeps the focus, and with it its selection.
+      onPointerDown={(event) => event.preventDefault()}
+      onClick={(event) => press(event.detail === 0)}
+    >
+      {children}
     </Button>
   );
 }
@@ -108,14 +154,28 @@ export function ItemBar({
   detailed,
   onDetails,
   stand,
+  Plate: PlatePanel,
+  onPlate,
 }: {
   actions: ItemActions;
   /** The properties panel is open. */
   detailed: boolean;
   onDetails: () => void;
   stand: ((size: { width: number; height: number }) => Spot) | null;
+  /** The small plates of the bar, once their code is here: `onPlate` asks for it. */
+  Plate?: ComponentType<Parameters<typeof BarPlate>[0]>;
+  onPlate?: () => void;
 }) {
-  const { item } = actions;
+  const { item, paper } = actions;
+  const [open, setOpen] = useState<{ kind: Plate; byKey: boolean } | null>(null);
+  const close = useCallback(() => setOpen(null), []);
+  const typeface = useRef<HTMLButtonElement>(null);
+  const colour = useRef<HTMLButtonElement>(null);
+  /** A press of a piece that has a plate: it is asked for, or put away again. */
+  const press = (kind: Plate) => (byKey: boolean) => {
+    onPlate?.();
+    setOpen(open?.kind === kind ? null : { kind, byKey });
+  };
   const offer = OFFERS[item.kind];
   const faces = facesOf(item.typeface);
   const bar = useRef<HTMLDivElement>(null);
@@ -149,7 +209,34 @@ export function ItemBar({
   const words = item.text.trim().replace(/\s+/g, " ").slice(0, 40);
 
   const size = (by: 1 | -1) => (hold: object, fine: boolean) => actions.size(by * (fine ? 1 : STEP), hold);
+  const face = TYPEFACES.find((typeface) => typeface.id === item.typeface)!.name;
+  const ink = item.finish === "ink";
   const pieces: Record<BarPiece, ReactNode> = {
+    // Its name in itself: the box is set in it, so nothing more is fetched.
+    typeface: (
+      <Opener key="typeface" ref={typeface} kind="typeface" label={`Typeface: ${face}`} open={open?.kind === "typeface"} press={press("typeface")}>
+        {/* On a phone's bar there is room for a taste of it only. */}
+        <span className="bar-face" style={{ font: fontOf({ ...item, size: 16 }) }}>
+          {stand ? face : "Aa"}
+        </span>
+      </Opener>
+    ),
+    colour: (
+      <Opener
+        key="colour"
+        ref={colour}
+        kind="colour"
+        label={`Colour: ${ink ? swatchName(item.colour) : item.finish === "gold" ? "Gold foil" : "Silver foil"}`}
+        open={open?.kind === "colour"}
+        press={press("colour")}
+      >
+        <span
+          className="bar-dab"
+          data-finish={item.finish}
+          style={ink ? { background: item.colour.startsWith("#") ? item.colour : `var(--color-${inkOn(item.colour, paper.tone)})` } : undefined}
+        />
+      </Opener>
+    ),
     size: (
       <span key="size" className="bar-size">
         <Stepper name="Smaller" cut={minus} off={item.size <= SIZE.min} step={size(-1)} />
@@ -166,6 +253,7 @@ export function ItemBar({
   };
 
   return (
+    <>
     <div
       ref={bar}
       role="toolbar"
@@ -179,5 +267,15 @@ export function ItemBar({
     >
       {offer.bar.map((piece) => pieces[piece])}
     </div>
+      {open && PlatePanel && (
+        <PlatePanel
+          kind={open.kind}
+          byKey={open.byKey}
+          actions={actions}
+          piece={open.kind === "typeface" ? typeface : colour}
+          onClose={close}
+        />
+      )}
+    </>
   );
 }

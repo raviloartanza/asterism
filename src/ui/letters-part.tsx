@@ -1,0 +1,83 @@
+"use client";
+
+/** *Letters*: typeface, weight, size, bold, italic, underline (DESIGN.md, Layout). */
+import { useState } from "react";
+import { facesOf, TYPEFACES, type TypefaceId } from "@/book/typefaces";
+import { SIZE } from "@/book/types";
+import { Button } from "./button";
+import { FigureField } from "./figure-field";
+import { add, bold, italic, minus, underline } from "./icons/open";
+import type { ItemActions } from "./offers";
+import { Act, Part, Row, Stepper } from "./panel-row";
+import { Slider } from "./slider";
+import { TypeName } from "./type-name";
+import { TypefaceList } from "./typeface-list";
+
+/** A step of the letters, in page units; Alt takes the fine one. */
+const STEP = 8;
+
+const WEIGHTS: Record<number, string> = {
+  200: "Extra light",
+  300: "Light",
+  400: "Regular",
+  500: "Medium",
+  600: "Semibold",
+  700: "Bold",
+  800: "Extra bold",
+  900: "Black",
+};
+
+export function LettersPart({ actions }: { actions: ItemActions }) {
+  const [listed, setListed] = useState(false);
+  const [missing, setMissing] = useState<string | null>(null);
+  const { item, size, set, look } = actions;
+  const faces = facesOf(item.typeface);
+  const { name } = TYPEFACES.find((typeface) => typeface.id === item.typeface)!;
+  const choose = async (typeface: TypefaceId) => {
+    const there = await actions.wear({ typeface });
+    setMissing(there ? null : TYPEFACES.find((other) => other.id === typeface)!.name);
+  };
+  return (
+    <Part id="letters" name="Letters">
+      <div className="wide">
+        <Button
+          className="typeface-open"
+          aria-label={`Typeface: ${name}`}
+          aria-expanded={listed}
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => setListed(!listed)}
+        >
+          <TypeName id={item.typeface} />
+        </Button>
+        {missing && (
+          <p role="alert" className="panel-note">
+            Couldn’t fetch {missing}. Check the connection and try again.
+          </p>
+        )}
+        {listed && <TypefaceList chosen={item.typeface} onChoose={(id) => void choose(id)} />}
+      </div>
+      <Row name="Size">
+        <Stepper name="Smaller" cut={minus} off={item.size <= SIZE.min} step={(hold, fine) => size(fine ? -1 : -STEP, hold)} />
+        <FigureField name="Size" value={item.size} take={(figure) => set({ size: figure })} />
+        <Stepper name="Larger" cut={add} off={item.size >= SIZE.max} step={(hold, fine) => size(fine ? 1 : STEP, hold)} />
+      </Row>
+      <div role="group" aria-label="Face" className="place-row">
+        {faces.bold && <Act name="Bold" cut={bold} pressed={item.weight >= 600} press={actions.bold} />}
+        {faces.italic && <Act name="Italic" cut={italic} pressed={item.italic} press={actions.italic} />}
+        <Act name="Underline" cut={underline} pressed={item.underline} press={() => look({ underline: !item.underline })} />
+      </div>
+      {faces.weights.length > 1 && (
+        <Slider
+          name="Weight"
+          value={Math.max(0, faces.weights.indexOf(item.weight))}
+          min={0}
+          max={faces.weights.length - 1}
+          step={1}
+          rest={Math.max(0, faces.weights.indexOf(400))}
+          said={(at) => WEIGHTS[faces.weights[at]]}
+          onChange={(at, hold) => look({ weight: faces.weights[at] }, hold)}
+        />
+      )}
+    </Part>
+  );
+}

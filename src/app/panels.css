@@ -258,6 +258,433 @@
     @apply text-label;
   }
 
+  /* ——— The parts of writing ——— */
+
+  .panel-part > .wide {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .panel-note {
+    grid-column: 1 / -1;
+    color: var(--color-text-muted);
+    @apply text-label;
+  }
+
+  /* The scraps, two to a row at a side. */
+  .scraps {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(8.25rem, 100%), 1fr));
+    gap: 0.25rem;
+  }
+
+  .scrap {
+    aspect-ratio: 148 / 84;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: url("/ready-styles.webp") 0 calc(var(--scrap) * 100% / 7) / 100% 800% no-repeat;
+    cursor: pointer;
+    transition: translate var(--duration-feedback) var(--ease-feedback);
+  }
+
+  @media (hover: hover) {
+    .scrap:hover {
+      translate: 0 -2px;
+    }
+  }
+
+  .scrap:active {
+    translate: 0 1px;
+  }
+
+  .scrap[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 2px var(--color-action-edge);
+    background-color: color-mix(in oklab, var(--color-gold) 28%, transparent);
+  }
+
+  /* From the bottom they run on in one row, so that the letters are not far below. */
+  .side-panel[data-side="bottom"] .scraps {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+
+  .side-panel[data-side="bottom"] .scrap {
+    flex: none;
+    width: 8.75rem;
+    scroll-snap-align: start;
+  }
+
+  /* ——— The typefaces ——— */
+
+  /* A name out of the one picture, in the colour of the text. */
+  .type-name {
+    display: block;
+    width: 240px;
+    height: 40px;
+    background: currentColor;
+    mask: url("/type-names.webp") 0 calc(var(--row) * -40px) / 240px 880px no-repeat;
+  }
+
+  .type-name-plain {
+    display: none;
+  }
+
+  @media (forced-colors: active) {
+    .type-name {
+      width: auto;
+      height: auto;
+      background: none;
+      mask: none;
+    }
+
+    .type-name-plain {
+      display: inline;
+    }
+  }
+
+  .typeface-open {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 0.125rem 0.5rem;
+    overflow: hidden;
+  }
+
+  .typeface-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(15.5rem, 100%), 1fr));
+    gap: 0.25rem 1rem;
+    margin-top: 0.5rem;
+  }
+
+  .typeface-group {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .typeface-group p {
+    padding-block: 0.375rem 0.125rem;
+    border-bottom: 1px solid color-mix(in oklab, var(--color-brass) 55%, transparent);
+    color: var(--color-text-muted);
+    @apply text-label;
+  }
+
+  .typeface-choice {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    overflow: hidden;
+    padding-inline: 0.375rem;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .typeface-choice .type-name {
+    flex: none;
+  }
+
+  @media (hover: hover) {
+    .typeface-choice:hover {
+      background: color-mix(in oklab, var(--color-brass) 18%, transparent);
+    }
+  }
+
+  .typeface-choice[aria-pressed="true"] {
+    background: var(--color-gold);
+    box-shadow: inset 0 0 0 1px var(--color-brass);
+    color: var(--color-on-action);
+  }
+
+  /* ——— A slider: a groove cut into the plate, and a brass knob on it ——— */
+
+  .slider {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 0 0.5rem;
+    min-width: 0;
+    @apply text-label;
+  }
+
+  .slider output {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .slider input {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 2.75rem;
+    margin: 0;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+    touch-action: pan-y;
+  }
+
+  .slider input::-webkit-slider-runnable-track {
+    height: 0.5rem;
+    border-radius: 0.25rem;
+    background: var(--groove, color-mix(in oklab, var(--color-text) 24%, transparent));
+    box-shadow:
+      inset 0 1px 2px color-mix(in oklab, var(--color-black) 45%, transparent),
+      0 1px 0 color-mix(in oklab, var(--color-gold) 30%, transparent);
+  }
+
+  .slider input::-moz-range-track {
+    height: 0.5rem;
+    border-radius: 0.25rem;
+    background: var(--groove, color-mix(in oklab, var(--color-text) 24%, transparent));
+    box-shadow:
+      inset 0 1px 2px color-mix(in oklab, var(--color-black) 45%, transparent),
+      0 1px 0 color-mix(in oklab, var(--color-gold) 30%, transparent);
+  }
+
+  .slider input::-webkit-slider-thumb {
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-top: -0.5rem;
+    appearance: none;
+    border: 1px solid var(--color-brass);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, var(--color-gold-day), var(--color-gold) 45%, var(--color-brass));
+    box-shadow: var(--shadow-1);
+  }
+
+  .slider input::-moz-range-thumb {
+    width: 1.5rem;
+    height: 1.5rem;
+    border: 1px solid var(--color-brass);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, var(--color-gold-day), var(--color-gold) 45%, var(--color-brass));
+    box-shadow: var(--shadow-1);
+  }
+
+  /* ——— Inks: dabs on the plate ——— */
+
+  .inks {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .inks-plain {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .inks-map {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 2.75rem));
+  }
+
+  .swatch {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    aspect-ratio: 1;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .inks-plain .swatch {
+    width: 2.75rem;
+  }
+
+  /* A dab: wet ink stands a little proud of the paper, lit from the upper left. */
+  .swatch::before {
+    content: "";
+    width: 68%;
+    aspect-ratio: 1;
+    border-radius: 50% 48% 52% 49% / 49% 52% 48% 51%;
+    background: var(--ink);
+    box-shadow:
+      inset 0 2px 2px color-mix(in oklab, var(--color-white) 38%, transparent),
+      inset 0 -2px 3px color-mix(in oklab, var(--color-black) 30%, transparent),
+      0 0 0 1.5px var(--color-brass),
+      0 2px 3px color-mix(in oklab, var(--color-black) 30%, transparent);
+    transition: scale var(--duration-feedback) var(--ease-feedback);
+  }
+
+  @media (hover: hover) {
+    .swatch:hover::before {
+      scale: 1.1;
+    }
+  }
+
+  .swatch[aria-pressed="true"]::before {
+    box-shadow:
+      inset 0 2px 2px color-mix(in oklab, var(--color-white) 38%, transparent),
+      0 0 0 2px var(--color-surface),
+      0 0 0 4px var(--color-action-edge);
+  }
+
+  /* The paper's own: its ink, on a piece of that paper. */
+  .swatch[data-own]::before {
+    width: 76%;
+    border-radius: 4px;
+    background: radial-gradient(circle, var(--ink) 0 38%, var(--on) 42%);
+  }
+
+  /* Any colour: every hue in a ring round the one now in use. */
+  .swatch-any::before {
+    background:
+      radial-gradient(circle, var(--ink, transparent) 0 36%, transparent 40%),
+      conic-gradient(
+        in oklch longer hue,
+        oklch(0.65 0.15 0),
+        oklch(0.65 0.15 360)
+      );
+  }
+
+  .chosen-mark {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    place-items: center;
+    width: 1.125rem;
+    height: 1.125rem;
+    border: 1px solid var(--color-brass);
+    border-radius: 50%;
+    background: var(--color-gold);
+    color: var(--color-black);
+    pointer-events: none;
+  }
+
+  /* ——— Finishes ——— */
+
+  .finishes {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .finish {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding-inline: 0.625rem 0.875rem;
+    border: 0 solid transparent;
+    border-radius: 4px;
+    border-image: var(--cut-piece) 10 fill / 10px / 0 stretch;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    @apply text-label;
+  }
+
+  .finish[aria-pressed="true"] {
+    border-image: var(--cut-inlay) 10 fill / 10px / 0 stretch;
+    color: var(--color-on-action);
+  }
+
+  .finish-dab {
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 50%;
+    background: var(--color-text);
+    box-shadow:
+      inset 0 2px 2px color-mix(in oklab, var(--color-white) 45%, transparent),
+      inset 0 -2px 3px color-mix(in oklab, var(--color-black) 35%, transparent),
+      0 0 0 1px var(--color-brass);
+  }
+
+  .finish[aria-pressed="true"] .finish-dab {
+    background: var(--color-black);
+  }
+
+  .finish[data-finish="gold"] .finish-dab {
+    background: linear-gradient(135deg, var(--color-brass), var(--color-gold-day) 38%, var(--color-gold) 55%, var(--color-brass) 78%, var(--color-gold));
+  }
+
+  .finish[data-finish="silver"] .finish-dab {
+    background: linear-gradient(135deg, var(--color-text-muted), var(--color-white) 38%, var(--color-silver) 55%, var(--color-text-muted) 78%, var(--color-silver));
+  }
+
+  /* ——— Any colour ——— */
+
+  .picker {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-top: 0.5rem;
+  }
+
+  .picker-hue {
+    --groove: linear-gradient(90deg in oklch longer hue, oklch(0.65 0.14 0), oklch(0.65 0.14 359));
+  }
+
+  .picker-depth {
+    --groove: linear-gradient(90deg, var(--pale), var(--full) 55%, var(--deep));
+  }
+
+  .picker-code {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .picker-code .figure-field {
+    width: 7rem;
+  }
+
+  .picker-drop {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    background: var(--shown);
+    box-shadow:
+      inset 0 2px 3px color-mix(in oklab, var(--color-white) 38%, transparent),
+      0 0 0 1px var(--color-brass);
+  }
+
+  /* ——— The small plate at the item bar ——— */
+
+  .bar-plate {
+    position: fixed;
+    z-index: 41;
+    display: flex;
+    flex-direction: column;
+    width: min(18.5rem, 100vw - 1rem);
+    padding: 0.5rem;
+  }
+
+  .bar-plate-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .bar-plate .typeface-list {
+    grid-template-columns: 1fr;
+    margin-top: 0;
+  }
+
+  .bar-plate .inks-plain,
+  .bar-plate .inks-map {
+    justify-content: center;
+  }
+
+  .bar-plate .finishes {
+    justify-content: center;
+  }
+
   /* A wide panel from the bottom of a low window: the papers and the colours in one row. */
   @media (min-width: 48rem) and (max-height: 56rem) {
     .side-panel[data-side="bottom"] .side-panel-body {

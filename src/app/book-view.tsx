@@ -259,8 +259,14 @@ export function BookView({
   const inView = [seen?.left, seen?.right].filter((index) => index !== null && index !== undefined);
   const tools = useTools({ store, book, editing, inView: inView.length ? inView : [0], show: turns.show, live, tool, setTool });
   const { panel, setPanel } = tools;
-  const putAway = useCallback(() => setPanel(null), [setPanel]);
-  const panels = usePanels(panel !== null, putAway);
+  // The bar's small plates come with the panels' code, once one is asked for.
+  const [plates, setPlates] = useState(false);
+  // Where that code cannot be had, what asked for it is put away.
+  const unreached = useCallback(() => {
+    setPanel(null);
+    setPlates(false);
+  }, [setPanel, setPlates]);
+  const panels = usePanels(panel !== null || plates, unreached);
   // The book moves aside once the panel is here to take the room.
   const beside = panel === "properties" && panels !== null;
   if (aside !== beside) {
@@ -328,6 +334,9 @@ export function BookView({
   };
   const actionsOf = (pageId: string, item: TextBox): ItemActions => ({
     item,
+    paper: book.pages.find((page) => page.id === pageId)!.paper,
+    look: (patch, hold) => editing.look(pageId, item.id, patch, hold),
+    wear: (look) => editing.wear(pageId, item.id, look),
     first: order === 0,
     last: order === itemsThere.length - 1,
     size: (by, hold) => editing.resize(pageId, item.id, by, hold),
@@ -442,6 +451,8 @@ export function BookView({
             setPanel("properties");
           }}
           stand={narrow ? null : byItem}
+          Plate={panels?.BarPlate}
+          onPlate={() => setPlates(true)}
         />
       )}
       {boxAt && editing.selection?.overflow != null && (boxAt.index < count - 1 || count < MAX_PAGES) && (
