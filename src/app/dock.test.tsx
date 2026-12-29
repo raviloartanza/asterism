@@ -135,7 +135,7 @@ describe("the dock", () => {
     await gold();
     await open();
     await waitFor(() => expect(pieces()).toContain("Write"));
-    expect(pieces()).toEqual(["Write", "Paper", "Pages", "Previous page", "Next page", "Hold the sky still"]);
+    expect(pieces()).toEqual(["Write", "Previous page", "Next page", "Paper", "Pages", "Hold the sky still"]);
     expect(within(dock()).getByRole("status").textContent).toMatch(/of 12/);
   });
 

@@ -347,7 +347,6 @@ export function Stage({ nonce }: { nonce?: string }) {
         )}
         {/* The open book puts its tools here (book-view.tsx). */}
         <div ref={setTools} className="dock-open" hidden={before !== "open"} inert={at !== "open"} />
-        {before === "open" && <Groove />}
         <SkyHoldControl />
         {before !== "open" && (
           <>

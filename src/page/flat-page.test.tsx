@@ -14,7 +14,7 @@ vi.mock("./typefaces", () => ({
   loadTypeface: async () => true,
 }));
 
-function Harness({ store }: { store: BookStore }) {
+function Harness({ store, tool = false }: { store: BookStore; tool?: boolean }) {
   const book = useSyncExternalStore(store.subscribe, store.book);
   const editing = useEditing(store);
   return (
@@ -25,17 +25,23 @@ function Harness({ store }: { store: BookStore }) {
       pixels={{ width: 540, height: 720 }}
       spine="left"
       editing={editing}
+      tool={tool}
     />
   );
 }
 
 function open(...boxes: TextBox[]) {
+  return openWith(false, ...boxes);
+}
+
+/** The same page, with the Write tool in use or not. */
+function openWith(tool: boolean, ...boxes: TextBox[]) {
   let next = 0;
   const book = newBook({ title: "", now: 1, makeId: () => `id${next++}` });
   book.pages[0].items.push(...boxes);
   const store = createBookStore();
   store.open(book);
-  render(<Harness store={store} />);
+  render(<Harness store={store} tool={tool} />);
   return store;
 }
 
@@ -56,9 +62,15 @@ afterEach(() => {
 });
 
 describe("writing on a page", () => {
-  it("starts a text box where the page is tapped, and keeps it when writing ends", async () => {
+  const click = (x = 100, y = 200) => act(() => void fireEvent.click(page(), { clientX: x, clientY: y }));
+  const twice = (x = 100, y = 200) => {
+    click(x, y);
+    click(x, y);
+  };
+
+  it("starts a text box by a double click or tap on an empty place, and keeps it when writing ends", () => {
     const store = open();
-    act(() => void fireEvent.click(page(), { clientX: 100, clientY: 200 }));
+    twice();
     expect(document.activeElement).toBe(field());
     act(() => void fireEvent.change(field(), { target: { value: "Dear diary,\nhello" } }));
     expect(items(store)).toHaveLength(0);
@@ -77,6 +89,38 @@ describe("writing on a page", () => {
     expect(written.y - written.height / 2).toBeCloseTo(400 - (44 * 1.25) / 2);
   });
 
+  it("only lets go of what is selected by a single click, and writes nothing", () => {
+    open(box("a", 540, 300));
+    act(() => screen.getByRole("group", { name: "a" }).focus());
+    click();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(document.querySelector("[data-grip]")).toBeNull();
+    // Two clicks far apart are two clicks.
+    click(400, 600);
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("starts one by a single click while Write is in use", () => {
+    openWith(true);
+    click();
+    expect(document.activeElement).toBe(field());
+  });
+
+  it("gives a box the width that was dragged out while Write is in use", () => {
+    const store = openWith(true);
+    act(() => {
+      fireEvent.pointerDown(page(), { pointerId: 1, button: 0, isPrimary: true, clientX: 100, clientY: 200 });
+      fireEvent.pointerMove(page(), { pointerId: 1, clientX: 300, clientY: 204 });
+      fireEvent.pointerUp(page(), { pointerId: 1, clientX: 300, clientY: 204 });
+      fireEvent.click(page(), { clientX: 300, clientY: 204 });
+    });
+    act(() => void fireEvent.change(field(), { target: { value: "wide" } }));
+    act(() => field().blur());
+    // From 100 to 300 on a page at half size: 400 units from 200.
+    expect(items(store)[0].width).toBe(400);
+    expect(items(store)[0].x - items(store)[0].width / 2).toBeCloseTo(200);
+  });
+
   it("starts one from the keyboard too", () => {
     open();
     page().focus();
@@ -86,7 +130,7 @@ describe("writing on a page", () => {
 
   it("leaves nothing behind when nothing was written", () => {
     const store = open();
-    act(() => void fireEvent.click(page(), { clientX: 100, clientY: 200 }));
+    twice();
     act(() => field().blur());
     expect(items(store)).toHaveLength(0);
     expect(screen.queryByRole("textbox")).toBeNull();
@@ -184,6 +228,7 @@ const onALine = (element: HTMLElement) => {
 describe("writing on lined and black paper", () => {
   it("is white, and stands on the lines while it is typed and at rest", () => {
     openRuled();
+    fireEvent.click(page(), { clientX: 100, clientY: 200 });
     fireEvent.click(page(), { clientX: 100, clientY: 200 });
     const element = field();
     expect(element.style.color).toBe("white");

@@ -91,7 +91,8 @@ export function useTurnInput({
 
       const point = pointOf(event);
       const corner = cornerAt(layout, point);
-      if (!corner && event.pointerType === "mouse") return;
+      // With Write in use, a drag across a page gives a new box its width.
+      if (!corner && (event.pointerType === "mouse" || (event.target as Element).closest("[data-writes]"))) return;
       grab.current = {
         pointer: event.pointerId,
         direction: corner?.direction ?? null,

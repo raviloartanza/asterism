@@ -133,6 +133,16 @@ function faces(night: boolean) {
     quiet: plate(32, 4, 3, { lit, shade, hair: undefined }),
     /* Gold let into the plate: its edge is in shade at the upper left, and lit below. */
     inlay: plate(32, 4, 3, { fill: gold, lit: shaded(brass, 0.42), shade: shaded(gold, 0.9), hair: black, hairShare: 0.4 }),
+    /* The pointer of Write: a quill of gold, its nib where it writes. */
+    quill: svg(
+      24,
+      path(
+        "M8.6 15.4C7.8 10 11.8 4.3 20.6 3.4C20.3 8.1 18 11.1 14.6 12.2L16.7 12.7C14.8 14.7 12 15.7 8.6 15.4Z",
+        `fill='${gold}' stroke='${black}' stroke-width='1.25'`,
+      ) +
+        line("M3 21L9.4 14.4", black, " stroke-width='3' stroke-linecap='round'") +
+        line("M3 21L9.4 14.4", gold, " stroke-width='1.25' stroke-linecap='round'"),
+    ),
     ring: svg(
       40,
       line(ringed.all, focus, " stroke-width='3'") +

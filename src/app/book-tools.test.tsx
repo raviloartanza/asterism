@@ -60,28 +60,78 @@ const key = (name: string, more: object = {}, on: Element = document.body) =>
   act(async () => void fireEvent.keyDown(on, { key: name, ...more }));
 const turnedTo = () => screen.getByRole("status", { name: /^Page/ }).getAttribute("aria-label");
 const page = (number: number) => screen.getByRole("group", { name: `Page ${number}. Press Enter to write.` });
+/** Write by the keyboard: the tool, then Enter on the page it hands the keyboard to. */
+const writeByKeys = async () => {
+  await press("Write");
+  await key("Enter", {}, document.activeElement!);
+};
 const INVITATION = "Write, stick, draw. It's yours.";
 
 describe("the tools in the dock (DESIGN.md, Layout)", () => {
-  it("holds the tools that work, and no other", () => {
+  it("holds what is added, the page buttons, and what belongs to the book, in that order", () => {
     open();
-    const strip = within(dock);
-    expect(strip.getAllByRole("button").filter((tool) => tool.dataset.tool).map((tool) => tool.textContent)).toEqual([
-      "Write",
-      "Paper",
-      "Pages",
-    ]);
+    const names = within(dock)
+      .getAllByRole("button")
+      .map((tool) => tool.getAttribute("aria-label") ?? tool.textContent);
+    expect(names).toEqual(["Write", "Previous page", "Next page", "Paper", "Pages"]);
+  });
+});
+
+describe("Write, a tool (DESIGN.md, The three places of an open book)", () => {
+  const LINE = "Click where you want to write.";
+  const click = () => act(async () => fireEvent.click(button("Write"), { detail: 1 }));
+  const line = () => screen.queryByText(/where you want to write\.|Press Enter to write on this page\./);
+  afterEach(() => localStorage.clear());
+
+  it("is gold while in use, says what it waits for, and is put away by a second press or Escape", async () => {
+    open();
+    await click();
+    expect(button("Write").getAttribute("aria-pressed")).toBe("true");
+    expect(line()!.textContent).toBe(LINE);
+    expect(screen.queryByRole("textbox", { name: "Text" })).toBeNull();
+    expect(page(1).hasAttribute("data-writes")).toBe(true);
+    await click();
+    expect(button("Write").getAttribute("aria-pressed")).toBe("false");
+    expect(line()).toBeNull();
+    await click();
+    await key("Escape");
+    expect(button("Write").getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("starts a text box by Write, on the page in view", async () => {
-    const { pages, items } = open();
-    await press("Write");
+  it("starts a box where the page is clicked, lets go of itself, and never says its line again", async () => {
+    const { items } = open();
+    await click();
+    await act(async () => fireEvent.click(page(1), { clientX: 100, clientY: 200 }));
     const field = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Text" });
     expect(document.activeElement).toBe(field);
+    expect(button("Write").getAttribute("aria-pressed")).toBe("false");
+    fireEvent.change(field, { target: { value: "Sea air" } });
+    await key("Escape", {}, field);
+    expect(items(0)[0].text).toBe("Sea air");
+    await click();
+    expect(line()).toBeNull();
+  });
+
+  it("goes by the keyboard: Enter on Write, then Enter on the page", async () => {
+    const { pages } = open();
+    await press("Write");
+    expect(document.activeElement).toBe(page(1));
+    expect(line()!.textContent).toBe("Press Enter to write on this page.");
+    await key("Enter", {}, page(1));
+    const field = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Text" });
+    expect(document.activeElement).toBe(field);
+    expect(button("Write").getAttribute("aria-pressed")).toBe("false");
     fireEvent.change(field, { target: { value: "Sea air" } });
     await key("Escape", {}, field);
     expect(pages()[0].items).toHaveLength(1);
-    expect(items(0)[0].text).toBe("Sea air");
+  });
+
+  it("is put away where the pages are opened", async () => {
+    open();
+    await click();
+    await press("Pages");
+    await press("Close pages");
+    expect(button("Write").getAttribute("aria-pressed")).toBe("false");
   });
 });
 
@@ -215,7 +265,7 @@ describe("undo and redo (PRD FR-20)", () => {
     const { pages } = open((book) => void book.pages[0].items.push(words("tide", 540, 400)));
     await press("Paper");
     await press("Grey colour");
-    await press("Write");
+    await writeByKeys();
     await key("z", { ctrlKey: true }, screen.getByRole("textbox", { name: "Text" }));
     expect(pages()[0].paper.tone).toBe("grey");
   });
@@ -314,7 +364,7 @@ describe("the bar of a selected item (PRD FR-19)", () => {
 
   it("changes what is being written, which goes on being written", async () => {
     const { items } = open();
-    await press("Write");
+    await writeByKeys();
     const field = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Text" });
     fireEvent.change(field, { target: { value: "Sea air" } });
     await act(async () => fireEvent.click(bar("Sea air").getByRole("button", { name: "Larger" })));
@@ -466,7 +516,7 @@ describe("the page overview (PRD FR-17)", () => {
 describe("text that does not fit (PRD FR-11)", () => {
   it("stops at the bottom, offers to continue, and takes the rest to the top of the next page", async () => {
     const { pages, items } = open();
-    await press("Write");
+    await writeByKeys();
     const pasted = Array.from({ length: 40 }, (_, i) => `line ${i}`).join("\n");
     fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: pasted } });
     const kept = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Text" }).value;
@@ -487,7 +537,7 @@ describe("text that does not fit (PRD FR-11)", () => {
     const { pages } = open((book) => {
       book.pages = book.pages.slice(0, 1);
     });
-    await press("Write");
+    await writeByKeys();
     fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "x\n".repeat(60) } });
     await press("Continue on the next page");
     expect(pages()).toHaveLength(2);
@@ -539,7 +589,7 @@ describe("the invitation (PRD FR-10)", () => {
     expect(screen.queryByText(INVITATION)).toBeNull();
     await press("Paper");
     expect(screen.getByText(INVITATION)).toBeDefined();
-    await press("Write");
+    await writeByKeys();
     expect(screen.queryByText(INVITATION)).toBeNull();
     fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "Sea air" } });
     await key("Escape", {}, screen.getByRole("textbox", { name: "Text" }));

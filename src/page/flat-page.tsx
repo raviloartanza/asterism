@@ -17,6 +17,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import type { Rect } from "@/book/open-book";
+import { TEXT_DEFAULTS } from "@/book/new";
 import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Page, type Paper, type TextBox } from "@/book/types";
 import { pageColour } from "./colours";
 import { layoutLines, moved, ruledUnder, tilted, topLeft, type Point } from "./geometry";
@@ -41,10 +42,14 @@ export type FlatPageProps = {
   editing: Editing;
   /** The invitation is printed on it (invitation.ts). */
   invite?: boolean;
+  /** Write is in use: the page waits for a press or a drag that starts a box. */
+  tool?: boolean;
 };
 
 /** A pointer that travels less than this, in CSS pixels, has tapped. */
 const TAP = 5;
+/** Two taps this close in time and place, in milliseconds and CSS pixels, are a double one. */
+const TWICE = { within: 450, near: 24 };
 const KEYS: Record<string, Step> = {
   ArrowLeft: "left",
   ArrowRight: "right",
@@ -132,12 +137,16 @@ type Gesture = {
   fingers?: [Point, Point];
 };
 
-export function FlatPage({ page, number, rect, pixels, spine, editing, invite = false }: FlatPageProps) {
+export function FlatPage({ page, number, rect, pixels, spine, editing, invite = false, tool = false }: FlatPageProps) {
   const fonts = useFonts();
   const section = useRef<HTMLElement>(null);
   const paper = useRef<HTMLCanvasElement>(null);
   const shade = useRef<HTMLCanvasElement>(null);
-  const hadSelection = useRef(false);
+  /** The last tap on an empty place, for a double one. */
+  const tapped = useRef<{ at: number; x: number; y: number } | null>(null);
+  /** The drag that gives a new box its width. */
+  const reach = useRef<{ pointer: number; from: Point; to: number; moved: boolean } | null>(null);
+  const reachLine = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const [dragged, setDragged] = useState<TextBox | null>(null);
   const scale = rect.width / PAGE_WIDTH;
@@ -231,12 +240,61 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     if (id) elementOf(id)?.focus();
   };
 
+  const onEmpty = (event: { target: EventTarget }) => !(event.target as Element).closest("[data-item], [data-chrome]");
+
+  const reachFrom = (event: PointerEvent) => {
+    if (!tool || event.button !== 0 || !event.isPrimary || !onEmpty(event)) return;
+    reach.current = { pointer: event.pointerId, from: point(event), to: 0, moved: false };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  /** Shows how wide the box will be, as a rule of one line along the drag. */
+  const reachTo = (event: PointerEvent) => {
+    const held = reach.current;
+    const line = reachLine.current;
+    if (!held || !line || held.pointer !== event.pointerId) return;
+    held.to = point(event).x;
+    held.moved ||= Math.abs(held.to - held.from.x) * scale >= TAP;
+    if (!held.moved) return;
+    const half = (TEXT_DEFAULTS.size * TEXT_DEFAULTS.lineSpacing) / 2;
+    line.hidden = false;
+    line.style.transform = `translate(${Math.min(held.from.x, held.to) * scale}px, ${(held.from.y - half) * scale}px)`;
+    line.style.width = `${Math.abs(held.to - held.from.x) * scale}px`;
+    line.style.height = `${half * 2 * scale}px`;
+  };
+
+  /** A drag that is over, or was taken away. */
+  const reachEnd = () => {
+    reach.current = null;
+    if (reachLine.current) reachLine.current.hidden = true;
+  };
+
+  const reachUp = (event: PointerEvent) => {
+    const held = reach.current;
+    if (!held || held.pointer !== event.pointerId) return;
+    reachEnd();
+    if (!held.moved) return;
+    const at = { x: Math.min(held.from.x, held.to), y: held.from.y };
+    writeNow(() => editing.write(page.id, at, false, Math.abs(held.to - held.from.x)));
+    // The click that follows the drag is none.
+    pinchedJust.current = true;
+  };
+
+  /**
+   * With Write in use, a press on an empty place starts a box there. An empty hand only lets
+   * go of what is selected; a double click, or a double tap, writes without the tool.
+   */
   const onPageClick = (event: MouseEvent) => {
-    if ((event.target as Element).closest("[data-item], [data-chrome]")) return;
-    // A tap beside what is being written ends it; the next tap starts another box.
-    if (hadSelection.current) editing.finish();
-    else writeNow(() => editing.write(page.id, point(event)));
-    hadSelection.current = false;
+    if (!onEmpty(event)) return;
+    const last = tapped.current;
+    tapped.current = { at: event.timeStamp, x: event.clientX, y: event.clientY };
+    const twice =
+      last &&
+      event.timeStamp - last.at < TWICE.within &&
+      Math.hypot(event.clientX - last.x, event.clientY - last.y) < TWICE.near;
+    if (!tool && !twice) return editing.finish();
+    tapped.current = null;
+    writeNow(() => editing.write(page.id, point(event)));
   };
 
   const onPageKey = (event: KeyboardEvent) => {
@@ -446,14 +504,26 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
       aria-label={`Page ${number}. Press Enter to write.`}
       tabIndex={0}
       data-page={page.id}
+      data-writes={tool || undefined}
       className="flat-page absolute focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
       style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
       onPointerDownCapture={fingerDown}
       onPointerMoveCapture={fingerMove}
       onPointerUpCapture={fingerUp}
       onPointerCancelCapture={fingerUp}
-      onClickCapture={(event) => pinchedJust.current && event.stopPropagation()}
-      onPointerDown={() => void (hadSelection.current = editing.current() !== null)}
+      onClickCapture={(event) => {
+        if (!pinchedJust.current) return;
+        pinchedJust.current = false;
+        event.stopPropagation();
+      }}
+      onPointerDown={(event) => {
+        pinchedJust.current = false;
+        reachFrom(event);
+      }}
+      onPointerMove={reachTo}
+      onPointerUp={reachUp}
+      onPointerCancel={reachEnd}
+      onLostPointerCapture={reachEnd}
       onClick={onPageClick}
       onKeyDown={onPageKey}
       onBlur={(event) => {
@@ -553,6 +623,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
         className="pointer-events-none absolute inset-0 size-full"
         aria-hidden="true"
       />
+      {tool && <div ref={reachLine} aria-hidden="true" className="write-reach" hidden />}
       {chosen && <SelectionFrame frame={frameOf(chosen, scale, touch)} touch={touch} held={grips} />}
     </section>
   );

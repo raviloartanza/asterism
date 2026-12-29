@@ -9,7 +9,7 @@ import type { Command } from "@/book/commands";
 import { newTextBox, textHeight, TEXT_DEFAULTS } from "@/book/new";
 import { PAGE_HEIGHT, PAGE_WIDTH, SIZE, type Book, type Paper, type TextBox } from "@/book/types";
 import { longestThatFits } from "./fit";
-import { bounds, grownFromTop, moved, resized, ruledUnder, tilted, withinBottom, type Point } from "./geometry";
+import { bounds, grownFromTop, MIN_WIDTH, moved, resized, ruledUnder, tilted, withinBottom, type Point } from "./geometry";
 import { measureLines } from "./measure-lines";
 import { keptFrom, shownOn } from "./shown";
 import { loadTypeface } from "./typefaces";
@@ -224,13 +224,18 @@ export function useEditing(store: Changes) {
       finish,
       pending,
 
-      /** Starts a text box whose first line is where the page was tapped. */
-      write(pageId: string, at: Point, take = false) {
+      /**
+       * Starts a text box whose first line is where the page was tapped: as wide as was
+       * dragged out, or else to the page's right margin.
+       */
+      write(pageId: string, at: Point, take = false, dragged?: number) {
         finish();
         const line = TEXT_DEFAULTS.size * TEXT_DEFAULTS.lineSpacing;
-        const left = Math.min(Math.max(at.x, EDGE / 2), PAGE_WIDTH - EDGE / 2 - NARROWEST_NEW);
+        const narrowest = dragged === undefined ? NARROWEST_NEW : MIN_WIDTH;
+        const left = Math.min(Math.max(at.x, EDGE / 2), PAGE_WIDTH - EDGE / 2 - narrowest);
         const top = Math.min(Math.max(at.y - line / 2, EDGE / 2), PAGE_HEIGHT - EDGE / 2 - line);
-        const width = PAGE_WIDTH - EDGE - left;
+        const width =
+          dragged === undefined ? PAGE_WIDTH - EDGE - left : Math.min(PAGE_WIDTH - EDGE / 2 - left, Math.max(MIN_WIDTH, dragged));
         const draft = newTextBox({
           id: crypto.randomUUID(),
           x: left + width / 2,

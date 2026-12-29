@@ -262,7 +262,7 @@ export function BookView({
   if (aside !== beside) setAside(beside);
   const leavingPanel = useLeaving(panel === "properties");
   const place = viewport && panelPlace(viewport);
-  const inUse = panel !== null || editing.selection !== null;
+  const inUse = panel !== null || tools.tool !== null || editing.selection !== null;
   const narrow = (viewport?.width ?? 1024) < 768;
   const side = place?.side === "right" ? "right" : "left";
   const taken = aside && place && place.side !== "bottom" ? place.size : 0;
@@ -349,6 +349,7 @@ export function BookView({
       aria-label="Open book"
       tabIndex={-1}
       data-graphics={graphics}
+      data-tool={tools.tool ?? undefined}
       data-turning={turns.turning !== null}
       data-live={live}
       data-moving={playing}
@@ -410,6 +411,7 @@ export function BookView({
                         spine={spine}
                         editing={editing}
                         invite={!inUse && invited(book, index)}
+                        tool={tools.tool === "write"}
                       />
                     </div>
                   ),
@@ -453,11 +455,38 @@ export function BookView({
           </Button>
         </div>
       )}
+      {/* What the tool in use waits for, one line above the dock. */}
+      <p role="status" aria-label="Tool" className="tool-line" style={{ bottom: layout ? keptUnder(layout.viewport, aside ? place : null) : 0 }}>
+        {tools.waiting && (
+          <span className="plate">
+            {tools.waiting === "keys"
+              ? "Press Enter to write on this page."
+              : `${touch ? "Tap" : "Click"} where you want to write.`}
+          </span>
+        )}
+      </p>
       {layout &&
         dock &&
         createPortal(
           <>
-            <Piece id="write" data-tool="write" cut={write} name="Write" onClick={tools.write} />
+            {/* What is added, the page buttons, and what belongs to the book. */}
+            <Piece
+              id="write"
+              data-tool="write"
+              cut={write}
+              name="Write"
+              aria-pressed={tools.tool === "write"}
+              // A press with no pointer is the keyboard's, or a screen reader's.
+              onClick={(event) => tools.write(event.detail === 0)}
+            />
+            {/* A panel from below holds the page buttons in its head. */}
+            <span className="groove dock-groove-nav" data-piece="groove-write" aria-hidden="true" />
+            {!(aside && fromBelow) && (
+              <>
+                <div className="dock-nav">{turnControls(false)}</div>
+                <span className="groove dock-groove-nav" data-piece="groove-nav" aria-hidden="true" />
+              </>
+            )}
             <Piece
               id="paper"
               data-tool="paper"
@@ -480,16 +509,10 @@ export function BookView({
               onClick={() => {
                 turns.finish();
                 editing.finish();
+                tools.putDown();
                 setPanel("pages");
               }}
             />
-            {/* A panel from below holds the page buttons in its head. */}
-            {!(aside && fromBelow) && (
-              <>
-                <span className="groove dock-groove-nav" data-piece="groove-nav" aria-hidden="true" />
-                <div className="dock-nav">{turnControls(false)}</div>
-              </>
-            )}
           </>,
           dock,
         )}

@@ -9,10 +9,13 @@ import { flushSync } from "react-dom";
 import { pagesTouched } from "@/book/commands";
 import { newPage } from "@/book/new";
 import { MAX_PAGES, type Book, type Page, type Paper } from "@/book/types";
-import { nextPlace, type Editing } from "@/page/use-editing";
+import type { Editing } from "@/page/use-editing";
 import type { BookStore } from "@/store/book-store";
+import { markUsed, wasUsed } from "@/ui/tool-used";
 
 export type Panel = "properties" | "pages" | null;
+/** A tool that waits for the page. */
+export type Tool = "write" | null;
 
 /** Makes a change the view has taken in when this returns, so that it can go to a page of it. */
 function taken<T>(change: () => T): T {
@@ -45,19 +48,47 @@ export function useTools({
   live: boolean;
 }) {
   const [panel, setPanel] = useState<Panel>(null);
+  const [tool, setTool] = useState<Tool>(null);
+  /** Taken by the keyboard, which the line above the dock then speaks to. */
+  const [keyed, setKeyed] = useState(false);
+  const [used, setWritten] = useState(() => wasUsed("write"));
+  /** A box that has just been begun: it ends the tool's one use. */
+  const began = editing.selection?.fresh ? editing.selection.itemId : null;
+  const [seenBegun, setSeenBegun] = useState(began);
+  if (began !== seenBegun) {
+    setSeenBegun(began);
+    if (began && tool) {
+      setTool(null);
+      setWritten(true);
+    }
+  }
+  useEffect(() => {
+    if (used) markUsed("write");
+  }, [used]);
+  useEffect(() => {
+    if (!tool) return;
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      setTool(null);
+      // From the page the keyboard was sent to, back to the piece it came from.
+      if (document.activeElement?.closest("[data-page]")) document.querySelector<HTMLElement>('[data-tool="write"]')?.focus();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [tool]);
   /** The page last written on, chosen, or picked in a panel. */
-  const [used, setUsed] = useState<string | null>(null);
+  const [last, setLast] = useState<string | null>(null);
   /** A page just taken out, to be put back from the notice. */
   const [removed, setRemoved] = useState<{ page: Page; index: number } | null>(null);
   const selected = editing.selection?.pageId ?? null;
   const [lastSelected, setLastSelected] = useState(selected);
   if (selected !== lastSelected) {
     setLastSelected(selected);
-    if (selected) setUsed(selected);
+    if (selected) setLast(selected);
   }
 
   /** The page a tool acts on: the one last used, while it is in view, else the first in view. */
-  const current = inView.find((index) => book.pages[index].id === used) ?? inView[0];
+  const current = inView.find((index) => book.pages[index].id === last) ?? inView[0];
 
   const latest = useRef({ editing, inView, show, current });
   useLayoutEffect(() => {
@@ -96,14 +127,24 @@ export function useTools({
     panel,
     setPanel,
     current,
-    choose: (index: number) => setUsed(book.pages[index].id),
+    choose: (index: number) => setLast(book.pages[index].id),
     travel,
 
-    /** Starts a text box on the page the tools act on, with the keyboard in it. */
-    write() {
+    tool,
+    /** What the tool in use waits for, until it was used once; else nothing. */
+    waiting: tool && !used ? (keyed ? ("keys" as const) : ("pointer" as const)) : null,
+    putDown: () => setTool(null),
+
+    /**
+     * Takes Write up, or puts it away. By the keyboard it hands the keyboard to the page,
+     * where Enter writes.
+     */
+    write(byKeys: boolean) {
+      if (tool) return setTool(null);
       flushSync(() => latest.current.editing.finish());
-      const page = pageNow();
-      flushSync(() => latest.current.editing.write(page.id, nextPlace(page), true));
+      setKeyed(byKeys);
+      flushSync(() => setTool("write"));
+      if (byKeys) document.querySelector<HTMLElement>(`[data-page="${pageNow().id}"]`)?.focus();
     },
 
     setPaper(paper: Paper) {
@@ -123,7 +164,7 @@ export function useTools({
       const page = newPage(made, at, crypto.randomUUID());
       if (!taken(() => store.apply({ type: "add-page", page, index: at }))) return;
       setRemoved(null);
-      setUsed(page.id);
+      setLast(page.id);
       show(at);
     },
 
@@ -150,7 +191,7 @@ export function useTools({
     go(index: number) {
       setPanel(null);
       setRemoved(null);
-      setUsed(store.book()!.pages[index].id);
+      setLast(store.book()!.pages[index].id);
       show(index);
     },
 
