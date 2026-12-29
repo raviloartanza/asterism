@@ -29,6 +29,8 @@ const address = `http://127.0.0.1:${PORT}`;
     still picture is looked at, through nothing. */
 const PAINTED = 70;
 const STILL = 50;
+/** The cirrus is faint and soft in the sky, and its fine strands are dear to keep. */
+const FEATHERS = 55;
 
 async function write(name: string, picture: ReturnType<Sharp>, quality: number) {
   const bytes = await picture.avif({ quality, effort: 6, chromaSubsampling: "4:4:4" }).toBuffer();
@@ -36,13 +38,13 @@ async function write(name: string, picture: ReturnType<Sharp>, quality: number) 
   console.log(`public/sky/${name}.avif ${(bytes.length / 1024).toFixed(1)} kB`);
 }
 
-const save = (name: string, { width, height, data }: Sheet) =>
-  write(name, sharp(data, { raw: { width, height, channels: 3 } }), PAINTED);
+const save = (name: string, { width, height, data }: Sheet, quality = PAINTED) =>
+  write(name, sharp(data, { raw: { width, height, channels: 3 } }), quality);
 
 await save("detail", fine(DETAIL));
 const feathers = cirrus(CIRRUS.width, CIRRUS.height, 41);
-await save("cirrus", feathers);
-await save("cirrus-s", half(feathers));
+await save("cirrus", feathers, FEATHERS);
+await save("cirrus-s", half(feathers), FEATHERS);
 for (const [name, spec] of Object.entries(SPECS)) {
   const sheet = paint(spec);
   await save(name, sheet);
