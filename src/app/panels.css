@@ -177,9 +177,18 @@
     align-self: center;
   }
 
+  /* From the bottom: both rows as wide as five pieces, so that the four colours begin and end
+     where the papers do. */
+  .side-panel[data-side="bottom"] .paper-choices {
+    align-self: center;
+    justify-content: space-between;
+    width: min(100%, 22.5rem);
+  }
+
   /* In the plate at the right: the papers upright, three in a row, the colours under them in
      one row, both rows from edge to edge. */
-  .side-panel[data-side="right"] :is(.paper-choices[data-upright], .paper-tones) {
+  .side-panel[data-side="right"] .paper-choices[data-upright],
+  .side-panel[data-side="right"] .paper-tones {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -256,6 +265,10 @@
       justify-content: center;
       align-content: flex-start;
       column-gap: 2rem;
+    }
+
+    .side-panel[data-side="bottom"] .paper-choices {
+      width: auto;
     }
 
     .side-panel[data-side="bottom"] .paper-choice {

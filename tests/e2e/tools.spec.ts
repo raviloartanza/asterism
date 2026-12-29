@@ -53,6 +53,34 @@ test("a panel moves the book and takes none of it away, and the foot stays clear
   await expect(panel).toHaveCount(0);
 });
 
+test("the Paper panel's two rows share their two edges, and its pieces of a row wear no plate", async ({ page }) => {
+  await takeBook(page);
+  await tool(page, "Paper").click();
+  const panel = page.getByRole("complementary", { name: "Paper" });
+  // Both rows as they lie once the panel has come in: their outer edges, and the colours' lines.
+  const rows = () =>
+    panel.evaluate((plate) => {
+      const [papers, colours] = [...plate.querySelectorAll(".paper-choices")].map((row) =>
+        [...row.children].map((piece) => piece.getBoundingClientRect()),
+      );
+      const edges = (row: DOMRect[]) => [Math.min(...row.map((at) => at.left)), Math.max(...row.map((at) => at.right))];
+      const [papersFrom, papersTo] = edges(papers);
+      const [coloursFrom, coloursTo] = edges(colours);
+      return {
+        lines: new Set(colours.map((at) => Math.round(at.top))).size,
+        // In one row with the papers (a wide, low window) the two stand side by side.
+        beside: Math.abs(papers[0].top - colours[0].top) < 2,
+        apart: Math.max(Math.abs(papersFrom - coloursFrom), Math.abs(papersTo - coloursTo)),
+      };
+    });
+  await expect.poll(async () => (await rows()).lines).toBe(1);
+  await expect.poll(async () => { const { beside, apart } = await rows(); return beside || apart < 1; }).toBe(true);
+  // "One of a row on a plate: its hairline shows under the pointer" (material.css): at rest none.
+  const quiet = page.locator(".key[data-variant=quiet]").first();
+  await expect(quiet).toBeAttached();
+  expect(await quiet.evaluate((key) => getComputedStyle(key).borderImageSource)).toBe("none");
+});
+
 test("pages are put in order by dragging, a removed one comes back, and undo takes back both", async ({ page }) => {
   await takeBook(page);
   await write(page, "The first of them");
