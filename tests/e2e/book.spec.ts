@@ -139,8 +139,10 @@ test.describe("turning without graphics", () => {
         type: type as "touchStart",
         touchPoints: x === undefined ? [] : [{ x, y: box.y + box.height / 2 }],
       });
-    await touch("touchStart", box.x + box.width * 0.8);
-    for (let step = 1; step <= 5; step++) await touch("touchMove", box.x + box.width * (0.8 - step * 0.1));
+    // Far enough to turn the page by its distance too: on a slow machine the finger seems to
+    // have rested before it lifts, and a flick is then no flick.
+    await touch("touchStart", box.x + box.width * 0.9);
+    for (let step = 1; step <= 5; step++) await touch("touchMove", box.x + box.width * (0.9 - step * 0.14));
     await touch("touchEnd");
     await expect(counter(page)).toHaveAttribute("aria-label", view(info, 1));
   });
