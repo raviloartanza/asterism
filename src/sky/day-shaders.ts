@@ -392,8 +392,10 @@ void main() {
       beam = min(beam, 0.4) * there;
       float unlit = max(0.0, beside * there - beam * 2.5);
       // Never deeper than the deepest blue of the day, on which black text still reads (4.5:1).
-      vec3 shaded = max(sky * (1.0 - unlit * vec3(0.24, 0.17, 0.07)), min(sky, u_deep));
-      sky += (mix(shaded, mix(u_sunlight, u_gilt, 0.2), beam) - sky) * (1.0 - u_veil * hiding.a);
+      vec3 shaded = max(sky * (1.0 - unlit * (2.0 - u_veil) * vec3(0.24, 0.17, 0.07)), min(sky, u_deep));
+      // Its own cloud hides them whole; what stands farther from it may let a little through.
+      float veil = mix(1.0, u_veil, smoothstep(1.0, 1.7, out_ / min(u_heap.x, u_heap.y)));
+      sky += (mix(shaded, mix(u_sunlight, u_gilt, 1.2 - u_veil), beam) - sky) * (1.0 - veil * hiding.a);
     }
   }
 

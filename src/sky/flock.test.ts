@@ -9,7 +9,7 @@ import type { Box } from "./time";
 import { BOOK, eyeOf, RINGS } from "./whirl";
 
 const LAPTOP: View = { x: 720, y: 450, scale: 0.612, width: 1440, height: 900 };
-const PHONE: View = { x: 195, y: 390, scale: 0.484, width: 390, height: 844 };
+const PHONE: View = { x: 195, y: 421.5, scale: 0.379, width: 390, height: 844 };
 const NONE: Box[] = [];
 const eyeFor = (view: View) => eyeOf(view.scale, view.width, view.height);
 

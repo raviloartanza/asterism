@@ -147,11 +147,14 @@ function room(view: View, x: number, y: number, way: number, length: number) {
   return Math.max(0, Math.min(length, side, end));
 }
 
-/** The farthest the fan's middle turns from straight out: 38 degrees, or 58 above and below the
+/** The farthest the fan's middle turns from straight out: 38 degrees, or 88 above and below the
     book on a narrow window, where straight out soon leaves it. */
-const TURNS = { wide: 3, narrow: 5, step: 0.035 } as const;
+const TURNS = { wide: 3, narrow: 7, step: 0.035 } as const;
 /** The least of the window's height a ray shows beyond its cloud, as a mean of the fan. */
 const SEEN = { wide: 0.095, narrow: 0.045 } as const;
+/** A fan this much of which lies over open blue is good enough not to wait for another. A
+    phone has less blue beside its clouds, and waits longer for a good one. */
+const OPEN = { wide: 0.3, narrow: 0.4 } as const;
 
 /** How the fan opens from a cloud at `spot`, its middle as turns from straight out: away from
     the book, turned toward where it has the most room. NaN where no way of it would leave the
@@ -174,8 +177,9 @@ function aim(spot: Spot, fan: number, view: View, small: boolean) {
     }
     const sight = seen / (9 * view.height);
     // Straight out is as good as a turn that shows a little more.
-    if (sight >= (small ? SEEN.narrow : SEEN.wide) && sight - Math.abs(tilt) / 4 > most) {
-      most = sight - Math.abs(tilt) / 4;
+    const worth = sight - Math.abs(tilt) / (small ? 12 : 4);
+    if (sight >= (small ? SEEN.narrow : SEEN.wide) && worth > most) {
+      most = worth;
       best = tilt;
       aimed.seen = sight;
     }
@@ -244,8 +248,10 @@ export function pickBurst(
   const count = small ? 5 + Math.floor(next() * 3) : 7 + Math.floor(next() * 5);
   const apart = Math.max(view.width * 0.22, view.height * 0.15);
   const reach = Math.log(Math.hypot(view.width, view.height) / eye);
-  for (let wait = 0; wait <= RAYS_WAIT; wait += LOOKED) {
-    let weighed = 0;
+  // Clouds are looked at now and then a little later, until one with open blue has been seen.
+  let weighed = 0;
+  let openest = 0;
+  for (let wait = 0; wait <= RAYS_WAIT && openest < (small ? OPEN.narrow : OPEN.wide); wait += LOOKED) {
     for (const ring of LIT) {
       const { sheet, band } = RINGS[ring];
       const period = periodOf(sheet);
@@ -273,11 +279,13 @@ export function pickBurst(
           const tilt = aim(at, fan, view, small);
           if (Number.isNaN(tilt)) continue;
           // A great cloud, in sight and with open blue for its rays, is far likelier than
-          // another. On a phone the rays show a little through the clouds (day.ts).
-          const open = small ? 1 : 0.1 + unhidden(at, tilt, fan, soon[0], view, eye);
+          // another.
+          const open = 0.1 + unhidden(at, tilt, fan, soon[0], view, eye);
           const weight = (Math.min(at.wide, at.tall, view.height * 0.2) * aimed.seen * Math.max(0.1, shown(at, view)) ** 2 * open) ** 4;
           weighed += weight;
+          openest = Math.max(openest, open);
           if (next() * weighed >= weight) continue;
+          into.wait = wait;
           into.ring = ring;
           into.heap = heap;
           into.n = n;
@@ -285,15 +293,13 @@ export function pickBurst(
         }
       }
     }
-    if (!weighed) continue;
-    into.k = k;
-    into.fan = fan;
-    into.count = count;
-    into.wait = wait;
-    lay(into, chance(8009 + k * 331));
-    return true;
   }
-  return false;
+  if (!weighed) return false;
+  into.k = k;
+  into.fan = fan;
+  into.count = count;
+  lay(into, chance(8009 + k * 331));
+  return true;
 }
 
 /** Each ray of a burst `age` s into it, four numbers to one: its way from the fan's middle and

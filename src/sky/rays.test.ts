@@ -6,7 +6,7 @@ import { aBurst, MOST_RAYS, MOTE, MOTES, pickBurst, placeMotes, RAYS_WAIT, shine
 import { BOOK, eyeOf, periodOf, RINGS } from "./whirl";
 
 const LAPTOP: View = { x: 720, y: 450, scale: 0.612, width: 1440, height: 900 };
-const PHONE: View = { x: 195, y: 390, scale: 0.484, width: 390, height: 844 };
+const PHONE: View = { x: 195, y: 421.5, scale: 0.379, width: 390, height: 844 };
 
 /** The near and the mid ring as they stand `t` s into the sky. */
 const standing = (t: number): Stands[] =>
@@ -164,6 +164,15 @@ it("mostly breaks out on a laptop over blue that no near cloud hides", () => {
   }
   // By chance it would be three fifths.
   expect(open / places).toBeGreaterThan(0.65);
+});
+
+// The first cloud that would do at this moment stands in the corner with no blue beyond it.
+it("looks on a little for a cloud with open blue about it, where the one at hand has none", () => {
+  const burst = aBurst();
+  const eye = eyeOf(PHONE.scale, PHONE.width, PHONE.height);
+  expect(pickBurst(burst, 0, standing(24), PHONE, eye, texts(PHONE), true, { x: -1e4, y: -1e4 })).toBe(true);
+  expect(burst.wait).toBeGreaterThan(0);
+  expect(burst.wait).toBeLessThanOrEqual(RAYS_WAIT);
 });
 
 it("comes on a phone from a cloud above or below the book", () => {
