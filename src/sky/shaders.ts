@@ -235,7 +235,8 @@ void main() {
   vec2 stood = u_origin + u_shift[depth] + radius * vec2(cos(s.angle), sin(s.angle));
   float away = u_wave.x < 0.0 ? 0.0 : fromBook(stood);
   float since = sincePassed(away);
-  float flashed = since > 0.0 ? smoothstep(0.0, 0.08, since) * exp(-2.6 * since) * u_wave.w : 0.0;
+  // Near a text it stays as it is, so that the text stands clear.
+  float flashed = since > 0.0 ? smoothstep(0.0, 0.08, since) * exp(-2.6 * since) * u_wave.w * hushed(stood) : 0.0;
   if (u_wave.w > 0.9)
     s.angle += ${float(WAVE_LEAP)} * radians(25.0 + 45.0 * fract(a_look.w * 7.31)) * lapWay(clamp(since / 0.7, 0.0, 1.0));
   float arc = max(radius * s.sweep, 1.0);
@@ -338,6 +339,7 @@ void main() {
   if (u_wave.w > 0.9)
     angle += ${float(WAVE_LEAP)} * radians(25.0 + 45.0 * fract(a_look.w * 7.31)) * lapWay(clamp(since / 0.7, 0.0, 1.0));
   vec2 at = centre + radius * vec2(cos(angle), sin(angle));
+  flashed *= hushed(at);
   at += 1.7 * s.tremble * u_ratio * vec2(sin(u_time * 47.0 + a_look.w * 40.0), sin(u_time * 59.0 + a_look.w * 23.0));
   vec2 push;
   float light = touched(at, push);
