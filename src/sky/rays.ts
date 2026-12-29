@@ -140,29 +140,39 @@ function room(view: View, x: number, y: number, way: number, length: number) {
   return Math.max(0, Math.min(length, side, end));
 }
 
+/** The farthest the fan's middle turns from straight out: 38 degrees, or 58 above and below the
+    book on a narrow window, where straight out soon leaves it. */
+const TURNS = { wide: 3, narrow: 5, step: 0.035 } as const;
+
 /** How the fan opens from a cloud at `spot`, its middle as turns from straight out: away from
     the book, turned toward where it has the most room. NaN where no way of it would leave the
-    book alone and be seen. */
-function aim(spot: Spot, fan: number, view: View) {
+    book alone and be seen; `aimed.seen` says how much of the window's height a ray of the fan
+    has in sight, as a mean. */
+function aim(spot: Spot, fan: number, view: View, small: boolean) {
   const out = Math.atan2(spot.y - view.y, spot.x - view.x);
   const length = LONG.to * view.height;
+  const turns = small ? TURNS.narrow : TURNS.wide;
   let best = NaN;
-  let most = 9 * 0.08 * view.height;
-  for (let step = -6; step <= 6; step++) {
-    const tilt = step * 0.04;
-    let seen = -Math.abs(tilt) * view.height;
+  let most = -Infinity;
+  for (let step = -turns; step <= turns; step++) {
+    const tilt = step * TURNS.step;
+    let seen = 0;
     for (let i = 0; i <= 8 && !Number.isNaN(seen); i++) {
       const way = out + TAU * (tilt + (i / 8 - 0.5) * fan);
       if (crosses(view, spot.x, spot.y, way, length)) seen = NaN;
       else seen += room(view, spot.x, spot.y, way, length);
     }
-    if (seen > most) {
-      most = seen;
+    const sight = seen / (9 * view.height);
+    // Straight out is as good as a turn that shows a little more.
+    if (sight >= (small ? 0.1 : 0.16) && sight - Math.abs(tilt) / 4 > most) {
+      most = sight - Math.abs(tilt) / 4;
       best = tilt;
+      aimed.seen = sight;
     }
   }
   return best;
 }
+const aimed = { seen: 0 };
 
 /** The fan's rays, each of a width and a length of its own. */
 function lay(into: Burst, next: () => number) {
@@ -173,7 +183,7 @@ function lay(into: Burst, next: () => number) {
     const length = ((i * STRIDE[count] + 3) % count) / (count - 1);
     const way = ((i + 0.5 + (next() - 0.5) * 0.8) / count - 0.5) * fan;
     laid.set(
-      [way, 0.006 + 0.017 * width, LONG.from + (LONG.to - LONG.from) * length, 0.22 + 0.18 * next(), 0.7 + 0.8 * next(), TAU * next()],
+      [way, 0.007 + 0.019 * width, LONG.from + (LONG.to - LONG.from) * length, 0.28 + 0.12 * next(), 0.7 + 0.8 * next(), TAU * next()],
       i * RAY,
     );
   }
@@ -204,7 +214,7 @@ export function pickBurst(
   const apart = Math.max(view.width * 0.22, view.height * 0.15);
   const reach = Math.log(Math.hypot(view.width, view.height) / eye);
   for (let wait = 0; wait <= RAYS_WAIT; wait += LOOKED) {
-    let passing = 0;
+    let weighed = 0;
     for (const ring of LIT) {
       const { sheet, band } = RINGS[ring];
       const period = periodOf(sheet);
@@ -225,10 +235,12 @@ export function pickBurst(
           spotOf(at, sheet, heap, n, soon[ring], view.x, view.y, eye);
           if (Math.min(at.wide, at.tall) < LEAST || Math.hypot(at.x - last.x, at.y - last.y) <= apart) continue;
           if (ring > 0 && covered(at, soon[0], view, eye)) continue;
-          const tilt = aim(at, fan, view);
+          const tilt = aim(at, fan, view, small);
           if (Number.isNaN(tilt)) continue;
-          // Each that would do is as likely as the next.
-          if (next() * ++passing >= 1) continue;
+          // A great cloud, with room for its rays, is far likelier than a small one.
+          const weight = (Math.min(at.wide, at.tall, view.height * 0.2) * aimed.seen) ** 3;
+          weighed += weight;
+          if (next() * weighed >= weight) continue;
           into.ring = ring;
           into.heap = heap;
           into.n = n;
@@ -236,7 +248,7 @@ export function pickBurst(
         }
       }
     }
-    if (!passing) continue;
+    if (!weighed) continue;
     into.k = k;
     into.fan = fan;
     into.count = count;
@@ -258,7 +270,7 @@ export function shineRays(into: Float32Array, burst: Burst, age: number, height:
     into[i * 4] = laid[from];
     into[i * 4 + 1] = laid[from + 1];
     into[i * 4 + 2] = laid[from + 2] * height;
-    into[i * 4 + 3] = laid[from + 3] * (0.75 + 0.25 * Math.sin(age * laid[from + 4] + laid[from + 5]));
+    into[i * 4 + 3] = laid[from + 3] * (0.85 + 0.15 * Math.sin(age * laid[from + 4] + laid[from + 5]));
   }
 }
 

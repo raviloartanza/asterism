@@ -240,8 +240,13 @@ vec4 ring(sampler2D sheet, vec2 size, vec4 place, vec4 band, vec4 kind) {
     float q = length(vec2(dot(off_, vec2(-out_.y, out_.x)) / u_heap.x, dot(off_, out_) / u_heap.y));
     float its = (1.0 - smoothstep(1.0, 1.7, q)) * shine;
     if (its > 0.0) {
-      c = mix(c, u_core, 0.8 * (1.0 - smoothstep(0.15, 1.05, q)) * smoothstep(0.55, 0.9, d) * shine);
-      c = mix(c, mix(u_cloud, u_sunlight, 0.6), (1.0 - smoothstep(0.52, 0.82, d)) * its);
+      // How much of the cloud lies round about: little of it near the outline, far into it.
+      float around = textureLod(sheet, at, max(0.0, log2(size.x) - base) + 4.0).r;
+      float edged_ = 1.0 - smoothstep(0.42, 0.74, around);
+      c = mix(c, u_core, 0.85 * (1.0 - smoothstep(0.35, 1.25, q)) * smoothstep(0.54, 0.8, d) * (1.0 - edged_) * shine);
+      // The fire of the rim: gold within, white at the very edge.
+      c = mix(c, mix(u_sunlight, u_gilt, 0.4), edged_ * its);
+      c = mix(c, u_cloud, (1.0 - smoothstep(0.52, 0.82, d)) * its);
     }
   }
   c = mix(c, u_gilt, min(1.0, gilded * (0.3 + 0.7 * edged) + front * 0.4));
@@ -373,7 +378,7 @@ void main() {
       beam = min(beam, 0.4) * there;
       float unlit = max(0.0, beside * there - beam * 2.5);
       // Never deeper than the deepest blue of the day, on which black text still reads (4.5:1).
-      vec3 shaded = max(sky * (1.0 - unlit * vec3(0.17, 0.12, 0.05)), min(sky, u_deep));
+      vec3 shaded = max(sky * (1.0 - unlit * vec3(0.24, 0.17, 0.07)), min(sky, u_deep));
       sky += (mix(shaded, mix(u_sunlight, u_gilt, 0.2), beam) - sky) * (1.0 - hiding.a);
     }
   }
