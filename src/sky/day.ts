@@ -413,12 +413,13 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     // after a change of theme, they come up.
     const level = frame.woken < 1 ? 1 : Math.min(1, (now - shown) / FORMS);
     reckon(frame);
-    // Drawn anew every so many frames; in each while anything but the slow turning happens. It
-    // holds while the book moves, but for the wave of gold, which sets out as the book opens.
+    // Drawn anew every so many frames; in each while anything but the slow turning happens, as
+    // the book's movement does: a picture that was held would jump at its end. The slow turning
+    // alone waits while the book moves.
     const urgent =
       running || open || awake || frame.wave >= 0 || (frame.day > 0 && frame.day < 1) || frame.woken < 1 || frame.stretch > 0 ||
       frame.dim !== dimmed;
-    if (stale || (frame.busy ? frame.wave >= 0 : urgent || tick++ % every === 0)) {
+    if (stale || urgent || (!frame.busy && tick++ % every === 0)) {
       paint(frame);
       stale = false;
       dimmed = frame.dim;
