@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { View } from "./flock";
 import { aSpot, heapsOf, spotOf, type Stands } from "./heaps";
 import { RAYS_LAST } from "./moments";
-import { aBurst, MOST_RAYS, MOTE, MOTES, pickBurst, placeMotes, RAYS_WAIT, shineRays, standsLater, type Burst } from "./rays";
+import { RAYS_WAIT } from "./moments";
+import { aBurst, MOST_RAYS, MOTE, MOTES, pickBurst, placeMotes, shineRays, standsLater, type Burst } from "./rays";
 import { BOOK, eyeOf, periodOf, RINGS } from "./whirl";
 
 const LAPTOP: View = { x: 720, y: 450, scale: 0.612, width: 1440, height: 900 };

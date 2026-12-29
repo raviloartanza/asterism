@@ -8,7 +8,7 @@
 import { chance } from "./chance.ts";
 import type { View } from "./flock";
 import { aSpot, heapsOf, spotOf, type Heap, type Spot, type Stands } from "./heaps.ts";
-import { RAYS_LAST } from "./moments.ts";
+import { RAYS_LAST, RAYS_WAIT } from "./moments.ts";
 import type { Box } from "./time";
 import { BOOK, DRIFT, periodOf, RINGS } from "./whirl.ts";
 
@@ -20,9 +20,7 @@ const LIT = [0, 1] as const;
 const LEAST = 40;
 /** A ray is as long as this much of the window's height, at least and at most. */
 const LONG = { from: 0.35, to: 0.6 } as const;
-/** Where no cloud will do when a burst is due, as on a narrow window, the rings turn on for a
-    little until one does: at most this long, looked at so often, s. */
-export const RAYS_WAIT = 10;
+/** How often a cloud is looked for again where none will do when a burst is due, s. */
 const LOOKED = 2;
 /** How many numbers are kept of each ray: its way from the fan's middle, turns; half its width,
     turns; its length, of the window's height; how strong; how fast that changes, and where in

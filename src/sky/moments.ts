@@ -24,6 +24,9 @@ export const openGap = (k: number) => 27 + 6 * own(1000 + k);
 
 /** How long a burst of rays lasts, s; it takes 2 s to come and 3 to go. */
 export const RAYS_LAST = 9;
+/** Where no cloud will do when a burst is due, as on a narrow window, the rings turn on for a
+    little until one does: at most this long, s. */
+export const RAYS_WAIT = 10;
 
 /** How strongly the rays stand `age` s into it, 0 to 1: nothing of them is there, or gone, all
     at once. */

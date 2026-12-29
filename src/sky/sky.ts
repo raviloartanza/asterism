@@ -8,8 +8,7 @@
  * written into one `Frame`,
  * which the canvas draws and nothing else (canvas.ts); its code comes after the first paint.
  */
-import { birdsAt, groupOf, openGap, raysAt, RAYS_LAST } from "./moments";
-import { RAYS_WAIT } from "./rays";
+import { birdsAt, groupOf, openGap, raysAt, RAYS_LAST, RAYS_WAIT } from "./moments";
 import { RING_LASTS, turnSun, WAVE_BY_DAY, WAVE_LASTS, WAVE_LEAP } from "./sun";
 import { aFlow, aStream, push, readStream, tear, type Flow } from "./run";
 import { aStirred, makeHand, type Stirred } from "./hand";

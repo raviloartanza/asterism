@@ -34,6 +34,11 @@ describe("the first load", () => {
     expect([...first].filter(([, names]) => names.some((name) => /^three(\/|$)/.test(name)))).toEqual([]);
   });
 
+  it("brings nothing that only the sky's canvas draws with, which comes after the first paint", () => {
+    const later = ["canvas", "day", "day-shaders", "shaders", "rays", "flock", "heaps"];
+    for (const name of later) expect([...first.keys()]).not.toContain(resolve(source, `sky/${name}.ts`));
+  });
+
   it("brings none of the typefaces a page is written in, whose styles would hold up the first paint", () => {
     expect([...first.keys()]).not.toContain(resolve(source, "page/typefaces.ts"));
   });
