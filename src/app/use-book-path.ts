@@ -20,6 +20,26 @@ export type Made = {
   lost: () => void;
 };
 
+/** The keys that cut a wait short, as a click or a tap does (DESIGN.md, Motion). */
+const CUTS = new Set(["Enter", " ", "Escape"]);
+
+/** The closed book holds still for `ms`: while the great wave goes out over the sky. */
+export const holdStill = (ms: number) =>
+  new Promise<void>((resolve) => {
+    const over = () => {
+      clearTimeout(timer);
+      window.removeEventListener("pointerdown", over, true);
+      window.removeEventListener("keydown", pressed, true);
+      resolve();
+    };
+    const pressed = (event: KeyboardEvent) => {
+      if (CUTS.has(event.key) && !event.repeat) over();
+    };
+    const timer = setTimeout(over, ms);
+    window.addEventListener("pointerdown", over, true);
+    window.addEventListener("keydown", pressed, true);
+  });
+
 /** "opening" and "closing" are the two ways between the two views: a movement, or a cross-fade. */
 export type At = "closed" | "opening" | "open" | "closing";
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aLaps, cometGap, COMET, RACE, startComet, startRace, type Sight } from "./laps";
+import { aLaps, cometGap, COMET, drawnIn, gatherOf, quietComets, RACE, SPARK_LIFE, startComet, startRace, type Sight } from "./laps";
 import { headAngle } from "./motion";
 import { farAway, makeTrails, shownTrails, type View } from "./trails";
 
@@ -179,17 +179,110 @@ describe("a comet", () => {
       const [lap] = laps.list;
       expect(lap.kind).toBe(COMET);
       expect(shownTrails(trails, farAway(LAPTOP), 900)).toContain(lap.star);
-      expect(lap.start).toBe(20);
       expect(lap.length).toBeGreaterThanOrEqual(6);
       expect(lap.length).toBeLessThanOrEqual(9);
       expect((lap.tail * 180) / Math.PI).toBeGreaterThanOrEqual(60);
       expect((lap.tail * 180) / Math.PI).toBeLessThanOrEqual(100);
-      expect(at).toEqual([expect.closeTo(head(LAPTOP, lap.star, 20)[0], 6), expect.closeTo(head(LAPTOP, lap.star, 20)[1], 6)]);
+      const flare = head(LAPTOP, lap.star, lap.start);
+      expect(at).toEqual([expect.closeTo(flare[0], 6), expect.closeTo(flare[1], 6)]);
       // Where it flares is in the window, and beside the book.
       const [x, y] = at!;
       expect(x > 0 && x < 1440 && y > 0 && y < 900).toBe(true);
       expect(x > 493 && x < 947 && y > 144 && y < 756).toBe(false);
     }
+  });
+
+  it("gathers for 1.4 to 1.8 seconds before it sets off on its lap, each in its own time", () => {
+    const times = new Set<string>();
+    for (let k = 0; k < 60; k++) {
+      const laps = aLaps();
+      startComet(laps, sight(LAPTOP), k, TEXTS);
+      const [lap] = laps.list;
+      const gather = gatherOf(trails[lap.star].seed);
+      expect(gather).toBeGreaterThanOrEqual(1.4);
+      expect(gather).toBeLessThanOrEqual(1.8);
+      expect(lap.start).toBeCloseTo(20 + gather, 9);
+      times.add(gather.toFixed(2));
+    }
+    expect(times.size).toBeGreaterThan(8);
+  });
+
+  it("draws the dust in while it gathers, and lets it fly back within a second of the flare", () => {
+    const laps = aLaps();
+    startComet(laps, sight(LAPTOP), 1, TEXTS);
+    const [lap] = laps.list;
+    const gather = gatherOf(trails[lap.star].seed);
+    const pull = (time: number) => drawnIn(lap, gather, time);
+    expect(pull(lap.start - gather - 0.1)).toBe(0);
+    expect(pull(lap.start - gather / 2)).toBeGreaterThan(0.1);
+    expect(pull(lap.start - gather / 2)).toBeLessThan(0.6);
+    expect(pull(lap.start)).toBe(1);
+    expect(pull(lap.start + 0.35)).toBeGreaterThan(0);
+    expect(pull(lap.start + 0.35)).toBeLessThan(1);
+    expect(pull(lap.start + 0.9)).toBe(0);
+    // Never by a step: a sixtieth of a second moves it by a few hundredths at most.
+    for (let time = lap.start - gather - 0.1; time < lap.start + 1; time += 1 / 60)
+      expect(Math.abs(pull(time + 1 / 60) - pull(time))).toBeLessThan(0.08);
+  });
+
+  it("is up to three at once, up to two on a phone, and then no more until one is over", () => {
+    for (const [view, most] of [
+      [LAPTOP, 3],
+      [PHONE, 2],
+    ] as const) {
+      const laps = aLaps();
+      let refused = 0;
+      for (let k = 0; k < 12; k++) if (!startComet(laps, sight(view, view === PHONE, 20 + k / 100), k, [])) refused++;
+      expect(laps.list.filter((lap) => lap.kind === COMET)).toHaveLength(most);
+      expect(refused).toBeGreaterThan(0);
+      expect(startComet(laps, sight(view, view === PHONE, 40), 12, [])).not.toBeNull();
+    }
+  });
+
+  it("now and then sets off two, a moment apart and at different distances from the pole", () => {
+    let pairs = 0;
+    for (let k = 0; k < 200; k++) {
+      const laps = aLaps();
+      startComet(laps, sight(LAPTOP), k, TEXTS);
+      if (laps.list.length === 1) continue;
+      expect(laps.list).toHaveLength(2);
+      pairs++;
+      const [first, second] = laps.list;
+      const setOff = (lap: (typeof laps.list)[number]) => lap.start - gatherOf(trails[lap.star].seed);
+      expect(setOff(second) - setOff(first)).toBeGreaterThanOrEqual(0.3);
+      expect(setOff(second) - setOff(first)).toBeLessThanOrEqual(0.8);
+      expect(Math.abs(trails[second.star].r - trails[first.star].r) * LAPTOP.scale).toBeGreaterThanOrEqual(80);
+    }
+    expect(pairs).toBeGreaterThan(20);
+    expect(pairs).toBeLessThan(70);
+  });
+
+  it("is kept for as long as its last sparks live, so that none goes all at once", () => {
+    const laps = aLaps();
+    startComet(laps, sight(LAPTOP), 2, TEXTS);
+    const [lap] = laps.list;
+    const over = lap.start + lap.length;
+    startRace(laps, sight(LAPTOP, false, over + SPARK_LIFE - 0.1), 200, 500);
+    expect(laps.list).toContain(lap);
+    startRace(laps, sight(LAPTOP, false, over + SPARK_LIFE + 0.1), 200, 500);
+    expect(laps.list).not.toContain(lap);
+  });
+
+  it("goes out where it is when stars are being joined, gathering or running, and only once", () => {
+    const laps = aLaps();
+    startComet(laps, sight(LAPTOP), 1, TEXTS);
+    startRace(laps, sight(LAPTOP, false, 20.5), 200, 500);
+    const version = laps.version;
+    quietComets(laps, 21);
+    const comets = laps.list.filter((lap) => lap.kind === COMET);
+    for (const lap of comets) expect(lap.until).toBe(21);
+    for (const lap of laps.list.filter((one) => one.kind === RACE)) expect(lap.until).toBe(lap.start + lap.length);
+    expect(laps.version).toBeGreaterThan(version);
+    const then = laps.version;
+    quietComets(laps, 22);
+    expect(comets[0].until).toBe(21);
+    expect(laps.version).toBe(then);
+    expect(drawnIn(comets[0], gatherOf(trails[comets[0].star].seed), 23)).toBe(0);
   });
 
   it.each([
@@ -225,12 +318,12 @@ describe("a comet", () => {
     expect(new Set(laps.list.map((lap) => lap.star)).size).toBe(laps.list.length);
   });
 
-  it("comes every 6 to 12 seconds, on a phone 8 to 15, behind the open book about every 30, seeded", () => {
+  it("comes every 4 to 8 seconds, on a phone 5 to 10, behind the open book about every 30, seeded", () => {
     for (let k = 0; k < 200; k++) {
-      expect(cometGap(k, false, false)).toBeGreaterThanOrEqual(6);
-      expect(cometGap(k, false, false)).toBeLessThanOrEqual(12);
-      expect(cometGap(k, true, false)).toBeGreaterThanOrEqual(8);
-      expect(cometGap(k, true, false)).toBeLessThanOrEqual(15);
+      expect(cometGap(k, false, false)).toBeGreaterThanOrEqual(4);
+      expect(cometGap(k, false, false)).toBeLessThanOrEqual(8);
+      expect(cometGap(k, true, false)).toBeGreaterThanOrEqual(5);
+      expect(cometGap(k, true, false)).toBeLessThanOrEqual(10);
       expect(cometGap(k, false, true)).toBeGreaterThan(24);
       expect(cometGap(k, false, true)).toBeLessThan(36);
       expect(cometGap(k, false, false)).toBe(cometGap(k, false, false));

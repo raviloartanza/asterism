@@ -96,7 +96,7 @@ export type Tooled = {
    * figure, in green the thread that lies there until it does; and how far the wave has come,
    * past 1 once every part is foil.
    */
-  wave: { map: TextureNode; at: UniformNode<"float", number> };
+  wave: { map: TextureNode; at: UniformNode<"float", number>; laid: UniformNode<"float", number> };
   /**
    * The new book's movement (rising.ts): how far down the cover the gold has come loose, -1
    * while none has; and how far the pressing has gone over to the blank cover's, which the sheet
@@ -223,7 +223,7 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
     const waved = tooled.wave.map.sample(where);
     const part = smoothstep(0.004, 0.012, waved.r);
     const passed = tooled.wave.at.sub(waved.r);
-    const laidDown = mix(float(1), smoothstep(-0.03, 0.015, passed), part);
+    const laidDown = mix(float(1), smoothstep(-0.03, 0.015, passed).max(tooled.wave.laid), part);
     const thread = waved.g.mul(float(1).sub(laidDown)).mul(onBoard);
     // The head of the wave: a band of light where it stands.
     const head = part.mul(smoothstep(0.075, 0, abs(passed.sub(0.005)))).mul(onBoard);

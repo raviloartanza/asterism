@@ -142,7 +142,7 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   let sheet = goldTexture(none);
   const gold = texture(sheet);
   let waved = waveTexture(none);
-  const wave = { map: texture(waved), at: uniform(2) };
+  const wave = { map: texture(waved), at: uniform(2), laid: uniform(0) };
   const strap = uniform(1);
   const release = { front: uniform(-1), blank: uniform(0) };
   const fore = BOOK.width;
@@ -423,7 +423,11 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       lamp.position.z += (SWEEP.z + CLOSED_Z - lamp.position.z) * caught;
       lamp.intensity =
         (left.lamp * (1 - settled) + WAVE_LAMP * pulse * pulse + CLASP_LAMP * clasped * (1 + caught)) * (1 - handed);
-      wave.at.value = gilding && moment.wave < 1.1 ? moment.wave : 2;
+      // The gilding's wave lays the gold as it goes; over gold that is laid already it runs as
+      // a flash alone.
+      wave.laid.value = gilding ? 0 : 1;
+      const run = gilding ? moment.wave : moment.flash > 0 ? moment.flash : 2;
+      wave.at.value = run < 1.1 ? run : 2;
       strap.value = strapShade(clasped);
       fill.color.copy(filled).lerp(warm, clasped);
 
@@ -456,6 +460,7 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       lamp.color.copy(pointed);
       fill.color.copy(filled);
       wave.at.value = 2;
+      wave.laid.value = 0;
       strap.value = 1;
       key.intensity = full.key;
       fill.intensity = full.fill;

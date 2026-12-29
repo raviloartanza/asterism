@@ -800,6 +800,21 @@ export function createCover(
       return sheet;
     },
 
+    /**
+     * The book has its gold and opens where the drawing is the book: a light runs once along
+     * its figure, from the first star to the last (the 3D book flashes its own).
+     */
+    flash() {
+      if (!gilt || quiet() || !glint.animate) return;
+      const lengths = lengthsOf(gilt);
+      const total = lengths.reduce((sum, length) => sum + length, 0);
+      const frames = way(gilt, lengths, total, (share) => share * 0.8) as Keyframe[];
+      // It comes and goes as a light does, never all at once.
+      frames[0] = { ...frames[0], opacity: 0 };
+      frames.push({ ...frames[frames.length - 1], offset: 1, opacity: 0 });
+      glint.animate(frames, { duration: duration("flash"), easing: "linear" });
+    },
+
     /** The map of the gilding's wave over the figure the cover holds (gold.ts), for the scene. */
     wave() {
       if (!gilt) return null;

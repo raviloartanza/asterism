@@ -83,10 +83,12 @@ vi.mock("./use-scene", async () => {
 });
 /** The pictures of a movement are painted on a canvas, which jsdom has not. */
 vi.mock("./movement-view", () => ({
-  movementView: vi.fn(async (_, { layout, cover, figure }) => ({
+  movementView: vi.fn(async (_, { layout, cover, figure, holds, flash }) => ({
     layout,
     frame: cover.frame(),
     gilding: figure && { figure, wave: document.createElement("canvas") },
+    holds,
+    flash: flash ? document.createElement("canvas") : null,
   })),
 }));
 
@@ -95,7 +97,7 @@ let locks = createMemoryLocks();
 vi.mock("@/storage/indexed-db", () => ({ createIndexedStorage: () => storage }));
 vi.mock("@/store/locks", () => ({ createLocks: () => locks }));
 /** What the sky was asked to do. */
-const sky = { show: vi.fn(), light: vi.fn(), hold: vi.fn(), dim: vi.fn(), busy: vi.fn(), wave: vi.fn(), dispose: vi.fn() };
+const sky = { show: vi.fn(), light: vi.fn(), hold: vi.fn(), dim: vi.fn(), busy: vi.fn(), wave: vi.fn(), waves: vi.fn(() => false), dispose: vi.fn() };
 vi.mock("@/sky/sky", () => ({ createSky: () => sky }));
 
 let still = false;
@@ -123,6 +125,7 @@ beforeEach(() => {
   drawing = { scene: fake, graphics: "webgl2" };
   Object.values(fake).forEach((asked) => typeof asked === "function" && (asked as ReturnType<typeof vi.fn>).mockClear());
   Object.values(sky).forEach((asked) => asked.mockClear());
+  sky.waves.mockReturnValue(false);
 });
 afterEach(cleanup);
 
@@ -341,10 +344,61 @@ describe("the sky behind", () => {
     expect(sky.wave).toHaveBeenCalledTimes(1);
   });
 
-  it("sends none where the book had its gold already", async () => {
+  it("sends the quick ring where the book had its gold already, as the clasp gives way, once", async () => {
     await reopen();
     gilding(1.1);
     expect(sky.wave).not.toHaveBeenCalled();
+    act(() => movement().told.moment({ arrive: 0, leave: 0, dim: 0, wave: 1.1, clasp: 0.1 } as never));
+    act(() => movement().told.moment({ arrive: 0, leave: 0, dim: 0, wave: 1.1, clasp: 0.4 } as never));
+    expect(sky.wave.mock.calls).toEqual([[true]]);
+  });
+
+  it("flashes the figure of a book that has its gold, and waits for no wave", async () => {
+    sky.waves.mockReturnValue(true);
+    await reopen();
+    expect(movement().view.flash).toBeTruthy();
+    expect(movement().view.holds).toBe(false);
+  });
+
+  it("flashes none where the gold is still to be laid", async () => {
+    await joinAndOpen();
+    expect(movement().view.flash).toBeNull();
+  });
+
+  it.each([true, false])("has the book hold still for the great wave only where one goes out: %s", async (goes) => {
+    sky.waves.mockReturnValue(goes);
+    await joinAndOpen();
+    expect(movement().view.holds).toBe(goes);
+  });
+
+  it("holds the drawn book still for 800 ms after the wave sets out, where the drawing does the gilding", async () => {
+    drawing = { scene: null, graphics: "none" };
+    sky.waves.mockReturnValue(true);
+    document.documentElement.style.setProperty("--duration-wave-hold", "800ms");
+    render(<Stage />);
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull());
+    [1, 5, 8].forEach((number) => fireEvent.click(star(number)));
+    fireEvent.click(openButton());
+    await waitFor(() => expect(sky.wave).toHaveBeenCalledTimes(1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
+    expect(live()).not.toBe("true");
+    await waitFor(() => expect(live()).toBe("true"), { timeout: 2000 });
+    document.documentElement.style.removeProperty("--duration-wave-hold");
+  });
+
+  it("lets a press cut that wait short", async () => {
+    drawing = { scene: null, graphics: "none" };
+    sky.waves.mockReturnValue(true);
+    document.documentElement.style.setProperty("--duration-wave-hold", "60000ms");
+    render(<Stage />);
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull());
+    [1, 5, 8].forEach((number) => fireEvent.click(star(number)));
+    fireEvent.click(openButton());
+    await waitFor(() => expect(sky.wave).toHaveBeenCalledTimes(1));
+    expect(live()).not.toBe("true");
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await waitFor(() => expect(live()).toBe("true"));
+    document.documentElement.style.removeProperty("--duration-wave-hold");
   });
 
   it("sends it where the drawing does the gilding itself, at the end of that", async () => {

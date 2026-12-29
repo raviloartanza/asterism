@@ -1,7 +1,8 @@
 /**
  * The opening of the book as one timeline with one clock (docs/ARCHITECTURE.md, Motion): the
- * gilding, then the clasp, then the cover, its light and the camera, then the
- * hand-over to the flat pages. Every value is a function of the time alone, so that the
+ * gilding, at a first opening the book holding still while the great wave goes out over the
+ * sky, then the clasp, then the cover, its light and the camera, then the hand-over to the
+ * flat pages. Every value is a function of the time alone, so that the
  * movement can be placed at any moment, cut short, or played backwards. No Three.js and no
  * page, so that it is tested by itself.
  */
@@ -11,6 +12,8 @@ import { gsap } from "gsap";
 export type Moment = {
   /** How much of the figure the gilding's wave has passed. */
   wave: number;
+  /** A book that has its gold opens: how far the flash has run along its figure. */
+  flash: number;
   /** The clasp, from shut to fallen open. */
   clasp: number;
   /** The cover, from shut to lying flat. */
@@ -37,6 +40,9 @@ export type Times = {
   handover: number;
   /** A closing, from the flat pages to the shut clasp. */
   closing: number;
+  /** From the figure all gold to the clasp's first stir, while the great wave goes out; 0 where
+      there is none to wait for. */
+  hold?: number;
 };
 
 type Ease = (share: number) => number;
@@ -51,6 +57,8 @@ const BREATH = 80;
 const PAST = 1.1;
 const waved: Ease = (share) => 1 - (1 - share) ** 1.5;
 const straight: Ease = (share) => share;
+/** How long the flash takes to run along the figure of a book that has its gold, ms. */
+const FLASH_RUNS = 350;
 const soft: Ease = (share) => share * share * (3 - 2 * share);
 
 /** When the wave is at a share of the figure's length, in milliseconds from the first star. */
@@ -58,13 +66,13 @@ export const reachedAt = (share: number, gilding: number) => gilding * (1 - (1 -
 
 export function openingScore(times: Times, curves: Curves = { clasp: straight, cover: straight, camera: straight }) {
   /** The clasp starts to give: from here on a book that has its gold opens. */
-  const clasp = times.gilding + BREATH;
+  const clasp = Math.max(times.gilding + BREATH, reachedAt(1, times.gilding) + (times.hold ?? 0));
   const arrives = clasp + times.cover;
   const total = arrives + times.handover;
   /** A moment within the clasp and cover, by the share of their time. */
   const within = (share: number) => clasp + share * times.cover;
 
-  const state: Moment = { wave: 0, clasp: 0, cover: 0, camera: 0, glow: 0, arrive: 0, leave: 0, exact: 0, dim: 0 };
+  const state: Moment = { wave: 0, flash: 0, clasp: 0, cover: 0, camera: 0, glow: 0, arrive: 0, leave: 0, exact: 0, dim: 0 };
   // GSAP keeps its own things on what it moves: the moment that is handed out stays plain.
   const out: Moment = { ...state };
   const keys = Object.keys(out) as (keyof Moment)[];
@@ -82,6 +90,7 @@ export function openingScore(times: Times, curves: Curves = { clasp: straight, c
   const peak = opens + (lands - opens) / 3;
 
   move("wave", 0, PAST, 0, times.gilding, waved);
+  move("flash", 0, PAST, clasp, clasp + FLASH_RUNS, straight);
   move("clasp", 0, 1, clasp, clasp + times.clasp, curves.clasp);
   move("leave", 0, 1, clasp, within(0.33), soft);
   move("dim", 0, 1, clasp, arrives, soft);

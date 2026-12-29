@@ -44,6 +44,8 @@ export async function movementView(
     first,
     cover,
     figure,
+    holds,
+    flash,
   }: {
     book: Book;
     layout: Layout;
@@ -52,6 +54,10 @@ export async function movementView(
     cover: ClosedBookHandle;
     /** The figure to be gilded, or none where the book has its gold. */
     figure: Constellation | null;
+    /** The book holds still for the great wave over the sky before its clasp gives way. */
+    holds: boolean;
+    /** The book has its gold and is being opened: its figure flashes. */
+    flash: boolean;
   },
 ): Promise<MovementView> {
   const [painted, endpaper] = await Promise.all([
@@ -59,6 +65,14 @@ export async function movementView(
     chart(),
     cover.lettering(book.title),
   ]);
-  const wave = figure && cover.wave();
-  return { layout, ...painted, chart: endpaper, frame: cover.frame(), gilding: wave ? { figure: figure!, wave } : null };
+  const map = figure || flash ? cover.wave() : null;
+  return {
+    layout,
+    ...painted,
+    chart: endpaper,
+    frame: cover.frame(),
+    gilding: figure && map ? { figure, wave: map } : null,
+    holds,
+    flash: figure ? null : map,
+  };
 }

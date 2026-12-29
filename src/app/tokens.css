@@ -126,6 +126,10 @@
   --duration-line: 140ms;
   --duration-spark: 240ms;
   --duration-gilding: 900ms;
+  /* A first opening: the book holds still this long while the wave goes out over the sky. */
+  --duration-wave-hold: 800ms;
+  /* A book that has its gold opens: a light runs once along its figure. */
+  --duration-flash: 350ms;
   /* The opening: the clasp gives way, and with the cover the whole of it takes this long; a
      closing is the same played back, a little sooner. */
   --duration-clasp: 320ms;

@@ -34,6 +34,7 @@ const frame = (): Frame => ({
   laps: aLaps(),
   flash: new Float32Array(6),
   wave: -1,
+  small: false,
   hush: new Float32Array(16),
   hand: aStirred(),
   day: 1,

@@ -476,6 +476,25 @@ describe("comets", () => {
     expect(canvas.comet).toHaveBeenCalledTimes(1);
   });
 
+  it("that are on their way go out where they are once stars are taken up, not behind the open book", async () => {
+    const { made: sky, last } = await kept();
+    seconds(1);
+    const { laps } = last();
+    const comet = () => ({ kind: 1 as const, star: 0, start: last().time + 1, length: 7, tail: 1, race: 0, until: last().time + 8 });
+    laps.list.push(comet(), { kind: 0, star: 1, start: 0, length: 90, tail: 0, race: 1, until: 90 });
+    const version = laps.version;
+    sky.hold(true);
+    expect(laps.list[0].until).toBeCloseTo(last().time, 0);
+    expect(laps.list[1].until).toBe(90);
+    expect(laps.version).toBeGreaterThan(version);
+    // Behind the open book, which holds the sky too, they run on.
+    sky.hold(false);
+    sky.dim(1);
+    laps.list.splice(0, 2, comet());
+    sky.hold(true);
+    expect(laps.list[0].until).toBeGreaterThan(last().time + 5);
+  });
+
   it("go on behind the open book, and are asked for as behind it", async () => {
     const { made: sky, canvas } = await kept();
     sky.hold(true);
@@ -560,7 +579,7 @@ describe("the sky surges", () => {
 });
 
 describe("the light over all the stars", () => {
-  it("runs out from the book for 1.2 seconds, and is gone", async () => {
+  it("is told for 2.6 seconds by night, while its front crosses and the stars settle", async () => {
     const { made: sky, last } = await kept();
     seconds(1);
     expect(last().wave).toBe(-1);
@@ -568,8 +587,46 @@ describe("the light over all the stars", () => {
     seconds(0.6);
     expect(last().wave).toBeGreaterThan(0.5);
     expect(last().wave).toBeLessThan(0.7);
-    seconds(1);
+    expect(last().small).toBe(false);
+    seconds(1.7);
+    expect(last().wave).toBeGreaterThan(2);
+    seconds(0.6);
     expect(last().wave).toBe(-1);
+  });
+
+  it("leaves every star a little ahead for good, once, as it ends", async () => {
+    const { made: sky, last } = await kept();
+    seconds(1);
+    sky.wave();
+    seconds(2.4);
+    expect(last().surged).toBe(0);
+    seconds(0.6);
+    expect(last().surged).toBeCloseTo(0.14, 9);
+    seconds(2);
+    expect(last().surged).toBeCloseTo(0.14, 9);
+  });
+
+  it("is a quick ring of half a second at a later opening, and moves no star on", async () => {
+    const { made: sky, last } = await kept();
+    seconds(1);
+    sky.wave(true);
+    seconds(0.3);
+    expect(last().small).toBe(true);
+    expect(last().wave).toBeGreaterThan(0.2);
+    seconds(0.4);
+    expect(last().wave).toBe(-1);
+    expect(last().surged).toBe(0);
+    // The great one after it is great again.
+    sky.wave();
+    seconds(0.3);
+    expect(last().small).toBe(false);
+  });
+
+  it("can say whether it would go out: not where the sky stands", async () => {
+    const { made: sky } = await kept();
+    expect(sky.waves()).toBe(true);
+    await attribute("data-sky-still", "");
+    expect(sky.waves()).toBe(false);
   });
 
   it("is told for longer by day, while the halo and the birds settle", async () => {
@@ -587,6 +644,7 @@ describe("the light over all the stars", () => {
     matching = { "reduced-motion": true, "hover: hover": true };
     const { made: sky, last } = await kept();
     sky.wave();
+    expect(sky.waves()).toBe(false);
     seconds(1);
     expect(last().wave).toBe(-1);
     expect(frames).toHaveLength(0);

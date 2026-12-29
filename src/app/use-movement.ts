@@ -112,10 +112,16 @@ export function useMovement({
       const element = root.current!;
       /** Whether the figure's gold is still to be laid, and the sky to be told of it. */
       let gilding = due === "open" && closed!.gilding !== null;
+      /** A book that has its gold opens with a quick ring over the sky, as the clasp gives way. */
+      let ring = due === "open" && closed!.gilding === null;
       const told: Told = {
         moment({ arrive, leave, dim, wave, clasp }) {
           // The clasp gives way: the light waited by passes into what comes from the pages.
           if (clasp > 0) closed!.cover.current?.handOver();
+          if (ring && clasp > 0) {
+            ring = false;
+            closed!.sky.current?.wave(true);
+          }
           element.style.setProperty("--arrive", String(arrive));
           stage.style.setProperty("--leave", String(leave));
           closed!.sky.current?.dim(dim);
@@ -151,8 +157,11 @@ export function useMovement({
         const { closed, book } = latest.current;
         const figure = due === "open" ? closed!.gilding : null;
         const cover = closed!.cover.current!;
+        // Where the great wave will go out, the book holds still for it before its clasp.
+        const holds = figure !== null && (closed!.sky.current?.waves() ?? false);
+        const flash = due === "open" && !figure;
         const { movementView } = await painting();
-        const view = await movementView(pictures, { book, layout, first: first.current, cover, figure });
+        const view = await movementView(pictures, { book, layout, first: first.current, cover, figure, holds, flash });
         await scene!.ready(view);
         if (!gone) begin(view);
       } catch {
@@ -284,7 +293,16 @@ export function useWarmUp(
         };
         const layout = openBookLayout(viewport);
         const { movementView } = await painting();
-        const view = await movementView(pictures, { book, layout, first: book.lastPage, cover: cover.current!, figure: null });
+        const view = await movementView(pictures, {
+          book,
+          layout,
+          first: book.lastPage,
+          cover: cover.current!,
+          figure: null,
+          holds: false,
+          // The map of the figure that will flash, where the book has its gold.
+          flash: true,
+        });
         if (gone) return;
         warmed.current = true;
         await scene.ready(view);

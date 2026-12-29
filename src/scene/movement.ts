@@ -41,6 +41,10 @@ export type MovementView = View & {
   frame: HTMLElement;
   /** The figure the wave runs over, or none where the book has its gold already. */
   gilding: { figure: Constellation; wave: HTMLCanvasElement } | null;
+  /** The book holds still for the great wave over the sky before its clasp gives way. */
+  holds: boolean;
+  /** The map of the figure that flashes as a book that has its gold opens, or none. */
+  flash: HTMLCanvasElement | null;
 };
 
 /** How much further off the book is seen at the height of the swing, which would else leave the window. */
@@ -165,7 +169,7 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
       open.lay(next.pages);
       path = next.gilding && gildingPath(next.gilding.figure);
       flecks = next.gilding && createFlecks(next.gilding.figure, Math.round(count * share), gilding);
-      closed.waveMap(next.gilding?.wave ?? null);
+      closed.waveMap(next.gilding?.wave ?? next.flash);
     },
 
     /** Every picture the movement shows that the graphics card has to have first. */

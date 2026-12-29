@@ -8,9 +8,25 @@ import { chance } from "./chance.ts";
 /** A sunrise or a sunset takes this long, ms. */
 export const SUNRISE = 2000;
 
-/** By day the wave of gold is over only after this long, s: its front has crossed the window
-    well before, and the birds it put up and the halo it raised settle in what is left. */
+/** The light that goes out over all the sky once the figure is gold: how long its front
+    takes to the window's far corner, s, and how much it gives way at the end of its way. */
+export const WAVE_CROSSES = 1.4;
+export const WAVE_EASE = 1.6;
+/** By night it is told for this long, s: the front has crossed, and every star it passed has
+    flared, leapt ahead, and settled. */
+export const WAVE_LASTS = 2.6;
+/** By day it is over only after this long, s: its front has crossed the window well before,
+    and the birds it put up and the halo it raised settle in what is left. */
 export const WAVE_BY_DAY = 3;
+/** The quick ring of a later opening: over within the clasp's time, s, and a third as strong. */
+export const RING_LASTS = 0.5;
+export const RING_STRENGTH = 1 / 3;
+/** How much of a surge the great wave leaves every star ahead (motion.ts, surgeOf). */
+export const WAVE_LEAP = 0.14;
+
+/** How far the front has come at `share` of its time: it sets out fast. The shaders reckon the
+    same. */
+export const frontShare = (share: number) => 1 - (1 - Math.min(1, Math.max(0, share))) ** WAVE_EASE;
 
 /** The sky on its way from `p` (0 night, 1 day) toward `to`, `dt` ms later. Turned round, it
     goes back from where it stands. */

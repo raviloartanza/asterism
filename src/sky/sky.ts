@@ -10,12 +10,12 @@
  */
 import { auraStrength, makeAura, type Aura } from "./aura";
 import { MOMENT_LASTS, momentAt, momentKind, STRANGERS } from "./moments";
-import { strangersGap, turnSun, WAVE_BY_DAY } from "./sun";
+import { RING_LASTS, strangersGap, turnSun, WAVE_BY_DAY, WAVE_LASTS, WAVE_LEAP } from "./sun";
 import { aFlock, MOST_BIRDS, STRANGERS_LAST, type Flock } from "./flight";
 import { aFlow, aStream, push, readStream, tear, type Flow } from "./run";
 import { aStirred, makeHand, type Stirred } from "./hand";
 import { makeJudge, type Verdict } from "./judge";
-import { aLaps, type Laps } from "./laps";
+import { aLaps, quietComets, type Laps } from "./laps";
 import { surgeSpeed, surgeWay } from "./motion";
 import type { Box } from "./time";
 
@@ -45,6 +45,8 @@ export type Frame = {
   flash: Float32Array;
   /** Seconds since the light set out over all the stars; -1 when none has. */
   wave: number;
+  /** That light is the quick ring of a later opening, not the great wave. */
+  small: boolean;
   /** The boxes of up to four texts, CSS px: left, top, right, bottom. */
   hush: Float32Array;
   /** What the hand does to the trails and the dust, or to the clouds. */
@@ -110,7 +112,9 @@ export type Sky = {
   /** While the book moves, the sky gives way to it. */
   busy(busy: boolean): void;
   /** Light runs out from the book over all the stars (after the gilding). */
-  wave(): void;
+  wave(small?: boolean): void;
+  /** Whether a wave would go out: not where the sky stands, or has nothing to draw with. */
+  waves(): boolean;
   /** So far the page birds have flown off, 0 to 1, as a new book is started; the aura lifts off
       with the gold that comes loose, `flecks` of the way. */
   depart(share: number, flecks?: number): void;
@@ -138,7 +142,6 @@ const CLOSING = 0.6;
 /** How long the trails take to be drawn out or let go, ms: a movement turned back jerks none. */
 const STRETCHES = 150;
 /** The light over all the stars is over this long after it sets out, s. */
-const WAVE = 1.25;
 /** A flash where a race sets off is gone this soon, ms. */
 const FLASH = 400;
 /** The first comet comes this long after the sky wakes, s. */
@@ -197,6 +200,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     laps: aLaps(),
     flash: new Float32Array(6),
     wave: -1,
+    small: false,
     hush: new Float32Array(16),
     hand: aStirred(),
     day: 0,
@@ -422,6 +426,13 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     tell([rate, sky, said?.held && "held screen", said?.taken && "step taken back"].filter(Boolean).join(" · "));
   };
 
+  /** The wave that was out is over: the great one leaves every star a little ahead, where it
+      had brought them. */
+  const settled = () => {
+    if (waved > -Infinity && !state.small) state.surged += WAVE_LEAP;
+    waved = -Infinity;
+  };
+
   const draw = (now: number) => {
     stirring = hand.read(now, state.dim, state.hand);
     for (let at = 0; at < 2; at++) {
@@ -430,7 +441,10 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
       if (left > 0) stirring = true;
     }
     state.wave = (now - waved) / 1000;
-    if (state.wave > (state.day > 0 ? WAVE_BY_DAY : WAVE)) state.wave = -1;
+    if (state.wave > (state.small ? RING_LASTS : state.day > 0 ? WAVE_BY_DAY : WAVE_LASTS)) {
+      settled();
+      state.wave = -1;
+    }
     if (readStream(stream, now, state.flow)) stirring = true;
     state.calm = still();
     drawn = now;
@@ -767,6 +781,8 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
       again();
     },
     hold(next) {
+      // Stars are taken up to be joined: the comets on their way go out where they are.
+      if (next && !held && dimTo === 0) quietComets(state.laps, state.time);
       held = next;
       wake();
     },
@@ -781,11 +797,14 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
       state.busy = next;
       wake();
     },
-    wave() {
-      if (!live || still()) return;
+    wave(small = false) {
+      if (!this.waves()) return;
+      settled();
       waved = performance.now();
+      state.small = small;
       stirred();
     },
+    waves: () => live && !still(),
     depart(share, flecks = share) {
       const lifted = Math.min(1, Math.max(share, flecks));
       if (state.flock.gone === share && lifted <= aura.now.lift) return;

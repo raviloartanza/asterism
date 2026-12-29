@@ -64,7 +64,7 @@ const noChanges = () => () => {};
 
 export type ClosedBookHandle = Pick<
   Cover,
-  "draw" | "take" | "finish" | "settle" | "unfinish" | "show" | "frame" | "holds" | "gold" | "leaving" | "wave" | "lettering" | "stands" | "passOn" | "handOver"
+  "draw" | "take" | "finish" | "settle" | "unfinish" | "show" | "frame" | "holds" | "gold" | "leaving" | "wave" | "flash" | "lettering" | "stands" | "passOn" | "handOver"
 > & {
   /** Puts the keyboard on the book's button. */
   focus(): void;
@@ -152,6 +152,7 @@ export function ClosedBook({
       gold: (title) => cover.current!.gold(title),
       leaving: (title) => cover.current!.leaving(title),
       wave: () => cover.current!.wave(),
+      flash: () => cover.current!.flash(),
       lettering: (title) => cover.current!.lettering(title),
       stands: (on, fade) => cover.current!.stands(on, fade),
       passOn: () => cover.current!.passOn(),

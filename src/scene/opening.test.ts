@@ -10,7 +10,28 @@ const at = (ms: number) => copy(score.at(ms));
 
 describe("the opening", () => {
   it("begins as the closed book, nothing of the figure in gold", () => {
-    expect(at(0)).toEqual({ wave: 0, clasp: 0, cover: 0, camera: 0, glow: 0, arrive: 0, leave: 0, exact: 0, dim: 0 });
+    expect(at(0)).toEqual({ wave: 0, flash: 0, clasp: 0, cover: 0, camera: 0, glow: 0, arrive: 0, leave: 0, exact: 0, dim: 0 });
+  });
+
+  it("holds the book still while the great wave goes out over the sky: the clasp 800 ms after it", () => {
+    const held = openingScore({ ...times, hold: 800 });
+    // The sky is told when the last star is gold.
+    expect(held.clasp).toBeCloseTo(reachedAt(1, times.gilding) + 800, 6);
+    expect(held.at(held.clasp - 20)).toMatchObject({ clasp: 0, cover: 0, camera: 0, glow: 0, arrive: 0, leave: 0, dim: 0 });
+    expect(held.at(held.clasp + 100).clasp).toBeGreaterThan(0);
+    expect(held.total).toBeCloseTo(held.clasp + times.cover + times.handover, 6);
+    // And about three seconds all the same (PRD FR-43).
+    expect(held.total).toBeLessThan(3300);
+    // With no wave to wait for, a breath and no more.
+    expect(openingScore({ ...times, hold: 0 }).clasp).toBe(score.clasp);
+  });
+
+  it("flashes the figure from its first star to its last as a book that has its gold opens, in the clasp's time", () => {
+    expect(at(start).flash).toBe(0);
+    expect(at(start + 150).flash).toBeGreaterThan(0.3);
+    expect(at(start + 150).flash).toBeLessThan(0.8);
+    expect(at(start + 350).flash).toBeGreaterThan(1.05);
+    expect(score.total).toBe(start + times.cover + times.handover);
   });
 
   it("runs the wave from the first star to the last before anything else moves", () => {

@@ -30,7 +30,7 @@ import { createIndexedStorage } from "@/storage/indexed-db";
 import { createLocks } from "@/store/locks";
 import { createVisitorBook } from "@/store/visitor-book";
 import { CoverTitle } from "@/ui/cover-title";
-import { Dock, Piece } from "@/ui/dock";
+import { Dock, durationOf, Piece } from "@/ui/dock";
 import { done, newBook as newBookCut, report, title as titleCut } from "@/ui/icons/closed";
 import { Tooltip } from "@/ui/tooltip";
 import { Icon } from "@/ui/icons/icon";
@@ -41,7 +41,7 @@ import { lazyPictures } from "./lazy-pictures";
 import { NewBookDialog } from "./new-book-dialog";
 import { Notices } from "./notices";
 import { readout } from "./staging-readout";
-import { useBookPath } from "./use-book-path";
+import { holdStill, useBookPath } from "./use-book-path";
 import { useClosedScene } from "./use-closed-scene";
 import { useNewBook } from "./use-new-book";
 import { useWarmUp } from "./use-movement";
@@ -211,14 +211,20 @@ export function Stage({ nonce }: { nonce?: string }) {
 
   const onFinish = useCallback(
     (made: Constellation, gilded: Promise<void>, byScene: boolean) => {
+      // Where the scene gilds, the movement tells the sky and holds still (use-movement.ts).
+      let waved = gilded;
       if (!byScene) {
         intoLeather(gilded);
-        // Where the scene gilds, the movement tells the sky (use-movement.ts).
-        void gilded.then(() => alive.current?.wave());
+        waved = gilded.then(() => {
+          const sky = alive.current;
+          const goes = sky?.waves();
+          sky?.wave();
+          return goes ? holdStill(durationOf("--duration-wave-hold")) : undefined;
+        });
       }
       void open({
         constellation: made,
-        gilded,
+        gilded: waved,
         byScene,
         lost: () => {
           cover.current?.unfinish();
@@ -315,7 +321,14 @@ export function Stage({ nonce }: { nonce?: string }) {
           gold={gold}
           busy={at === "opening"}
           nonce={nonce}
-          onOpen={() => void open()}
+          onOpen={() => {
+            // Where the scene moves the book, the movement flashes it and rings the sky.
+            if (!scene) {
+              cover.current?.flash();
+              alive.current?.wave(true);
+            }
+            void open();
+          }}
           onStar={onStar}
           onFinish={onFinish}
           inScene={inScene}

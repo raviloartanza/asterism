@@ -160,17 +160,29 @@ export async function createScene(onLost: () => void, tell?: (said: string | nul
   // ——— The movement from the one to the other ———
 
   let movement: ReturnType<typeof createMovement> | null = null;
-  let playing: { run: ReturnType<typeof createRun>; view: MovementView; told: Told } | null = null;
-  let score: ReturnType<typeof openingScore> | null = null;
+  let playing: {
+    run: ReturnType<typeof createRun>;
+    score: ReturnType<typeof openingScore>;
+    view: MovementView;
+    told: Told;
+  } | null = null;
+  /** The opening without and with the hold for the great wave over the sky. */
+  const scores: ReturnType<typeof openingScore>[] = [];
 
-  const scored = () => {
+  const scored = (holds = false) => {
     const ms = (name: string) => durationOf(token(`--duration-${name}`));
     const curve = (name: string) => easeOf(token(`--ease-${name}`));
-    score ??= openingScore(
-      { gilding: ms("gilding"), clasp: ms("clasp"), cover: ms("cover"), handover: ms("handover"), closing: ms("closing") },
+    return (scores[Number(holds)] ??= openingScore(
+      {
+        gilding: ms("gilding"),
+        clasp: ms("clasp"),
+        cover: ms("cover"),
+        handover: ms("handover"),
+        closing: ms("closing"),
+        hold: holds ? ms("wave-hold") : 0,
+      },
       { clasp: curve("clasp"), cover: curve("cover"), camera: curve("camera") },
-    );
-    return score;
+    ));
   };
 
   const openStage = () => (opened ??= openBook(renderer, skin, { canvas, step: () => step, counted, over, rest }));
@@ -178,8 +190,8 @@ export async function createScene(onLost: () => void, tell?: (said: string | nul
     (movement ??= createMovement(closed, openStage().lend(), durationOf(token("--duration-gilding"))));
 
   const render = () => {
-    const { run, told } = playing!;
-    const moment = scored().at(run.time);
+    const { run, score, told } = playing!;
+    const moment = score.at(run.time);
     movement!.pose(moment, run.time);
     opened!.draw();
     told.moment(moment);
@@ -226,8 +238,9 @@ export async function createScene(onLost: () => void, tell?: (said: string | nul
     for (const texture of moving.textures()) renderer.initTexture(texture);
     // Its pictures have just been given to the graphics card.
     judge.unsettle();
-    const run = createRun(scored(), way, { gilded: !view.gilding });
-    playing = { run, view, told };
+    const score = scored(view.holds);
+    const run = createRun(score, way, { gilded: !view.gilding });
+    playing = { run, score, view, told };
     const own = playing;
     moving.start();
     last = 0;

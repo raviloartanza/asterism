@@ -2,8 +2,10 @@
  * The laps the stars run beyond their own way (DESIGN.md, Effects: Race of stars, Comets):
  * a click sets off a race of the stars round it, and now and then one running star flares
  * into a comet. A lap is one whole turn more, so a star comes back into its own place
- * (motion.ts). Which stars are chosen is seeded by when and where, so that the same moment
- * can be drawn again.
+ * (motion.ts). A comet gathers before it sets off, and its tail burns down before it is a
+ * star again; how far it has got is a function of the time alone (shaders.ts reckons the
+ * same). Which stars are chosen is seeded by when and where, so that the same moment can be
+ * drawn again.
  */
 import { chance } from "./chance";
 import { headAngle } from "./motion";
@@ -13,11 +15,31 @@ import type { Trail, View } from "./trails";
 export const RACE = 0;
 export const COMET = 1;
 
+/** How long a comet gathers before it flares and leaps ahead, s: the least and the most. */
+export const GATHER = [1.4, 1.8] as const;
+/** The last of its lap in which its tail burns down from the far end, s. */
+export const BURNS = 1.5;
+/** How long a spark it sheds lives, s. */
+export const SPARK_LIFE = 1.4;
+/** How long the dust drawn in takes to fly back after the flare, s. */
+const RELEASES = 0.7;
+/** A quieted comet goes out in this long, s (shaders.ts). */
+export const DIMS_IN = 0.9;
+/** How many comets are on their way at once, on a phone and on a wider screen. */
+const AT_ONCE = { phone: 2, wide: 3 } as const;
+/** How often two set off a moment apart. */
+const PAIRS = 0.2;
+/** How far apart from the pole such a pair runs, CSS px. */
+const APART = 80;
+
+/** This star's own time to gather, s. The shaders reckon the same from its seed. */
+export const gatherOf = (seed: number) => GATHER[0] + (GATHER[1] - GATHER[0]) * ((seed * 3.77) % 1);
+
 export type Lap = {
   kind: typeof RACE | typeof COMET;
   /** The star's place in the list. */
   star: number;
-  /** In the sky's time, seconds. */
+  /** In the sky's time, seconds: when it sets off on its lap, a comet's gathering behind it. */
   start: number;
   length: number;
   /** A comet's tail, radians. */
@@ -60,9 +82,9 @@ const NEAR = 220;
 /** How many, on a phone and on a wider screen. */
 const RUNNERS = { phone: [10, 15], wide: [15, 25] } as const;
 
-/** Where a star's head is on the screen. */
-function headOf({ trails, view, time, surged }: Sight, at: number) {
-  const angle = headAngle(trails[at], time, surged, null);
+/** Where a star's head is on the screen, `ahead` seconds from now. */
+function headOf({ trails, view, time, surged }: Sight, at: number, ahead = 0) {
+  const angle = headAngle(trails[at], time + ahead, surged, null);
   const r = trails[at].r * view.scale;
   return [view.x + r * Math.cos(angle), view.y + r * Math.sin(angle)] as const;
 }
@@ -81,9 +103,12 @@ function inSight({ trails, view }: Sight, at: number, keeps: readonly Box[] = []
   return seen / 72;
 }
 
-/** Forgets what has run its lap, and says which stars are still running. */
+/** When a lap is over for good: a comet's last sparks outlive its way. */
+const overAt = (lap: Lap) => lap.start + lap.length + (lap.kind === COMET ? SPARK_LIFE : 0);
+
+/** Forgets what is over, and says which stars are still running. */
 function running(laps: Laps, time: number) {
-  laps.list = laps.list.filter((lap) => time < lap.start + lap.length);
+  laps.list = laps.list.filter((lap) => time < overAt(lap));
   return new Set(laps.list.map((lap) => lap.star));
 }
 
@@ -146,34 +171,78 @@ export function startRace(laps: Laps, sight: Sight, x: number, y: number) {
 
 /**
  * Makes a comet of one of the running stars, `k` being how many there were before: one whose
- * head is in sight and clear of `keeps` (the book and the texts, px), and much of whose way is.
- * Gives where it flares, or null where no star will do.
+ * head will be in sight and clear of `keeps` (the book and the texts, px) when it flares, and
+ * much of whose way is. It gathers first. Now and then a second sets off a moment after it,
+ * farther from or nearer to the pole. Gives where the first flares, or null where no star
+ * will do, or where as many are on their way as may be.
  */
 export function startComet(laps: Laps, sight: Sight, k: number, keeps: readonly Box[]): [number, number] | null {
-  const { trails, drawn, view, time } = sight;
+  const { trails, drawn, view, time, phone } = sight;
   const next = chance(9001 + k * 7919);
   const busy = running(laps, time);
-  const fit = drawn.filter((at) => {
-    if (busy.has(at)) return false;
-    const [x, y] = headOf(sight, at);
-    if (x < 20 || y < 20 || x > view.width - 20 || y > view.height - 20) return false;
-    return !keeps.some((box) => within(x, y, box)) && inSight(sight, at, keeps) >= 0.4;
-  });
-  if (!fit.length) return null;
-  // Mostly one of the brighter.
-  const weight = (at: number) => 0.04 + trails[at].strength ** 2;
-  let left = next() * fit.reduce((sum, at) => sum + weight(at), 0);
-  const star = fit.find((at) => (left -= weight(at)) <= 0) ?? fit[fit.length - 1];
-  const length = 6 + 3 * next();
-  const tail = ((60 + 40 * next()) * Math.PI) / 180;
-  laps.list.push({ kind: COMET, star, start: time, length, tail, race: 0, until: time + length });
-  laps.version++;
-  return [...headOf(sight, star)];
+  const room = AT_ONCE[phone ? "phone" : "wide"] - laps.list.filter((lap) => lap.kind === COMET && time < lap.start + lap.length).length;
+  if (room <= 0) return null;
+
+  /** Makes a comet of one of the stars fit for it, setting off `after` seconds from now. */
+  const make = (after: number, fits: (at: number) => boolean) => {
+    const fit = drawn.filter((at) => {
+      if (busy.has(at) || !fits(at)) return false;
+      const [x, y] = headOf(sight, at, after + gatherOf(trails[at].seed));
+      if (x < 20 || y < 20 || x > view.width - 20 || y > view.height - 20) return false;
+      return !keeps.some((box) => within(x, y, box)) && inSight(sight, at, keeps) >= 0.4;
+    });
+    if (!fit.length) return null;
+    // Mostly one of the brighter.
+    const weight = (at: number) => 0.04 + trails[at].strength ** 2;
+    let left = next() * fit.reduce((sum, at) => sum + weight(at), 0);
+    const star = fit.find((at) => (left -= weight(at)) <= 0) ?? fit[fit.length - 1];
+    const length = 6 + 3 * next();
+    const tail = ((60 + 40 * next()) * Math.PI) / 180;
+    const start = time + after + gatherOf(trails[star].seed);
+    laps.list.push({ kind: COMET, star, start, length, tail, race: 0, until: start + length });
+    busy.add(star);
+    laps.version++;
+    return star;
+  };
+
+  const first = make(0, () => true);
+  if (first === null) return null;
+  const flare = headOf(sight, first, gatherOf(trails[first].seed));
+  if (room > 1 && next() < PAIRS) {
+    const away = trails[first].r;
+    make(0.35 + 0.4 * next(), (at) => Math.abs(trails[at].r - away) * view.scale >= APART);
+  }
+  return [...flare];
 }
 
-/** Seconds until the comet after the `k`th: seldom two at once. */
+/** Puts out the comets that are on their way: none while stars are being joined. */
+export function quietComets(laps: Laps, time: number) {
+  for (const lap of laps.list) {
+    if (lap.kind !== COMET || lap.until <= time || time >= lap.start + lap.length) continue;
+    lap.until = time;
+    laps.version++;
+  }
+}
+
+const soft = (share: number) => {
+  const at = Math.min(1, Math.max(0, share));
+  return at * at * (3 - 2 * at);
+};
+
+/**
+ * How strongly a comet draws the dust round it in, 0 to 1: more and more while it gathers,
+ * all of it as it flares, and then the dust flies back. A quieted one lets go.
+ */
+export function drawnIn(lap: Lap, gather: number, time: number) {
+  const gone = (time - (lap.start - gather)) / gather;
+  if (gone <= 0) return 0;
+  const held = gone < 1 ? gone * gone : 1 - soft((time - lap.start) / RELEASES);
+  return held * (1 - soft((time - lap.until) / DIMS_IN));
+}
+
+/** Seconds until the comet after the `k`th. */
 export function cometGap(k: number, phone: boolean, open: boolean) {
   const next = chance(31 + k * 101)();
   if (open) return 25 + 10 * next;
-  return phone ? 8 + 7 * next : 6 + 6 * next;
+  return phone ? 5 + 5 * next : 4 + 4 * next;
 }

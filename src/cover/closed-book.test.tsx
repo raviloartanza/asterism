@@ -616,3 +616,42 @@ describe("the title on the cover", () => {
     expect(value("--title-across")).toBeCloseTo(CLOSED_BOOK.title.x / CLOSED_BOOK.width, 6);
   });
 });
+
+describe("a book that has its gold, opening where the drawing is the book", () => {
+  const figure = constellationOf([0, 4, 7].reduce(step, NO_FIGURE));
+  /** What was asked to move, and how. */
+  function moving(calm = false) {
+    const asked: { target: Element; frames: Keyframe[] }[] = [];
+    HTMLElement.prototype.animate = function (this: Element, frames) {
+      asked.push({ target: this, frames: frames as Keyframe[] });
+      return { finished: new Promise(() => {}), cancel() {}, finish() {} } as never;
+    };
+    window.matchMedia = (query: string) => ({ matches: calm && query.includes("reduced-motion"), media: query }) as never;
+    return () => asked.filter(({ target }) => target.classList.contains("cover-glint"));
+  }
+
+  it("runs a light once along its figure, in from nothing and out to nothing", () => {
+    const glint = moving();
+    const { ref } = show({ gold: true });
+    act(() => ref.current!.show(figure));
+    act(() => ref.current!.flash());
+    expect(glint()).toHaveLength(1);
+    const { frames } = glint()[0];
+    expect(frames[0]).toMatchObject({ offset: 0, opacity: 0 });
+    expect(frames.at(-1)).toMatchObject({ offset: 1, opacity: 0 });
+    expect(Math.max(...frames.map((frame) => frame.opacity as number))).toBe(1);
+    const offsets = frames.map((frame) => frame.offset as number);
+    expect(offsets).toEqual([...offsets].sort((a, b) => a - b));
+  });
+
+  it.each([
+    ["with reduced motion", true, true],
+    ["before it has any gold", false, false],
+  ])("runs none %s", (_, calm, given) => {
+    const glint = moving(calm);
+    const { ref } = show({ gold: given });
+    if (given) act(() => ref.current!.show(figure));
+    act(() => ref.current!.flash());
+    expect(glint()).toHaveLength(0);
+  });
+});
