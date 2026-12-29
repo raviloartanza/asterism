@@ -9,7 +9,7 @@
 import { FIELD, GRAIN_OF_GOLD, NOISE, OUTLINE, STANDS } from "./aura-shader";
 import { WAKE } from "./hand";
 import { BURNS, DIMS_IN, GATHER, REACHES, SPARK_LIFE } from "./laps";
-import { WAVE_EASE, WAVE_LEAP } from "./sun";
+import { RING_LASTS, WAVE_EASE, WAVE_LASTS, WAVE_LEAP } from "./sun";
 
 /** The segments of a trail's ribbon, and one more round its head. */
 export const SEGMENTS = 32;
@@ -725,6 +725,9 @@ void main() {
     float d = fromBook(px);
     float since = sincePassed(d);
     float glow = since > 0.0 && d > 0.0 ? smoothstep(0.0, 0.2, since) * exp(-1.5 * since) * u_wave.w : 0.0;
+    // All gone by the time the wave is told no more: it fades, and does not vanish.
+    float lasts = u_wave.w > 0.9 ? ${float(WAVE_LASTS)} : ${float(RING_LASTS)};
+    glow *= 1.0 - smoothstep(0.6 * lasts, lasts, u_wave.x);
     float front = waved(d);
     // Its edge is white hot, and rays run through its wake, so that it is light and no paint.
     float rim = pow(front / max(u_wave.w, 0.001), 8.0) * u_wave.w;
