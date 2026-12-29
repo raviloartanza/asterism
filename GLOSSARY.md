@@ -15,7 +15,8 @@
 | Pole | The point the sky turns round, behind the middle of the book | Centre, origin |
 | Whirl | The clouds of the day's sky, turning round the pole and drawn into the eye | Vortex, storm, tornado, tunnel |
 | Eye | The bright opening in the middle of the whirl, behind the book, where the sun stands | Hole, centre, sun |
-| Cirrus | The thin, combed ice cloud high above the whirl | Wisps, streaks, feathers |
+| Field of blue | One of the large, soft shapes the ground of either sky is made of | Band, layer, gradient, blob |
+| Far cloud | A translucent cloud far behind the whirl | Cirrus, wisps, streaks |
 | Rays | The fan of light that bursts from behind one cloud | Shafts, beams, god rays |
 | Run | What a click does by day: the whole whirl turns faster for a few seconds | Race (the night's), gust, boost |
 | Gap | The place where a click tears the clouds open to the light | Hole, bubble |
