@@ -6,7 +6,7 @@
 import { PAGE_HEIGHT, PAGE_WIDTH, type Paper } from "@/book/types";
 import { pageColour } from "./colours";
 import { slopes, tile } from "./paper-relief";
-import { RULES } from "./rules";
+import { LAST_RULE, RULES } from "./rules";
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 type Random = () => number;
@@ -223,7 +223,7 @@ function flecks(context: Context, random: Random, colour: string, count: number,
 
 function lines(context: Context, random: Random, tone: Tone) {
   const rule = { colour: tone.rule, width: 2.3, alpha: 0.82 };
-  for (let y: number = RULES.first; y <= PAGE_HEIGHT - 72; y += RULES.pitch) {
+  for (let y: number = RULES.first; y <= LAST_RULE; y += RULES.pitch) {
     ruled(context, random, [34 + random() * 12, y], [PAGE_WIDTH - 34 - random() * 12, y], rule);
   }
   // The head rule and the margin are ruled twice, and cross with a little to spare.

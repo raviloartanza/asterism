@@ -4,7 +4,7 @@
  * all take it from here, which is what keeps them alike.
  */
 import type { Paper, TextBox } from "@/book/types";
-import { offPaper, onPaper } from "./geometry";
+import { offPaper, onPaper, pastLastLine, withinBottom } from "./geometry";
 import { fontMetrics } from "./text-metrics";
 import { fontOf } from "./typefaces";
 
@@ -15,3 +15,16 @@ export const shownOn = (box: TextBox, paper: Paper, stay = false) => onPaper(box
 
 /** What is kept of a box moved or changed as it was shown: its own spacing, where it was seen. */
 export const keptFrom = (shown: TextBox, box: TextBox) => offPaper(shown, box.lineSpacing, metricsOf(shown));
+
+/** Whether a box's last line would stand below the last of lined paper, where it is. */
+export function passesLastLine(box: TextBox, paper: Paper) {
+  const shown = shownOn(box, paper, true);
+  return pastLastLine(shown, paper, metricsOf(shown));
+}
+
+/**
+ * Whether a page holds a box where it is: above its foot, and on lined paper no lower than
+ * its last line.
+ */
+export const stands = (box: TextBox, paper: Paper) =>
+  withinBottom(shownOn(box, paper, true)) && !passesLastLine(box, paper);

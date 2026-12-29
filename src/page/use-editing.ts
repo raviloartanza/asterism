@@ -12,7 +12,8 @@ import { PAGE_HEIGHT, PAGE_WIDTH, SIZE, type Book, type Look, type Paper, type T
 import { longestThatFits } from "./fit";
 import { ACROSS, bounds, keptOnPage, MIN_WIDTH, moved, resized, ruledUnder, sizedFromTop, tilted, withinBottom, type Point } from "./geometry";
 import { layOut, measureLines } from "./measure-lines";
-import { keptFrom, shownOn } from "./shown";
+import { RULES } from "./rules";
+import { keptFrom, passesLastLine, shownOn, stands } from "./shown";
 import { loadTypeface } from "./typefaces";
 import { visitOf } from "./visit";
 
@@ -113,7 +114,7 @@ function laidOut(box: TextBox, text: string): TextBox {
 
 /** Within the page as its paper shows it, and within what a book may hold (src/book/schema.ts). */
 const holds = (box: TextBox, paper: Paper) =>
-  withinBottom(shownOn(box, paper, true)) &&
+  stands(box, paper) &&
   box.text.length <= 5000 &&
   box.lines.length <= 200 &&
   box.lines.every((line) => line.length <= 500);
@@ -234,6 +235,8 @@ export function useEditing(store: Changes) {
       let next = laidOut({ ...box, ...patch(box) }, box.text);
       const over = bounds(shownOn(next, paper, true)).bottom - PAGE_HEIGHT;
       if (over > 0) next = moved(next, 0, -over);
+      // On lines, up by whole lines until its last stands on the paper's last.
+      while (passesLastLine(next, paper) && next.y - next.height / 2 > 0) next = moved(next, 0, -RULES.pitch);
       if (!holds(next, paper)) return;
       put(pageId, next, hold);
       visit.use(lookOf(next));
@@ -379,7 +382,9 @@ export function useEditing(store: Changes) {
         const pace = ruledUnder(box, page.paper) ? shown.size * shown.lineSpacing : 0;
         const step = pace ? pace * Math.ceil(shown.height / pace) : shown.height + APART;
         const fits = (down: number) =>
-          shown.y + down - shown.height / 2 >= 0 && withinBottom({ ...shown, y: shown.y + down });
+          shown.y + down - shown.height / 2 >= 0 &&
+          withinBottom({ ...shown, y: shown.y + down }) &&
+          !passesLastLine(keptFrom(moved(shown, 0, down), box), page.paper);
         const [across, down] = fits(step) ? [0, step] : fits(-step) ? [0, -step] : [APART * 2, APART * 2];
         const copy = keptFrom(moved({ ...shown, id: crypto.randomUUID() }, across, down), box);
         store.apply({ type: "add-item", pageId, item: copy, index: index + 1 });

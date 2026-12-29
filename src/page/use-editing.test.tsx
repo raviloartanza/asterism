@@ -5,6 +5,8 @@ import { newBook, newTextBox } from "@/book/new";
 import { READY_STYLES } from "@/book/styles";
 import { PAGE_WIDTH, type TextBox } from "@/book/types";
 import { createBookStore } from "@/store/book-store";
+import { LAST_RULE } from "./rules";
+import { shownOn } from "./shown";
 import { useEditing } from "./use-editing";
 
 // A typeface that is slow to arrive: until it does, the words measure narrower.
@@ -317,5 +319,58 @@ describe("a new box (PRD FR-12)", () => {
     const { pageId, editing, first } = begin();
     act(() => editing().italic(pageId, "t"));
     expect(first()).toMatchObject({ typeface: "caveat", italic: false });
+  });
+});
+
+describe("the last line of lined paper (DESIGN.md, Typography)", () => {
+  const lined = () => {
+    let next = 0;
+    const store = createBookStore();
+    const book = newBook({ title: "", now: 1, makeId: () => `id${next++}` });
+    const [first] = book.pages;
+    first.paper = { kind: "lined", tone: "white" };
+    store.open(book);
+    const { result } = renderHook(() => useEditing(store));
+    return { store, pageId: first.id, editing: () => result.current, box: () => store.book()!.pages[0].items[0] as TextBox };
+  };
+  afterEach(() => localStorage.clear());
+
+  /** Where the last line's rule is, as the box is shown. */
+  const lastRule = (box: TextBox) => {
+    const shown = shownOn(box, { kind: "lined", tone: "white" });
+    const pace = shown.size * shown.lineSpacing;
+    return shown.y - shown.height / 2 + shown.height - pace;
+  };
+
+  it("has no writing under it: what does not fit is offered to the next page", () => {
+    const { pageId, editing, box } = lined();
+    act(() => editing().write(pageId, { x: 300, y: 1430 }));
+    act(() => editing().type("one"));
+    act(() => editing().type("one\ntwo"));
+    expect(editing().selection).toMatchObject({ overflow: "\ntwo" });
+    act(() => editing().finish());
+    expect(box().text).toBe("one");
+    expect(lastRule(box())).toBeLessThan(LAST_RULE);
+  });
+
+  it("puts a copy of what stands on the last line above it, not over it", () => {
+    const { pageId, editing, box, store } = lined();
+    act(() => editing().write(pageId, { x: 300, y: 1430 }));
+    act(() => editing().type("one"));
+    act(() => editing().finish(true));
+    act(() => editing().duplicate(pageId, box().id));
+    const copy = store.book()!.pages[0].items[1] as TextBox;
+    expect(lastRule(copy)).toBeLessThan(lastRule(box()));
+  });
+
+  it("moves writing that grows up by whole lines, until its last stands on the last", () => {
+    const { pageId, editing, box } = lined();
+    act(() => editing().write(pageId, { x: 300, y: 1430 }));
+    act(() => editing().type("one"));
+    act(() => editing().finish(true));
+    const before = lastRule(box());
+    act(() => editing().resize(pageId, box().id, 16));
+    expect(box().size).toBe(60);
+    expect(lastRule(box())).toBeLessThanOrEqual(before);
   });
 });

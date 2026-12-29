@@ -10,13 +10,14 @@ import {
   moved,
   offPaper,
   onPaper,
+  pastLastLine,
   resized,
   tilted,
   topLeft,
   withinBottom,
   type FontMetrics,
 } from "./geometry";
-import { RULES } from "./rules";
+import { LAST_RULE, RULES } from "./rules";
 
 const box = (over: Partial<ReturnType<typeof newTextBox>> = {}) =>
   newTextBox({ id: "a", x: 540, y: 720, width: 400, text: "one", lines: ["one"], ...over });
@@ -139,6 +140,23 @@ describe("writing on the lines of lined and squared paper (PRD FR-16; DESIGN.md,
         }
       }
     }
+  });
+
+  // The last rule lined paper is given, above the foot of the sheet.
+  it.each(SHAPES)("stands nothing below the last line of lined paper, at any size, shaped %o", (metrics) => {
+    for (const size of [20, 44, 51, 84, 120]) {
+      for (const lines of [["a"], ["a", "b", "c"]]) {
+        const low = box({ y: 1400, size, lines, height: 0 });
+        const last = baselines(onPaper(low, lined, metrics), metrics).at(-1)!;
+        expect(last).toBeLessThanOrEqual(LAST_RULE - 6 + 1e-6);
+        // As high as it need be and no higher: the next line down is past the last.
+        expect(last).toBeGreaterThan(LAST_RULE - 6 - RULES.pitch);
+        expect(pastLastLine(onPaper(low, lined, metrics, true), lined, metrics)).toBe(true);
+        expect(pastLastLine(onPaper(low, lined, metrics), lined, metrics)).toBe(false);
+      }
+    }
+    expect((LAST_RULE - RULES.first) % RULES.pitch).toBe(0);
+    expect(pastLastLine(onPaper(box({ y: 1400 }), squared, metrics, true), squared, metrics)).toBe(false);
   });
 
   it("keeps one pace of the paper, or as many whole paces as its size needs", () => {

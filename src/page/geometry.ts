@@ -1,7 +1,7 @@
 /** Where a box is on the page, in page units, and where its lines lie inside it. */
 import { textHeight } from "@/book/new";
 import { PAGE_HEIGHT, PAGE_WIDTH, type Paper, type TextBox } from "@/book/types";
-import { RULES } from "./rules";
+import { LAST_RULE, RULES } from "./rules";
 
 export type Point = { x: number; y: number };
 type Box = { x: number; y: number; width: number; height: number; tilt: number };
@@ -122,13 +122,23 @@ export function onPaper(box: TextBox, paper: Paper, metrics: FontMetrics, stay =
   const topAt = (line: number) => RULES.first + line * RULES.pitch - ABOVE - down;
   // Lined paper has no line above its first; squared paper is ruled up to the page's top.
   const lowest = paper.kind === "lined" ? 0 : Math.ceil((down + ABOVE - RULES.first) / RULES.pitch);
-  const highest = Math.floor((PAGE_HEIGHT - height - topAt(0)) / RULES.pitch);
+  const within = Math.floor((PAGE_HEIGHT - height - topAt(0)) / RULES.pitch);
+  // On lined paper nothing is written below the last line: the first of so many stands that
+  // many paces above it.
+  const highest = paper.kind === "lined" ? Math.min(within, (LAST_RULE - RULES.first - height + pace) / RULES.pitch) : within;
   if (!stay && highest < lowest) return box;
   // The line its first letters are nearest to.
   const own = box.y - box.height / 2 + baselineIn(box.size * box.lineSpacing, metrics);
   const nearest = Math.max(lowest, Math.round((own + ABOVE - RULES.first) / RULES.pitch));
   const line = stay ? nearest : Math.min(highest, nearest);
   return { ...box, lineSpacing: pace / box.size, height, y: topAt(line) + height / 2 };
+}
+
+/** Whether the last line of a box, as shown, would stand below the last of lined paper. */
+export function pastLastLine(shown: TextBox, paper: Paper, metrics: FontMetrics): boolean {
+  if (paper.kind !== "lined" || !ruledUnder(shown, paper)) return false;
+  const pace = shown.size * shown.lineSpacing;
+  return shown.y + shown.height / 2 - pace + baselineIn(pace, metrics) + ABOVE > LAST_RULE + 1e-6;
 }
 
 /**
