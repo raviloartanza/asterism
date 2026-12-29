@@ -23,6 +23,19 @@
   --color-ochre: oklch(0.7 0.11 70);
   --color-verdigris: oklch(0.62 0.08 185);
   --color-dusk: oklch(0.48 0.09 255);
+  /* A light and a deep tone of each map colour, for writing. */
+  --color-rubric-light: oklch(0.68 0.12 30);
+  --color-rubric-deep: oklch(0.36 0.11 30);
+  --color-rose-light: oklch(0.85 0.055 20);
+  --color-rose-deep: oklch(0.56 0.11 18);
+  --color-ochre-light: oklch(0.83 0.085 75);
+  --color-ochre-deep: oklch(0.52 0.095 62);
+  --color-verdigris-light: oklch(0.79 0.065 185);
+  --color-verdigris-deep: oklch(0.45 0.072 190);
+  --color-dusk-light: oklch(0.67 0.075 252);
+  --color-dusk-deep: oklch(0.34 0.08 258);
+  --color-midnight-light: oklch(0.36 0.075 245);
+  --color-midnight-deep: oklch(0.14 0.03 245);
   /* The colours of real stars, for the living sky. */
   --color-star-blue: oklch(0.87 0.05 245);
   --color-star-white: oklch(0.96 0.008 240);

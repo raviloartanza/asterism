@@ -20,7 +20,29 @@ export type Paper = {
 };
 
 /** Black, white, and the map colours by name (DESIGN.md, Color), or any colour from the picker. */
-export const NAMED_COLOURS = ["black", "white", "rubric", "rose", "ochre", "verdigris", "dusk", "midnight"] as const;
+export const NAMED_COLOURS = [
+  "black",
+  "white",
+  "rubric",
+  "rose",
+  "ochre",
+  "verdigris",
+  "dusk",
+  "midnight",
+  // A light and a deep tone of each map colour (colour.ts).
+  "rubric-light",
+  "rubric-deep",
+  "rose-light",
+  "rose-deep",
+  "ochre-light",
+  "ochre-deep",
+  "verdigris-light",
+  "verdigris-deep",
+  "dusk-light",
+  "dusk-deep",
+  "midnight-light",
+  "midnight-deep",
+] as const;
 /** Writing left in the ink of its paper, which follows the paper when that changes (DESIGN.md, Papers). */
 export const PAPER_INK = "paper-ink";
 export type Colour = (typeof NAMED_COLOURS)[number] | typeof PAPER_INK | `#${string}`;

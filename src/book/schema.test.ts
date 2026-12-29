@@ -251,3 +251,9 @@ describe("the schema of a book's own record", () => {
     expect(readRecord({ ...stored(), [field]: value }).ok).toBe(false);
   });
 });
+
+describe("the deep and light tones (DESIGN.md, Color)", () => {
+  it("are colours a saved book may hold", () => {
+    expect(readBook(changed("pages.0.items.0.colour", "dusk-deep")).ok).toBe(true);
+  });
+});
