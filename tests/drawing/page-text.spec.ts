@@ -141,8 +141,47 @@ test("foil, room between letters, and each alignment: the flat page and the draw
   }
 });
 
+/** The lowest row of a half of the screenshot that holds ink. */
+async function lowestInk(tool: Page, shot: Buffer, from: number) {
+  return tool.evaluate(
+    async ({ data, from, width, height, INK }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const context = new OffscreenCanvas(image.width, image.height).getContext("2d", { willReadFrequently: true })!;
+      context.drawImage(image, 0, 0);
+      // Short of the edges, where the window's own corners are.
+      const pixels = context.getImageData(from + 20, 0, width - 140, height - 10).data;
+      for (let i = pixels.length - 4; i >= 0; i -= 4) {
+        if (0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2] <= INK) return Math.floor(i / 4 / (width - 140));
+      }
+      return 0;
+    },
+    { data: shot.toString("base64"), from, width: WIDTH, height: HEIGHT, INK },
+  );
+}
+
+for (const [set, name, boxes] of [["styles", "the eight ready styles", 8], ["visit", "a visitor’s page", 5]] as const) {
+  test(`${name}: the flat page and the drawn page agree`, async ({ page, context }, info) => {
+    await page.addInitScript(() => localStorage.setItem("asterism.themeMode", "light"));
+    await page.goto("/drawing-lab");
+    await page.getByLabel("Typeface").selectOption(set);
+    await expect(page.locator("[data-ready=true]")).toBeAttached({ timeout: 30_000 });
+    await page.addStyleTag({ content: ".item-frame{display:none} section{outline:none!important}" });
+    await expect(page.locator(`[data-item]`)).toHaveCount(boxes);
+
+    const tool = await context.newPage();
+    const resting = await apart(tool, await page.screenshot(), 0, WIDTH, "marks");
+    expect(resting.ink, "there is writing to compare").toBeGreaterThan(8000);
+    console.log(`drawing ${info.project.name} ${set}: flat page ${resting.px} px`);
+    expect.soft(resting.px, "flat page against drawPage").toBeLessThanOrEqual(1);
+  });
+}
+
 for (const { id, name } of TYPEFACES) {
   test(`${name}: the flat page and the drawn page agree`, async ({ page, context }, info) => {
+    // Fifteen pictures of two pages, each looked through pixel by pixel.
+    test.setTimeout(90_000);
     // By day: a page looks the same in either mode, and by night the dark plate, showing
     // through the window's own corner pixel in WebKit, is taken for ink on the page.
     await page.addInitScript(() => localStorage.setItem("asterism.themeMode", "light"));
@@ -221,5 +260,30 @@ for (const { id, name } of TYPEFACES) {
       await page.keyboard.press("Escape");
       console.log(`drawing ${info.project.name} ${id}: ${kind} ${ruled.px} px, field ${writing.px} px`);
     }
+
+    // No writing stands below the last line of lined paper (DESIGN.md, Typography): large
+    // letters put at the very foot stand on it, their tails under it and still on the sheet.
+    await page.getByRole("button", { name: "lined paper" }).click();
+    await page.getByRole("button", { name: "A word at the foot" }).click();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const low = page.locator("[data-item=low]");
+    await expect(low.locator("text")).toBeVisible();
+    const stands = await low.evaluate(
+      (box: HTMLElement) => parseFloat(box.style.top) + box.querySelector("text")!.y.baseVal.getItem(0).value,
+    );
+    // The last line of the paper is at 1335 units, and writing stands 6 above its line.
+    expect.soft(stands, "the baseline on the last line").toBeCloseTo(1329, 1);
+    const foot = await page.screenshot();
+    const [flat, drawn] = [await lowestInk(tool, foot, 0), await lowestInk(tool, foot, WIDTH)];
+    expect.soft(flat, "the tails stay on the sheet").toBeLessThan(HEIGHT - 20);
+    expect.soft(Math.abs(flat - drawn), "as far down as drawn").toBeLessThanOrEqual(1);
+
+    // The same writing stamped in gold, in this typeface, on the page and as drawn.
+    await page.getByRole("button", { name: "All in gold" }).click();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(page.locator("[data-item=left] canvas.page-foil")).toBeVisible();
+    const gilt = await apart(tool, await page.screenshot(), 0, WIDTH, "marks");
+    console.log(`drawing ${info.project.name} ${id}: in gold ${gilt.px} px`);
+    expect.soft(gilt.px, "flat page against drawPage, in gold").toBeLessThanOrEqual(1);
   });
 }
