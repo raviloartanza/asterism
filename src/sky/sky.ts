@@ -502,7 +502,11 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     shade(state.dim);
 
     const resting = state.dim === 1 && drawnDim === 1 && !stirring;
-    if (!(state.busy || resting) || now - drawn >= HALF - 2 || !moving()) draw(now);
+    // The sky gives way while the book moves, but for the great wave by night where a graphics
+    // chip draws: it crosses fast just then, is cheap to draw, and at half the rate is seen to step
+    // under the moving book.
+    const sweeping = waved > -Infinity && state.day === 0 && !software;
+    if (!((state.busy && !sweeping) || resting) || now - drawn >= HALF - 2 || !moving()) draw(now);
     weigh(interval, now);
     wake();
   };

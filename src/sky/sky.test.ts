@@ -426,6 +426,40 @@ describe("behind the open book", () => {
     expect(canvas.draw.mock.calls.length - draws).toBeLessThan(140);
   });
 
+  it("draws every frame of the great wave over the night, though the book moves", async () => {
+    const { made: sky, canvas } = await kept();
+    const drawn = () => {
+      const from = canvas.draw.mock.calls.length;
+      seconds(1);
+      return canvas.draw.mock.calls.length - from;
+    };
+    seconds(3);
+    sky.busy(true);
+    sky.wave();
+    expect(drawn()).toBeGreaterThan(55);
+    // The wave over, the sky gives way again.
+    seconds(2);
+    expect(drawn()).toBeLessThan(35);
+    // By day the whirl is dear: it gives way all the same.
+    sky.busy(false);
+    await attribute("data-theme", "light");
+    seconds(3);
+    sky.busy(true);
+    sky.wave();
+    expect(drawn()).toBeLessThan(35);
+  });
+
+  it("gives way even to the great wave where the processor draws", async () => {
+    const all = await live(undefined, (spy) => spy.canvas.quality.mockReturnValue({ step: 0, software: true }));
+    made.push(all.made);
+    seconds(3);
+    all.made.busy(true);
+    all.made.wave();
+    const from = all.canvas.draw.mock.calls.length;
+    seconds(1);
+    expect(all.canvas.draw.mock.calls.length - from).toBeLessThan(35);
+  });
+
   it("holds the mist's frame while the book moves, and draws less often", async () => {
     const { made: sky, last, canvas } = await kept();
     seconds(3);
