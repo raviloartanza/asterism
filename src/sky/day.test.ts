@@ -1,16 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeDay, type Day, type Place } from "./day";
-import { BIRDS, DROPS, SPREAD, TORN, WHIRL } from "./day-shaders";
-import { HALO, SHAFTS, SHOWER } from "./moments";
+import { BIRDS, MOTES, SPREAD, TORN, WHIRL } from "./day-shaders";
+import { groupOf, RAYS_LAST } from "./moments";
 import { aStirred } from "./hand";
 import { DAY } from "./quality";
 import { aFlow, GAPS, type Flow } from "./run";
-import type { Frame } from "./sky";
+import type { Frame, Group } from "./sky";
 import { eyeOf, RINGS, turnAt } from "./whirl";
 
 /** What the day draws with, and what it is told, by the name of the uniform. */
 const told: Record<string, number[]> = {};
 let drawn: string[] = [];
+/** How many of each were drawn at once, by the program. */
+const many: Record<string, number> = {};
 let using = "";
 let asked: string[] = [];
 let wanted: { names: readonly string[]; small: boolean }[] = [];
@@ -40,7 +42,11 @@ const gl = new Proxy(
       if (name === "useProgram") return (program: string) => void (using = program);
       if (/^uniform\d[fi]v$/.test(name)) return (at: string, value: ArrayLike<number>) => void (told[at] = Array.from(value));
       if (/^uniform\d[fi]$/.test(name)) return (at: string, ...value: number[]) => void (told[at] = value);
-      if (name.startsWith("drawArrays")) return () => void drawn.push(using);
+      if (name.startsWith("drawArrays"))
+        return (...args: number[]) => {
+          drawn.push(using);
+          many[using] = args[3] ?? 1;
+        };
       return () => ({});
     },
   },
@@ -49,6 +55,9 @@ const gl = new Proxy(
 let now = 0;
 const PLACE: Place = { view: { x: 720, y: 450, scale: 0.612, width: 1440, height: 900 }, ratio: 1, across: 1440, down: 900, level: 0 };
 const SOFTWARE = DAY.length - 1;
+
+/** A group of birds `age` s after it set out; below 0, none. */
+const flying = (age: number, k = 0, kind: Group["kind"] = "list"): Group => ({ k, age, strength: 1, lasts: groupOf(k, false).lasts, kind });
 
 const aFrame = (change: Partial<Frame> = {}) =>
   ({
@@ -68,8 +77,8 @@ const aFrame = (change: Partial<Frame> = {}) =>
     hush: new Float32Array(16),
     hand: aStirred(),
     flow: aFlow(),
-    flight: { age: -1, seed: 0 },
-    moment: { kind: -1, k: 0, age: 0, strength: 0 },
+    rays: { k: 0, age: -1, strength: 0 },
+    birds: [flying(-1), flying(-1)],
     ...change,
   }) as unknown as Frame;
 
@@ -115,7 +124,7 @@ describe("what the day is made of", () => {
       { names: ["near", "mid", "far", "cirrus", "detail"], small: false },
       { names: ["near", "mid", "far", "cirrus", "detail"], small: true },
     ]);
-    expect(asked).toEqual(["whirl", "spread", "birds", "drops"]);
+    expect(asked).toEqual(["whirl", "spread", "birds", "motes"]);
   });
 
   it("is not made where its pictures cannot be had, so that the still picture stands", async () => {
@@ -125,9 +134,9 @@ describe("what the day is made of", () => {
 
   it("tells its programs only what they declare", async () => {
     const hole = flowWith((flow) => flow.gaps.set([200, 200, 1, 240]));
-    const moment = { kind: SHOWER, k: 1, age: 3, strength: 1 };
-    for (const level of [0, SOFTWARE]) draw(await aDay({ ...PLACE, level }), aFrame({ flow: hole, moment }));
-    const sources = { whirl: WHIRL, spread: SPREAD, torn: TORN, birds: BIRDS, drops: DROPS };
+    const shown = { flow: hole, rays: { k: 0, age: 3, strength: 1 }, birds: [flying(3), flying(-1)] as const };
+    for (const level of [0, SOFTWARE]) draw(await aDay({ ...PLACE, level }), aFrame(shown));
+    const sources = { whirl: WHIRL, spread: SPREAD, torn: TORN, birds: BIRDS, motes: MOTES };
     const declared = ({ vertex, fragment }: { vertex: string; fragment: string }) =>
       new Set((vertex + fragment).match(/uniform [^;]*;/g)?.flatMap((line) => line.match(/u_\w+/g) ?? []));
     const unknown = Object.keys(told).filter((key) => {
@@ -326,7 +335,7 @@ describe("nothing of the day is there all at once", () => {
 
   it("brings the birds up as well", async () => {
     const day = await aDay({ ...PLACE, level: SOFTWARE });
-    const frame = aFrame({ flight: { age: 3, seed: 1 } });
+    const frame = aFrame({ birds: [flying(3), flying(-1)] });
     draw(day, frame);
     expect(told["birds.u_level"]?.[0] ?? 0).toBeLessThan(0.1);
     now += 1000;
@@ -335,62 +344,107 @@ describe("nothing of the day is there all at once", () => {
     expect(day.fading()).toBe(false);
   });
 
-  it("lets the halo go as the book opens, not at once", async () => {
+});
+
+describe("the rays from behind a cloud", () => {
+  const rays = (age: number, strength = 1, k = 0) => ({ k, age, strength });
+  /** The whirl is drawn every other frame: two frames, and it has been. */
+  const shown = (day: Day, frame: Frame) => (draw(day, frame), draw(day, frame));
+  const burst = () => told["whirl.u_burst"];
+  /** How strong each ray the whirl is told of. */
+  const strengths = () => told["whirl.u_rays"].filter((_, i) => i % 4 === 3).filter((strength) => strength > 0);
+
+  it("break out behind a great cloud of the near or the middle ring", async () => {
     const day = await aStandingDay();
-    const halo = (dim: number) => {
-      draw(day, aFrame({ dim, stretch: 0.1, moment: { kind: HALO, k: 0, age: 5, strength: 1 } }));
-      return told["whirl.u_halo"][0];
-    };
-    const whole = halo(0);
-    expect(whole).toBeGreaterThan(0.9);
-    expect(halo(0.05)).toBeGreaterThan(0.9 * whole);
-    expect(halo(1)).toBe(0);
+    shown(day, aFrame({ rays: rays(3) }));
+    const [x, y, , level] = burst();
+    expect(level).toBe(1);
+    expect(x).toBeGreaterThan(0);
+    expect(x).toBeLessThan(1440);
+    expect(y).toBeGreaterThan(0);
+    expect(y).toBeLessThan(900);
+    const [wide, tall, ring] = told["whirl.u_heap"];
+    expect([0, 1]).toContain(ring);
+    expect(Math.min(wide, tall)).toBeGreaterThanOrEqual(40);
+    expect(strengths().length).toBeGreaterThanOrEqual(7);
+    expect(Math.max(...strengths())).toBeLessThanOrEqual(0.4);
+  });
+
+  it("come and go with their time, and as strongly as they are let", async () => {
+    const day = await aStandingDay();
+    const level = (frame: Frame) => (shown(day, frame), burst()[3]);
+    expect(level(aFrame())).toBe(0);
+    expect(level(aFrame({ rays: rays(1) }))).toBeCloseTo(0.5);
+    expect(level(aFrame({ rays: rays(5) }))).toBe(1);
+    expect(level(aFrame({ rays: rays(5, 0.4) }))).toBeCloseTo(0.4);
+    expect(level(aFrame({ rays: rays(RAYS_LAST + 1) }))).toBe(0);
+    expect(level(aFrame())).toBe(0);
+  });
+
+  it("turn on with their cloud", async () => {
+    const day = await aStandingDay();
+    const angle = (frame: Frame) => (shown(day, frame), Math.atan2(burst()[1] - 450, burst()[0] - 720));
+    const before = angle(aFrame({ rays: rays(2) }));
+    const after = angle(aFrame({ rays: rays(5), mist: 3 }));
+    const turned = after - before;
+    expect(Math.atan2(Math.sin(turned), Math.cos(turned))).toBeGreaterThan(0.05);
+    // And not to another cloud: a few seconds are a few degrees.
+    expect(Math.atan2(Math.sin(turned), Math.cos(turned))).toBeLessThan(0.5);
+  });
+
+  it("break out another place each time", async () => {
+    const day = await aStandingDay();
+    const place = (k: number) => (shown(day, aFrame({ rays: rays(3, 1, k) })), [burst()[0], burst()[1]]);
+    const [a, b] = [place(0), place(1)];
+    expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(200);
+  });
+
+  it("light motes in them, and none without", async () => {
+    const day = await aStandingDay();
+    expect(draw(day, aFrame())).not.toContain("motes");
+    expect(shown(day, aFrame({ rays: rays(3) }))).toContain("motes");
+  });
+
+  it("are not there without a graphics chip", async () => {
+    const day = await aDay({ ...PLACE, level: SOFTWARE });
+    expect(asked).not.toContain("motes");
+    expect(shown(day, aFrame({ rays: rays(3) }))).not.toContain("motes");
   });
 });
 
-describe("a moment of the day", () => {
-  const moment = (kind: number, age: number, strength = 1) => aFrame({ moment: { kind, k: 2, age, strength } });
-  /** The whirl is drawn every other frame: two frames, and it has been. */
-  const shown = (day: Day, frame: Frame) => (draw(day, frame), draw(day, frame));
-  /** How strong each shaft the whirl is told of. */
-  const shafts = () => told["whirl.u_shaft"].filter((_, i) => i % 4 === 2).filter((strength) => strength > 0);
-
-  it("raises the halo as it comes and goes, as strongly as it is let", async () => {
+describe("the birds", () => {
+  it("draws each group on its way, two together at most", async () => {
     const day = await aStandingDay();
-    const halo = (frame: Frame) => (shown(day, frame), told["whirl.u_halo"][0]);
-    expect(halo(aFrame())).toBe(0);
-    expect(halo(moment(HALO, 1.5))).toBeCloseTo(0.5);
-    expect(halo(moment(HALO, 5))).toBeCloseTo(1);
-    expect(halo(moment(HALO, 5, 0.4))).toBeCloseTo(0.4);
-    expect(halo(moment(SHOWER, 3))).toBe(0);
+    expect(draw(day, aFrame())).not.toContain("birds");
+    draw(day, aFrame({ birds: [flying(4, 1), flying(-1)] }));
+    expect(many.birds).toBe(groupOf(1, false).count);
+    draw(day, aFrame({ birds: [flying(4, 1), flying(2, 2)] }));
+    expect(many.birds).toBe(groupOf(1, false).count + groupOf(2, false).count);
   });
 
-  it("opens the wall for the shafts, which sweep on, and closes it again", async () => {
+  it("are few behind the open book, and at half light", async () => {
     const day = await aStandingDay();
-    shown(day, moment(SHAFTS, 0));
-    expect(shafts()).toEqual([]);
-    shown(day, moment(SHAFTS, 5));
-    expect(shafts().length).toBeGreaterThanOrEqual(3);
-    const [angle] = told["whirl.u_shaft"];
-    shown(day, moment(SHAFTS, 6));
-    expect(told["whirl.u_shaft"][0]).toBeGreaterThan(angle);
-    shown(day, moment(SHAFTS, 10));
-    expect(shafts()).toEqual([]);
-    shown(day, aFrame());
-    expect(shafts()).toEqual([]);
+    const frame = (dim: number) => aFrame({ birds: [flying(4, 3, "few"), flying(-1)], dim });
+    draw(day, frame(0));
+    const whole = told["birds.u_level"][0];
+    expect(many.birds).toBeLessThanOrEqual(3);
+    draw(day, frame(1));
+    expect(told["birds.u_level"][0]).toBeCloseTo(whole / 2);
   });
 
-  it("draws drops for a shower and motes for the shafts, and nothing of either otherwise", async () => {
+  it("are a whole flock out of the great wave", async () => {
     const day = await aStandingDay();
-    expect(draw(day, aFrame())).not.toContain("drops");
-    expect(draw(day, moment(HALO, 5))).not.toContain("drops");
-    expect(draw(day, moment(SHOWER, 3))).toContain("drops");
-    expect(shown(day, moment(SHAFTS, 5))).toContain("drops");
+    draw(day, aFrame({ birds: [flying(1, 10_001, "burst"), flying(-1)] }));
+    expect(many.birds).toBeGreaterThanOrEqual(12);
   });
 
-  it("has no weather where there is no graphics chip", async () => {
-    const day = await aDay({ ...PLACE, level: SOFTWARE });
-    expect(asked).not.toContain("drops");
-    expect(draw(day, moment(SHOWER, 3))).not.toContain("drops");
+  it("are hidden by the clouds where the card draws them, and not where the picture stands", async () => {
+    const hides = async (level: number) => {
+      const day = await aStandingDay({ ...PLACE, level });
+      draw(day, aFrame({ birds: [flying(4), flying(-1)] }));
+      return told["birds.u_hides"][0];
+    };
+    expect(await hides(0)).toBe(1);
+    expect(await hides(SOFTWARE)).toBe(0);
   });
 });

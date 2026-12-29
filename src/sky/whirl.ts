@@ -107,5 +107,5 @@ export const CIRRUS_PERIOD = (2 * Math.PI * CIRRUS.height) / CIRRUS.width;
 /** How much of its strongest strand is seen, at most. */
 export const CIRRUS_SEEN = 0.45;
 
-/** The closed book's half size, chart units, and how far beyond its corners the halo stands. */
-export const BOOK = { half: 370, tall: 500, clear: 44 } as const;
+/** The closed book's half size, chart units. */
+export const BOOK = { half: 370, tall: 500 } as const;

@@ -1,7 +1,7 @@
 /**
- * The clocks of the day's sky (DESIGN.md, Effects): the sunrise, the wave of gold, and the
- * strangers that fly through. Each is a function of a moment alone, so
- * that any moment of the sky can be drawn again (docs/ARCHITECTURE.md, The living sky).
+ * The clocks of the day's sky (DESIGN.md, Effects): the sunrise and the wave of gold, and a
+ * number of its own for each place in a list. Each is a function of a moment alone, so that any
+ * moment of the sky can be drawn again (docs/ARCHITECTURE.md, The living sky).
  */
 import { chance } from "./chance.ts";
 
@@ -16,7 +16,7 @@ export const WAVE_EASE = 1.6;
     flared, leapt ahead, and settled. */
 export const WAVE_LASTS = 2.6;
 /** By day it is over only after this long, s: its front has crossed the window well before,
-    and the birds it put up and the halo it raised settle in what is left. */
+    and the gold it laid on the clouds goes, and they are drawn back in, in what is left. */
 export const WAVE_BY_DAY = 3;
 /** The quick ring of a later opening: over within the clasp's time, s, and a third as strong. */
 export const RING_LASTS = 0.5;
@@ -53,7 +53,3 @@ export function paleAt(p: number, away: number, strength: number) {
 
 /** A number of its own for each `k`, 0 to 1. */
 export const own = (k: number) => chance(917 + k * 7919)();
-
-/** Seconds from the `k`th flight of strangers behind the open book to the next: about half a
-    minute. By day they are one of the moments (moments.ts). */
-export const strangersGap = (k: number) => 27 + 6 * own(1000 + k);

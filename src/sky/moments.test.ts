@@ -1,50 +1,73 @@
 import { describe, expect, it } from "vitest";
-import { STRANGERS_LAST } from "./flight";
-import { HALO, MOMENT_LASTS, momentAt, momentKind, momentLevel, SHAFTS, SHOWER, STRANGERS } from "./moments";
+import { birdsAt, groupOf, openGap, raysAt, raysLevel, RAYS_LAST } from "./moments";
 
 const MANY = [...Array(2000).keys()];
+const gaps = (at: (k: number) => number) => MANY.map((k) => at(k + 1) - at(k));
 
-describe("the moments of the day", () => {
+describe("when the day's moments come", () => {
   it.each([
-    ["a pointer's screen", false, 15, 25],
-    ["a touch screen", true, 20, 35],
-  ])("come one after another on %s", (_, touch, least, most) => {
-    const gaps = MANY.map((k) => momentAt(k + 1, touch) - momentAt(k, touch));
-    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(least);
-    expect(Math.max(...gaps)).toBeLessThanOrEqual(most);
+    ["rays from behind a cloud, one every 20 to 35 s", raysAt, 20, 35],
+    ["a group of birds, one every 12 to 25 s", birdsAt, 12, 25],
+  ])("%s", (_, at, least, most) => {
+    expect(Math.min(...gaps(at))).toBeGreaterThanOrEqual(least);
+    expect(Math.max(...gaps(at))).toBeLessThanOrEqual(most);
     // Never at one fixed beat.
-    expect(Math.max(...gaps) - Math.min(...gaps)).toBeGreaterThan((most - least) / 2);
-    expect(momentAt(0, touch)).toBeGreaterThan(5);
-    expect(momentAt(0, touch)).toBeLessThan(most);
+    expect(Math.max(...gaps(at)) - Math.min(...gaps(at))).toBeGreaterThan((most - least) / 2);
+    expect(at(0)).toBeGreaterThan(2);
+    expect(at(0)).toBeLessThan(most);
   });
 
-  it("are never two at once: each is over before the next can come", () => {
-    expect(Math.max(...MOMENT_LASTS)).toBeLessThan(15);
-    expect(MOMENT_LASTS[STRANGERS]).toBe(STRANGERS_LAST);
+  it("sends a few birds past behind the open book about every half minute", () => {
+    const all = MANY.map(openGap);
+    expect(Math.min(...all)).toBeGreaterThanOrEqual(26);
+    expect(Math.max(...all)).toBeLessThanOrEqual(34);
+  });
+});
+
+describe("the rays' moment", () => {
+  it("is about nine seconds, two of them to come and three to go", () => {
+    expect(RAYS_LAST).toBeGreaterThanOrEqual(8);
+    expect(RAYS_LAST).toBeLessThanOrEqual(10);
+    expect(raysLevel(-1)).toBe(0);
+    expect(raysLevel(0)).toBe(0);
+    expect(raysLevel(1)).toBeCloseTo(0.5);
+    expect(raysLevel(2)).toBe(1);
+    expect(raysLevel(RAYS_LAST - 3)).toBe(1);
+    expect(raysLevel(RAYS_LAST - 1.5)).toBeCloseTo(0.5);
+    expect(raysLevel(RAYS_LAST)).toBe(0);
+    expect(raysLevel(RAYS_LAST + 4)).toBe(0);
+  });
+});
+
+describe("a group of birds", () => {
+  const groups = MANY.map((k) => groupOf(k, false));
+  const flocks = groups.flatMap((group, k) => (group.flock ? [k] : []));
+
+  it("is mostly one, two, or three of them, now and then a flock of 12 to 20", () => {
+    for (const group of groups) {
+      if (group.flock) expect(group.count).toBeGreaterThanOrEqual(12);
+      expect(group.count).toBeGreaterThanOrEqual(1);
+      expect(group.count).toBeLessThanOrEqual(group.flock ? 20 : 3);
+      // 8 to 14 s in sight.
+      expect(group.lasts).toBeGreaterThanOrEqual(8);
+      expect(group.lasts).toBeLessThanOrEqual(14);
+    }
+    for (const count of [1, 2, 3]) expect(groups.filter((group) => group.count === count).length).toBeGreaterThan(200);
   });
 
-  it("are all four, none twice in a row, and none of them long away", () => {
-    const kinds = MANY.map(momentKind);
-    expect(kinds.filter((kind, k) => k > 0 && kind === kinds[k - 1])).toEqual([]);
-    for (let k = 0; k + 8 < kinds.length; k++) expect(new Set(kinds.slice(k, k + 8)).size).toBe(4);
-    // Not in one order for ever.
-    expect(new Set(MANY.slice(0, 200).map((k) => kinds.slice(k * 4, k * 4 + 4).join(""))).size).toBeGreaterThan(6);
-    expect(MANY.map(momentKind)).toEqual(kinds);
+  it("is a flock about once a minute, never two in a row, and not by one fixed count", () => {
+    const apart = flocks.slice(1).map((k, i) => birdsAt(k) - birdsAt(flocks[i]));
+    const mean = apart.reduce((sum, gap) => sum + gap, 0) / apart.length;
+    expect(mean).toBeGreaterThan(45);
+    expect(mean).toBeLessThan(70);
+    expect(Math.min(...flocks.slice(1).map((k, i) => k - flocks[i]))).toBeGreaterThan(1);
+    expect(new Set(flocks.slice(1).map((k, i) => k - flocks[i])).size).toBeGreaterThan(1);
   });
 
-  it.each([
-    ["the shafts of sun", SHAFTS, 2.5, 3],
-    ["the sunshower", SHOWER, 1.5, 1.5],
-    ["the halo", HALO, 3, 4],
-  ])("come and go softly: %s", (_, kind, comes, goes) => {
-    const lasts = MOMENT_LASTS[kind];
-    expect(momentLevel(kind, 0)).toBe(0);
-    expect(momentLevel(kind, comes / 2)).toBeCloseTo(0.5);
-    expect(momentLevel(kind, comes)).toBe(1);
-    expect(momentLevel(kind, lasts - goes)).toBe(1);
-    expect(momentLevel(kind, lasts - goes / 2)).toBeCloseTo(0.5);
-    expect(momentLevel(kind, lasts)).toBe(0);
-    expect(momentLevel(kind, lasts + 5)).toBe(0);
-    expect(momentLevel(kind, -1)).toBe(0);
+  it("is a smaller flock on a phone", () => {
+    for (const k of flocks) {
+      expect(groupOf(k, true).count).toBeGreaterThanOrEqual(8);
+      expect(groupOf(k, true).count).toBeLessThanOrEqual(12);
+    }
   });
 });

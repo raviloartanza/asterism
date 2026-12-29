@@ -1,17 +1,21 @@
 /**
- * The birds of the day's sky (DESIGN.md, Effects: Birds): now and then strangers fly one lap
- * through. Where each is, is a function of the flight's age; it is written into an array that
- * the canvas draws, eight numbers to a bird: x, y (CSS px), heading, size (px across), wing
- * pose (0 gliding), how strongly it is seen, and two left over.
+ * The birds of the day's sky (DESIGN.md, Effects: Birds): a group comes out of one heaped
+ * cloud, rides the stream clockwise, and goes into another; one, two, or three of them, now and
+ * then a whole flock that swells, thins, and turns as one. Its way is laid once, as it sets
+ * out; where each bird is then is a function of its age alone, written into an array that the
+ * canvas draws, eight numbers to a bird: x, y (CSS px), heading, size (px across), wing pose
+ * (0 gliding), how strongly it is seen, how much a cloud there hides it, and one left over.
  */
 import { chance } from "./chance.ts";
-import { STRANGERS_LAST } from "./flight.ts";
 import type { Stirred } from "./hand";
+import { aSpot, heapsOf, spotOf, type Stands } from "./heaps.ts";
 import type { Box } from "./time";
+import { BOOK, DRIFT, periodOf, RINGS } from "./whirl.ts";
 
-export { STRANGERS_LAST } from "./flight.ts";
-/** No more birds than this fly at once. */
-export const MOST_BIRDS = 9;
+/** No more birds than this fly at once: two flocks. */
+export const MOST_BIRDS = 40;
+/** As many as a flock has at most. */
+const FLOCK = 20;
 
 export const BIRD = 8;
 /** The wing poses of one beat (sprites.ts), besides the glide. */
@@ -23,18 +27,22 @@ export type View = { x: number; y: number; scale: number; width: number; height:
 const TAU = 2 * Math.PI;
 /** One that a text hid comes back over this long, s. */
 const RETURNS = 0.8;
+/** What is kept of each bird: where in the group it flies, how far behind, and numbers of its
+    own. */
+const OWN = 6;
 
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
-const smooth = (t: number) => t * t * (3 - 2 * t);
+const smooth = (from: number, to: number, at: number) => {
+  const t = clamp((at - from) / (to - from));
+  return t * t * (3 - 2 * t);
+};
 
 /** 0 under a text, 1 well clear of it. */
 function clearOf(keeps: readonly Box[], x: number, y: number) {
   let clear = 1;
   for (let at = 0; at < keeps.length; at++) {
     const [left, top, right, bottom] = keeps[at];
-    const dx = Math.max(left - x, x - right, 0);
-    const dy = Math.max(top - y, y - bottom, 0);
-    clear = Math.min(clear, smooth(clamp((Math.hypot(dx, dy) - 6) / 40)));
+    clear = Math.min(clear, smooth(6, 46, Math.hypot(Math.max(left - x, x - right, 0), Math.max(top - y, y - bottom, 0))));
   }
   return clear;
 }
@@ -77,100 +85,236 @@ function shies(hand: Stirred, x: number, y: number) {
 const banked = (from: number, to: number, share: number) =>
   from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * share;
 
-/** A bird on a phone is a little smaller. */
-const sizeFor = (share: number, scale: number) => Math.max(8, (8.5 + 11.5 * share) * (scale < 0.45 ? 0.85 : 1));
+/** A group's way: round the pole, its angle in radians from where it sets out, `turn` farther
+    clockwise by its end, and its distance as ln(distance / eye). */
+export type Path = {
+  /** Which group in the list; below 0, none. */
+  k: number;
+  at: number;
+  turn: number;
+  from: number;
+  to: number;
+  bow: number;
+  lasts: number;
+  count: number;
+  flock: boolean;
+  /** How far apart its birds fly, px, and how large they are. */
+  apart: number;
+  size: number;
+  /** The group's own numbers, and each bird's, so that a frame makes nothing; how clear of the
+      texts each was last seen, and when. */
+  own: Float32Array;
+  laid: Float32Array;
+  clear: Float32Array;
+  looked: number;
+};
 
-/** A flight's own numbers, made when it first comes and kept, so that a frame makes nothing;
-    and how clear of the texts each of its birds was last seen, and when. */
-const flight = { seed: -1, count: 0, away: 0, from: 0, own: new Float32Array(9 * 4), clear: new Float32Array(9), looked: 0 };
+export const aPath = (): Path => ({
+  k: -1,
+  at: 0,
+  turn: 0,
+  from: 0,
+  to: 0,
+  bow: 0,
+  lasts: 0,
+  count: 0,
+  flock: false,
+  apart: 0,
+  size: 0,
+  own: new Float32Array(4),
+  laid: new Float32Array(FLOCK * OWN),
+  clear: new Float32Array(FLOCK),
+  looked: 0,
+});
 
-function flightOf(seed: number) {
-  if (flight.seed === seed) return flight;
-  const next = chance(5003 + seed * 977);
-  flight.seed = seed;
-  flight.count = 5 + Math.floor(next() * 5);
-  flight.away = 640 + 240 * next();
-  flight.from = next() * TAU;
-  flight.clear.fill(1);
-  flight.looked = 0;
-  for (let at = 0; at < flight.count * 4; at++) flight.own[at] = next();
-  return flight;
+/** The rings whose clouds a group goes from and to: all but the smallest, by the eye. */
+const RIDDEN = [0, 1, 2];
+const at = aSpot();
+const later: Stands = { turn: 0, drawn: 0, asideX: 0, asideY: 0, carried: 0 };
+
+/** A cloud that will do, as likely as each other: where it stands, as angle and distance. */
+const found = { at: 0, v: 0 };
+
+/**
+ * Picks one of the heaped clouds that stand in the window `after` s from now, clear of the book
+ * and the texts, and, where `ahead` is given, so far clockwise of that angle and not much
+ * nearer or farther than `beside`. False where none does.
+ */
+function cloud(
+  next: () => number,
+  stands: readonly Stands[],
+  view: View,
+  eye: number,
+  keeps: readonly Box[],
+  after: number,
+  ahead: number | null,
+  beside = 0,
+) {
+  let passing = 0;
+  const reach = Math.log(Math.hypot(view.width, view.height) / eye);
+  for (const ring of RIDDEN) {
+    const { sheet, band, turn } = RINGS[ring];
+    const period = periodOf(sheet);
+    const stood = stands[ring];
+    later.turn = stood.turn + after / turn;
+    later.drawn = stood.drawn + (DRIFT * after) / period;
+    later.asideX = stood.asideX;
+    later.asideY = stood.asideY;
+    later.carried = stood.carried;
+    const whole = (band[0] + band[1]) / 2;
+    const until = Math.min((band[2] + band[3]) / 2, reach);
+    for (const heap of heapsOf(sheet)) {
+      for (let n = Math.ceil(whole / period + later.drawn - heap.t); (heap.t + n - later.drawn) * period <= until; n++) {
+        spotOf(at, sheet, heap, n, later, view.x, view.y, eye);
+        const { x, y } = at;
+        if (x < view.width * 0.02 || x > view.width * 0.98 || y < view.height * 0.04 || y > view.height * 0.96) continue;
+        if (Math.abs(x - view.x) < BOOK.half * view.scale + 8 && Math.abs(y - view.y) < BOOK.tall * view.scale + 8) continue;
+        if (!keeps.every(([l, t, r, b]) => Math.hypot(Math.max(l - x, x - r, 0), Math.max(t - y, y - b, 0)) > 46)) continue;
+        const angle = Math.atan2(y - view.y, x - view.x);
+        const v = Math.log(Math.hypot(x - view.x, y - view.y) / eye);
+        if (ahead !== null) {
+          const round = (((angle - ahead) % TAU) + TAU) % TAU;
+          if (round < 0.7 || round > 2.7 || Math.abs(v - beside) > 0.6) continue;
+        }
+        if (next() * ++passing >= 1) continue;
+        found.at = angle;
+        found.v = v;
+      }
+    }
+  }
+  return passing > 0;
 }
 
-/** A flight takes this long from beyond the window's edge to its lap, and as long back, s. */
-const ENTERS = 2.4;
-/** This far beyond the edge nothing of a bird of the flight is seen, px. */
-const BEYOND = 80;
+/**
+ * Lays the way of the `k`th group, the rings standing as `stands` says now. With `burst`, as
+ * the great wave breaks them out: from the clouds by the eye outward.
+ */
+export function layPath(
+  into: Path,
+  k: number,
+  group: { count: number; flock: boolean; lasts: number },
+  stands: readonly Stands[],
+  view: View,
+  eye: number,
+  keeps: readonly Box[],
+  small: boolean,
+  burst = false,
+) {
+  const next = chance(5003 + k * 977);
+  into.k = k;
+  into.count = group.count;
+  into.flock = group.flock;
+  into.lasts = group.lasts;
+  into.looked = 0;
+  into.clear.fill(1);
+  if (burst) {
+    into.at = next() * TAU;
+    into.from = 0.05;
+    into.turn = 1.1 + 0.4 * next();
+    into.to = 0.95 + 0.2 * next();
+    into.lasts = 7;
+  } else {
+    // From one cloud to another that will stand ahead of it when it arrives.
+    if (cloud(next, stands, view, eye, keeps, 0, null)) {
+      into.at = found.at;
+      into.from = found.v;
+    } else {
+      into.at = next() * TAU;
+      into.from = 0.2 + 0.4 * next();
+    }
+    const [start, v] = [into.at, into.from];
+    if (cloud(next, stands, view, eye, keeps, into.lasts, start, v)) {
+      into.turn = (((found.at - start) % TAU) + TAU) % TAU;
+      into.to = found.v;
+    } else {
+      into.turn = 1 + 0.8 * next();
+      into.to = v + (next() - 0.5) * 0.5;
+    }
+  }
+  into.bow = (next() - 0.5) * 0.3;
+  // Near ones are large and far apart; far ones small and close.
+  const near = next();
+  const scale = small ? 0.75 : 1;
+  into.apart = (into.flock ? 54 + 26 * near : 26 + 16 * near) * scale;
+  into.size = Math.max(8, (into.flock ? 8.4 + 3.6 * near : 11 + 7.6 * near) * (small ? 0.85 : 1));
+  for (let i = 0; i < 4; i++) into.own[i] = next() * TAU;
+  for (let i = 0; i < into.count; i++) {
+    // A loose shape, longer along the way than across; one, two, or three stand well apart.
+    const round = into.flock ? next() * TAU : (i * TAU) / 3 + next() * 0.7;
+    const out = into.flock ? Math.sqrt(next()) * 1.35 : 0.65 + 0.45 * next();
+    into.laid.set(
+      [Math.cos(round) * out * 1.2, Math.sin(round) * out * 0.85, next() * (into.flock ? 1.1 : 0.4), next() * TAU, next(), next()],
+      i * OWN,
+    );
+  }
+  return into;
+}
 
-/** Where a bird of the flight is, written over for each. */
+/** Where a bird is, written over for each. */
 const spot = { x: 0, y: 0 };
 
-/** From the pole along `angle` to beyond the window's edge, px: round its corners, so that
-    a way that follows it has none. */
-function beyond(view: View, angle: number) {
-  const x = Math.cos(angle) / ((Math.cos(angle) > 0 ? view.width - view.x : view.x) + BEYOND);
-  const y = Math.sin(angle) / ((Math.sin(angle) > 0 ? view.height - view.y : view.y) + BEYOND);
-  // The fourth root of two further out than the rounded shape, it holds the whole window.
-  return 1.19 * (x * x * x * x + y * y * y * y) ** -0.25;
+/** Where the bird `i` of a group is `age` s after the group set out. */
+function place(path: Path, i: number, age: number, view: View, eye: number) {
+  const from = i * OWN;
+  const { laid, own, turn, lasts, apart } = path;
+  const s = clamp((age - laid[from + 2]) / lasts);
+  const angle = path.at + turn * s;
+  const r = eye * Math.exp(path.from + (path.to - path.from) * s + path.bow * Math.sin(Math.PI * s));
+  // The group swells and thins, and turns about itself, all of it together.
+  const roll = 0.5 * Math.sin(age * 0.42 + own[0]);
+  const along = laid[from] * (1 + 0.34 * Math.sin(age * 0.8 + own[1]));
+  const across = laid[from + 1] * (1 + 0.3 * Math.sin(age * 0.65 + own[2]));
+  const way = angle + Math.PI / 2 + roll;
+  const wobble = 3.5 * Math.sin(age * 2.1 + laid[from + 3]);
+  spot.x = view.x + r * Math.cos(angle) + (along * Math.cos(way) - across * Math.sin(way)) * apart + wobble;
+  spot.y = view.y + r * Math.sin(angle) + (along * Math.sin(way) + across * Math.cos(way)) * apart - wobble;
 }
 
-/** Where the bird `index` of the flight is at `age`: beyond the edge as it begins and ends. */
-function fly(index: number, age: number, view: View) {
-  const { away, from, own } = flight;
-  const a = own[index * 4];
-  const b = own[index * 4 + 1];
-  const c = own[index * 4 + 2];
-  // They come in where the window is narrowest, so that the way in is short.
-  const start = view.width > view.height ? (from < Math.PI ? -1 : 1) * (Math.PI / 2) : from < Math.PI ? 0 : Math.PI;
-  const angle = start + (from % 0.6) - 0.3 + (TAU * age) / 9 - index * 0.045 - a * 0.07;
-  const lap = (away + ((index % 2) * 2 - 1) * Math.ceil(index / 2) * 11 + (b - 0.5) * 34) * view.scale;
-  const within = smooth(clamp(age / ENTERS)) * smooth(clamp((STRANGERS_LAST - age) / ENTERS));
-  // How much further out the edge is than the lap, and never less than nothing.
-  const gap = beyond(view, angle) - lap;
-  const more = (gap + Math.hypot(gap, 60)) / 2;
-  const r = lap + more * (1 - within) + 5 * view.scale * Math.sin(age * 2 + c * TAU);
-  spot.x = view.x + r * Math.cos(angle);
-  spot.y = view.y + r * Math.sin(angle);
-}
-
-/** The strangers of the flight `seed`, `age` s after it came; none before or after. */
-export function placeStrangers(
+/** The birds of a group, `age` s after it set out, written from the bird `first` of `into` on
+    and seen as strongly as `strength` says; returns how many. */
+export function placeBirds(
   into: Float32Array,
+  first: number,
+  path: Path,
   age: number,
-  seed: number,
+  strength: number,
   view: View,
+  eye: number,
   keeps: readonly Box[],
   hand: Stirred,
 ) {
-  if (age < 0 || age > STRANGERS_LAST) return 0;
-  const { count, own } = flightOf(seed);
-  const passed = age - flight.looked;
-  flight.looked = age;
-  for (let index = 0; index < count; index++) {
-    const c = own[index * 4 + 2];
-    const d = own[index * 4 + 3];
-    fly(index, age + 0.02, view);
+  const { count, laid, lasts } = path;
+  const passed = age - path.looked;
+  path.looked = age;
+  for (let i = 0; i < count; i++) {
+    const from = i * OWN;
+    const s = (age - laid[from + 2]) / lasts;
+    place(path, i, age + 0.02, view, eye);
     const aheadX = spot.x;
     const aheadY = spot.y;
-    fly(index, age, view);
+    place(path, i, age, view, eye);
     let { x, y } = spot;
     let heading = Math.atan2(aheadY - y, aheadX - x);
-    let pose = beat(age, 1.5 + c, d, 0.45);
+    // Wings mostly still, a few beats now and then.
+    let pose = beat(age, 2.3 + laid[from + 4] * 1.8, laid[from + 5], 0.26);
     const { hard, x: awayX, y: awayY } = shies(hand, x, y);
     if (hard > 0) {
       x += awayX * SHIES * hard;
       y += awayY * SHIES * hard;
       heading = banked(heading, Math.atan2(awayY, awayX), hard);
-      pose = beat(age, 0.45, d, 1);
+      pose = beat(age, 0.45, laid[from + 5], 1);
     }
-    const at = index * BIRD;
-    into[at] = x;
-    into[at + 1] = y;
-    into[at + 2] = heading;
-    into[at + 3] = sizeFor(0.15 + 0.5 * d, view.scale);
-    into[at + 4] = pose;
-    flight.clear[index] = returned(flight.clear[index], clearOf(keeps, x, y), passed);
-    into[at + 5] = 0.85 * flight.clear[index];
+    path.clear[i] = returned(path.clear[i], clearOf(keeps, x, y), passed);
+    const there = smooth(0, 0.05, s) * smooth(0, 0.05, 1 - s);
+    const o = (first + i) * BIRD;
+    into[o] = x;
+    into[o + 1] = y;
+    into[o + 2] = heading;
+    into[o + 3] = Math.min(20, Math.max(8, path.size * (0.88 + 0.24 * laid[from + 4])));
+    into[o + 4] = pose;
+    into[o + 5] = 0.85 * path.clear[i] * there * strength;
+    into[o + 6] = Math.max(1 - smooth(0.04, 0.26, s), smooth(0.74, 0.96, s));
+    into[o + 7] = 0;
   }
   return count;
 }

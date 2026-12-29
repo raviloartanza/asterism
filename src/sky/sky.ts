@@ -4,18 +4,24 @@
  * doing at each moment: how fast its time goes, whether it is night or day or the sun is
  * between, where the pointer or a finger has drawn its depths and stirred it, how far behind
  * the open book it is, when it surges with the book, when a race sets off or the whirl runs,
- * and when a comet or a flight of strangers is due. All of it is written into one `Frame`,
+ * and when a comet, the rays from behind a cloud, or a group of birds is due. All of it is
+ * written into one `Frame`,
  * which the canvas draws and nothing else (canvas.ts); its code comes after the first paint.
  */
-import { MOMENT_LASTS, momentAt, momentKind, STRANGERS } from "./moments";
-import { RING_LASTS, strangersGap, turnSun, WAVE_BY_DAY, WAVE_LASTS, WAVE_LEAP } from "./sun";
-import { STRANGERS_LAST } from "./flight";
+import { birdsAt, groupOf, openGap, raysAt, RAYS_LAST } from "./moments";
+import { RAYS_WAIT } from "./rays";
+import { RING_LASTS, turnSun, WAVE_BY_DAY, WAVE_LASTS, WAVE_LEAP } from "./sun";
 import { aFlow, aStream, push, readStream, tear, type Flow } from "./run";
 import { aStirred, makeHand, type Stirred } from "./hand";
 import { makeJudge, type Verdict } from "./judge";
 import { aLaps, quietComets, type Laps } from "./laps";
 import { surgeSpeed, surgeWay } from "./motion";
 import type { Box } from "./time";
+
+/** A group of birds: which, how long since it set out, s, below 0 for none, how strongly it is
+    let be seen, 0 to 1, how long it is in sight, and whether it is one of the list, a few that
+    pass behind the open book, or a flock the great wave broke out of the clouds. */
+export type Group = { k: number; age: number; strength: number; lasts: number; kind: "list" | "few" | "burst" };
 
 /** All the canvas needs to draw one moment. One object, written over for every frame. */
 export type Frame = {
@@ -55,11 +61,11 @@ export type Frame = {
   calm: boolean;
   /** By day: the runs of the whirl and the gaps torn in it (run.ts). */
   flow: Flow;
-  /** The strangers flying through: seconds since they came, below 0 for none, and which flight. */
-  flight: { age: number; seed: number };
-  /** What comes by itself by day (moments.ts): which, below 0 for none, its place in the list,
-      how far into it the sky is, s, and how strongly it is let stand, 0 to 1. */
-  moment: { kind: number; k: number; age: number; strength: number };
+  /** The rays from behind a cloud (moments.ts): which in their list, how long since they were
+      due, s, below 0 for none, and how strongly they are let stand, 0 to 1. */
+  rays: { k: number; age: number; strength: number };
+  /** The groups of birds in the air, two at most. */
+  birds: readonly [Group, Group];
   /** The boxes of the texts, which no bird flies over. */
   keeps: readonly Box[];
 };
@@ -149,6 +155,13 @@ const WRITING = "textarea, [contenteditable]:not([contenteditable=false]), input
 const CLICK = { travels: 10, lasts: 600 };
 /** How far round a finger the sky is stirred, px; round a pointer, the hand's own reach. */
 const FINGER = 120;
+/** Groups of birds that are of no list are numbered from here. */
+const STRAY = 10_000;
+/** How long the few behind the open book, and the flock out of the great wave, are in sight, s. */
+const FEW_LAST = 11;
+const BURST_LASTS = 7;
+/** The last bird of a group is at most this far behind the first, s. */
+const BEHIND_FIRST = 1.2;
 
 const load: MakeCanvas = async (host, told) => {
   // After everything the first paint needs: the page is here, and the machine idle.
@@ -190,8 +203,11 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     day: 0,
     calm: false,
     flow: aFlow(),
-    flight: { age: -1, seed: 0 },
-    moment: { kind: -1, k: 0, age: 0, strength: 0 },
+    rays: { k: 0, age: -1, strength: 0 },
+    birds: [
+      { k: 0, age: -1, strength: 0, lasts: 0, kind: "list" },
+      { k: 0, age: -1, strength: 0, lasts: 0, kind: "list" },
+    ],
     keeps: [],
   };
   const stream = aStream();
@@ -229,15 +245,19 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
   let flashes = 0;
   let waved = -Infinity;
 
-  // By day: the next moment and when it comes, the next flight of strangers behind the open
-  // book, and when the texts were last looked for.
-  let next = 0;
-  let comes = momentAt(0, !fine.matches);
-  /** When the moment that stands came: kept, so that no frame works it out anew. */
-  let began = 0;
+  // By day: the next rays and the next group of birds, each in its list, and when they are due;
+  // behind the open book the birds come by a clock of their own.
+  let nextRays = 0;
+  let raysDue = raysAt(0);
+  /** When the rays that stand came: kept, so that no frame works it out anew. */
+  let raysBegan = 0;
+  let nextBirds = 0;
+  let birdsDue = birdsAt(0);
+  let opened = openGap(0);
+  let passed = 0;
+  /** Groups that are of no list: behind the book, and out of the wave. */
+  let strays = 0;
   let software = false;
-  let flying = strangersGap(0);
-  let flights = 0;
   let looked = 0;
 
   /** The dimming last written for the styles, and the sun. */
@@ -270,8 +290,8 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     state.wave >= 0 ||
     canvas?.ready() === false ||
     canvas?.fading() === true ||
-    // One that is giving way, in a sky that has come to stand.
-    (state.moment.kind >= 0 && still());
+    // Rays that are giving way, in a sky that has come to stand.
+    (state.rays.age >= 0 && still());
 
   /** For the styles: what is not the canvas's to dim. */
   const shade = (dim: number) => {
@@ -306,50 +326,70 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     due = canvas!.comet(state.laps, comets++, state.time, state.surged, dimTo > 0, keeps);
   };
 
-  const fly = () => {
-    state.flight.age = 0;
-    state.flight.seed = ++flights;
-    hush();
-  };
-
-  /** The strangers that fly through, on their way; behind the open book they set out by
-      themselves. A sky that stands keeps them where they are. */
-  const strangers = (dt: number) => {
-    const { flight } = state;
-    if (still()) return;
-    if (flight.age >= 0 && (flight.age += dt / 1000) > STRANGERS_LAST) flight.age = -1;
-    // By night none sets out; one under way goes down with the sun.
-    if (!sunTo() || !dimTo || software) return;
-    flying -= dt / 1000;
-    if (flying > 0 || flight.age >= 0) return;
-    fly();
-    flying = strangersGap(flights);
-  };
-
-  /** The moments of the day (moments.ts): each comes at its time where the sky is the day's
-      own, and gives way softly where the sky is taken from it. One whose time passes otherwise
-      is let go. */
-  const moments = (dt: number) => {
-    const { moment } = state;
-    const touch = !fine.matches;
+  /** The rays from behind a cloud (moments.ts): they come at their times where the sky is the
+      day's own, and give way softly where the sky is taken from them. Ones whose time passes
+      otherwise are let go. */
+  const rays = (dt: number) => {
+    const { rays } = state;
     // Not behind the book or while its stars are joined, nor where the sky stands, or is drawn
     // by a processor.
     const stays = !still() && !software && !dimTo && !held;
-    if (moment.kind >= 0) {
-      moment.age = state.time - began;
-      moment.strength = approach(moment.strength, stays ? 1 : 0, dt / GIVES);
-      if (moment.age >= MOMENT_LASTS[moment.kind] || !moment.strength) moment.kind = -1;
+    if (rays.age >= 0) {
+      rays.age = state.time - raysBegan;
+      rays.strength = approach(rays.strength, stays ? 1 : 0, dt / GIVES);
+      // The cloud for them may be found a little late (rays.ts).
+      if (rays.age >= RAYS_LAST + RAYS_WAIT || !rays.strength) rays.age = -1;
     }
-    while (state.time >= comes) {
+    while (state.time >= raysDue) {
       if (stays && state.day === 1 && !state.dim && state.woken === 1 && !state.busy) {
-        moment.kind = momentKind(next);
-        moment.k = next;
-        began = comes;
-        moment.age = state.time - comes;
-        moment.strength = 1;
-        if (moment.kind === STRANGERS && state.flight.age < 0) fly();
+        rays.k = nextRays;
+        raysBegan = raysDue;
+        rays.age = state.time - raysDue;
+        rays.strength = 1;
       }
-      comes = momentAt(++next, touch);
+      raysDue = raysAt(++nextRays);
+    }
+  };
+
+  /** A group of birds sets out, in the place of the one longest in the air. */
+  const setOut = (k: number, lasts: number, kind: Group["kind"]) => {
+    const [one, other] = state.birds;
+    const group = one.age < 0 || (other.age >= 0 && one.age > other.age) ? one : other;
+    group.k = k;
+    group.age = 0;
+    group.strength = 1;
+    group.lasts = lasts;
+    group.kind = kind;
+    hush();
+  };
+
+  /** The birds: each group flies its way and is gone; a new one sets out when it is due, a few
+      behind the open book, and none while stars are being joined. In a sky that stands they
+      stay where they are. */
+  const birds = (dt: number) => {
+    const joining = held && !dimTo;
+    const standing = still();
+    for (let at = 0; at < 2; at++) {
+      const group = state.birds[at];
+      if (group.age < 0) continue;
+      if (!standing) group.age += dt / 1000;
+      group.strength = approach(group.strength, joining ? 0 : 1, dt / GIVES);
+      // The last of a group is a little behind the first.
+      if (group.age > group.lasts + BEHIND_FIRST || !group.strength) group.age = -1;
+    }
+    if (standing) return;
+    // By night none sets out; one under way goes down with the sun.
+    const day = state.day === 1 && state.woken === 1;
+    if (dimTo) {
+      opened -= dt / 1000;
+      if (opened > 0) return;
+      opened = openGap(++passed);
+      if (day && sunTo()) setOut(STRAY + strays++, FEW_LAST, "few");
+      return;
+    }
+    while (state.time >= birdsDue) {
+      if (day && !held && !state.busy) setOut(nextBirds, groupOf(nextBirds, false).lasts, "list");
+      birdsDue = birdsAt(++nextBirds);
     }
   };
 
@@ -432,8 +472,8 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     state.dim = approach(state.dim, dimTo, dt / DIMS);
     surge(from, dt);
     comet(dt);
-    strangers(dt);
-    moments(dt);
+    rays(dt);
+    birds(dt);
     if (state.day > 0 && now - looked >= LOOKS) {
       looked = now;
       hush();
@@ -719,6 +759,8 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
       settled();
       waved = performance.now();
       state.small = small;
+      // By day the great wave breaks a flock out of the clouds.
+      if (!small && state.day > 0 && !(held && !dimTo)) setOut(STRAY + strays++, BURST_LASTS, "burst");
       stirred();
     },
     // By day the processor's sky turns a still picture: no wave is seen on it, so none is sent

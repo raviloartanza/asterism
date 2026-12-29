@@ -41,8 +41,11 @@ const frame = (): Frame => ({
   day: 1,
   calm: true,
   flow: aFlow(),
-  flight: { age: -1, seed: 1 },
-  moment: { kind: -1, k: 0, age: 0, strength: 0 },
+  rays: { k: 0, age: -1, strength: 0 },
+  birds: [
+    { k: 0, age: -1, strength: 0, lasts: 0, kind: "list" },
+    { k: 0, age: -1, strength: 0, lasts: 0, kind: "list" },
+  ],
   keeps: [],
 });
 

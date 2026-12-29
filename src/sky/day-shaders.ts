@@ -9,7 +9,7 @@
 import { BEATS } from "./flock";
 import { WAKE } from "./hand";
 import { GAPS, RUN_LASTS, RUNS, SPREADS } from "./run";
-import { MOST_SHAFTS } from "./weather";
+import { MOST_RAYS } from "./rays";
 import { BANDS, CIRRUS_PERIOD, CIRRUS_SEEN, DEEPENS, DETAIL, DETAIL_ROUND, GROUND, RINGS, SHEETS } from "./whirl";
 
 const HEAD = `#version 300 es
@@ -25,15 +25,6 @@ void main() {
 }`;
 
 const number = (v: number) => v.toFixed(4);
-
-/** The colours of the rainbow, by 0 at its red to 4 at its blue. */
-const BOW = `
-vec3 bow(float t) {
-  return t < 1.0 ? mix(vec3(1.0, 0.56, 0.5), vec3(1.0, 0.74, 0.42), t)
-    : t < 2.0 ? mix(vec3(1.0, 0.74, 0.42), vec3(1.0, 0.95, 0.55), t - 1.0)
-    : t < 3.0 ? mix(vec3(1.0, 0.95, 0.55), vec3(0.62, 0.95, 0.72), t - 2.0)
-    : mix(vec3(0.62, 0.95, 0.72), vec3(0.58, 0.72, 1.0), t - 3.0);
-}`;
 
 /** The sky between the clouds. Round the book, by the distance from the pole in chart units,
     the sunlight gives way to the pale of the eye and that to the blue; toward the window's
@@ -128,7 +119,8 @@ vec3 gap(sampler2D fine, vec2 px, vec4 g, float seed, inout vec2 twist, inout fl
   return vec3((1.0 - smoothstep(0.55, 1.15, m)) * there, lip, lip * smoothstep(-0.1, 0.5, close));
 }`;
 
-/** The whirl: the sky behind, the rings of cloud, the sun in the eye, the halo. */
+/** The whirl: the sky behind, the rings of cloud, the sun in the eye, and the rays that break
+    out from behind a cloud. */
 export const WHIRL = {
   vertex: COVER,
   fragment: `${HEAD}
@@ -140,7 +132,7 @@ uniform vec4 u_ring[${RINGS.length}];       // turns gone round, periods drawn i
 uniform vec4 u_band[${RINGS.length}];
 uniform vec4 u_kind[${RINGS.length}];       // period, paleness, turns of one run
 uniform vec3 u_boil;         // where the fine picture stands: its own slow drift, and the draw inward
-uniform float u_woken, u_sun, u_dim, u_stretch, u_breath, u_halo, u_around, u_front, u_calm;
+uniform float u_woken, u_sun, u_dim, u_stretch, u_breath, u_front, u_calm;
 uniform vec2 u_waved;        // the wave of gold: how strong, and how much of its gold stays
 uniform vec4 u_run[${RUNS}];          // where from, seconds since, how much
 uniform float u_done, u_running;
@@ -151,10 +143,12 @@ uniform float u_far;
 uniform vec3 u_cloud, u_body, u_shade, u_core, u_gilt, u_haze;
 // xy where it is now, z how open, w how long along the stream, px.
 uniform vec4 u_gap[${GAPS}];
-// The shafts of sun: angle and half width in turns, how strong, and a number of its own.
-uniform vec4 u_shaft[${MOST_SHAFTS}];
-uniform vec2 u_shafts;       // how far out they have fallen (CSS px), seconds since they began
-${BOW}
+// The rays from behind a cloud: the cloud's place (CSS px), the way the fan's middle points
+// (turns), and how strongly they are there; half the cloud's breadth and height, its ring, and
+// how far the rays reach, px; and each ray: its way from the middle and half its width, turns,
+// its length, px, and how strong.
+uniform vec4 u_burst, u_heap;
+uniform vec4 u_rays[${MOST_RAYS}];
 ${BEHIND}
 ${GAP}
 out vec4 color;
@@ -171,8 +165,8 @@ float runWay(float t) {
 float torn = 0.0, lip = 0.0, shred = 0.0, glow = 0.0;
 // Where a gap is, how much cloud there was to tear: threads trail only from that.
 float stood = 0.0;
-// How far the wall has grown thin here, to let the sun through.
-float part = 0.0;
+// How strongly the ring being looked at holds the cloud the rays break out behind.
+float shine = 0.0;
 
 // What one ring holds at this pixel: its colour, and how much of it there is.
 vec4 ring(sampler2D sheet, vec2 size, vec4 place, vec4 band, vec4 kind) {
@@ -212,7 +206,7 @@ vec4 ring(sampler2D sheet, vec2 size, vec4 place, vec4 band, vec4 kind) {
   // Toward a ring's ends its clouds are torn away, not faded; a gap tears them too, and they
   // gather out of specks as day comes.
   if (lip > 0.0) stood = max(stood, smoothstep(0.2, 0.55, d) * there);
-  d -= (1.0 - there) * 0.3 + torn * 0.85 + part * 0.34 + (1.0 - coming) * (0.95 - fine.g * 0.7);
+  d -= (1.0 - there) * 0.3 + torn * 0.85 + (1.0 - coming) * (0.95 - fine.g * 0.7);
   float solid = smoothstep(0.5 - edge, 0.5 + edge, d);
   float thin = clamp(d, 0.0, 0.5);
   float alpha = max(solid, thin * thin * 1.7);
@@ -235,8 +229,17 @@ vec4 ring(sampler2D sheet, vec2 size, vec4 place, vec4 band, vec4 kind) {
   // Its edges light up white under the hand, and gold where the wave passes.
   float edged = 1.0 - smoothstep(0.55, 0.9, d);
   c = mix(c, u_cloud, warm * (0.3 + 0.7 * edged));
-  // Where the wall grows thin for the sun its edges blaze.
-  c = mix(c, mix(u_sunlight, u_gilt, 0.35), min(1.0, part * 1.2) * (1.0 - smoothstep(0.5, 0.68, d)));
+  // The cloud the rays break out behind: its middle darkens and its rim catches fire.
+  if (shine > 0.0) {
+    vec2 out_ = normalize(u_burst.xy - u_pole);
+    vec2 off_ = px - u_burst.xy;
+    float q = length(vec2(dot(off_, vec2(-out_.y, out_.x)) / u_heap.x, dot(off_, out_) / u_heap.y));
+    float its = (1.0 - smoothstep(1.0, 1.7, q)) * shine;
+    if (its > 0.0) {
+      c = mix(c, u_core, 0.8 * (1.0 - smoothstep(0.15, 1.05, q)) * smoothstep(0.55, 0.9, d) * shine);
+      c = mix(c, mix(u_cloud, u_sunlight, 0.6), (1.0 - smoothstep(0.52, 0.82, d)) * its);
+    }
+  }
   c = mix(c, u_gilt, min(1.0, gilded * (0.3 + 0.7 * edged) + front * 0.4));
   return vec4(c, 1.0) * alpha;
 }
@@ -325,40 +328,20 @@ void main() {
   }
   pull += twist;
 
-  // ——— The shafts of sun, from the eye outward: toward the one who looks up they spread,
-  // and go soft and faint, and each is made of finer rays of its own.
-  float beam = 0.0, beside = 0.0;
-  part = 0.0;
-  if (u_shafts.x > 0.0) {
-    float turned = angle - dot(across, pull) / (r * TAU);
-    float spread = smoothstep(-0.2, 1.6, v);
-    for (int i = 0; i < ${MOST_SHAFTS}; i++) {
-      vec4 shaft = u_shaft[i];
-      if (shaft.z <= 0.0) continue;
-      float q = (fract(turned - shaft.x + 0.5) - 0.5) / (shaft.y * (0.65 + 0.7 * spread));
-      if (abs(q) >= 3.0) continue;
-      beside = max(beside, shaft.z * (1.0 - smoothstep(0.9, 3.0, abs(q))));
-      float rays = 0.82 + 0.18 * sin(q * 3.1 + shaft.w + u_shafts.y * 0.23) * sin(q * 6.7 + shaft.w * 2.7 - u_shafts.y * 0.31);
-      beam += shaft.z * (1.0 - smoothstep(0.55, 1.05 + 0.15 * spread, abs(q))) * rays;
-    }
-    float reached = 1.0 - smoothstep(u_shafts.x - 280.0, u_shafts.x, r);
-    beam = min(beam, 1.0) * reached * (1.0 - 0.2 * spread);
-    beside *= reached;
-    part = beside * (1.0 - smoothstep(0.3, 1.3, v));
-  }
-
   // ——— The rings, the nearest first.
+  shine = u_heap.z < 0.5 ? u_burst.w : 0.0;
   vec4 sum = ring(u_near, vec2(${SHEETS.near.width}.0, ${SHEETS.near.height}.0), u_ring[0], u_band[0], u_kind[0]);
   sum.rgb = mix(sum.rgb, u_pale * sum.a, u_kind[0].y);
-  // What stands before the shafts.
-  float before = sum.a;
+  // The cloud and all that stands before it: the rays come from behind that.
+  vec4 front = sum;
   ${[1, 2, 3]
     .map(
-      (i) => `if (sum.a < 0.985) {
+      (i) => `shine = ${i === 1 ? "u_heap.z > 0.5 ? u_burst.w : 0.0" : "0.0"};
+  if (sum.a < 0.985) {
     vec4 next = ring(${["u_near", "u_mid", "u_distant", "u_distant"][i]}, vec2(${SHEETS[RINGS[i].sheet].width}.0, ${SHEETS[RINGS[i].sheet].height}.0), u_ring[${i}], u_band[${i}], u_kind[${i}]);
     next.rgb = mix(next.rgb, u_pale * next.a, u_kind[${i}].y);
     sum += next * (1.0 - sum.a);
-  }`,
+  }${i === 1 ? "\n  if (u_heap.z > 0.5) front = sum;" : ""}`,
     )
     .join("\n  ")}
   // Behind the open book they stand at half strength, with less contrast.
@@ -371,6 +354,33 @@ void main() {
   sky = mix(max(sky, u_deep), sky, quiet(px));
   sky = sum.rgb + sky * (1.0 - cover);
 
+  // ——— The rays: from behind that cloud, over the blue and the clouds farther off, each of
+  // another width, length, and strength, soft at its end; beside one the air is a shade deeper.
+  if (u_burst.w > 0.0) {
+    vec2 to = px - u_burst.xy;
+    float out_ = length(to);
+    float phi = fract(atan(to.y, to.x) / TAU - u_burst.z + 0.5) - 0.5;
+    if (out_ < u_heap.w && abs(phi) < 0.3) {
+      float beam = 0.0, beside = 0.0;
+      for (int i = 0; i < ${MOST_RAYS}; i++) {
+        vec4 ray = u_rays[i];
+        if (ray.w <= 0.0) continue;
+        float q = (phi - ray.x) / ray.y;
+        if (abs(q) >= 2.6) continue;
+        float run = 1.0 - smoothstep(0.4 * ray.z, ray.z, out_);
+        beam += ray.w * run * (1.0 - smoothstep(0.4, 1.2, abs(q))) * (0.86 + 0.14 * sin(q * 5.0 + float(i) * 2.7));
+        beside = max(beside, run * (1.0 - smoothstep(1.2, 2.6, abs(q))));
+      }
+      // Out of the cloud's own rim, never out of one point, and faint where a text stands.
+      float there = smoothstep(0.3, 1.0, out_ / min(u_heap.x, u_heap.y)) * u_burst.w * quiet(px);
+      beam = min(beam, 0.4) * there;
+      float unlit = max(0.0, beside * there - beam * 2.5);
+      // Never deeper than the deepest blue of the day, on which black text still reads (4.5:1).
+      vec3 shaded = max(sky * (1.0 - unlit * vec3(0.17, 0.12, 0.05)), min(sky, u_deep));
+      sky += (mix(shaded, mix(u_sunlight, u_gilt, 0.2), beam) - sky) * (1.0 - front.a);
+    }
+  }
+
   // ——— The sun straight overhead, behind the book: its bloom lies over everything.
   float bloom = 1.0 - smoothstep(240.0, 940.0 + 100.0 * u_breath, units);
   bloom = bloom * bloom * (1.0 - 0.35 * u_dim);
@@ -378,26 +388,6 @@ void main() {
   // Sunlight falls through where the cloud is torn.
   sky += (u_sunlight - sky) * glow * (1.0 - 0.7 * cover) * 0.6;
   sky = mix(sky, u_cloud, shred * stood * (1.0 - 0.6 * cover) * 0.55);
-  // Their light lies in the air, over cloud and blue alike, so that each runs straight
-  // through: the air beside it a shade deeper, the nearest clouds a little before it.
-  if (u_shafts.x > 0.0) {
-    float unlit = max(0.0, beside - beam) * smoothstep(-0.4, 0.5, v);
-    // Never deeper than the deepest blue of the day, on which black text still reads (4.5:1).
-    sky = max(sky * (1.0 - unlit * vec3(0.26, 0.18, 0.07)), min(sky, u_deep));
-    sky = mix(sky, mix(u_sunlight, u_gilt, 0.2), beam * (1.0 - 0.2 * before) * 0.28);
-  }
-
-  // ——— The halo, clear where the cloud is thin and lost where it is thick.
-  if (u_halo > 0.0) {
-    float h = (r - u_around) / 50.0 + 0.5;
-    float band = smoothstep(-0.25, 0.3, h) * (1.0 - smoothstep(0.7, 1.25, h));
-    float shown = band * u_halo * (1.0 - 0.7 * cover);
-    if (shown > 0.0) {
-      // Red within, blue without.
-      sky = mix(sky, bow(clamp(h, 0.0, 1.0) * 4.0), shown * 0.35);
-    }
-  }
-
   // ——— The wave and the hand light the air too.
   float rim = u_waved.x > 0.0 ? pow(front / u_waved.x, 8.0) * u_waved.x : 0.0;
   // The wave itself in the air: gold, its edge near white.
@@ -406,7 +396,8 @@ void main() {
   sky = mix(sky, u_haze, 0.34 * u_dim);
 
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  color = vec4(sky + (dither - 0.5) / 255.0, 1.0);
+  // With it goes how much of the sky is cloud here, which the birds come out of.
+  color = vec4(sky + (dither - 0.5) / 255.0, cover);
 }`,
 };
 
@@ -428,72 +419,30 @@ void main() {
 }`,
 };
 
-/** The weather of a moment (weather.ts), one instance to each: a drop of the sunshower, a
-    streak that fades to its tail; or a mote or a glint, a soft round speck. */
-export const DROPS = {
+/** The motes in the rays (rays.ts), one instance to each: a soft round speck of light. */
+export const MOTES = {
   vertex: `${HEAD}
-layout(location = 0) in vec4 a_at;   // place, and the way back to its tail
-layout(location = 1) in vec4 a_look; // width, how strongly seen, its colour, whether a glint
+layout(location = 0) in vec4 a_at;   // place
+layout(location = 1) in vec4 a_look; // width, how strongly seen
 uniform vec2 u_css;
 uniform float u_level;
 out vec2 v_at;
-out vec3 v_shape;                    // length, half width, how strongly seen
-out float v_tint, v_glint;
+out vec2 v_shape;                    // half width, how strongly seen
 void main() {
-  vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
-  float length_ = length(a_at.zw);
-  vec2 axis = length_ > 0.0 ? a_at.zw / length_ : vec2(1.0, 0.0);
-  // A drop the sun sparks on needs room for the spark about its head.
-  float reach = a_look.x + 1.5 + (length_ > 0.0 ? a_look.w * 6.0 : 0.0);
-  v_at = vec2(mix(-reach, length_ + reach, corner.x), mix(-reach, reach, corner.y));
-  v_shape = vec3(length_, a_look.x * 0.5, a_look.y * u_level);
-  v_tint = a_look.z;
-  v_glint = a_look.w;
-  vec2 px = a_at.xy + axis * v_at.x + vec2(-axis.y, axis.x) * v_at.y;
+  vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
+  v_at = corner * (a_look.x * 0.5 + 1.2);
+  v_shape = vec2(a_look.x * 0.5, a_look.y * u_level);
+  vec2 px = a_at.xy + v_at;
   gl_Position = vec4(px.x / u_css.x * 2.0 - 1.0, 1.0 - px.y / u_css.y * 2.0, 0.0, 1.0);
 }`,
   fragment: `${HEAD}
-uniform vec3 u_light, u_warm, u_edge, u_gilt;
+uniform vec3 u_light, u_warm;
 in vec2 v_at;
-in vec3 v_shape;
-in float v_tint, v_glint;
+in vec2 v_shape;
 out vec4 color;
-${BOW}
 void main() {
-  float away = length(vec2(max(max(-v_at.x, v_at.x - v_shape.x), 0.0), v_at.y));
-  vec3 tone = v_tint > 0.0 ? bow(v_tint * 4.0) : mix(u_light, u_warm, 0.3);
-  if (v_shape.x <= 0.0) {
-    // A speck: soft all round; a glint of the shower has a gold about it, the sun's in it.
-    float speck = 1.0 - smoothstep(0.0, v_shape.y + 0.6, away);
-    float about = (1.0 - smoothstep(0.0, v_shape.y * 2.0 + 1.0, away)) * v_glint;
-    color = vec4(mix(tone, u_gilt, about * (1.0 - speck) * 0.35), 1.0) * max(speck, about * 0.6) * v_shape.z;
-    return;
-  }
-  // A drop: a bead of light where it leads, with a little glow of the sun about it, and a
-  // thread behind that thins to nothing; along one side the deeper blue of what the water
-  // bends, so that it shows against white cloud and the cream of the eye too.
-  float along = clamp(v_at.x / v_shape.x, 0.0, 1.0);
-  float thick = v_shape.y * (1.0 - 0.65 * along);
-  float fade = 1.0 - 0.75 * along * along;
-  float bead = length(v_at - vec2(v_shape.y, 0.0));
-  float glint = 1.0 - smoothstep(0.0, v_shape.y * 2.6 + 0.8, bead);
-  float core = max(
-    (1.0 - smoothstep(thick - 0.35, thick + 0.65, away)) * fade,
-    max(1.0 - smoothstep(v_shape.y * 0.7, v_shape.y * 1.5, bead), glint * glint * 0.7));
-  float rim = smoothstep(-0.3, 0.5, v_at.y) * (1.0 - smoothstep(thick + 0.3, thick + 1.8, away)) * fade;
-  color = vec4(mix(tone, u_gilt, glint * 0.6 * step(v_shape.y, bead)), 1.0) * core * v_shape.z;
-  color += vec4(u_edge, 1.0) * rim * min(1.0, v_shape.z * 1.4) * (1.0 - color.a);
-  if (v_glint > 0.0) {
-    // The sun catches it: a small star of four points, gold at its ends, over the head.
-    vec2 from = abs(v_at - vec2(v_shape.y, 0.0));
-    float arm = 3.0 + 4.0 * v_glint;
-    float star = max(
-      (1.0 - smoothstep(0.0, 1.3, from.y)) * (1.0 - smoothstep(0.0, arm, from.x)),
-      (1.0 - smoothstep(0.0, 1.3, from.x)) * (1.0 - smoothstep(0.0, arm, from.y)));
-    float heart = 1.0 - smoothstep(0.0, v_shape.y + 1.6, length(from));
-    float flare = max(star, heart) * v_glint;
-    color = vec4(mix(u_gilt, u_light, heart), 1.0) * flare + color * (1.0 - flare);
-  }
+  float speck = 1.0 - smoothstep(0.0, v_shape.x + 0.8, length(v_at));
+  color = vec4(mix(u_light, u_warm, 0.5), 1.0) * speck * min(1.0, v_shape.y);
 }`,
 };
 
@@ -533,11 +482,11 @@ void main() {
 export const BIRDS = {
   vertex: `${HEAD}
 layout(location = 0) in vec4 a_at;   // place, turn, size
-layout(location = 1) in vec4 a_look; // which, how strongly seen
+layout(location = 1) in vec4 a_look; // which pose, how strongly seen, how much a cloud hides it
 uniform vec2 u_css, u_pole;
 uniform float u_level;
 out vec2 v_uv;
-out float v_seen;
+out float v_seen, v_hide;
 out vec2 v_off;
 void main() {
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
@@ -547,22 +496,25 @@ void main() {
   v_uv = vec2((a_look.x + corner.x * 0.5 + 0.5) / ${(BEATS + 1).toFixed(1)}, corner.y * 0.5 + 0.5);
   v_off = px;
   v_seen = a_look.y * u_level;
+  v_hide = a_look.z;
   gl_Position = vec4(px.x / u_css.x * 2.0 - 1.0, 1.0 - px.y / u_css.y * 2.0, 0.0, 1.0);
 }`,
   fragment: `${HEAD}
-uniform sampler2D u_sheet;
+uniform sampler2D u_sheet, u_soft;
 uniform vec4 u_tone;
-uniform vec2 u_pole;
-uniform float u_far;
+uniform vec2 u_css, u_pole;
+uniform float u_far, u_hides;
 uniform vec3 u_warm;
 in vec2 v_uv, v_off;
-in float v_seen;
+in float v_seen, v_hide;
 out vec4 color;
 void main() {
   float near = 1.0 - smoothstep(0.1, 0.85, length(v_off - u_pole) / u_far);
   float found = texture(u_sheet, v_uv).a;
   // A dark shape against the bright, warmed a little near the sun.
   vec3 tone = mix(u_tone.rgb, u_warm * 0.42, near * 0.45);
-  color = vec4(tone, 1.0) * found * u_tone.a * v_seen;
+  // Near the cloud it comes out of or goes into, the whirl's own clouds hide it.
+  float cloud = u_hides > 0.0 ? textureLod(u_soft, vec2(v_off.x / u_css.x, 1.0 - v_off.y / u_css.y), 0.0).a : 0.0;
+  color = vec4(tone, 1.0) * found * u_tone.a * v_seen * (1.0 - v_hide * cloud);
 }`,
 };

@@ -1,58 +1,44 @@
 /**
- * The moments of the day (DESIGN.md, Effects: Moments of the day): what comes by itself, one
- * after another, from one seeded list on the sky's own time. Which comes when is a function of
- * its place in the list alone, so that any moment of the sky can be drawn again
- * (docs/ARCHITECTURE.md, The living sky).
+ * The moments of the day (DESIGN.md, Effects: Rays from behind a cloud, Birds): what comes by
+ * itself now and then, each kind from a seeded list of its own on the sky's time. When each
+ * comes, and what it is, is a function of its place in the list alone, so that any moment of
+ * the sky can be drawn again (docs/ARCHITECTURE.md, The living sky).
  */
-import { STRANGERS_LAST } from "./flight.ts";
 import { own, smooth } from "./sun.ts";
 
-export const SHAFTS = 0;
-export const SHOWER = 1;
-export const STRANGERS = 2;
-export const HALO = 3;
-
-/** How long each lasts, s, and how long it takes to come and to go. */
-export const MOMENT_LASTS = [10, 6, STRANGERS_LAST, 12] as const;
-const COMES = [2.5, 1.5, 0.01, 3] as const;
-const GOES = [3, 1.5, 0.01, 4] as const;
-
 /** The first comes about this far into the sky's time, and one about every `every` s after it,
-    out of its place by up to half of `sway` either way: farther apart on a touch screen. */
-const BEAT = {
-  fine: { every: 20, sway: 5 },
-  touch: { every: 27.5, sway: 7.5 },
-} as const;
-const FIRST = 9;
+    out of its place by up to half of `sway` either way: so two are `every` apart, give or take
+    less than `sway`. */
+type Beat = { first: number; every: number; sway: number; from: number };
+const RAYS: Beat = { first: 9, every: 27.5, sway: 7.4, from: 2000 };
+const BIRDS: Beat = { first: 5, every: 18.5, sway: 6.4, from: 3000 };
+const at = ({ first, every, sway, from }: Beat, k: number) => first + every * k + (own(from + k) - 0.5) * sway;
 
-/** The sky's time at which the `k`th moment comes, s. */
-export function momentAt(k: number, touch: boolean) {
-  const { every, sway } = touch ? BEAT.touch : BEAT.fine;
-  return FIRST + every * k + (own(2000 + k) - 0.5) * sway;
-}
+/** The sky's time at which the rays break out for the `k`th time, s. */
+export const raysAt = (k: number) => at(RAYS, k);
+/** And at which the `k`th group of birds sets out. */
+export const birdsAt = (k: number) => at(BIRDS, k);
 
-/** Every order the four can come in. */
-const ALL = [0, 1, 2, 3];
-const ORDERS = ALL.flatMap((a) =>
-  ALL.filter((b) => b !== a).flatMap((b) => ALL.filter((c) => c !== a && c !== b).map((c) => [a, b, c, 6 - a - b - c])),
-);
-const orderOf = (round: number) => ORDERS[Math.floor(own(3000 + round) * ORDERS.length)];
+/** Seconds from the `k`th group behind the open book to the next: about half a minute. */
+export const openGap = (k: number) => 27 + 6 * own(1000 + k);
 
-/** Which the `k`th moment is: all four in every round of four, in an order of the round's own,
-    and never one twice in a row. */
-export function momentKind(k: number): number {
-  const round = Math.floor(k / 4);
-  const order = orderOf(round);
-  const at = k % 4;
-  // Where a round would open with what closed the one before, its first two change places.
-  if (at < 2 && round > 0 && order[0] === orderOf(round - 1)[3]) return order[1 - at];
-  return order[at];
-}
+/** How long a burst of rays lasts, s; it takes 2 s to come and 3 to go. */
+export const RAYS_LAST = 9;
 
-/** How strongly a moment of `kind` stands `age` s into it, 0 to 1: nothing of it is there, or
-    gone, all at once. */
-export function momentLevel(kind: number, age: number) {
-  const lasts = MOMENT_LASTS[kind];
-  if (age <= 0 || age >= lasts) return 0;
-  return smooth(0, COMES[kind], age) * smooth(0, GOES[kind], lasts - age);
+/** How strongly the rays stand `age` s into it, 0 to 1: nothing of them is there, or gone, all
+    at once. */
+export const raysLevel = (age: number) =>
+  age <= 0 || age >= RAYS_LAST ? 0 : smooth(0, 2, age) * smooth(0, 3, RAYS_LAST - age);
+
+/** One group in each three is a flock: the second or the third of them, so that a flock comes
+    about once a minute, at no fixed beat, and never two in a row. */
+const isFlock = (k: number) => k % 3 === 1 + Math.floor(own(4000 + Math.floor(k / 3)) * 2);
+
+/** What the `k`th group of birds is: how many, whether a flock, and how long it is in sight, s.
+    `small`, on a phone, a flock is a smaller one. */
+export function groupOf(k: number, small: boolean) {
+  const flock = isFlock(k);
+  const share = own(5000 + k);
+  const count = flock ? (small ? 8 + Math.floor(share * 5) : 12 + Math.floor(share * 9)) : 1 + Math.floor(share * 3);
+  return { count, flock, lasts: 8 + 6 * own(6000 + k) };
 }
