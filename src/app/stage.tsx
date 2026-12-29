@@ -161,6 +161,8 @@ export function Stage({ nonce }: { nonce?: string }) {
   // The sky does not follow a pointer while a figure is being joined, nor behind the open book.
   const held = at !== "closed" || (gold !== true && joining.joined.length > 0);
   useEffect(() => alive.current?.hold(held), [held]);
+  // The closed book leaves its place while a new one comes.
+  useEffect(() => alive.current?.vacate(renewal.renewing), [renewal.renewing]);
 
   // Behind the open book it is dim and slow. A movement says how on its own clock; without
   // one, the sky eases there by itself.

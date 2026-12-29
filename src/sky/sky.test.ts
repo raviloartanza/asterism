@@ -459,6 +459,14 @@ describe("behind the open book", () => {
     sky.dim(0.01);
     run(2);
     expect(last().covered).toBe(false);
+    sky.dim(0);
+    seconds(3);
+    sky.vacate(true);
+    run(2);
+    expect(last().covered).toBe(false);
+    sky.vacate(false);
+    run(2);
+    expect(last().covered).toBe(true);
   });
 
   it("holds the mist's frame while the book moves, and draws less often", async () => {

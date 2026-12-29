@@ -21,7 +21,7 @@ let locks = createMemoryLocks();
 vi.mock("@/storage/indexed-db", () => ({ createIndexedStorage: () => storage }));
 vi.mock("@/store/locks", () => ({ createLocks: () => locks }));
 /** What the sky was asked to do. */
-const sky = { hold: vi.fn(), dim: vi.fn(), busy: vi.fn(), wave: vi.fn(), waves: vi.fn(), dispose: vi.fn() };
+const sky = { hold: vi.fn(), dim: vi.fn(), busy: vi.fn(), vacate: vi.fn(), wave: vi.fn(), waves: vi.fn(), dispose: vi.fn() };
 vi.mock("@/sky/sky", () => ({ createSky: () => sky }));
 
 beforeAll(() => {

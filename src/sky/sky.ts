@@ -109,6 +109,8 @@ export type Sky = {
   dim(share: number): void;
   /** While the book moves, the sky gives way to it. */
   busy(busy: boolean): void;
+  /** The closed book has left its place, as a new one comes, or is back in it. */
+  vacate(vacated: boolean): void;
   /** Light runs out from the book over all the stars (after the gilding). */
   wave(small?: boolean): void;
   /** Whether a wave would go out: not where the sky stands, or has nothing to draw with. */
@@ -227,6 +229,8 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
   let toX = 0;
   let toY = 0;
   let finger: { x: number; y: number } | null = null;
+  /** Whether the closed book is gone from its place. */
+  let vacated = false;
   // The hand on the sky: whether it still changes anything, and the press that may be a click.
   let stirring = false;
   let elsewhere = false;
@@ -427,7 +431,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
 
   const draw = (now: number) => {
     stirring = hand.read(now, state.dim, state.hand, state.day > 0.5);
-    state.covered = !state.busy && dimTo === 0 && state.dim === 0 && state.stretch === 0;
+    state.covered = !vacated && !state.busy && dimTo === 0 && state.dim === 0 && state.stretch === 0;
     for (let at = 0; at < 2; at++) {
       const left = Math.max(0, 1 - (now - lit[at]) / FLASH);
       state.flash[at * 3 + 2] = left * left;
@@ -756,6 +760,10 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     },
     busy(next) {
       state.busy = next;
+      wake();
+    },
+    vacate(next) {
+      vacated = next;
       wake();
     },
     wave(small = false) {

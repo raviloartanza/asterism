@@ -46,7 +46,7 @@ let locks = createMemoryLocks();
 vi.mock("@/storage/indexed-db", () => ({ createIndexedStorage: () => storage }));
 vi.mock("@/store/locks", () => ({ createLocks: () => locks }));
 /** What the sky was asked to do. */
-const sky = { hold: vi.fn(), dim: vi.fn(), busy: vi.fn(), wave: vi.fn(), waves: vi.fn(), dispose: vi.fn() };
+const sky = { hold: vi.fn(), dim: vi.fn(), busy: vi.fn(), vacate: vi.fn(), wave: vi.fn(), waves: vi.fn(), dispose: vi.fn() };
 vi.mock("@/sky/sky", () => ({ createSky: () => sky }));
 
 beforeAll(() => {
@@ -246,6 +246,8 @@ describe("a new book, on the closed book in the scene", () => {
     // What stands round the movement is the old book's still, and answers nothing.
     expect(main().hasAttribute("inert")).toBe(true);
     expect(main().hasAttribute("data-renewing")).toBe(true);
+    // The book leaves its place, so the sky behind it is wanted.
+    expect(sky.vacate).toHaveBeenLastCalledWith(true);
     expect(onCover()).toBe("Summer in Bandung");
     expect(document.documentElement.dataset.figure).toBe("gold");
     act(() => played[0].told.moment(moment({ gone: 0.5, front: 0.6 })));
@@ -259,6 +261,7 @@ describe("a new book, on the closed book in the scene", () => {
     await expectNewBook();
     expect(main().hasAttribute("inert")).toBe(false);
     expect(main().hasAttribute("data-renewing")).toBe(false);
+    expect(sky.vacate).toHaveBeenLastCalledWith(false);
     expect(main().style.getPropertyValue("--gone")).toBe("");
     await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Star 1,/));
   });
