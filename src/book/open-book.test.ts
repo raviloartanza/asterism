@@ -309,12 +309,18 @@ describe("the lower edge and the panels (DESIGN.md, Layout)", () => {
         expect(seen.top).toBeLessThanOrEqual(was.y);
         expect(seen.top + was.height).toBeGreaterThanOrEqual(Math.min(foot - 9, was.y + was.height - 1));
       }
-      // Near the head of the page nothing need move; with nothing selected nothing does.
+      // Near the head of the page nothing need move.
       expect(seenAt(40).top).toBe(was.y);
-      expect(openBookLayout(viewport, true).right.y).toBe(was.y);
       expect(seenAt(1400).top).toBeLessThan(was.y);
     },
   );
+
+  it("shows a phone's whole page above the panel while nothing is selected, as for its paper", () => {
+    const layout = openBookLayout(phone, true);
+    expect(layout.right.y).toBeGreaterThanOrEqual(0);
+    expect(layout.right.y + layout.right.height).toBeLessThanOrEqual(phone.height - panelPlace(phone).size);
+    expect(layout.right.width).toBeLessThan(openBookLayout(phone).right.width);
+  });
 
   it("stands it at the left of a window too low to give it the bottom", () => {
     expect(panelPlace({ width: 844, height: 390, dpr: 3 })).toEqual({ side: "left", size: 340 });

@@ -69,15 +69,15 @@ export function keptUnder({ width, height }: Viewport, place: PanelPlace | null)
 export const TOP_ROW = 60;
 
 /**
- * `panel`: whether one is open. The book moves aside, or up, and stays whole; a phone's page
- * keeps its size and moves up behind a panel from below, far enough that the place `stands`,
- * in page units down the page, is in view above it.
+ * `panel`: whether one is open. The book moves aside, or up, and stays whole. Where something is
+ * selected on a phone, `stands` is how far down its page, in page units: the page then keeps its
+ * size and moves up behind a panel from below, far enough that the place is in view above it.
  */
 export function openBookLayout(viewport: Viewport, panel = false, stands: number | null = null): Layout {
   const { dpr } = viewport;
   const shown = pagesShown(viewport);
   const asked = panel ? panelPlace(viewport) : null;
-  const over = asked?.side === "bottom" && viewport.width < 768 ? asked : null;
+  const over = asked?.side === "bottom" && viewport.width < 768 && stands !== null ? asked : null;
   const place = over ? null : asked;
   const beside = place && place.side !== "bottom" ? place.size : 0;
   const from = place?.side === "left" ? beside : 0;
