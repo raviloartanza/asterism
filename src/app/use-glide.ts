@@ -8,6 +8,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { glide, openBookLayout, type Layout, type Viewport } from "@/book/open-book";
+import { durationOf } from "@/ui/dock";
 
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -57,7 +58,7 @@ export function useGlide({
             { transformOrigin: "0 0", transform: "none" },
           ],
           {
-            duration: parseFloat(token(`--duration-panel-${way}`)) || 0,
+            duration: durationOf(`--duration-panel-${way}`),
             easing: token(`--ease-panel-${way}`) || "ease-out",
           },
         );
