@@ -212,6 +212,14 @@ describe("the schema of a book's own record", () => {
     expect(read.ok && read.value).toEqual(recordOf(make()));
   });
 
+  it("reads a record from before, which kept the most pages the book ever had filled, without it", () => {
+    for (const most of [0, 7, "many"]) {
+      const read = readRecord({ ...stored(), mostFilledPages: most });
+      expect(read.ok && read.value).toEqual(recordOf(make()));
+      expect(read.ok && read.value).not.toHaveProperty("mostFilledPages");
+    }
+  });
+
   it.each([
     ["schemaVersion", 2],
     ["title", 7],
@@ -220,7 +228,6 @@ describe("the schema of a book's own record", () => {
     ["pageIds", ["a", "a"]],
     ["pageIds", [""]],
     ["lastPage", 60],
-    ["mostFilledPages", -1],
     ["openedAt", "yesterday"],
     ["id", undefined],
   ])("sets aside a record whose %s is %j", (field, value) => {

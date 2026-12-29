@@ -163,7 +163,6 @@ const cover = {
   title: text(120),
   constellation: optional(constellation),
   lastPage: number(0, MAX_PAGES - 1, true),
-  mostFilledPages: number(0, MAX_PAGES, true),
   createdAt: time,
   openedAt: time,
   backedUpAt: ((entry, at) => (entry === null ? null : time(entry, at))) as Reader<number | null>,

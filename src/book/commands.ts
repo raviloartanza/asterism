@@ -3,7 +3,6 @@
  * command that takes the change back; a command that does not fit changes nothing.
  */
 import type { Constellation } from "./constellation";
-import { filledPages } from "./filled";
 import { readConstellation, readItem, readPage, readPaper } from "./schema";
 import { cleanTitle } from "./title";
 import { MAX_PAGES, type Book, type Item, type Page, type Paper } from "./types";
@@ -32,11 +31,7 @@ export function applyCommand(book: Book, command: Command): Applied {
   const made = change(book, command);
   if (!made) return { book, undo: null };
   const { undo, ...changed } = made;
-  const next = { ...book, ...changed };
-  return {
-    book: { ...next, mostFilledPages: Math.max(book.mostFilledPages, filledPages(next)) },
-    undo,
-  };
+  return { book: { ...book, ...changed }, undo };
 }
 
 /**

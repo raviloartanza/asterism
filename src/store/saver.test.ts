@@ -22,6 +22,9 @@ function written(book: Book, value: string, page = 0) {
   return with_(book, { type: items.length ? "change-item" : "add-item", pageId: id, item: text(value) });
 }
 
+/** A change of the book's own record. */
+const titled = (book: Book, title = "Named") => with_(book, { type: "set-title", title });
+
 /** A saver for a book that is stored already. */
 async function saving(book = fresh()) {
   const storage = createMemoryStorage();
@@ -63,10 +66,15 @@ describe("saving a book by itself", () => {
     const { storage, saver, book } = await saving();
     saver.change(written(book, "a", 2));
     // In the same turn: a page that is left has no later (WebKit drops what is asked then).
-    // The page holds something for the first time, so the record counts it: one write.
-    expect(storage.written).toEqual([[`book ${book.id}`, `page ${book.pages[2].id}`]]);
+    expect(storage.written).toEqual([[`page ${book.pages[2].id}`]]);
     await vi.advanceTimersByTimeAsync(0);
     expect(await textIn(storage, book, 2)).toEqual(["a"]);
+  });
+
+  it("writes the record with a page that changed with it, in one", async () => {
+    const { storage, saver, book } = await saving();
+    saver.change(written(titled(book), "a", 2));
+    expect(storage.written).toEqual([[`book ${book.id}`, `page ${book.pages[2].id}`]]);
   });
 
   it("writes a page alone where the record says the same", async () => {
@@ -82,14 +90,14 @@ describe("saving a book by itself", () => {
   it("gathers what changes while a write is under way, and writes it in one as that ends", async () => {
     const { storage, saver, book } = await saving();
     const writes = held(storage);
-    let now = written(book, "a");
+    let now = written(titled(book), "a");
     saver.change(now);
     for (const value of ["ab", "abc", "abcd"]) saver.change((now = written(now, value)));
-    saver.change((now = written(now, "z", 1)));
+    saver.change((now = written(titled(now, "Renamed"), "z", 1)));
     // Never a queue: one write under way, however much is typed.
     expect(writes.asked).toEqual(["book"]);
     await writes.land();
-    // Two pages now, and the record that counts the second: all in one.
+    // Two pages now, and the record with its new title: all in one.
     expect(writes.asked).toEqual(["book", "book"]);
     expect(writes.holds()).toBe(1);
     await writes.land();
@@ -101,7 +109,7 @@ describe("saving a book by itself", () => {
   it("writes what has gathered at once when told to, beside the write under way", async () => {
     const { storage, saver, book } = await saving();
     const writes = held(storage);
-    const first = written(book, "a");
+    const first = written(titled(book), "a");
     saver.change(first);
     saver.change(written(first, "ab"));
     // The page is being hidden: what waits for the first write may wait for ever.
@@ -167,9 +175,9 @@ describe("saving a book by itself", () => {
     const { storage, saver, book } = await saving();
     const writes = held(storage);
     storage.fail("full");
-    const first = written(book, "a");
+    const first = written(titled(book), "a");
     saver.change(first);
-    saver.change(written(first, "b", 1));
+    saver.change(written(titled(first, "Renamed"), "b", 1));
     await writes.land();
     expect(writes.asked).toEqual(["book", "book"]);
     await writes.land();
@@ -233,7 +241,7 @@ describe("saving a book by itself", () => {
   it("asks for nothing more once stopped, and goes on with what is left when resumed", async () => {
     const { storage, saver, book } = await saving();
     const writes = held(storage);
-    const first = written(book, "a");
+    const first = written(titled(book), "a");
     saver.change(first);
     saver.change(written(first, "ab"));
     // The book is about to be replaced: what has gathered is not to be written after that.

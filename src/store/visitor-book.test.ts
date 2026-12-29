@@ -118,7 +118,7 @@ describe("opening it", () => {
     session.see(4);
     await settle();
     expect(await onPages(storage)).toEqual(["a", "b", ...Array(10).fill("")]);
-    expect(storage.stores.books.get("one-0")).toMatchObject({ lastPage: 4, mostFilledPages: 2, openedAt: 100 });
+    expect(storage.stores.books.get("one-0")).toMatchObject({ lastPage: 4, openedAt: 100 });
   });
 
   it("writes what is being typed, before writing ends", async () => {
@@ -327,7 +327,7 @@ describe("starting a new book", () => {
     visitor.subscribe(told);
     await expect(visitor.replace()).resolves.toBe(true);
     const book = visitor.book()!;
-    expect(book).toMatchObject({ title: "", mostFilledPages: 0 });
+    expect(book).toMatchObject({ title: "" });
     expect(book.constellation).toBeUndefined();
     expect(book.pages.every((page) => !page.items.length)).toBe(true);
     expect(told).toHaveBeenCalled();

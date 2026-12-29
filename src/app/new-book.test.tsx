@@ -46,7 +46,7 @@ let locks = createMemoryLocks();
 vi.mock("@/storage/indexed-db", () => ({ createIndexedStorage: () => storage }));
 vi.mock("@/store/locks", () => ({ createLocks: () => locks }));
 /** What the sky was asked to do. */
-const sky = { show: vi.fn(), light: vi.fn(), hold: vi.fn(), dim: vi.fn(), busy: vi.fn(), wave: vi.fn(), waves: vi.fn(), depart: vi.fn(), dispose: vi.fn() };
+const sky = { hold: vi.fn(), dim: vi.fn(), busy: vi.fn(), wave: vi.fn(), waves: vi.fn(), dispose: vi.fn() };
 vi.mock("@/sky/sky", () => ({ createSky: () => sky }));
 
 beforeAll(() => {
@@ -86,7 +86,6 @@ async function kept(title: string, filled = 2) {
   let next = 0;
   const book = newBook({ title, now: 1, makeId: () => `id${next++}` });
   book.constellation = figure;
-  book.mostFilledPages = filled;
   for (let page = 0; page < filled; page++) {
     book.pages[page].items.push(newTextBox({ id: `t${page}`, x: 500, y: 300, width: 400, text: "Sea air", lines: ["Sea air"] }));
   }
@@ -189,7 +188,7 @@ describe("Start a new book", () => {
 });
 
 describe("a new book, where the book cannot be drawn", () => {
-  it("takes the old one's place: blank, unnamed, unlit, with no aura", async () => {
+  it("takes the old one's place: blank, unnamed, unlit", async () => {
     const book = await arrive();
     await ask();
     await confirm();
@@ -197,9 +196,7 @@ describe("a new book, where the book cannot be drawn", () => {
     expect(dialog()).toBeNull();
     expect(storage.stores.books.has(book.id)).toBe(false);
     expect(storage.stores.books.size).toBe(1);
-    expect(sky.show).toHaveBeenLastCalledWith(0);
     // What the next first paint reads says the same.
-    expect(localStorage.getItem("asterism.stars")).toBe("0");
     expect(localStorage.getItem("asterism.figure")).toBeNull();
     // It is said, and the keyboard is on the book, where its stars are.
     await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Star 1,/));
@@ -232,7 +229,7 @@ describe("a new book, where the book cannot be drawn", () => {
 });
 
 /** A moment of the movement, as the scene tells it. */
-const moment = (over: Partial<Rising>): Rising => ({ gone: 0, clasp: 0, poise: 0, rise: 0, front: -1, blank: 0, birds: 0, glow: 0, ...over });
+const moment = (over: Partial<Rising>): Rising => ({ gone: 0, clasp: 0, poise: 0, rise: 0, front: -1, blank: 0, glow: 0, ...over });
 
 describe("a new book, on the closed book in the scene", () => {
   beforeEach(() => void (scene = fake));
@@ -251,11 +248,8 @@ describe("a new book, on the closed book in the scene", () => {
     expect(main().hasAttribute("data-renewing")).toBe(true);
     expect(onCover()).toBe("Summer in Bandung");
     expect(document.documentElement.dataset.figure).toBe("gold");
-    act(() => played[0].told.moment(moment({ gone: 0.5, birds: 0.25, front: 0.6 })));
+    act(() => played[0].told.moment(moment({ gone: 0.5, front: 0.6 })));
     expect(main().style.getPropertyValue("--gone")).toBe("0.5");
-    // The aura lifts off with the gold that comes loose, and by day the page birds fly off
-    // (DESIGN.md, Gold that rises).
-    expect(sky.depart).toHaveBeenLastCalledWith(0.25, 0.6);
     // A press neither skips it nor is kept for later.
     fireEvent.pointerDown(window);
     fireEvent.keyDown(window, { key: "Escape" });

@@ -77,7 +77,6 @@ export type Book = {
   /** In the order of the book. */
   pages: Page[];
   lastPage: number;
-  mostFilledPages: number;
   createdAt: number;
   openedAt: number;
   backedUpAt: number | null;

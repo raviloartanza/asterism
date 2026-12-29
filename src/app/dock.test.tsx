@@ -23,7 +23,7 @@ let storage = createMemoryStorage();
 let locks = createMemoryLocks();
 vi.mock("@/storage/indexed-db", () => ({ createIndexedStorage: () => storage }));
 vi.mock("@/store/locks", () => ({ createLocks: () => locks }));
-const sky = { show: vi.fn(), light: vi.fn(), hold: vi.fn(), dim: vi.fn(), busy: vi.fn(), wave: vi.fn(), waves: vi.fn(), dispose: vi.fn() };
+const sky = { hold: vi.fn(), dim: vi.fn(), busy: vi.fn(), wave: vi.fn(), waves: vi.fn(), dispose: vi.fn() };
 vi.mock("@/sky/sky", () => ({ createSky: () => sky }));
 
 beforeAll(() => {
@@ -59,7 +59,6 @@ async function kept(title = "Summer") {
   let next = 0;
   const book = newBook({ title, now: 1, makeId: () => `id${next++}` });
   book.constellation = figure;
-  book.mostFilledPages = 1;
   await storage.saveBook({ ...recordOf(book), lastPage: 0 }, book.pages);
 }
 

@@ -153,15 +153,6 @@ describe("filled pages", () => {
     }
     expect(filledPages(made)).toBe(2);
   });
-
-  it("keeps the most the book ever had, so that it never shrinks (FR-06)", () => {
-    const start = book();
-    const added = applyCommand(start, { type: "add-item", pageId: start.pages[0].id, item: box("a") });
-    expect(added.book.mostFilledPages).toBe(1);
-    const back = applyCommand(added.book, added.undo!).book;
-    expect(filledPages(back)).toBe(0);
-    expect(back.mostFilledPages).toBe(1);
-  });
 });
 
 describe("the title", () => {

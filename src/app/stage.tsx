@@ -21,7 +21,6 @@ import { filledPages } from "@/book/filled";
 import { ClosedBook, type ClosedBookHandle } from "@/cover/closed-book";
 import { rememberFigure } from "@/cover/first-paint";
 import { UNJOINED, type Joining } from "@/cover/joining";
-import { auraScript, readFilled, rememberFilled } from "@/sky/aura";
 import { SkyPlate } from "@/sky/plate";
 import { createSky, type Sky } from "@/sky/sky";
 import { WORDMARK } from "@/sky/wordmark";
@@ -50,6 +49,9 @@ import { useScene } from "./use-scene";
 /** The contact section of the main application, where a problem is reported. */
 const CONTACT = "https://piloo.site/#contacts";
 
+/** What the sky once kept for a light round the book, since taken out: removed where found. */
+const RETIRED_KEY = "asterism.stars";
+
 const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 /** The closed book's measure, for the styles: the book and the sky are both placed by it. */
@@ -75,12 +77,6 @@ export function Stage({ nonce }: { nonce?: string }) {
   const damaged = useSyncExternalStore(visitor.subscribe, visitor.damaged, () => false);
   const { at, opened, stalled, unstall, openBook, open, close, ready, gone } = useBookPath(visitor);
   const keptFigure = useSyncExternalStore(visitor.subscribe, () => visitor.book()?.constellation, () => undefined);
-  /** The filled pages of the most filled the book ever was; null until it is known. */
-  const keptMost = useSyncExternalStore(
-    visitor.subscribe,
-    () => visitor.book()?.mostFilledPages ?? (visitor.answered() ? 0 : null),
-    () => null,
-  );
   /** There is a book to show, or it is known that there is none. */
   const known = useSyncExternalStore(visitor.subscribe, () => visitor.answered() || visitor.book() !== null, () => false);
   /** The pages of the book that hold something, as a new book's question names them. */
@@ -114,9 +110,9 @@ export function Stage({ nonce }: { nonce?: string }) {
   const { scene, graphics } = useScene(joining.joined.length > 0 || at !== "closed" || wanted);
   /** The sky behind the closed book, once it is made. */
   const alive = useRef<Sky | null>(null);
-  const renewal = useNewBook({ visitor, scene, cover, stage, flight, sky: alive });
+  const renewal = useNewBook({ visitor, scene, cover, stage, flight });
   // While a new book takes the old one's place, the closed book shows the old one.
-  const { title, constellation, filled } = renewal.held ?? { title: keptTitle, constellation: keptFigure, filled: keptMost };
+  const { title, constellation } = renewal.held ?? { title: keptTitle, constellation: keptFigure };
   /** Whether the cover has its figure; null until the book has been read. */
   const gold = constellation ? true : known ? false : null;
   /** Whether the cover's movement leads between the two books, or a cross-fade does. */
@@ -134,10 +130,6 @@ export function Stage({ nonce }: { nonce?: string }) {
   /** The gilding runs in the leather of the 3D book, where there is, or may yet be, one. */
   const inScene = useCallback(() => graphics !== "none" && !calm(), [graphics]);
   const skyHost = useRef<HTMLDivElement>(null);
-  /** How many filled pages the sky was last told of, and whether the book was open since. */
-  const burning = useRef<number | null>(null);
-  const wentIn = useRef(false);
-
   // The book is read once the page is here, and again whenever it comes back into view, another
   // tab having had its say; what is not written yet goes out as the page is hidden.
   useEffect(() => {
@@ -155,9 +147,11 @@ export function Stage({ nonce }: { nonce?: string }) {
   useEffect(() => {
     const made = createSky(skyHost.current!, undefined, (said) => readout("sky", said));
     alive.current = made;
-    // The aura is as strong as at the last visit before the book is read.
-    const last = readFilled();
-    if (last !== null) made.show(last);
+    try {
+      localStorage.removeItem(RETIRED_KEY);
+    } catch {
+      // The browser refuses storage: there is nothing of ours in it.
+    }
     return () => {
       made.dispose();
       alive.current = null;
@@ -174,19 +168,6 @@ export function Stage({ nonce }: { nonce?: string }) {
     if (at === "open") alive.current?.dim(1);
     else if (at === "closed" || (at === "closing" && !moves)) alive.current?.dim(0);
   }, [at, moves]);
-
-  // The aura is as strong as the book is full, and draws a deep breath as the book is closed on
-  // new pages (PRD FR-41).
-  useEffect(() => {
-    if (at === "open") wentIn.current = true;
-    if (at !== "closed" || filled === null) return;
-    const before = burning.current ?? readFilled();
-    if (wentIn.current && before !== null && filled > before) alive.current?.light(before, filled);
-    else alive.current?.show(filled);
-    wentIn.current = false;
-    burning.current = filled;
-    rememberFilled(filled);
-  }, [at, filled]);
 
   // The book's figure on the cover, and beside the book for the next first paint.
   useEffect(() => {
@@ -345,7 +326,6 @@ export function Stage({ nonce }: { nonce?: string }) {
               : undefined
           }
         />
-        {filled ? <p className="sr-only">{filled === 1 ? "1 filled page." : `${filled} filled pages.`}</p> : null}
         <JoiningLine joining={joining} hidden={gold === true} />
       </main>
       {opened && (
@@ -425,9 +405,6 @@ export function Stage({ nonce }: { nonce?: string }) {
           </>
         )}
       </Dock>
-      {/* The stars of the last visit, placed round what is laid out above, the dock too: so it
-          comes after all of it. */}
-      <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: auraScript() }} />
       <Notices visitor={visitor} stalled={stalled} onDismissStalled={unstall} />
       <div ref={flight} className="new-book-flight" aria-hidden="true" />
       <Tooltip />
@@ -439,7 +416,7 @@ export function Stage({ nonce }: { nonce?: string }) {
           title={title}
           filled={written}
           busy={renewal.busy}
-          onStart={() => void renewal.start({ title, constellation, filled })}
+          onStart={() => void renewal.start({ title, constellation })}
           onKeep={renewal.keep}
         />
       )}

@@ -8,8 +8,8 @@ const at = (ms: number) => ({ ...score.at(ms) });
 
 describe("gold that rises, as one timeline", () => {
   it("begins with the book as it stood and ends with a blank one at rest, its clasp locked", () => {
-    expect(at(0)).toEqual({ gone: 0, clasp: 0, poise: 0, rise: 0, front: -1, blank: 0, birds: 0, glow: 0 });
-    expect(at(2000)).toEqual({ gone: 1, clasp: 0, poise: 1, rise: 0, front: FRONT.to, blank: 1, birds: 1, glow: 0 });
+    expect(at(0)).toEqual({ gone: 0, clasp: 0, poise: 0, rise: 0, front: -1, blank: 0, glow: 0 });
+    expect(at(2000)).toEqual({ gone: 1, clasp: 0, poise: 1, rise: 0, front: FRONT.to, blank: 1, glow: 0 });
     expect(score.total).toBe(2000);
   });
 
@@ -29,10 +29,6 @@ describe("gold that rises, as one timeline", () => {
     expect(at(1910).clasp).toBe(0);
   });
 
-  it("lets the page birds fly off with the last of the gold", () => {
-    expect(at(1400).birds).toBe(0);
-    expect(at(1960).birds).toBe(1);
-  });
 });
 
 describe("where the gold leaves first", () => {

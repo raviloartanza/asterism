@@ -12,13 +12,11 @@ import type { Constellation } from "@/book/constellation";
 import type { ClosedBookHandle } from "@/cover/closed-book";
 import { rememberFigure } from "@/cover/first-paint";
 import type { Renewal, Scene } from "@/scene";
-import { rememberFilled } from "@/sky/aura";
-import type { Sky } from "@/sky/sky";
 import type { VisitorBook } from "@/store/visitor-book";
 import { crossFade } from "@/ui/cross-fade";
 
 /** What the closed book shows of a book. */
-export type Shown = { title: string; constellation: Constellation | undefined; filled: number | null };
+export type Shown = { title: string; constellation: Constellation | undefined };
 
 const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
@@ -31,7 +29,6 @@ export function useNewBook({
   cover,
   stage,
   flight,
-  sky,
 }: {
   visitor: VisitorBook;
   scene: Scene | null;
@@ -40,8 +37,6 @@ export function useNewBook({
   stage: RefObject<HTMLElement | null>;
   /** Over the whole window: the scene draws there while the gold rises. */
   flight: RefObject<HTMLDivElement | null>;
-  /** The aura lifts off with the gold, and by day the page birds fly off. */
-  sky: RefObject<Sky | null>;
 }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -119,7 +114,6 @@ export function useNewBook({
       }
       // Told to the next first paint at once: a reload from here on shows the new book.
       rememberFigure(null);
-      rememberFilled(0);
       flushSync(() => {
         setAsking(false);
         setRenewing(true);
@@ -129,9 +123,8 @@ export function useNewBook({
           ? scene.renewal(
               { host: flight.current!, frame: cover.current!.frame(), sheet },
               {
-                moment({ gone, birds, front }) {
+                moment({ gone }) {
                   stage.current!.style.setProperty("--gone", String(gone));
-                  sky.current?.depart(birds, front);
                 },
                 done: () => flushSync(settle),
               },
