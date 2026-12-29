@@ -41,12 +41,21 @@ export function useGlide({
   stage?: RefObject<HTMLElement | null>;
 }) {
   const applied = useRef(aside);
-  /** The last movement begun: only its own end says the book has arrived. */
+  const wanted = useRef(aside);
+  /** The movement under way: only its own end says the book has arrived. */
   const latestRun = useRef<Animation | null>(null);
   const latest = useRef({ setLayout, prepare, layers });
   useLayoutEffect(() => {
     latest.current = { setLayout, prepare, layers };
   });
+
+  // Marked before the frame in which the panel is first taken into account: the room beside
+  // an item changes then, and the book only once it is painted at its new place.
+  useLayoutEffect(() => {
+    wanted.current = aside;
+    if (applied.current !== aside) stage?.current?.setAttribute("data-gliding", "");
+    else if (!latestRun.current) stage?.current?.removeAttribute("data-gliding");
+  }, [aside, stage]);
 
   useEffect(() => {
     if (!layout || applied.current === aside) return;
@@ -56,7 +65,12 @@ export function useGlide({
       if (gone) return;
       applied.current = aside;
       flushSync(() => latest.current.setLayout(next));
-      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+      const marked = stage?.current;
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        latestRun.current = null;
+        marked?.removeAttribute("data-gliding");
+        return;
+      }
       const { x, y, scale } = glide(layout, next);
       const way = aside ? "open" : "close";
       const moving = latest.current.layers.map(({ current }) =>
@@ -71,12 +85,15 @@ export function useGlide({
           },
         ),
       );
-      const run = moving.find(Boolean);
-      const marked = stage?.current;
-      if (!run || !marked) return;
+      const run = moving.find(Boolean) ?? null;
       latestRun.current = run;
-      marked.setAttribute("data-gliding", "");
-      const arrived = () => void (latestRun.current === run && marked.removeAttribute("data-gliding"));
+      if (!run) return marked?.removeAttribute("data-gliding");
+      const arrived = () => {
+        if (latestRun.current !== run) return;
+        latestRun.current = null;
+        // Not where the panel has been asked for anew meanwhile.
+        if (applied.current === wanted.current) marked?.removeAttribute("data-gliding");
+      };
       run.finished.then(arrived, arrived);
     });
     return () => {
