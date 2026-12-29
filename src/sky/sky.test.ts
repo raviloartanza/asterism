@@ -629,6 +629,14 @@ describe("the light over all the stars", () => {
     expect(sky.waves()).toBe(false);
   });
 
+  it("does not go out by day where the processor draws, which would show nothing of it", async () => {
+    const all = await live(undefined, (spy) => spy.canvas.quality.mockReturnValue({ step: 0, software: true }));
+    made.push(all.made);
+    expect(all.made.waves()).toBe(true);
+    await attribute("data-theme", "light");
+    expect(all.made.waves()).toBe(false);
+  });
+
   it("is told for longer by day, while the halo and the birds settle", async () => {
     const { made: sky, last } = await kept();
     await attribute("data-theme", "light");

@@ -804,7 +804,9 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
       state.small = small;
       stirred();
     },
-    waves: () => live && !still(),
+    // By day the processor's sky turns a still picture: no wave is seen on it, so none is sent
+    // and nothing is waited for.
+    waves: () => live && !still() && !(software && sunTo()),
     depart(share, flecks = share) {
       const lifted = Math.min(1, Math.max(share, flecks));
       if (state.flock.gone === share && lifted <= aura.now.lift) return;
