@@ -584,6 +584,16 @@ describe("the sky surges", () => {
     expect(last().stretch).toBe(0);
   });
 
+  it("draws the night's trails out no faster than it carries the stars, and lets them go", async () => {
+    const { made: sky, drawn, last } = await kept();
+    seconds(3);
+    const seen = movement(sky, 0, 1, drawn);
+    for (let i = 1; i < seen.length; i++)
+      expect(seen[i].trailing - seen[i - 1].trailing).toBeLessThanOrEqual(seen[i].surged - seen[i - 1].surged + 1e-9);
+    expect(Math.max(...seen.map((frame) => frame.trailing))).toBeGreaterThan(0.5);
+    expect(last().trailing).toBe(0);
+  });
+
   it("gentler as it closes, and never goes back", async () => {
     const { made: sky, drawn, last } = await kept();
     seconds(3);

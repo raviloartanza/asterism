@@ -28,6 +28,7 @@ const frame = (): Frame => ({
   dim: 0,
   woken: 1,
   surged: 0,
+  trailing: 0,
   stretch: 0,
   busy: false,
   covered: false,

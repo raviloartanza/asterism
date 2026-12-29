@@ -38,8 +38,11 @@ export type Frame = {
   woken: number;
   /** How many surges of the sky are behind it: each carries every star on (motion.ts). */
   surged: number;
-  /** How far a surge is drawing the trails out, 0 to 1. */
+  /** How fast a surge is carrying the sky on, 0 to 1: by day the wisps are drawn out by it. */
   stretch: number;
+  /** How far the night's trails are drawn out by it, in surges (tail.ts). It grows no faster
+      than the surge carries the stars, so that no far end runs back. */
+  trailing: number;
   /** The book is moving: the haze holds its frame. */
   busy: boolean;
   /** The closed book lies still before the sky: what it covers need not be painted. */
@@ -196,6 +199,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     woken: 0,
     surged: 0,
     stretch: 0,
+    trailing: 0,
     busy: false,
     covered: false,
     laps: aLaps(),
@@ -402,15 +406,18 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
   /** The surge that goes with the book (motion.ts): ahead for good, and never back. */
   const surge = (from: number, dt: number) => {
     let drawnOut = 0;
+    let carried = 0;
     if (state.dim !== from && stepped && !still()) {
       const closing = state.dim < from;
       const before = closing ? 1 - from : from;
       const now = closing ? 1 - state.dim : state.dim;
       const share = closing ? CLOSING : 1;
-      state.surged += share * (surgeWay(now) - surgeWay(before));
+      carried = share * (surgeWay(now) - surgeWay(before));
+      state.surged += carried;
       drawnOut = share * surgeSpeed(now);
     }
     state.stretch = approach(state.stretch, drawnOut, dt / STRETCHES);
+    state.trailing = Math.min(approach(state.trailing, drawnOut, dt / STRETCHES), state.trailing + carried);
   };
 
   const report = () => {

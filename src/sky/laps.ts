@@ -2,9 +2,9 @@
  * The laps the stars run beyond their own way (DESIGN.md, Effects: Race of stars, Comets):
  * a click sets off a race of the stars round it, and now and then one running star flares
  * into a comet. A lap is one whole turn more, so a star comes back into its own place
- * (motion.ts). A comet gathers before it sets off, and its tail burns down before it is a
- * star again; how far it has got is a function of the time alone (shaders.ts reckons the
- * same). Which stars are chosen is seeded by when and where, so that the same moment can be
+ * (motion.ts). A comet gathers before it sets off, and the light of its tail sinks before it
+ * is a star again (tail.ts); how far it has got is a function of the time alone (shaders.ts
+ * reckons the same). Which stars are chosen is seeded by when and where, so that the same moment can be
  * drawn again.
  */
 import { chance } from "./chance";
@@ -17,8 +17,6 @@ export const COMET = 1;
 
 /** How long a comet gathers before it flares and leaps ahead, s: the least and the most. */
 export const GATHER = [1.4, 1.8] as const;
-/** The last of its lap in which its tail burns down from the far end, s. */
-export const BURNS = 1.5;
 /** How long a spark it sheds lives, s. */
 export const SPARK_LIFE = 1.4;
 /** From how far a gathering comet draws the dust in, CSS px. */

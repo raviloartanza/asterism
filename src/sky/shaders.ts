@@ -6,8 +6,9 @@
  * sunrise has paled it as sun.ts does.
  */
 import { WAKE } from "./hand";
-import { BURNS, DIMS_IN, GATHER, REACHES, SPARK_LIFE } from "./laps";
+import { DIMS_IN, GATHER, REACHES, SPARK_LIFE } from "./laps";
 import { RING_LASTS, WAVE_EASE, WAVE_LASTS, WAVE_LEAP } from "./sun";
+import { COMES_UP, DRAWS, KNEE, SINKS, SOFT } from "./tail";
 
 /** The segments of a trail's ribbon, and one more round its head. */
 export const SEGMENTS = 32;
@@ -35,6 +36,21 @@ float lapWay(float s) { return s * s * (6.0 + s * (-8.0 + 3.0 * s)); }
 float lapSpeed(float s) { return 6.75 * s * (1.0 - s) * (1.0 - s); }
 `;
 
+/** The light a lap lays down and how much of it is left (tail.ts). */
+const TAIL = `
+float capped(float x, float most) {
+  if (most <= 0.0) return 0.0;
+  if (x <= most * ${float(1 - KNEE)}) return x;
+  if (x >= most * ${float(1 + KNEE)}) return most;
+  float short_ = most * ${float(1 + KNEE)} - x;
+  return most - short_ * short_ / (most * ${float(4 * KNEE)});
+}
+// The floor of light that holds a lit trail along its whole way, soft at its far end.
+float held(float u) { return 0.45 * (1.0 - 0.6 * u) * (1.0 - smoothstep(0.85, 1.0, u)); }
+// How much of the sinking of a comet's light is gone.
+float sunk(float since, float length_) { return clamp((since - length_ + ${float(SINKS)}) / ${float(SINKS)}, 0.0, 1.0); }
+`;
+
 /** How much the sunrise leaves of a star (sun.ts): the middle pales first, and the faint. */
 const PALE = `
 uniform float u_sun, u_far; // 0 by night; and the pole to the farthest corner, canvas px
@@ -46,12 +62,12 @@ float paled(float away, float strength) {
 `;
 
 /** Where a star is and what it is doing, for the trail and the head alike. */
-const STAR = `${LAPS}${PALE}
+const STAR = `${LAPS}${TAIL}${PALE}
 layout(location = 0) in vec4 a_trail; // distance, head, sweep, width
 layout(location = 1) in vec4 a_look;  // strength, hue, wash, seed
 layout(location = 2) in vec4 a_move;  // pace, depth, -, flags
 layout(location = 3) in vec4 a_lap;   // start, length, tail, until
-uniform float u_time, u_surged, u_stretch, u_woken, u_level;
+uniform float u_time, u_surged, u_trailing, u_woken, u_level;
 uniform vec2 u_origin, u_shift[3];
 uniform float u_scale;
 uniform vec4 u_pass[2]; // the light that goes with a race: distance, angle, start, length
@@ -73,61 +89,90 @@ float passing(float angle, float radius, float time, float scale) {
 }
 struct Star {
   float angle;   // where its head stands
-  float lapping; // how far running a lap lights it up, 0 to 1
+  float lapping; // how far running a lap lights its head, 0 to 1
   float comet;
-  float sweep;   // how far its trail reaches back
   float shown;   // whether it is there yet
   float swell;   // a comet gathering, and settling into its run
   float tremble;
   float flare;   // the flash as it sets off
-  float burn;    // how far its tail has burnt down, from the far end
+  // Its light, back from the head (tail.ts): its own trail, and what a lap lays down.
+  float own;     // how far its own trail reaches
+  float boost;   // how far that is lit up
+  float lap;     // how far the light of its lap is unrolled
+  float front;   // how much of that still has light
+  float kept;    // how bright it is
+  float body;    // how much it is the trail of one that runs
+  float tail;    // and the tail of a comet
+  float reach;   // how far back anything of it is lit
 };
 
 Star star() {
   Star s;
   float run = a_lap.y > 0.0 ? clamp((u_time - a_lap.x) / a_lap.y, 0.0, 1.0) : 0.0;
-  s.angle = a_trail.y + a_move.x * u_time + radians(25.0 + 45.0 * fract(a_look.w * 7.31)) * u_surged
-    + TAU * lapWay(run);
+  float surge = radians(25.0 + 45.0 * fract(a_look.w * 7.31));
+  s.angle = a_trail.y + a_move.x * u_time + surge * u_surged + TAU * lapWay(run);
   s.lapping = 0.0;
   s.comet = 0.0;
   s.swell = 0.0;
   s.tremble = 0.0;
   s.flare = 0.0;
-  s.burn = 0.0;
-  float sweep = a_trail.z * (1.0 + u_stretch);
+  // Drawn out by a surge of the sky, at most to twice its length.
+  s.own = a_trail.z + capped(surge * u_trailing, a_trail.z);
+  s.boost = 0.0;
+  s.lap = 0.0;
+  s.front = 0.0;
+  s.kept = 0.0;
+  s.body = 0.0;
+  s.tail = 0.0;
   if (a_lap.y > 0.0 && u_time < a_lap.x + a_lap.y) {
+    float since = u_time - a_lap.x;
     // A quieted one is itself again within a moment.
     float kept = 1.0 - smoothstep(0.0, ${float(DIMS_IN)}, u_time - a_lap.w);
+    float up = clamp(since / ${float(COMES_UP)}, 0.0, 1.0);
+    float gone = since > 0.0 ? a_move.x * since + TAU * lapWay(run) : 0.0;
+    float body = mix(0.75, 1.0, smoothstep(0.0, 0.08, run));
+    float running = body * kept;
+    s.body = body;
     if (a_lap.z > 0.0) {
       // A comet gathers first (laps.ts, gatherOf): its trail draws in, and it swells and
-      // trembles. Then it flares and runs, and at the last its tail burns down.
+      // trembles. Then it flares and runs, its tail unrolling from where it set out, and at
+      // the last the light of the tail sinks from the far end to the head.
       float gathering = ${float(GATHER[0])} + ${float(GATHER[1] - GATHER[0])} * fract(a_look.w * 3.77);
-      float since = u_time - a_lap.x;
+      float drawing = clamp(1.0 + min(since, a_lap.w - a_lap.x) / gathering, 0.0, 1.0);
+      float drawn = ${float(DRAWS)} * drawing * drawing;
       float g = clamp(1.0 + since / gathering, 0.0, 1.0);
-      s.swell = (since < 0.0 ? g * g : 1.0 - smoothstep(0.0, 1.1, since)) * kept;
-      s.tremble = since < 0.0 ? s.swell : 0.0;
-      s.flare = smoothstep(0.0, 0.07, since) * (1.0 - smoothstep(0.07, 0.8, since)) * kept;
-      s.burn = clamp((since - a_lap.y + ${float(BURNS)}) / ${float(BURNS)}, 0.0, 1.0);
-      s.lapping = since < 0.0 ? 0.75 * s.swell
-        // Its head burns on while the tail burns down, and only then is it a star again.
-        : mix(0.75, 1.0, smoothstep(0.0, 0.08, run)) * (1.0 - smoothstep(0.93, 1.0, run)) * kept;
+      float lit = since < 0.0 ? g * g : 1.0 - smoothstep(0.0, 1.1, since);
+      float gone_ = sunk(since, a_lap.y);
+      s.swell = lit * kept;
+      s.tremble = s.swell * (1.0 - smoothstep(0.0, 0.15, since));
+      s.flare = smoothstep(0.0, 0.1, since) * (1.0 - smoothstep(0.1, 0.8, since)) * kept;
+      // Its head is the last of it to go.
+      s.lapping = since < 0.0 ? 0.75 * s.swell : running * (1.0 - smoothstep(0.45, 1.0, gone_));
       s.comet = s.lapping * smoothstep(0.0, 0.15, run);
-      sweep *= 1.0 - 0.8 * s.swell;
-      // The tail burns down to the head, and only then does the star's own trail grow back.
-      float tail = mix(mix(sweep, a_lap.z, smoothstep(0.0, 0.3, run)), 0.12, smoothstep(0.0, 0.7, s.burn));
-      sweep = mix(sweep, tail, (1.0 - smoothstep(0.7, 1.0, s.burn)) * kept);
+      s.boost = 0.75 * lit * kept;
+      s.own = s.own * (1.0 - drawn) + capped(gone, s.own * drawn);
+      s.lap = capped(gone, a_lap.z);
+      s.front = ${float(1 + SOFT)} * (1.0 - gone_ * gone_ * (3.0 - 2.0 * gone_));
+      s.kept = kept * up;
+      s.tail = body * smoothstep(0.0, 0.15, run);
     } else {
       // It flares as it is set off, and is itself again as it comes back into its place.
-      s.lapping = mix(0.75, 1.0, smoothstep(0.0, 0.08, run)) * (1.0 - smoothstep(0.7, 1.0, run)) * kept;
+      float home = 1.0 - smoothstep(0.7, 1.0, run);
+      s.lapping = smoothstep(0.0, 0.1, since) * running * home;
       // Three times its own at its fastest, and never too short to be seen.
-      sweep = mix(sweep, min(max(3.0 * sweep, 1.3), 4.2), clamp(lapSpeed(run), 0.0, 1.0) * kept);
+      s.lap = capped(gone, min(max(3.0 * s.own, 1.3), 4.2)) * lapSpeed(max(run, ${float(1 / 3)}));
+      s.front = ${float(1 + SOFT)};
+      s.kept = kept * up * home;
     }
   }
   // Since the sky woke the trails grow out of the stars, the bright ones first; a star the
   // first paint did not show comes in with its turn.
   float late = 1.0 - a_look.x;
   float woken = u_woken * 1.9;
-  s.sweep = sweep * smoothstep(late, late + 0.9, woken);
+  float grown = smoothstep(late, late + 0.9, woken);
+  s.own *= grown;
+  s.lap *= grown;
+  s.reach = max(s.own, s.lap * clamp(s.front, 0.0, 1.0));
   s.shown = mod(a_move.w, 2.0) > 0.5 ? 1.0 : smoothstep(late * 0.6, late * 0.6 + 0.5, woken);
   s.shown *= paled(a_trail.x * u_scale / u_far, a_look.x);
   return s;
@@ -213,7 +258,8 @@ float touched(vec2 at, out vec2 push) {
 /**
  * One instance to a star: a ribbon along the way it has come, brightest at the star, thinner
  * and fainter to its end, with the small unevenness of light on film, fixed where on the sky
- * it was taken.
+ * it was taken. Where it runs a lap, the light of the lap lies over its own trail, and each
+ * place shows the brighter of the two (tail.ts, lightAt).
  */
 export const TRAILS = {
   vertex: `${HEAD}${SCREEN}${STAR}${LIGHTS}${HAND}
@@ -237,60 +283,77 @@ void main() {
   float flashed = since > 0.0 ? smoothstep(0.0, 0.08, since) * exp(-2.6 * since) * u_wave.w * hushed(stood) : 0.0;
   if (u_wave.w > 0.9)
     s.angle += ${float(WAVE_LEAP)} * radians(25.0 + 45.0 * fract(a_look.w * 7.31)) * lapWay(clamp(since / 0.7, 0.0, 1.0));
-  float arc = max(radius * s.sweep, 1.0);
-  float strength = mix(a_look.x, 1.0, s.lapping);
-  float half0 = max(0.5 * a_trail.w * mix(1.0, u_lift, 0.5) * (1.0 + 0.6 * s.lapping + 0.5 * s.comet), 1.1 * s.lapping + 1.8 * s.comet) * u_ratio;
+  float arc = max(radius * s.reach, 1.0);
+  float base = 0.5 * a_trail.w * mix(1.0, u_lift, 0.5);
+  float halfOwn = max(base * (1.0 + 0.6 * s.boost), 1.1 * s.boost) * u_ratio;
+  float halfLap = max(base * (1.0 + 0.6 * s.body + 0.5 * s.tail), 1.1 * s.body + 1.8 * s.tail) * u_ratio;
+  float lapHeld = s.kept * (1.0 - smoothstep(s.front - ${float(SOFT)}, s.front, 0.0));
+  float half0 = mix(halfOwn, max(halfOwn, halfLap), lapHeld);
   // The brighter ones glow a little along their way, and one that runs, more.
-  float glow = mix(0.3 * smoothstep(0.45, 1.0, strength), 0.55, s.lapping) + 0.4 * s.comet;
-  float margin = (glow > 0.0 ? 4.0 + 10.0 * s.comet : 0.75) * u_ratio;
+  float glowOwn = mix(0.3 * smoothstep(0.45, 1.0, mix(a_look.x, 1.0, s.boost)), 0.55, s.boost);
+  float glowLap = 0.55 + 0.4 * s.tail;
+  float margin = (glowOwn > 0.0 || lapHeld > 0.0 ? 4.0 + 10.0 * s.tail * lapHeld : 0.75) * u_ratio;
 
   // The first pair lies beyond the head, for its round end.
   float u = k == 0 ? -(half0 + margin) / arc : float(k - 1) / ${SEGMENTS.toFixed(1)};
   float along = clamp(u, 0.0, 1.0);
-  // The far end of a comet's tail glows where it is burning down.
-  float ember = s.burn > 0.0 ? smoothstep(0.82, 1.0, along) * min(1.0, 5.0 * s.burn) * (1.0 - smoothstep(0.8, 1.0, s.burn)) : 0.0;
-  // A comet's tail thins away to a hair.
-  float half_ = half0 * (1.0 - mix(0.55, 0.85, s.comet) * along) + 1.6 * ember * u_ratio;
-  float angle = s.angle - s.sweep * u;
+  float d = along * s.reach;
+  float angle = s.angle - s.reach * u;
   vec2 way = vec2(cos(angle), sin(angle));
   vec2 at = u_origin + u_shift[depth] + radius * way;
   at += 1.7 * s.tremble * (1.0 - along) * u_ratio * vec2(sin(u_time * 47.0 + a_look.w * 40.0), sin(u_time * 59.0 + a_look.w * 23.0));
 
   vec2 push;
   float light = touched(at, push);
-  half_ *= 1.0 + 0.6 * light;
-  float reach = half_ + margin;
-  vec2 px = at + push + way * side * reach;
 
-  // Bright at the star and gone at the end; lit by the hand, or running, held all along.
-  float fade = pow(max(1.0 - u, 0.0), mix(1.35, 1.0, s.lapping));
-  fade = mix(fade, max(fade, 0.45 * (1.0 - 0.6 * along)), max(light, 0.5 * s.lapping));
-  float peak = 0.05 + 0.8 * strength;
-  peak = mix(min(1.0, peak * u_lift), 1.0, s.lapping);
+  // Its own trail: bright at the star and gone at the end; lit by the hand, held all along.
+  float a0 = min(d / max(s.own, 0.0001), 1.0);
+  float fade = pow(1.0 - a0, mix(1.35, 1.0, s.boost));
+  fade = mix(fade, max(fade, held(a0)), max(light, 0.5 * s.boost));
+  float peak = 0.05 + 0.8 * mix(a_look.x, 1.0, s.boost);
+  peak = mix(min(1.0, peak * u_lift), 1.0, s.boost);
   vec4 own = u_ink[int(a_look.y)] * peak;
   own = mix(own, u_lit, light);
   // A trail the pack of a race goes by lights up for a moment.
   float passed = passing(angle, a_trail.x, u_time, u_scale) * (1.0 - s.lapping);
   own = mix(own, u_lit, 0.8 * passed);
-  fade = max(fade, 0.55 * passed * (1.0 - 0.6 * along));
-  // A comet's tail: near white at the head, warming toward its end.
-  own = mix(own, u_lit, 0.85 * s.comet * (1.0 - smoothstep(0.0, 0.25, u)));
-  own = mix(own, u_gold, 0.8 * s.comet * smoothstep(0.05, 0.7, u));
-  own = mix(own, u_gold * 1.3, ember);
-  fade = max(fade, 0.75 * ember);
+  fade = max(fade, 0.55 * passed * (1.0 - 0.6 * a0));
+
+  // The light of a lap: near white at the head, warming toward its end, and warmer as it sinks.
+  float l = min(d / max(s.lap, 0.0001), 1.0);
+  float ends = 1.0 - smoothstep(0.85, 1.0, l);
+  float sinking = 1.0 - smoothstep(s.front - ${float(SOFT)}, s.front, l);
+  float lapFade = 1.0 - l;
+  lapFade = mix(lapFade, max(lapFade, held(l)), max(light, 0.5 * smoothstep(0.0, 0.6, s.lap))) * ends;
+  lapFade *= sinking * s.kept * step(0.0001, s.lap);
+  vec4 lap = mix(u_ink[int(a_look.y)], u_lit, light);
+  lap = mix(lap, u_lit, 0.85 * s.tail * (1.0 - smoothstep(0.0, 0.25, l)));
+  lap = mix(lap, u_gold, 0.8 * s.tail * smoothstep(0.05, 0.7, l));
+  lap = mix(lap, u_gold, s.tail * (1.0 - sinking));
+
   float gold = max(waved(away), flashed);
   own = mix(own, u_gold, gold);
-  fade = max(fade, 0.5 * flashed * (1.0 - 0.6 * along));
+  lap = mix(lap, u_gold, gold);
+  fade = max(fade, 0.5 * flashed * (1.0 - 0.6 * a0));
+
+  // How much of the place is the lap's.
+  float w = sinking * s.kept * ends * step(d, s.lap);
+  // A comet's tail thins away to a hair.
+  float thin = halfOwn * (1.0 - 0.55 * a0);
+  float half_ = mix(thin, max(thin, halfLap * (1.0 - mix(0.55, 0.85, s.tail) * l)), w) * (1.0 + 0.6 * light);
+  float reach = half_ + margin;
+  vec2 px = at + push + way * side * reach;
+
   float open_ = hushed(px);
-  float seen = u_level * s.shown * mix(mix(0.5, 0.15, s.lapping), 1.0, open_);
-  v_color = own * fade * seen;
+  float seen = u_level * s.shown * mix(mix(0.5, 0.15, max(s.boost, w)), 1.0, open_);
+  v_color = max(own * fade * step(d, s.own), lap * lapFade) * seen;
 
   v_across = side * reach;
   v_along = u * arc;
   v_half = half_;
   v_angle = angle;
-  v_glow = glow * (1.0 - 0.6 * along);
-  v_soft = 2.4 + 1.2 * s.comet + 4.0 * s.comet * along;
+  v_glow = mix(glowOwn, glowLap, w) * (1.0 - 0.6 * along);
+  v_soft = mix(2.4, 2.4 + 1.2 * s.tail + 4.0 * s.tail * l, w);
   v_seed = a_look.w;
   gl_Position = onScreen(px);
 }`,
@@ -523,10 +586,10 @@ void main() {
 }`,
 };
 
-/** Sparks of dust a comet sheds: born at its head, and, as its tail burns down, where that is
-    burning; left where they were born, and cooling into the dust as they go out. */
+/** Sparks of dust a comet sheds: born at its head, and, as the light of its tail sinks, along
+    what is still lit; left where they were born, and cooling into the dust as they go out. */
 export const SHED = {
-  vertex: `${HEAD}${SCREEN}${LAPS}
+  vertex: `${HEAD}${SCREEN}${LAPS}${TAIL}
 uniform vec2 u_origin, u_shift[3];
 uniform float u_time, u_level;
 uniform vec4 u_comet[${COMETS}]; // radius px, head before the sky turned, pace, depth
@@ -545,25 +608,34 @@ void main() {
   const float LIFE = ${float(SPARK_LIFE)};
   float age = mod(u_time + i * LIFE / ${SPARKS.toFixed(1)}, LIFE);
   float born = u_time - age;
-  float share = (born - run.x) / max(run.y, 0.001);
-  if (run.y <= 0.0 || share <= 0.01 || share >= 0.985) {
+  float since = born - run.x;
+  float share = since / max(run.y, 0.001);
+  // Shed where there is light (tail.ts, sparkAt): at the head, and as the light sinks, along
+  // what is still lit, ever fainter.
+  float gone = sunk(since, run.y);
+  float strength = (1.0 - gone * gone * (3.0 - 2.0 * gone)) * clamp(since / ${float(COMES_UP)}, 0.0, 1.0)
+    * (1.0 - smoothstep(0.0, ${float(DIMS_IN)}, born - run.z));
+  if (run.y <= 0.0 || share <= 0.0 || share >= 1.0 || strength <= 0.0) {
     gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
     return;
   }
   float seed = chance(float(gl_VertexID) + floor((u_time + i * LIFE / ${SPARKS.toFixed(1)}) / LIFE) * 71.0);
   float angle = comet.y + comet.z * born + TAU * lapWay(share);
-  // Burning down, most are thrown from the far end of the tail, as far back as it still reaches.
-  float burn = clamp((born - run.x - run.y + ${float(BURNS)}) / ${float(BURNS)}, 0.0, 1.0);
-  if (burn > 0.0 && chance(seed + 5.3) < 0.7) angle -= run.w * (1.0 - smoothstep(0.0, 0.7, burn));
+  if (gone > 0.0 && chance(seed + 5.3) < 0.75) {
+    float lap = capped(comet.z * since + TAU * lapWay(share), run.w);
+    float front = ${float(1 + SOFT)} * (1.0 - gone * gone * (3.0 - 2.0 * gone));
+    angle -= chance(seed + 7.1) * 0.9 * lap * min(1.0, front);
+  }
   // Thrown off to both sides, the further the longer it has been loose.
   float radius = comet.x + (seed - 0.5) * (5.0 + 52.0 * age) * u_ratio;
-  float ahead = (chance(seed + 1.7) - 0.5) * age * 0.06;
+  // Loose, they drift on with the sky, never back.
+  float ahead = chance(seed + 1.7) * age * 0.05;
   vec2 px = u_origin + u_shift[int(comet.w)] + radius * vec2(cos(angle + ahead), sin(angle + ahead));
   float left = 1.0 - age / LIFE;
   // Gold as it leaves, the dust's own colour as it falls back into it.
   vec4 own = mix(u_tone, u_color, left * left);
   v_color = min(own * left * (0.6 + lapSpeed(clamp(share, 0.05, 0.9))) * 1.25, 1.0)
-    * (1.0 - smoothstep(0.0, ${float(DIMS_IN)}, u_time - run.z)) * u_level;
+    * strength * (1.0 - smoothstep(0.0, ${float(DIMS_IN)}, u_time - run.z)) * u_level;
   v_size = (1.0 + 2.8 * pow(chance(seed + 3.1), 2.0) * left) * u_ratio;
   gl_PointSize = v_size + 1.5;
   gl_Position = onScreen(px);

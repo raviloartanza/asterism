@@ -332,7 +332,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.uniform1f(of.at.u_ratio, ratio);
     gl.uniform1f(of.at.u_time, frame.time);
     gl.uniform1f(of.at.u_surged, frame.surged);
-    gl.uniform1f(of.at.u_stretch, frame.stretch);
+    gl.uniform1f(of.at.u_trailing, frame.trailing);
     gl.uniform1f(of.at.u_woken, frame.woken);
     gl.uniform1f(of.at.u_level, level_);
     gl.uniform1f(of.at.u_sun, frame.day);

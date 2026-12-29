@@ -70,6 +70,7 @@ const aFrame = (change: Partial<Frame> = {}) =>
     day: 1,
     dim: 0,
     stretch: 0,
+    trailing: 0,
     wave: -1,
     calm: false,
     busy: false,
