@@ -187,9 +187,15 @@ test("a box is chosen, set by its bar and by Place, and the panel is closed agai
   await size.fill("40");
   await size.press("Enter");
   await expect(size).toHaveValue("40");
-  const was = await box(item);
+  // Where the box stands on its own sheet: the book may still be on its way, this is not.
+  const across = () =>
+    item.evaluate((element) => {
+      const sheet = element.closest(".flat-page")!.getBoundingClientRect();
+      return (element.getBoundingClientRect().x - sheet.x) / sheet.width;
+    });
+  const was = await across();
   await panel.getByRole("button", { name: "Move right" }).click();
-  await expect.poll(async () => (await box(item)).x).toBeGreaterThan(was.x);
+  await expect.poll(across).toBeGreaterThan(was + 0.001);
   for (const control of await panel.getByRole("button").all()) {
     const at = await box(control);
     expect(Math.min(at.width, at.height)).toBeGreaterThanOrEqual(44);
