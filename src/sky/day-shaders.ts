@@ -406,7 +406,7 @@ void main() {
       float own = u_look.x * (1.0 + 0.45 * sin(a * 7.0 + 2.0 * sin(a * 2.0 + 0.5)));
       float fall = 1.0 - smoothstep(0.0, own * 1.45, max(d, 0.0));
       float lit = min(1.0, fall * mix(u_look.y * 0.6, 1.0, beams) * (0.55 + 0.75 * light) * u_look.z * 1.25)
-        * step(0.001, u_look.z) * open_;
+        * step(0.001, u_look.z) * open_ * (1.0 - smoothstep(1.3, 1.75, d / max(u_look.x, 0.001)));
       // Lifting off, the rays go with the torn light.
       lit *= mix(1.0, smoothstep(0.03, 0.4, light), smoothstep(0.0, 0.3, u_rays.y));
       float round_ = smoothstep(-0.02, 0.04, d) * (1.0 - smoothstep(u_look.x * 0.7, u_look.x * 1.5, d));
@@ -422,7 +422,7 @@ void main() {
       // Hottest at the book's edge.
       // Gold-white there, warmer than the eye's cream behind it.
       sky = mix(sky, mix(u_sunlight, u_gilt, 0.3), (1.0 - smoothstep(0.0, 0.04, d)) * min(1.0, lit * 1.6));
-      sky = mix(sky, u_cloud, (1.0 - smoothstep(0.0, 0.012, d)) * min(1.0, lit));
+      sky = mix(sky, u_cloud, (1.0 - smoothstep(0.0, 0.028, d)) * min(1.0, lit) * 0.5);
       // The light of its deep breath, white.
       sky = mix(sky, u_cloud, min(1.0, stood.y * open_));
     }
