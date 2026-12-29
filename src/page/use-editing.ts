@@ -199,14 +199,15 @@ export function useEditing(store: Changes) {
       if (holds(next, paper)) put(pageId, next, hold);
     };
 
-    /** A move, a tilt, or a new width of a box that is in the book, given as it is shown. */
-    const change = (pageId: string, shown: TextBox) => {
-      const before = boxOf(pageId, shown.id);
+    /** A move, a tilt, a new width or size of a box, given as it is shown. */
+    const change = (pageId: string, shown: TextBox, hold?: object) => {
+      const before = standing(pageId, shown.id);
       if (!before) return;
-      const item = keptFrom(shown, before);
-      store.apply({ type: "change-item", pageId, item });
-      const now = latest.current;
-      if (now?.draft && now.itemId === item.id) set({ ...now, draft: item });
+      let item = keptFrom(shown, before);
+      // Other letters break their lines anew, and stay on the page.
+      const resized = item.size !== before.size;
+      if (resized) item = moved(laidOut(item, item.text), 0, 0);
+      if (!resized || holds(item, paperOf(pageId))) put(pageId, item, hold);
     };
 
     const startWriting = (pageId: string, draft: TextBox, fresh: boolean, more: Partial<Selection> = {}) => {

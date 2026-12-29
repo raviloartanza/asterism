@@ -14,6 +14,8 @@ import { cleanTitle } from "@/book/title";
 import { MAX_PAGES, type TextBox } from "@/book/types";
 import { FlatPage } from "@/page/flat-page";
 import { bounds } from "@/page/geometry";
+import { frameOf, reachOf } from "@/page/handles";
+import { useTouch } from "@/page/selection-frame";
 import { invited } from "@/page/invitation";
 import { shownOn } from "@/page/shown";
 import { useEditing } from "@/page/use-editing";
@@ -92,6 +94,7 @@ export function BookView({
   const saved = useSyncExternalStore(saver.subscribe, saver.state, saver.state);
   const [start] = useState(book.lastPage);
   const editing = useEditing(store);
+  const touch = useTouch();
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<Viewport | null>(null);
@@ -279,7 +282,9 @@ export function BookView({
     const page = book.pages[index];
     const box = selection.draft ?? page?.items.find((item) => item.id === selection.itemId);
     if (!rect || !box) return null;
-    const around = bounds(shownOn(box, page.paper));
+    const shown = shownOn(box, page.paper);
+    const around = bounds(shown);
+    const reach = reachOf(frameOf(shown, layout.scale, touch), touch);
     const on = (x: number, y: number) => ({ x: rect.x + x * layout.scale, y: rect.y + y * layout.scale });
     const [from, to] = [on(around.left, around.top), on(around.right, around.bottom)];
     return {
@@ -287,6 +292,12 @@ export function BookView({
       rect,
       middle: (from.x + to.x) / 2,
       item: { left: from.x, top: from.y, right: to.x, bottom: to.y },
+      handles: {
+        left: rect.x + reach.left,
+        top: rect.y + reach.top,
+        right: rect.x + reach.right,
+        bottom: rect.y + reach.bottom,
+      },
     };
   };
   const boxAt = onScreen();
@@ -297,9 +308,9 @@ export function BookView({
     Math.min(Math.max(x, width / 2 + 8), (viewport?.width ?? 0) - width / 2 - 8);
   /** Where the item bar stands by the selected item: in the room the other plates leave. */
   const byItem = (size: { width: number; height: number }) => {
-    const { item } = boxAt!;
+    const { item, handles } = boxAt!;
     const beside = place && aside && place.side !== "bottom" ? place : null;
-    return barPlace(item, { ...item, top: item.top - 32 }, size, {
+    return barPlace(item, handles, size, {
       left: beside?.side === "left" ? beside.size : 0,
       top: TOP_ROW,
       right: viewport!.width - (beside?.side === "right" ? beside.size : 0),

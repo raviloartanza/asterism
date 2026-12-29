@@ -130,13 +130,8 @@ describe("a text box by keyboard (DESIGN.md, Accessibility)", () => {
     expect(items(store)[0]).toMatchObject({ x: 548, y: 301 });
   });
 
-  it("grows and shrinks with + and -, and tilts with [ and ]", () => {
+  it("tilts with [ and ]", () => {
     const store = start();
-    key(chosen(), "+");
-    expect(items(store)[0].width).toBe(424);
-    key(chosen(), "-");
-    key(chosen(), "-");
-    expect(items(store)[0].width).toBe(376);
     key(chosen(), "]");
     key(chosen(), "]");
     expect(items(store)[0].tilt).toBe(6);
@@ -155,7 +150,7 @@ describe("a text box by keyboard (DESIGN.md, Accessibility)", () => {
     start();
     key(chosen(), "Escape");
     expect(document.activeElement).toBe(page());
-    expect(screen.queryByRole("button", { name: "Tilt the text box" })).toBeNull();
+    expect(document.querySelector("[data-grip]")).toBeNull();
   });
 
   it("is reached with Tab in reading order, whatever lies on top", () => {
@@ -211,5 +206,98 @@ describe("writing on lined and black paper", () => {
     key(screen.getByRole("group", { name: "tide" }), "ArrowUp", { altKey: true });
     expect(shown()).toBeCloseTo(first, 6);
     expect(items(store)[0]).toMatchObject({ lineSpacing: 1.25, colour: "paper-ink", height: 55 });
+  });
+});
+
+describe("the selection frame and its handles (DESIGN.md, Selection frame)", () => {
+  const grip = (name: string) => document.querySelector<HTMLElement>(`[data-grip="${name}"]`)!;
+  const one = () => items(store!)[0];
+  let store: BookStore | undefined;
+  /** A box 400 units wide about (540, 300), on a page shown at half size, selected. */
+  const select = () => {
+    store = open(box("a", 540, 300));
+    act(() => screen.getByRole("group", { name: "a" }).focus());
+    return one();
+  };
+  const finger = { pointerType: "touch", button: 0 };
+  const drag = (element: Element, from: [number, number], to: [number, number]) =>
+    act(() => {
+      fireEvent.pointerDown(element, { pointerId: 1, button: 0, isPrimary: true, clientX: from[0], clientY: from[1] });
+      fireEvent.pointerMove(element, { pointerId: 1, clientX: to[0], clientY: to[1] });
+      fireEvent.pointerUp(element, { pointerId: 1, clientX: to[0], clientY: to[1] });
+    });
+
+  it("has four corners, a handle at each side for the width, and a star above to tilt", () => {
+    select();
+    expect([...document.querySelectorAll("[data-grip]")].map((each) => each.getAttribute("data-grip"))).toEqual([
+      "nw",
+      "ne",
+      "se",
+      "sw",
+      "west",
+      "east",
+      "tilt",
+    ]);
+  });
+
+  it("sizes the letters by a corner, the corner across standing still, in one step", () => {
+    const was = select();
+    // Out along the diagonal by a tenth of it.
+    drag(grip("se"), [370, 178], [370 + 20, 178 + was.height / 20]);
+    expect(one().size).toBeGreaterThan(44);
+    expect(one().x - one().width / 2).toBeCloseTo(was.x - was.width / 2);
+    expect(one().y - one().height / 2).toBeCloseTo(was.y - was.height / 2);
+    act(() => store!.undo());
+    expect(one()).toEqual(was);
+  });
+
+  it("widens by the handle at a side", () => {
+    const was = select();
+    drag(grip("east"), [370, 150], [320, 150]);
+    expect(one().width).toBeCloseTo(was.width - 100);
+    expect(one().x - one().width / 2).toBeCloseTo(was.x - was.width / 2);
+  });
+
+  it("tilts by the star", () => {
+    select();
+    // Over the box's middle at (270, 150), then out to the right of it.
+    drag(grip("tilt"), [270, 130], [400, 150]);
+    expect(one().tilt).toBe(90);
+  });
+
+  it("moves by the item itself, which follows while it is dragged", () => {
+    const was = select();
+    const item = screen.getByRole("group", { name: "a" });
+    act(() => {
+      fireEvent.pointerDown(item, { pointerId: 1, button: 0, isPrimary: true, clientX: 270, clientY: 150 });
+      fireEvent.pointerMove(item, { pointerId: 1, clientX: 300, clientY: 190 });
+    });
+    expect(item.style.transform).toBe("translate(60px, 80px) rotate(0deg) scale(1)");
+    expect(page().getAttribute("data-gesture")).toBe("move");
+    act(() => void fireEvent.pointerUp(item, { pointerId: 1 }));
+    expect(page().hasAttribute("data-gesture")).toBe(false);
+    expect([one().x, one().y]).toEqual([was.x + 60, was.y + 80]);
+  });
+
+  it("is sized and tilted by two fingers", () => {
+    select();
+    const item = screen.getByRole("group", { name: "a" });
+    act(() => {
+      fireEvent.pointerDown(item, { ...finger, pointerId: 1, isPrimary: true, clientX: 220, clientY: 150 });
+      fireEvent.pointerDown(page(), { ...finger, pointerId: 2, isPrimary: false, clientX: 320, clientY: 150 });
+      fireEvent.pointerMove(page(), { ...finger, pointerId: 2, clientX: 420, clientY: 150 });
+      fireEvent.pointerUp(page(), { ...finger, pointerId: 2 });
+      fireEvent.pointerUp(item, { ...finger, pointerId: 1 });
+    });
+    expect([one().size, one().tilt]).toEqual([88, 0]);
+  });
+
+  it("changes its size by + and -, by 1 with Alt", () => {
+    select();
+    const item = () => screen.getByRole("group", { name: "a" });
+    key(item(), "+");
+    expect(one().size).toBe(52);
+    key(item(), "-", { altKey: true });
+    expect(one().size).toBe(51);
   });
 });

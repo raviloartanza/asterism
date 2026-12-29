@@ -1,0 +1,98 @@
+"use client";
+
+/**
+ * The frame about a selected item, on its own edge (DESIGN.md, Selection frame): engraved
+ * corners of gold that size it, a handle at each side for the width of writing, and a small
+ * star above that tilts it. They are for a pointer: every one of their changes is also made
+ * by a press in the properties panel and by a key.
+ */
+import { useSyncExternalStore, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { GRIPS, placeOfGrip, REACH, type Frame, type Grip } from "./handles";
+
+const COARSE = "(pointer: coarse)";
+/** Whether the pointer is a finger: its targets are larger. */
+export function useTouch() {
+  return useSyncExternalStore(
+    (changed) => {
+      const query = window.matchMedia?.(COARSE);
+      query?.addEventListener("change", changed);
+      return () => query?.removeEventListener("change", changed);
+    },
+    () => window.matchMedia?.(COARSE).matches ?? false,
+    () => false,
+  );
+}
+
+const at = ({ x, y }: { x: number; y: number }) => `translate(${x}px, ${y}px)`;
+const lie = (frame: Frame) => `${at(frame)} rotate(${frame.tilt}deg)`;
+
+/** Each mark drawn twice: a dark edge under it, so that it is seen on every paper. */
+const cut = (d: string, gold: number) => (
+  <>
+    <path d={d} className="grip-edge" strokeWidth={gold + 2.5} />
+    <path d={d} className="grip-gold" strokeWidth={gold} />
+  </>
+);
+/** The elbow of a corner at the middle of its drawing, its arms running in along the edges. */
+const CORNER = cut("M10 20 L10 10 L20 10", 2.5);
+const MARKS: Record<Grip, ReactNode> = {
+  nw: CORNER,
+  ne: CORNER,
+  se: CORNER,
+  sw: CORNER,
+  west: cut("M10 5 L10 15", 3),
+  east: cut("M10 5 L10 15", 3),
+  tilt: <path d="M10 1 Q11.4 8.6 19 10 Q11.4 11.4 10 19 Q8.6 11.4 1 10 Q8.6 8.6 10 1 Z" className="grip-star" />,
+};
+const TURNED: Partial<Record<Grip, number>> = { ne: 90, se: 180, sw: 270 };
+
+type Held = {
+  onPointerDown: (grip: Grip, event: PointerEvent) => void;
+  onPointerMove: (event: PointerEvent) => void;
+  onPointerUp: () => void;
+  onPointerCancel: () => void;
+};
+
+export function SelectionFrame({ frame, touch, held }: { frame: Frame; touch: boolean; held: Held }) {
+  const { target, out } = REACH[touch ? "finger" : "mouse"];
+  return (
+    <div data-chrome aria-hidden="true" className="item-frame" style={{ transform: lie(frame) }}>
+      {(Object.keys(GRIPS) as Grip[]).map((grip) => {
+        const [across, down] = GRIPS[grip];
+        return (
+          <span
+            key={grip}
+            data-grip={grip}
+            data-corner={across && down ? true : undefined}
+            className="item-grip"
+            style={
+              {
+                transform: at(placeOfGrip(frame, grip, touch)),
+                "--target": `${target}px`,
+                // The mark lies on the frame's edge, inward of the middle of its target.
+                "--in-x": `${-across * out}px`,
+                "--in-y": `${-down * out}px`,
+              } as CSSProperties
+            }
+            onPointerDown={(event) => held.onPointerDown(grip, event)}
+            onPointerMove={held.onPointerMove}
+            onPointerUp={held.onPointerUp}
+            onPointerCancel={held.onPointerCancel}
+          >
+            <svg viewBox="0 0 20 20" width="20" height="20" style={TURNED[grip] ? { rotate: `${TURNED[grip]}deg` } : undefined}>
+              {MARKS[grip]}
+            </svg>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Lays a frame that is on the page where it now belongs, by transforms alone: no layout. */
+export function paintFrame(element: HTMLElement, frame: Frame, touch: boolean) {
+  element.style.transform = lie(frame);
+  for (const grip of element.children as HTMLCollectionOf<HTMLElement>) {
+    grip.style.transform = at(placeOfGrip(frame, grip.dataset.grip as Grip, touch));
+  }
+}

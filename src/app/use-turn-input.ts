@@ -78,6 +78,11 @@ export function useTurnInput({
 
   return {
     onPointerDownCapture(event: PointerEvent) {
+      // A second finger is no turn: it takes the swipe back.
+      if (!event.isPrimary && grab.current) {
+        if (grab.current.dragging) release(0);
+        grab.current = null;
+      }
       dragged.current = false;
       if (!layout || !event.isPrimary || event.button !== 0 || grab.current) return;
       if ((event.target as Element).closest("[data-item], [data-chrome], [data-controls]")) return;

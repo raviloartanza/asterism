@@ -19,10 +19,12 @@ import { flushSync } from "react-dom";
 import type { Rect } from "@/book/open-book";
 import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Page, type Paper, type TextBox } from "@/book/types";
 import { pageColour } from "./colours";
-import { layoutLines, moved, tilted, topLeft, turned, type Point } from "./geometry";
+import { layoutLines, moved, ruledUnder, tilted, topLeft, type Point } from "./geometry";
+import { frameOf, pinched, scaled, turnedToward, widened, type Grip } from "./handles";
 import { INVITATION, loadInvitation, paintInvitation } from "./invitation";
 import { textStyle } from "./measure-lines";
 import { paintGutterShade, paintPaper } from "./paper";
+import { paintFrame, SelectionFrame, useTouch } from "./selection-frame";
 import { keptFrom, shownOn } from "./shown";
 import { fontMetrics, underlineOf } from "./text-metrics";
 import { fontOf, loadTypeface } from "./typefaces";
@@ -48,12 +50,11 @@ const KEYS: Record<string, Step> = {
   ArrowRight: "right",
   ArrowUp: "up",
   ArrowDown: "down",
-  "+": "wider",
-  "=": "wider",
-  "-": "narrower",
   "[": "tilt-left",
   "]": "tilt-right",
 };
+/** The keys that change the size of the letters, and by which way. */
+const SIZES: Record<string, 1 | -1> = { "+": 1, "=": 1, "-": -1 };
 
 let fontsSeen = 0;
 /** Redraws the text once a typeface arrives: its measures change. */
@@ -118,12 +119,17 @@ const readingOrder = (a: TextBox, b: TextBox) => {
 };
 
 type Gesture = {
-  kind: "move" | "resize" | "tilt";
+  /** The item itself, one of its handles, or two fingers. */
+  kind: "move" | "pinch" | Grip;
+  pointer: number;
   from: Point;
+  /** The box as it lay when it was taken, and as the drag has it now. */
   start: TextBox;
   now: TextBox;
   moved: boolean;
   wasSelected: boolean;
+  /** Where two fingers lay when they took it. */
+  fingers?: [Point, Point];
 };
 
 export function FlatPage({ page, number, rect, pixels, spine, editing, invite = false }: FlatPageProps) {
@@ -148,6 +154,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
   // As they are seen: on this paper's lines, but for one that is being dragged.
   const shown = boxes.map((box) => (dragged?.id === box.id ? dragged : shownOn(box, page.paper)));
   const chosen = selection && shown.find((box) => box.id === selection.itemId);
+  const touch = useTouch();
 
   useLayoutEffect(() => {
     const context = paper.current?.getContext("2d");
@@ -263,7 +270,12 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     // The item bar comes next after its item.
     if (event.key === "Tab" && !event.shiftKey && toBar()) return event.preventDefault();
     const step = KEYS[event.key];
-    const action = step ? () => editing.arrange(page.id, box.id, step, event.altKey) : others[event.key];
+    const size = SIZES[event.key];
+    const action = step
+      ? () => editing.arrange(page.id, box.id, step, event.altKey)
+      : size
+        ? () => editing.resize(page.id, box.id, size * (event.altKey ? 1 : 8))
+        : others[event.key];
     if (!action) return;
     event.preventDefault();
     event.stopPropagation();
@@ -274,6 +286,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     if (event.button !== 0) return;
     gesture.current = {
       kind,
+      pointer: event.pointerId,
       from: point(event),
       start: box,
       now: box,
@@ -283,34 +296,65 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
 
+  /**
+   * Shows the box as the drag has it, by transforms alone, so that a frame of it costs no
+   * layout. A change of width breaks the words anew: that alone is drawn over again.
+   */
+  const paint = ({ kind, start, now }: Gesture) => {
+    if (kind === "west" || kind === "east") return setDragged(now);
+    const item = elementOf(now.id);
+    if (!item) return;
+    item.style.transform = `translate(${now.x - start.x}px, ${now.y - start.y}px) rotate(${now.tilt}deg) scale(${now.size / start.size})`;
+    const frame = section.current!.querySelector<HTMLElement>(".item-frame");
+    if (frame) paintFrame(frame, frameOf(now, scale, touch), touch);
+  };
+
+  /** Puts what was painted over back as the page was drawn, before the page is drawn anew. */
+  const unpaint = ({ start, moved: painted }: Gesture) => {
+    delete section.current!.dataset.gesture;
+    if (!painted) return;
+    const item = elementOf(start.id);
+    if (item) item.style.transform = `rotate(${start.tilt}deg)`;
+    const frame = section.current!.querySelector<HTMLElement>(".item-frame");
+    if (frame) paintFrame(frame, frameOf(start, scale, touch), touch);
+    setDragged(null);
+  };
+
+  /** The first movement past a tap: from here on it is a drag. */
+  const takeUp = (held: Gesture) => {
+    held.moved = true;
+    section.current!.dataset.gesture = held.kind;
+    // Tilted text goes free of its paper's lines: drawn so at once, to be turned from there.
+    const own = boxes.find((box) => box.id === held.start.id)!;
+    if (held.kind === "tilt" && ruledUnder(own, page.paper)) {
+      held.start = keptFrom(held.start, own);
+      flushSync(() => setDragged(held.start));
+    }
+  };
+
+  const dragTo = ({ kind, start, from }: Gesture, to: Point): TextBox => {
+    const by = { x: to.x - from.x, y: to.y - from.y };
+    if (kind === "move") return moved(start, by.x, by.y);
+    if (kind === "tilt") return tilted(start, turnedToward(start, to));
+    if (kind === "west" || kind === "east") return widened(start, kind, by, (box, width) => editing.reflowed(box, width));
+    return scaled(start, kind as Grip, by);
+  };
+
   const follow = (event: PointerEvent) => {
     const held = gesture.current;
-    if (!held) return;
+    if (!held || held.kind === "pinch" || held.pointer !== event.pointerId) return;
     const now = point(event);
     const travelled = Math.hypot(now.x - held.from.x, now.y - held.from.y) * scale;
     if (!held.moved && travelled < TAP) return;
-    held.moved = true;
-    const { start } = held;
-    if (held.kind === "move") {
-      held.now = moved(start, now.x - held.from.x, now.y - held.from.y);
-    } else if (held.kind === "resize") {
-      const corner = topLeft(start);
-      const across = turned({ x: now.x - corner.x, y: now.y - corner.y }, -start.tilt).x;
-      held.now = editing.reflowed(held.now, across);
-    } else {
-      const angle = (Math.atan2(now.y - start.y, now.x - start.x) * 180) / Math.PI;
-      const turnedTo = tilted(start, angle + 90);
-      // Tilted text goes free of the lines at once.
-      const own = boxes.find((box) => box.id === start.id)!;
-      held.now = turnedTo.tilt ? keptFrom(turnedTo, own) : turnedTo;
-    }
-    setDragged(held.now);
+    if (!held.moved) takeUp(held);
+    held.now = dragTo(held, now);
+    paint(held);
   };
 
   const release = () => {
     const held = gesture.current;
     if (!held?.moved) return;
-    setDragged(null);
+    unpaint(held);
     editing.change(page.id, held.now);
   };
 
@@ -323,13 +367,6 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     else elementOf(box.id)?.focus();
   };
 
-  const holdHandle = (kind: "resize" | "tilt", event: PointerEvent, box: TextBox) => {
-    // The field keeps its focus while a handle is held.
-    event.preventDefault();
-    event.stopPropagation();
-    begin(kind, event, box);
-  };
-
   const dropHandle = () => {
     release();
     gesture.current = null;
@@ -337,11 +374,70 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
 
   /** A drag the system takes away leaves the box where it was. */
   const cancel = () => {
+    if (gesture.current) unpaint(gesture.current);
     gesture.current = null;
-    setDragged(null);
   };
 
-  const unit = 1 / scale;
+  const grips = {
+    onPointerDown(grip: Grip, event: PointerEvent) {
+      // The field keeps its focus while a handle is held.
+      event.preventDefault();
+      event.stopPropagation();
+      if (chosen) begin(grip, event, chosen);
+    },
+    onPointerMove: follow,
+    onPointerUp: dropHandle,
+    onPointerCancel: cancel,
+  };
+
+  /* Two fingers on the page size and tilt the selected item, wherever on the page they are:
+     a line of writing on a phone holds no two fingers. */
+  const fingers = useRef(new Map<number, Point>());
+  const pinchedJust = useRef(false);
+  const both = () => [...fingers.current.values()].slice(0, 2) as [Point, Point];
+
+  const fingerDown = (event: PointerEvent) => {
+    if (event.pointerType !== "touch") return;
+    if (event.isPrimary) {
+      fingers.current.clear();
+      pinchedJust.current = false;
+    }
+    fingers.current.set(event.pointerId, point(event));
+    if (fingers.current.size !== 2 || !chosen) return;
+    // The second finger takes the item from the drag the first may have begun.
+    cancel();
+    event.stopPropagation();
+    gesture.current = {
+      kind: "pinch",
+      pointer: event.pointerId,
+      from: point(event),
+      start: chosen,
+      now: chosen,
+      moved: false,
+      wasSelected: true,
+      fingers: both(),
+    };
+  };
+
+  const fingerMove = (event: PointerEvent) => {
+    if (!fingers.current.has(event.pointerId)) return;
+    fingers.current.set(event.pointerId, point(event));
+    const held = gesture.current;
+    if (held?.kind !== "pinch") return;
+    event.stopPropagation();
+    if (!held.moved) takeUp(held);
+    held.now = pinched(held.start, held.fingers!, both());
+    paint(held);
+  };
+
+  const fingerUp = (event: PointerEvent) => {
+    if (!fingers.current.delete(event.pointerId) || gesture.current?.kind !== "pinch") return;
+    event.stopPropagation();
+    release();
+    gesture.current = null;
+    // What the lifting fingers make of themselves is no tap.
+    pinchedJust.current = true;
+  };
 
   return (
     <section
@@ -352,6 +448,11 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
       data-page={page.id}
       className="flat-page absolute focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
       style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
+      onPointerDownCapture={fingerDown}
+      onPointerMoveCapture={fingerMove}
+      onPointerUpCapture={fingerUp}
+      onPointerCancelCapture={fingerUp}
+      onClickCapture={(event) => pinchedJust.current && event.stopPropagation()}
       onPointerDown={() => void (hadSelection.current = editing.current() !== null)}
       onClick={onPageClick}
       onKeyDown={onPageKey}
@@ -442,8 +543,8 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
       </div>
       {invite && <p className="sr-only">{INVITATION}</p>}
       <p id={`keys-${page.id}`} hidden>
-        Arrow keys move it, plus and minus change its width, square brackets tilt it, Enter writes in it, and
-        Delete removes it.
+        Arrow keys move it, plus and minus change its size, square brackets tilt it, Enter writes in it, Tab
+        reaches its bar, and Delete removes it.
       </p>
       <canvas
         ref={shade}
@@ -452,36 +553,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
         className="pointer-events-none absolute inset-0 size-full"
         aria-hidden="true"
       />
-      {chosen && (
-        <div
-          className="pointer-events-none absolute top-0 left-0 origin-top-left"
-          style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT, transform: `scale(${scale})` }}
-        >
-          {/* The selection: a dashed cutting line, one handle for width, one for tilt. */}
-          <div data-chrome style={{ ...at(chosen), "--unit": `${unit}px` } as CSSProperties} className="selection">
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label="Tilt the text box"
-              className="selection-handle selection-tilt"
-              onPointerDown={(event) => holdHandle("tilt", event, chosen)}
-              onPointerMove={follow}
-              onPointerUp={dropHandle}
-              onPointerCancel={cancel}
-            />
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label="Resize the text box"
-              className="selection-handle selection-size"
-              onPointerDown={(event) => holdHandle("resize", event, chosen)}
-              onPointerMove={follow}
-              onPointerUp={dropHandle}
-              onPointerCancel={cancel}
-            />
-          </div>
-        </div>
-      )}
+      {chosen && <SelectionFrame frame={frameOf(chosen, scale, touch)} touch={touch} held={grips} />}
     </section>
   );
 }

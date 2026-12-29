@@ -76,9 +76,9 @@ test("text is written where the page is tapped, then moved, resized, and tilted"
   expect(moved.y - start.y).toBeGreaterThan(100);
   expect(start.x - moved.x).toBeGreaterThan(25);
 
-  // Tapped once, it is selected and shows its two handles.
+  // Tapped once, it is selected, its handles on its own edge.
   await written.click();
-  const size = (await button(page, "Resize the text box").boundingBox())!;
+  const size = (await page.locator('[data-grip="east"]').boundingBox())!;
   await page.mouse.move(size.x + size.width / 2, size.y + size.height / 2);
   await page.mouse.down();
   // Narrower than its words, so that they take another line.
@@ -88,7 +88,7 @@ test("text is written where the page is tapped, then moved, resized, and tilted"
   expect(narrow.width).toBeLessThan(moved.width * 0.8);
   expect(narrow.height).toBeGreaterThan(moved.height);
 
-  const tilt = (await button(page, "Tilt the text box").boundingBox())!;
+  const tilt = (await page.locator('[data-grip="tilt"]').boundingBox())!;
   await page.mouse.move(tilt.x + tilt.width / 2, tilt.y + tilt.height / 2);
   await page.mouse.down();
   await page.mouse.move(tilt.x + 70, tilt.y + 20, { steps: 5 });

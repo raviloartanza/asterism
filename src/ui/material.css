@@ -220,7 +220,7 @@
 
   /* ——— The ring of the keyboard's focus, with its star ——— */
 
-  :where(button, a[href]):not(.selection-handle, .selection-tilt, .cover-button, .cover-open):focus-visible::after {
+  :where(button, a[href]):not(.cover-button, .cover-open):focus-visible::after {
     content: "";
     position: absolute;
     z-index: 1;
@@ -231,7 +231,7 @@
   }
 
   /* The outline says nothing here but where the colours are forced, and takes the system's. */
-  :where(button, a[href]):not(.selection-handle, .selection-tilt, .cover-button, .cover-open):focus-visible {
+  :where(button, a[href]):not(.cover-button, .cover-open):focus-visible {
     outline: 3px solid transparent;
     outline-offset: 2px;
   }
