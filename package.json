@@ -19,7 +19,8 @@
     "clouds": "node scripts/draw-clouds.mts",
     "cut-icons": "node scripts/cut-icons.mts",
     "cut-plates": "node scripts/cut-plates.mts",
-    "type-names": "node scripts/draw-type-names.mts"
+    "type-names": "node scripts/draw-type-names.mts",
+    "scraps": "node scripts/draw-scraps.mts"
   },
   "dependencies": {
     "gsap": "3.15.1",
