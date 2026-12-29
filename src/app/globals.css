@@ -1519,6 +1519,12 @@
       transition-duration: var(--duration-reduced);
     }
 
+    /* The dock is at its place beside a panel at once, and a handle at its size. */
+    .dock,
+    .item-grip svg {
+      transition: none;
+    }
+
     /* A panel fades in where it stands. */
     .side-panel,
     .side-panel[data-leaving] {

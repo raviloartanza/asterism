@@ -16,8 +16,8 @@ describe("the frame of a selected item (DESIGN.md, Selection frame)", () => {
     expect(frameOf(box({ width: 400, height: 200, tilt: 10 }), 0.5, false)).toEqual({
       x: 270,
       y: 300,
-      width: 200,
-      height: 100,
+      width: 206,
+      height: 106,
       tilt: 10,
     });
   });
@@ -35,11 +35,18 @@ describe("the frame of a selected item (DESIGN.md, Selection frame)", () => {
     for (const one of all) expect(apart(one, frame, target / 2 - 2), one.grip).toBe(true);
   });
 
+  it("lies a hair out of the item, so that its marks cover none of the writing", () => {
+    const frame = frameOf(box({ width: 400, height: 200 }), 0.5, false);
+    expect([frame.width, frame.height]).toEqual([206, 106]);
+    // Small writing keeps its corners clear of the two sides' handles.
+    expect(frameOf(box({ width: 400, height: 55 }), 0.5, false).height).toBe(44);
+  });
+
   it("says how far its handles reach, turned with it", () => {
     const flat = reachOf(frameOf(box({ width: 400, height: 200 }), 1, false), false);
-    expect(flat).toEqual({ left: 540 - 200 - 18, top: 600 - 100 - 18, right: 540 + 200 + 18, bottom: 600 + 100 + 18 });
+    expect(flat).toEqual({ left: 540 - 203 - 18, top: 600 - 103 - 18, right: 540 + 203 + 18, bottom: 600 + 103 + 18 });
     const turned = reachOf(frameOf(box({ width: 400, height: 200, tilt: 90 }), 1, false), false);
-    expect(turned.top).toBeCloseTo(600 - 218, 6);
+    expect(turned.top).toBeCloseTo(600 - 221, 6);
   });
 });
 

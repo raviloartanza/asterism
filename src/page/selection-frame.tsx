@@ -34,14 +34,14 @@ const cut = (d: string, gold: number) => (
   </>
 );
 /** The elbow of a corner at the middle of its drawing, its arms running in along the edges. */
-const CORNER = cut("M10 20 L10 10 L20 10", 2.5);
+const CORNER = cut("M10 19 L10 10 L19 10", 2.5);
 const MARKS: Record<Grip, ReactNode> = {
   nw: CORNER,
   ne: CORNER,
   se: CORNER,
   sw: CORNER,
-  west: cut("M10 5 L10 15", 3),
-  east: cut("M10 5 L10 15", 3),
+  west: cut("M10 6 L10 14", 3),
+  east: cut("M10 6 L10 14", 3),
   tilt: <path d="M10 1 Q11.4 8.6 19 10 Q11.4 11.4 10 19 Q8.6 11.4 1 10 Q8.6 8.6 10 1 Z" className="grip-star" />,
 };
 const TURNED: Partial<Record<Grip, number>> = { ne: 90, se: 180, sw: 270 };

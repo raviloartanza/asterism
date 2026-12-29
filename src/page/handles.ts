@@ -28,9 +28,11 @@ export type Frame = Box;
  * (`out`), and the smallest frame whose targets then leave each other free (`least`).
  */
 export const REACH = {
-  mouse: { target: 24, out: 6, least: 36 },
+  mouse: { target: 24, out: 6, least: 44 },
   finger: { target: 44, out: 14, least: 60 },
 } as const;
+/** How far out of the item the frame lies, so that its gold covers none of it. */
+const CLEAR = 3;
 
 const reachFor = (touch: boolean) => REACH[touch ? "finger" : "mouse"];
 
@@ -40,8 +42,8 @@ export function frameOf(box: Box, scale: number, touch: boolean): Frame {
   return {
     x: box.x * scale,
     y: box.y * scale,
-    width: Math.max(least, box.width * scale),
-    height: Math.max(least, box.height * scale),
+    width: Math.max(least, box.width * scale + CLEAR * 2),
+    height: Math.max(least, box.height * scale + CLEAR * 2),
     tilt: box.tilt,
   };
 }
