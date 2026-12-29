@@ -142,9 +142,8 @@
   --duration-choice: 400ms; /* the dock stays on the theme just taken */
   --duration-draw-step: 170ms;
   --duration-sink: 600ms;
-  /* The sky: its light breathing, and the still aura giving way to the living one. */
+  /* The sky: its light breathing. */
   --duration-sky-breath: 12s;
-  --duration-aura-welling: 1600ms;
   /* Night to day: from the middle outward on a wide screen, a cross-fade on a small one. */
   --duration-night-fade: 400ms;
   --duration-sunrise: 2000ms; /* the sky's and the book's light, from night to day and back */

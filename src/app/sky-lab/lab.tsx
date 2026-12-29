@@ -6,7 +6,6 @@
  */
 import { useEffect, useRef } from "react";
 import { makeDay, type Place } from "@/sky/day";
-import { aFlock } from "@/sky/flock";
 import { aStirred } from "@/sky/hand";
 import { inksOf } from "@/sky/inks";
 import { aLaps } from "@/sky/laps";
@@ -40,12 +39,9 @@ const frame = (): Frame => ({
   day: 1,
   calm: true,
   flow: aFlow(),
-  flock: aFlock(),
   flight: { age: -1, seed: 1 },
   moment: { kind: -1, k: 0, age: 0, strength: 0 },
   keeps: [],
-  // The picture is of the sky alone, with no book's aura.
-  aura: { strength: 0, breath: -1, lift: 0 },
 });
 
 async function still(host: HTMLElement): Promise<string> {

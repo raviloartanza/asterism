@@ -6,11 +6,9 @@
  * behind would show. Turning, the draw inward, a run, the hand, and a gap only move where on
  * a picture a pixel looks, so nothing is made in a frame.
  */
-import { FIELD, GRAIN_OF_GOLD, NOISE, OUTLINE, STANDS } from "./aura-shader";
 import { BEATS } from "./flock";
 import { WAKE } from "./hand";
 import { GAPS, RUN_LASTS, RUNS, SPREADS } from "./run";
-import { HUSH } from "./shaders";
 import { MOST_SHAFTS } from "./weather";
 import { DETAIL, DETAIL_ROUND, GROUND, RINGS, SHEETS } from "./whirl";
 
@@ -80,8 +78,7 @@ vec3 gap(sampler2D fine, vec2 px, vec4 g, float seed, inout vec2 twist, inout fl
   return vec3((1.0 - smoothstep(0.55, 1.15, m)) * there, lip, lip * smoothstep(-0.1, 0.5, close));
 }`;
 
-/** The whirl: the sky behind, the rings of cloud, the sun in the eye, the halo. Its colour as it
-    is; in the fourth channel, how much of the book's aura lies there. */
+/** The whirl: the sky behind, the rings of cloud, the sun in the eye, the halo. */
 export const WHIRL = {
   vertex: COVER,
   fragment: `${HEAD}
@@ -109,9 +106,6 @@ uniform vec2 u_shafts;       // how far out they have fallen (CSS px), seconds s
 ${BOW}
 ${BEHIND}
 ${GAP}
-${NOISE}${OUTLINE}
-#define AURA_ONE_READ
-${FIELD}
 out vec4 color;
 
 vec2 px, from, way, across, pull;
@@ -357,77 +351,25 @@ void main() {
   sky = mix(sky, u_haze, 0.34 * u_dim);
 
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  // The aura goes after the hand with the clouds.
-  float light = aura(from / (u_scale * 1000.0), pull * 0.6 / (u_scale * 1000.0)).x;
-  color = vec4(sky, light) + (dither - 0.5) / 255.0;
+  color = vec4(sky + (dither - 0.5) / 255.0, 1.0);
 }`,
 };
 
-/** The small buffer laid over the canvas, as far as the day has risen; and the book's aura, the
-    sun behind it: sunlight into gold, the blue of the eye round it a little deeper. */
+/** The small buffer laid over the canvas, as far as the day has risen. */
 export const SPREAD = {
   vertex: COVER,
   fragment: `${HEAD}
-uniform float u_ratio;       // canvas px to a CSS px
-${HUSH}${OUTLINE}${STANDS}
 uniform sampler2D u_soft;
 uniform vec2 u_res;
 uniform float u_level;       // below 1 while the sky comes up
 uniform float u_sun, u_far;  // how far the day has risen; the pole to the farthest corner, CSS px
-uniform vec3 u_place;        // the book's middle and height, canvas px
-uniform float u_shown;       // how much of the aura is seen
-uniform vec3 u_sunlight, u_gilt, u_blue, u_cloud;
-uniform vec2 u_rays;         // how far the rays have gone round, turns; how far the aura has lifted off
+uniform vec3 u_place;        // the pole, canvas px; and canvas px to a CSS px
 out vec4 color;
 void main() {
-  vec4 found = texture(u_soft, gl_FragCoord.xy / u_res);
   vec2 px = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y);
   // Rising or setting: the day comes out of the eye outward, and leaves from the edges in.
-  float alpha = smoothstep(0.0, 0.6, clamp(u_sun * 1.95 - length(px - u_place.xy) / u_ratio / u_far * 0.95, 0.0, 1.0));
-  vec3 sky = found.rgb;
-  if (u_shown > 0.0) {
-    vec2 p = (px - u_place.xy) / u_place.z;
-    float d = outline(p);
-    if (d < u_look.x * 1.75) {
-      float open_ = u_shown * hushed(px);
-      vec2 stood = stands(p, found.a);
-      float light = min(1.0, stood.x) * open_;
-      // The sun itself, behind the book, and its rays: warm light with a direction, the sky
-      // between them the eye's own blue a little deeper.
-      float sun = exp(-max(d, 0.0) / (u_look.x * 0.35 + 0.015)) * (1.0 - smoothstep(1.2, 1.75, d / max(u_look.x, 0.001)))
-        * (1.0 - smoothstep(0.0, 0.6, u_rays.y));
-      // Straight rays from behind the book, of two widths, each with a length of its own, going
-      // round with the sky; the folds of the soft buffer breathe in them.
-      float a = fract(atan(p.y * 0.78, p.x) / 6.28318531 - u_rays.x) * 6.28318531;
-      float beams = sin(a * 9.0 + 2.4 * sin(a * 2.0 + 1.0)) * 0.5 + sin(a * 17.0 + 2.0 * sin(a * 3.0 + 4.0)) * 0.32
-        + sin(a * 37.0 + 1.5 * sin(a * 5.0 + 2.0)) * 0.18;
-      // Soft at their sides, the finer ones riding on the broad.
-      beams = smoothstep(-0.45, 0.75, beams);
-      float own = u_look.x * (1.0 + 0.45 * sin(a * 7.0 + 2.0 * sin(a * 2.0 + 0.5)));
-      float fall = 1.0 - smoothstep(0.0, own * 1.45, max(d, 0.0));
-      float lit = min(1.0, fall * mix(u_look.y * 0.6, 1.0, beams) * (0.55 + 0.75 * light) * u_look.z * 1.25)
-        * step(0.001, u_look.z) * open_ * (1.0 - smoothstep(1.3, 1.75, d / max(u_look.x, 0.001)));
-      // Lifting off, the rays go with the torn light.
-      lit *= mix(1.0, smoothstep(0.03, 0.4, light), smoothstep(0.0, 0.3, u_rays.y));
-      float round_ = smoothstep(-0.02, 0.04, d) * (1.0 - smoothstep(u_look.x * 0.7, u_look.x * 1.5, d));
-      // The eye's blue and its cream, and never a cloud.
-      float eye = max(1.0 - smoothstep(0.55, 0.85, sky.r), smoothstep(0.01, 0.1, sky.r - sky.b));
-      float gap = (1.0 - smoothstep(0.05, 0.6, lit)) * (1.0 - sun);
-      sky = mix(sky, u_blue, round_ * eye * gap * min(1.0, u_look.z) * open_ * (0.4 + 0.4 * u_look.w) * (1.0 - 0.6 * beams));
-      // Sunlight by the edge, gold farther out, and never darker than what it falls on.
-      vec3 ray = mix(u_sunlight, u_gilt, 0.4 + 0.45 * smoothstep(0.0, 0.02 + u_look.x * 0.8, d));
-      float much = min(1.0, lit * 0.95 + sun * open_ * min(1.0, u_look.z) * (0.3 + 0.3 * u_look.w));
-      vec3 lighted = mix(sky, ray, much);
-      sky = lighted + max(0.0, dot(sky - lighted, vec3(0.2126, 0.7152, 0.0722)));
-      // Hottest at the book's edge.
-      // Gold-white there, warmer than the eye's cream behind it.
-      sky = mix(sky, mix(u_sunlight, u_gilt, 0.3), (1.0 - smoothstep(0.0, 0.04, d)) * min(1.0, lit * 1.6));
-      sky = mix(sky, u_cloud, (1.0 - smoothstep(0.0, 0.028, d)) * min(1.0, lit) * 0.5);
-      // The light of its deep breath, white.
-      sky = mix(sky, u_cloud, min(1.0, stood.y * open_));
-    }
-  }
-  color = vec4(sky, 1.0) * alpha * u_level;
+  float alpha = smoothstep(0.0, 0.6, clamp(u_sun * 1.95 - length(px - u_place.xy) / u_place.z / u_far * 0.95, 0.0, 1.0));
+  color = vec4(texture(u_soft, gl_FragCoord.xy / u_res).rgb, 1.0) * alpha * u_level;
 }`,
 };
 
@@ -532,34 +474,18 @@ void main() {
 }`,
 };
 
-/** A bird of the sheet of drawn ones (sprites.ts), one instance to a bird. After the flock, in
-    the same draw, the aura's grains of gold, each below 0 in how strongly it is seen. */
+/** A bird of the sheet of drawn ones (sprites.ts), one instance to a bird. */
 export const BIRDS = {
   vertex: `${HEAD}
-uniform float u_ratio; // 1: all here is in CSS px
-${HUSH}${OUTLINE}${GRAIN_OF_GOLD}
 layout(location = 0) in vec4 a_at;   // place, turn, size
 layout(location = 1) in vec4 a_look; // which, how strongly seen
 uniform vec2 u_css, u_pole;
 uniform float u_level;
-uniform int u_flocked;               // how many of the instances are birds
-uniform float u_grains, u_time, u_tall; // how strongly the grains are seen; the book's height
 out vec2 v_uv;
 out float v_seen;
 out vec2 v_off;
 void main() {
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
-  if (gl_InstanceID >= u_flocked) {
-    float i = float(gl_InstanceID - u_flocked);
-    vec3 gold = goldGrain(i, u_time, u_look.x);
-    vec2 at = u_pole + gold.xy * u_tall;
-    v_seen = -gold.z * u_grains * hushed(at) * (0.75 + 0.25 * sin(u_time * 3.0 + i));
-    v_uv = corner;
-    v_off = at + corner * (3.5 + 4.5 * pow(chanced(i), 2.0));
-    gl_Position = v_seen < -0.002 ? vec4(v_off.x / u_css.x * 2.0 - 1.0, 1.0 - v_off.y / u_css.y * 2.0, 0.0, 1.0)
-      : vec4(2.0, 2.0, 0.0, 1.0);
-    return;
-  }
   float s = sin(a_at.z), c = cos(a_at.z);
   vec2 off = corner * a_at.w * 0.62;
   vec2 px = a_at.xy + vec2(c * off.x - s * off.y, s * off.x + c * off.y);
@@ -573,17 +499,11 @@ uniform sampler2D u_sheet;
 uniform vec4 u_tone;
 uniform vec2 u_pole;
 uniform float u_far;
-uniform vec3 u_warm, u_gold;
+uniform vec3 u_warm;
 in vec2 v_uv, v_off;
 in float v_seen;
 out vec4 color;
 void main() {
-  if (v_seen < 0.0) {
-    // A grain: gold, its middle as bright as the sun.
-    float far = dot(v_uv, v_uv);
-    color = vec4(mix(u_gold, u_warm, exp(-14.0 * far)), 1.0) * -v_seen * max(0.0, exp(-6.0 * far) - 0.0025);
-    return;
-  }
   float near = 1.0 - smoothstep(0.1, 0.85, length(v_off - u_pole) / u_far);
   float found = texture(u_sheet, v_uv).a;
   // A dark shape against the bright, warmed a little near the sun.

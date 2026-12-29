@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The sky of the first paint (DESIGN.md, Theme and Art Direction): three depths of it, the
- * light round the book, and the book's aura as the styles can draw it (sky.css).
+ * The sky of the first paint (DESIGN.md, Theme and Art Direction): three depths of it, and the
+ * light round the book (sky.css).
  * The drawing is in the server's HTML and nowhere else: not in the scripts, and not a second
  * time in the data React takes over the page with.
  */
@@ -57,8 +57,6 @@ export function SkyPlate() {
       ))}
       {/* Where the machine cannot draw the day's clouds: a picture of them (sky.css). */}
       <div className="sky-clouds" />
-      {/* As strong as the script of the first paint says; the canvas takes it over. */}
-      <div className="sky-aura" />
       <div className="sky-quiet" />
     </>
   );

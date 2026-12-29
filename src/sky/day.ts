@@ -8,9 +8,8 @@
  * graphics chip, none of the whirl is drawn: a still picture of it turns behind the canvas
  * (sky.css), and only birds and torn places are drawn here.
  */
-import { COARSE, drawnAt, GRAINS, LOOK, lookAura, seenAt } from "./aura-shader";
 import { BIRDS, DROPS, SPREAD, TORN, WHIRL } from "./day-shaders";
-import { BIRD, MOST_BIRDS, placeFlock, placeStrangers, type View } from "./flock";
+import { BIRD, MOST_BIRDS, placeStrangers, type View } from "./flock";
 import { WAKE } from "./hand";
 import { HALO, momentLevel, SHAFTS, SHOWER } from "./moments";
 import { loadPictures } from "./pictures";
@@ -151,8 +150,6 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     gl.bindVertexArray(null);
     return { data, buffer, array };
   };
-  // Room after the birds for the aura's grains of gold, which are drawn with them.
-  const flock = instanced((MOST_BIRDS + GRAINS) * BIRD);
   const strangers = instanced(MOST_BIRDS * BIRD);
   // A drop takes as many floats as a bird.
   const weather = instanced(MOST_DROPS * DROP);
@@ -227,11 +224,6 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
   const stirred = new Float32Array(WAKE * 4);
   const gaps = new Float32Array(GAPS * 4);
   const hole = new Float32Array(4);
-  /** The look of the aura in this frame (aura-shader.ts), and what of it was last painted. */
-  const aura = new Float32Array(8);
-  const auraPainted = new Float32Array(2);
-  const hushAt = new Float32Array(16);
-  const hush = new Float32Array(16);
   /** Whether a gap is open, a run goes, and the hand is on the sky. */
   let open = false;
   let running = false;
@@ -387,46 +379,26 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     gl.uniform1fv(of.at.u_glow, frame.hand.glow);
     gl.uniform1f(of.at.u_reach, frame.hand.reach);
     gl.uniform1f(of.at.u_awake, awake ? 1 : 0);
-    // The grain of chance stays bound to its unit (canvas.ts).
-    gl.uniform1i(of.at.u_grain, 1);
-    lit(of);
-    // Fewer and coarser on a phone.
-    gl.uniform3f(of.at.u_flow, aura[LOOK.time], aura[LOOK.lift], small ? COARSE : 1);
     for (const [uniform, name] of Object.entries(UNIFORMS)) tone(of.at[uniform], name);
     gl.bindVertexArray(nothing);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   };
 
-  /** The aura's look in this frame. */
-  const lit = (of: Program) => gl.uniform4f(of.at.u_look, aura[LOOK.reach], aura[LOOK.floor], aura[LOOK.bright], aura[LOOK.crown]);
-
-  /** The buffer laid over the canvas, `level` strong, with the aura as it stands now. */
+  /** The buffer laid over the canvas, `level` strong. */
   const over = (frame: Frame, level: number) => {
     const { view, ratio } = place!;
     gl.viewport(0, 0, place!.across, place!.down);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.useProgram(made.spread.program);
-    gl.uniform1i(made.spread.at.u_soft, UNIT.soft);
-    gl.uniform1f(made.spread.at.u_level, level);
-    gl.uniform2f(made.spread.at.u_res, place!.across, place!.down);
     const of = made.spread;
+    gl.useProgram(of.program);
+    gl.uniform1i(of.at.u_soft, UNIT.soft);
+    gl.uniform1f(of.at.u_level, level);
+    gl.uniform2f(of.at.u_res, place!.across, place!.down);
     gl.uniform1f(of.at.u_sun, frame.day);
     gl.uniform1f(of.at.u_far, far);
-    gl.uniform1f(of.at.u_ratio, ratio);
-    gl.uniform3f(of.at.u_place, view.x * ratio, view.y * ratio, 1000 * view.scale * ratio);
-    lit(of);
-    for (let at = 0; at < 16; at++) hushAt[at] = frame.hush[at] * ratio;
-    gl.uniform4fv(of.at.u_hush, hushAt);
-    gl.uniform2f(of.at.u_gone, drawnAt(frame.dim), aura[LOOK.breath]);
-    gl.uniform1f(of.at.u_shown, aura[LOOK.bright] > 0 ? seenAt(frame.dim) : 0);
-    // Once round in three minutes, as the streamers by night.
-    gl.uniform2f(of.at.u_rays, frac(aura[LOOK.time] / 180), aura[LOOK.lift]);
-    tone(of.at.u_sunlight, "sunlight");
-    tone(of.at.u_gilt, "gilt");
-    tone(of.at.u_cloud, "cloud");
-    tone(of.at.u_blue, "day-blue");
+    gl.uniform3f(of.at.u_place, view.x * ratio, view.y * ratio, ratio);
     gl.bindVertexArray(nothing);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
@@ -441,26 +413,22 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     // after a change of theme, they come up.
     const level = frame.woken < 1 ? 1 : Math.min(1, (now - shown) / FORMS);
     reckon(frame);
-    lookAura(aura, frame.aura, frame.mist, frame.woken, frame.stretch);
     // Drawn anew every so many frames; in each while anything but the slow turning happens. It
     // holds while the book moves, but for the wave of gold, which sets out as the book opens.
     const urgent =
       running || open || awake || frame.wave >= 0 || (frame.day > 0 && frame.day < 1) || frame.woken < 1 || frame.stretch > 0 ||
-      frame.dim !== dimmed || frame.aura.breath >= 0 || auraPainted[0] !== aura[LOOK.floor] || auraPainted[1] !== aura[LOOK.lift];
+      frame.dim !== dimmed;
     if (stale || (frame.busy ? frame.wave >= 0 : urgent || tick++ % every === 0)) {
       paint(frame);
       stale = false;
       dimmed = frame.dim;
-      // The floor of its gaps says its strength, and nothing of its breathing.
-      auraPainted[0] = aura[LOOK.floor];
-      auraPainted[1] = aura[LOOK.lift];
     }
     over(frame, level);
   };
 
-  /** So many birds of a list, and after them so many grains of the aura's gold. */
-  const birds = (list: WebGLVertexArrayObject, count: number, level: number, grains = 0, gold = 0, time = 0) => {
-    if (!(count + grains) || level <= 0) return;
+  /** So many birds of a list. */
+  const birds = (list: WebGLVertexArrayObject, count: number, level: number) => {
+    if (!count || level <= 0) return;
     const { view } = place!;
     const of = made.birds;
     gl.useProgram(of.program);
@@ -470,19 +438,10 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     gl.uniform2f(of.at.u_pole, view.x, view.y);
     gl.uniform1f(of.at.u_far, Math.hypot(view.width, view.height) / 2);
     tone(of.at.u_warm, "sunlight");
-    tone(of.at.u_gold, "gilt");
-    gl.uniform1i(of.at.u_flocked, count);
-    gl.uniform1f(of.at.u_grains, gold);
-    gl.uniform1f(of.at.u_rise, aura[LOOK.lift]);
-    gl.uniform1f(of.at.u_time, time);
-    gl.uniform1f(of.at.u_tall, 1000 * view.scale);
-    gl.uniform1f(of.at.u_ratio, 1);
-    lit(of);
-    gl.uniform4fv(of.at.u_hush, hush);
     const bird = TONES.indexOf("bird") * 4;
     gl.uniform4f(of.at.u_tone, tones[bird], tones[bird + 1], tones[bird + 2], tones[bird + 3]);
     gl.bindVertexArray(list);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count + grains);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
   };
 
   const fill = (of: ReturnType<typeof instanced>, count: number) => {
@@ -548,15 +507,9 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     if (!DAY[place.level].sharp) tear(frame);
 
-    const count = placeFlock(flock.data, frame.flock, frame.time, view, frame.keeps, frame.hand, frame.small ? -1 : frame.wave);
-    fill(flock, count);
     const passing = placeStrangers(strangers.data, frame.flight.age, frame.flight.seed, view, frame.keeps, frame.hand);
     fill(strangers, passing);
-    // Behind the open book the strangers come by at half light, hazier.
-    hush.set(frame.hush);
-    // The grains rise in the aura where the card draws it, and rise with the flock.
-    const gold = DAY[place.level].sharp ? aura[LOOK.grains] * seenAt(frame.dim) * there : 0;
-    birds(flock.array, count, there * (1 - 0.55 * frame.dim), gold > 0 ? GRAINS : 0, gold, frame.mist);
+    // Behind the open book they come by at half light, hazier.
     birds(strangers.array, passing, there * (1 - 0.5 * frame.dim));
     if (DAY[place.level].sharp) fallOf(frame, there);
     gl.bindVertexArray(null);

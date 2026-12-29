@@ -19,6 +19,7 @@
        and of a comet's sparks. */
     --sky-lit: color-mix(in oklab, var(--color-gold) 35%, var(--color-star-white));
     --sky-gold: color-mix(in oklab, var(--color-gold) 95%, transparent);
+    --sky-ivory: var(--color-ivory);
     /* The dust, its brighter grains, and the haze from its thinnest to its thickest. Never
        stronger than these. */
     --sky-dust: color-mix(in oklab, var(--color-silver) 50%, transparent);
@@ -26,10 +27,6 @@
     --sky-haze-low: color-mix(in oklab, var(--color-dusk) 22%, transparent);
     --sky-haze: color-mix(in oklab, color-mix(in oklab, var(--color-dusk) 72%, var(--color-silver)) 20%, transparent);
     --sky-haze-high: color-mix(in oklab, color-mix(in oklab, var(--color-silver) 70%, var(--color-dusk)) 20%, transparent);
-    /* The aura, from the book's edges to the ends of its crown. */
-    --sky-aura: var(--color-gold);
-    --sky-aura-pale: var(--color-ivory);
-    --sky-aura-far: var(--color-star-blue);
     /* The light behind the book, and the warm rim right round it. */
     --sky-light: var(--color-night-light);
     --sky-rim: color-mix(in oklab, var(--color-gold) 14%, transparent);
@@ -248,85 +245,6 @@
     }
   }
 
-  /* ——— The book's aura, still ——— */
-
-  /* What the first paint shows of it, and all of it where no canvas draws it: its light round
-     the book, as far and as strong as the pages say (`--aura`, 0 to 1, aura.ts). The box
-     reaches half the book's height past the book, and the light ends within it. Where no
-     canvas draws the aura, its streamers stand in the same box (still-aura.ts). */
-  .sky-aura {
-    --aura-grown: clamp(0, calc((var(--aura, 0) - 0.22) / 0.78), 1);
-    --aura-reach: calc(var(--book-h) * (0.08 + 0.37 * var(--aura-grown)));
-    --aura-wide: calc(var(--book-w) / 2 + var(--aura-reach));
-    --aura-tall: calc(var(--book-h) / 2 + var(--aura-reach));
-    position: absolute;
-    top: calc(var(--book-y) - var(--book-h));
-    left: calc(50% - var(--book-w) / 2 - var(--book-h) / 2);
-    width: calc(var(--book-w) + var(--book-h));
-    height: calc(var(--book-h) * 2);
-    opacity: calc(var(--aura, 0) * (1 - var(--sky-dim, 0) * 2) * (1 - var(--aura-lift, 0)));
-    background:
-      radial-gradient(
-        calc(var(--aura-wide) * 0.75) calc(var(--aura-tall) * 0.6) at 36% 36%,
-        color-mix(in oklab, var(--sky-aura) 40%, transparent),
-        transparent 100%
-      ),
-      radial-gradient(
-        calc(var(--aura-wide) * 0.7) calc(var(--aura-tall) * 0.7) at 66% 56%,
-        color-mix(in oklab, var(--sky-aura) 34%, transparent),
-        transparent 100%
-      ),
-      radial-gradient(
-        var(--aura-wide) var(--aura-tall) at 50% 49%,
-        color-mix(in oklab, var(--sky-aura) 80%, transparent) 52%,
-        color-mix(in oklab, var(--sky-aura) 30%, transparent) 78%,
-        transparent 100%
-      );
-    pointer-events: none;
-    transition: opacity var(--duration-aura-welling) linear;
-  }
-
-  .sky-aura > svg {
-    display: block;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-  }
-
-  .sky-aura .aura-near {
-    stop-color: var(--sky-aura);
-  }
-
-  .sky-aura .aura-pale {
-    stop-color: var(--sky-aura-pale);
-  }
-
-  .sky-aura .aura-far {
-    stop-color: var(--sky-aura-far);
-  }
-
-  /* The canvas has it: the styles' gives way as that one wells out. */
-  .sky[data-live]:not([data-aura-still]) .sky-aura {
-    opacity: 0;
-  }
-
-  :root[data-theme="light"] .sky:not([data-sun]) .sky-aura {
-    --sky-aura: var(--sky-gilt);
-    --sky-aura-pale: var(--color-sunlight);
-    --sky-aura-far: var(--color-sunlight);
-  }
-
-  /* By day each filled page is a bird of the flock, which the canvas draws. Where there is no
-     canvas to fly them, they stand in the chart (still-flock.ts). */
-  .sky-flock {
-    visibility: hidden;
-    fill: var(--sky-bird);
-  }
-
-  :root[data-theme="light"][data-sky="none"] .sky:not([data-sun]) .sky-flock {
-    visibility: visible;
-  }
-
   /* ——— The living sky ——— */
 
   /* The canvas takes the drawing's place (sky.ts). The drawing stays laid out under it: it is
@@ -460,7 +378,6 @@
     .sky-clouds,
     .sky-light,
     .sky-depth,
-    .sky-aura,
     .sky-canvas,
     .sky-dim,
     .sky-quiet {

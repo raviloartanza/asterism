@@ -1,49 +1,10 @@
-// The sky behind both books (PRD FR-29, FR-41, FR-47, FR-48; DESIGN.md, Theme and Art
+// The sky behind both books (PRD FR-29, FR-47, FR-48; DESIGN.md, Theme and Art
 // Direction): what only a real browser can say of it.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { close, cover, dockAtRest, open, openBook, showThemes, titlePiece, withoutGraphics, write } from "./helpers";
+import { close, cover, dockAtRest, open, openBook, showThemes, withoutGraphics } from "./helpers";
 
 // Firefox and WebKit run what is tagged for them (playwright.config.ts).
 test.beforeEach(({ browserName }, info) => test.skip(browserName !== "chromium" && !info.tags.includes("@engines")));
-
-/** A book that has had so many filled pages: made by the application, and then told so. */
-async function filled(page: Page, count: number) {
-  await page.goto("/");
-  await open(page);
-  await close(page);
-  // Its write is over once the closed book can be read back with its figure.
-  await expect(titlePiece(page)).toBeVisible();
-  await page.evaluate(async (count) => {
-    const database = await new Promise<IDBDatabase>((done) => {
-      const asked = indexedDB.open("asterism");
-      asked.onsuccess = () => done(asked.result);
-    });
-    await new Promise<void>((done) => {
-      const change = database.transaction("books", "readwrite");
-      const books = change.objectStore("books");
-      const all = books.getAll();
-      all.onsuccess = () => books.put({ ...all.result[0], mostFilledPages: count });
-      change.oncomplete = () => done();
-    });
-    database.close();
-    localStorage.setItem("asterism.stars", String(count));
-  }, count);
-  await page.reload();
-}
-
-/** The aura the styles draw: how strong the page says it is, how strongly it is seen, and how
-    far its streamers reach beside the book, in the book's heights. */
-const aura = (page: Page) =>
-  page.evaluate(() => {
-    const book = document.querySelector(".closed-book")!.getBoundingClientRect();
-    const streamers = Array.from(document.querySelectorAll(".sky-aura ellipse"), (one) => one.getBoundingClientRect());
-    return {
-      strength: Number(document.documentElement.style.getPropertyValue("--aura")),
-      seen: Number(getComputedStyle(document.querySelector(".sky-aura")!).opacity),
-      streamers: streamers.length,
-      reach: (book.left - Math.min(book.left, ...streamers.map((one) => one.left))) / book.height,
-    };
-  });
 
 const depth = (page: Page) => page.locator('.sky-depth[data-depth="22"]');
 
@@ -60,8 +21,6 @@ test.describe("the chart as it is drawn", () => {
       await page.goto("/");
       await expect(page.locator(".sky-depth")).toHaveCount(3);
       expect(await page.locator(".sky-chart path").count()).toBeGreaterThan(20);
-      // Nothing says a page was filled, so there is no aura.
-      await expect(page.locator(".sky-aura")).toHaveCSS("opacity", "0");
     });
   });
 
@@ -89,53 +48,6 @@ test.describe("the chart as it is drawn", () => {
     await page.goto("/");
     // The line of a first visit is all that stands on it bare: every control is on a plate.
     await parted(page.locator(".joining-line"));
-  });
-
-  test("has an aura as strong as the book is full, and says how many pages were filled (FR-41)", async ({ page }) => {
-    await filled(page, 1);
-    await expect(page.getByText("1 filled page.")).toBeAttached();
-    await expect.poll(async () => (await aura(page)).seen).toBeCloseTo(0.22, 2);
-    // The streamers come with the scripts, after the styles' own light.
-    await expect.poll(async () => (await aura(page)).streamers).toBeGreaterThan(0);
-    const faint = await aura(page);
-    await filled(page, 60);
-    await expect(page.getByText("60 filled pages.")).toBeAttached();
-    await expect.poll(async () => (await aura(page)).seen).toBeCloseTo(1, 2);
-    // More of it, and farther out: it grows in reach as in strength.
-    await expect.poll(async () => (await aura(page)).streamers).toBeGreaterThan(faint.streamers * 2);
-    expect((await aura(page)).reach).toBeGreaterThan(faint.reach * 1.5);
-  });
-
-  test("has the aura of the last visit before the application's scripts run", async ({ page }) => {
-    await filled(page, 14);
-    await page.route("**/_next/static/**/*.js", (route) => route.abort());
-    await page.reload();
-    await expect.poll(async () => (await aura(page)).strength).toBeGreaterThan(0.8);
-    // It wells in, as it does on every arrival.
-    await expect.poll(async () => (await aura(page)).seen).toBeGreaterThan(0.8);
-  });
-
-  test("grows the aura as the book is closed on a page more", async ({ page }, info) => {
-    await page.goto("/");
-    await open(page);
-    // Each is let go after it is written: what stays chosen has its own controls in place of these.
-    await write(page, "Sea air", 1);
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Next page" }).click();
-    // A window held upright shows one page, a laptop two.
-    await write(page, "Salt", info.project.name === "laptop" ? 3 : 2);
-    await page.keyboard.press("Escape");
-    await close(page);
-    await expect(page.getByText("2 filled pages.")).toBeAttached();
-    await expect.poll(async () => (await aura(page)).strength).toBeGreaterThan(0.22);
-    expect(await page.evaluate(() => localStorage.getItem("asterism.stars"))).toBe("2");
-  });
-
-  test("stands a bird for each filled page by day, where no canvas flies them", async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("asterism.themeMode", "light"));
-    await filled(page, 3);
-    await expect(page.locator(".sky-flock > path")).toHaveCount(3);
-    await expect(page.locator(".sky-flock")).toBeVisible();
   });
 
   test("stands as it is drawn, with no canvas and nothing to hold", async ({ page }) => {

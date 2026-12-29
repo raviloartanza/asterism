@@ -1,12 +1,10 @@
 /**
  * The sky's programs (WebGL 2). Trails, heads, and dust are geometry moved in the vertex
  * shader and cut to shape by their distance from the edge, so they are smooth at 1 px without
- * multisampling. The haze is one shader on a small buffer, and the book's aura (aura-shader.ts)
- * is drawn in the same one. Every colour comes in premultiplied, from the styles (sky.css).
- * Where a star stands is reckoned as motion.ts says, and how far the sunrise has paled it as
- * sun.ts does.
+ * multisampling. The haze is one shader on a small buffer. Every colour comes in premultiplied,
+ * from the styles (sky.css). Where a star stands is reckoned as motion.ts says, and how far the
+ * sunrise has paled it as sun.ts does.
  */
-import { FIELD, GRAIN_OF_GOLD, NOISE, OUTLINE, STANDS } from "./aura-shader";
 import { WAKE } from "./hand";
 import { BURNS, DIMS_IN, GATHER, REACHES, SPARK_LIFE } from "./laps";
 import { RING_LASTS, WAVE_EASE, WAVE_LASTS, WAVE_LEAP } from "./sun";
@@ -459,36 +457,19 @@ float gathered(inout vec2 px) {
 
 /**
  * The dust: the finest stars, clockwise round the book, faster near and slower far, thick in
- * the arms. The hand pushes and turns it. The aura's grains of gold are drawn with it: the
- * places in its buffer that hold no grain of dust.
+ * the arms. The hand pushes and turns it.
  */
 export const DUST = {
-  vertex: `${HEAD}${SCREEN}${ARMS}${LIGHTS}${PALE}${SHOVE}${DRAWN}${OUTLINE}${GRAIN_OF_GOLD}
+  vertex: `${HEAD}${SCREEN}${ARMS}${LIGHTS}${PALE}${SHOVE}${DRAWN}
 layout(location = 0) in vec4 a_grain; // distance, turn, size, seed
 uniform vec2 u_origin, u_shift;
 uniform float u_scale, u_time, u_level, u_woken;
-uniform vec4 u_tone, u_glint, u_gold, u_warm;
-uniform vec3 u_place;  // the book's middle and height, canvas px
-uniform float u_grains; // how strongly the aura's grains are seen
+uniform vec4 u_tone, u_glint, u_gold;
 out vec4 v_color;
 out float v_size;
 
 void main() {
   float r = a_grain.x;
-  if (r <= 0.0) {
-    vec3 gold = goldGrain(float(gl_VertexID), u_time, u_look.x);
-    vec2 px = u_place.xy + gold.xy * u_place.z;
-    px += shoved(px);
-    float seen = gold.z * u_grains * hushed(px);
-    float size = (2.2 + 3.0 * pow(chanced(float(gl_VertexID)), 2.0)) * u_ratio;
-    // Twinkling as they rise, each a bead with a glow round it.
-    seen *= 0.75 + 0.25 * sin(u_time * 3.0 + float(gl_VertexID));
-    v_color = mix(u_warm, u_glint, 0.45) * seen;
-    v_size = -size;
-    gl_PointSize = size * 2.2;
-    gl_Position = seen <= 0.002 ? vec4(2.0, 2.0, 0.0, 1.0) : onScreen(px);
-    return;
-  }
   float theta = a_grain.y + TAU / 90.0 * pow(400.0 / r, 0.85) * u_time;
   float thick = arms(r, theta, u_time);
   vec2 px = u_origin + u_shift + r * u_scale * vec2(cos(theta), sin(theta));
@@ -537,12 +518,6 @@ in vec4 v_color;
 in float v_size;
 out vec4 color;
 void main() {
-  // Below 0, a grain of the aura's gold.
-  if (v_size < 0.0) {
-    float far = dot(gl_PointCoord - 0.5, gl_PointCoord - 0.5) * 4.0;
-    color = v_color * max(0.0, exp(-9.0 * far) + 0.4 * exp(-2.5 * far) - 0.033);
-    return;
-  }
   float off = length(gl_PointCoord - 0.5) * (v_size + 1.5);
   color = v_color * clamp(v_size * 0.5 + 0.5 - off, 0.0, 1.0);
 }`,
@@ -620,8 +595,15 @@ void main() {
 }`,
 };
 
-/** Three sizes of noise, one over another, so that no shape of the haze has a smooth edge. */
-const LAYERED = `
+/** Value noise read from a square of chance: four numbers at once; and three sizes of it, one
+    over another, so that no shape of the haze has a smooth edge. */
+const NOISE = `
+uniform sampler2D u_grain;
+vec4 noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return texture(u_grain, (i + f + 0.5) / 256.0);
+}
 float layered(vec2 p) { return 0.55 * noise(p).x + 0.3 * noise(p * 2.07 + 17.0).y + 0.15 * noise(p * 4.3 + 5.0).z; }
 `;
 
@@ -632,15 +614,13 @@ void main() {
 
 /**
  * How thick the haze lies at each place, on the small buffer: the same arms as the dust, broken
- * into clouds that turn with them. Beside it, in the buffer's other two channels, the aura:
- * its light and how far out in its reach that lies.
+ * into clouds that turn with them.
  */
 export const HAZE = {
   vertex: COVER,
-  fragment: `${HEAD}${NOISE}${LAYERED}${ARMS}${OUTLINE}${FIELD}${SHOVE}
+  fragment: `${HEAD}${NOISE}${ARMS}
 uniform vec2 u_small, u_res, u_origin;
 uniform float u_scale, u_ratio, u_time, u_coarse;
-uniform vec3 u_place; // the book's middle and height, canvas px
 out vec4 color;
 
 void main() {
@@ -665,33 +645,30 @@ void main() {
   float d = thick * (0.1 + 2.3 * smoothstep(0.3, 0.72, streak)) * (1.0 - 0.75 * smoothstep(0.5, 0.72, lane))
     * (0.6 + 0.8 * grain) + 0.06 * smoothstep(0.55, 0.8, streak);
   d *= smoothstep(330.0, 560.0, r) * (1.0 - 0.7 * smoothstep(1100.0, 2100.0, r));
-  color = vec4(clamp(d, 0.0, 1.0), noise(q / 420.0 + 13.0).w, aura((px - u_place.xy) / u_place.z, shoved(px) / u_place.z));
+  color = vec4(clamp(d, 0.0, 1.0), noise(q / 420.0 + 13.0).w, 0.0, 1.0);
 }`,
 };
 
 /** The small buffer laid over the plate, coloured and dithered so that no step shows: the haze,
-    and over it the aura, from gold through pale to the blue of its crown's ends. */
+    the light behind the book, and the great wave. */
 export const LAY = {
   vertex: COVER,
   fragment: `${HEAD}
 uniform float u_ratio;
-uniform vec4 u_gold;
+uniform vec4 u_gold, u_ivory;
 uniform float u_night; // how much of the night is on the screen
-${WAVE}${HUSH}${OUTLINE}${STANDS}
+${WAVE}${HUSH}
 uniform sampler2D u_mist, u_was;
 uniform float u_new; // how far the buffer of this step has taken over from the one before, 0 to 1
 uniform vec2 u_res;
 uniform vec4 u_low, u_mid, u_high; // the colours at its thinnest and thickest
 uniform vec4 u_light; // the light behind the book
 uniform vec4 u_at;    // its middle and reach, px from the bottom left, and how much of it
-uniform vec3 u_place; // the book's middle (from the top left) and height, px
-uniform float u_shown; // how much of the aura is seen
-uniform vec4 u_warm, u_pale, u_cool; // the aura from its edge to its ends
 out vec4 color;
 void main() {
   vec2 uv = gl_FragCoord.xy / u_res;
-  vec4 found = texture(u_mist, uv);
-  if (u_new < 1.0) found = mix(texture(u_was, uv), found, u_new);
+  vec2 found = texture(u_mist, uv).rg;
+  if (u_new < 1.0) found = mix(texture(u_was, uv).rg, found, u_new);
   float d = found.r;
   vec4 tone = mix(mix(u_low, u_mid, smoothstep(0.05, 0.5, d)), u_high,
     smoothstep(0.45, 1.0, d) * smoothstep(0.3, 0.7, found.g));
@@ -701,24 +678,6 @@ void main() {
   float glow = far < 0.36 ? mix(1.0, 0.55, clamp((far - 0.08) / 0.28, 0.0, 1.0))
     : mix(0.55, 0.0, clamp((far - 0.36) / 0.32, 0.0, 1.0));
   color = laid + u_light * glow * u_at.w * (1.0 - laid.a);
-  if (u_shown > 0.0) {
-    vec2 px = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y);
-    float open_ = u_shown * hushed(px);
-    vec2 stood = stands((px - u_place.xy) / u_place.z, found.b);
-    float light = min(1.0, stood.x) * open_;
-    // It is hottest at the book's edge, near white with gold in it, and falls through gold into
-    // the streamers. A crown goes on through pale white to blue; a small aura stays gold.
-    float out_ = found.a * (0.25 + 0.75 * u_look.w);
-    float near = outline((px - u_place.xy) / u_place.z);
-    vec4 own = mix(mix(u_warm, u_pale, smoothstep(0.2, 0.55, out_)), u_cool, smoothstep(0.48, 0.85, out_));
-    own = mix(own, mix(u_pale, u_warm, 0.2), (1.0 - smoothstep(0.0, 0.07, near)) * min(1.0, light * 1.3));
-    // Light on the sky: it covers much less than it lights, so that the sky's own blue and its
-    // trails shimmer through it.
-    float covers = light * mix(0.62, 0.22, smoothstep(0.1, 0.6, out_));
-    color = vec4(own.rgb * light, covers) + color * (1.0 - covers);
-    // The light of its deep breath, near white, over everything it runs past.
-    color += mix(u_pale, vec4(1.0), 0.6) * stood.y * open_ * (1.0 - color * 0.5);
-  }
   if (u_wave.x >= 0.0) {
     // The light itself on the sky: a bright front, and a golden glow that stays a moment.
     vec2 px = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y);
@@ -735,7 +694,7 @@ void main() {
     float around = atan(from.y, from.x);
     float rays = 0.86 + 0.3 * sin(around * 13.0 + 1.3) * sin(around * 29.0 + 4.1) * sin(around * 7.0 + 0.4);
     float shown = u_night * mix(0.45, 1.0, hushed(px)) * step(0.0, d);
-    vec3 warm = mix(u_gold.rgb, u_pale.rgb, 0.35) * vec3(1.1, 0.98, 0.78);
+    vec3 warm = mix(u_gold.rgb, u_ivory.rgb, 0.35) * vec3(1.1, 0.98, 0.78);
     vec3 light = (u_gold.rgb * (0.3 * front + 0.22 * glow) * rays + warm * 0.55 * rim) * shown;
     color += vec4(light, max(light.r, light.g) * 0.55) * (1.0 - color.a * 0.5);
   }
