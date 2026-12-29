@@ -20,8 +20,9 @@ import type { Rect } from "@/book/open-book";
 import { TEXT_DEFAULTS } from "@/book/new";
 import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Page, type Paper, type TextBox } from "@/book/types";
 import { pageColour } from "./colours";
-import { layoutLines, moved, ruledUnder, tilted, topLeft, type Point } from "./geometry";
-import { frameOf, pinched, scaled, turnedToward, widened, type Grip } from "./handles";
+import { layoutLines, moved, ruledUnder, tilted, topLeft, turned, type Point } from "./geometry";
+import { FREE, guideMove, guidesOf, guideTilt, lean, PULL, type Held } from "./guides";
+import { frameOf, GRIPS, pinched, scaled, turnedToward, widened, type Grip } from "./handles";
 import { INVITATION, loadInvitation, paintInvitation } from "./invitation";
 import { textStyle } from "./measure-lines";
 import { paintGutterShade, paintPaper } from "./paper";
@@ -133,6 +134,8 @@ type Gesture = {
   now: TextBox;
   moved: boolean;
   wasSelected: boolean;
+  /** What holds it: the guide lines it meets, and the level it leans to. */
+  held: Held;
   /** Where two fingers lay when they took it. */
   fingers?: [Point, Point];
 };
@@ -354,8 +357,19 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
       now: box,
       moved: false,
       wasSelected: selection?.itemId === box.id,
+      held: FREE,
     };
     event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  /** Draws the guide lines that hold the box, and takes the others away. */
+  const guide = ({ x, y }: Pick<Held, "x" | "y">) => {
+    for (const [axis, at] of [["x", x], ["y", y]] as const) {
+      const line = section.current!.querySelector<HTMLElement>(`[data-guide="${axis}"]`);
+      if (!line) continue;
+      line.toggleAttribute("data-on", at !== null);
+      if (at !== null) line.style.transform = `translate${axis.toUpperCase()}(${at * scale}px)`;
+    }
   };
 
   /**
@@ -374,6 +388,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
   /** Puts what was painted over back as the page was drawn, before the page is drawn anew. */
   const unpaint = ({ start, moved: painted }: Gesture) => {
     delete section.current!.dataset.gesture;
+    guide(FREE);
     if (!painted) return;
     const item = elementOf(start.id);
     if (item) item.style.transform = `rotate(${start.tilt}deg)`;
@@ -394,12 +409,41 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     }
   };
 
-  const dragTo = ({ kind, start, from }: Gesture, to: Point): TextBox => {
-    const by = { x: to.x - from.x, y: to.y - from.y };
-    if (kind === "move") return moved(start, by.x, by.y);
-    if (kind === "tilt") return tilted(start, turnedToward(start, to));
-    if (kind === "west" || kind === "east") return widened(start, kind, by, (box, width) => editing.reflowed(box, width));
-    return scaled(start, kind as Grip, by);
+  /** The box as the drag to `to` makes it, leaning onto what it meets unless `free`. */
+  const dragTo = ({ kind, start, from, held }: Gesture, to: Point, free: boolean): { box: TextBox; held: Held } => {
+    let by = { x: to.x - from.x, y: to.y - from.y };
+    const around = { others: shown.filter((box) => box.id !== start.id), paper: page.paper };
+    const pull = PULL[touch ? "finger" : "mouse"];
+    if (kind === "move") {
+      const raw = moved(start, by.x, by.y);
+      return free ? { box: raw, held: FREE } : guideMove(raw, around, held, pull);
+    }
+    if (kind === "tilt") {
+      const angle = turnedToward(start, to);
+      const level = free ? angle : guideTilt(angle, held.tilt);
+      return { box: tilted(start, level), held: { ...FREE, tilt: level % 45 ? null : level } };
+    }
+    // A side or a corner that is dragged leans onto the lines too, while the box stands level.
+    const [across, down] = GRIPS[kind as Grip];
+    const level = !free && start.tilt === 0;
+    const lines = level ? guidesOf(around) : null;
+    const corner = { x: start.x + (across * start.width) / 2, y: start.y + (down * start.height) / 2 };
+    if (kind === "west" || kind === "east") {
+      const width = (box: TextBox, wide: number) => editing.reflowed(box, wide);
+      const near = lines && lean([corner.x + by.x], lines.x, held.x, pull);
+      if (near) by = { ...by, x: by.x + near.by };
+      return { box: widened(start, kind, by, width), held: { ...FREE, x: near?.at ?? null } };
+    }
+    const nearX = lines && lean([corner.x + turned(by, 0).x], lines.x, held.x, pull);
+    const nearY = lines && lean([corner.y + by.y], lines.y, held.y, pull);
+    const near = nearX && (!nearY || Math.abs(nearX.by) <= Math.abs(nearY.by)) ? "x" : nearY ? "y" : null;
+    if (!near) return { box: scaled(start, kind as Grip, by), held: FREE };
+    // How large the box is when that edge of it lies on the line, from the corner across.
+    const at = (near === "x" ? nearX : nearY)!.at;
+    const side = near === "x" ? across * start.width : down * start.height;
+    const k = (at - (corner[near] - side)) / side;
+    const exact = { x: (k - 1) * across * start.width, y: (k - 1) * down * start.height };
+    return { box: scaled(start, kind as Grip, exact, true), held: { ...FREE, [near]: at } };
   };
 
   const follow = (event: PointerEvent) => {
@@ -409,8 +453,11 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     const travelled = Math.hypot(now.x - held.from.x, now.y - held.from.y) * scale;
     if (!held.moved && travelled < TAP) return;
     if (!held.moved) takeUp(held);
-    held.now = dragTo(held, now);
+    const next = dragTo(held, now, event.altKey);
+    held.now = next.box;
+    held.held = next.held;
     paint(held);
+    guide(next.held);
   };
 
   const release = () => {
@@ -477,6 +524,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
       now: chosen,
       moved: false,
       wasSelected: true,
+      held: FREE,
       fingers: both(),
     };
   };
@@ -488,7 +536,10 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     if (held?.kind !== "pinch") return;
     event.stopPropagation();
     if (!held.moved) takeUp(held);
-    held.now = pinched(held.start, held.fingers!, both());
+    const next = pinched(held.start, held.fingers!, both());
+    const tilt = guideTilt(next.tilt, held.held.tilt);
+    held.held = { ...FREE, tilt: tilt % 45 ? null : tilt };
+    held.now = { ...next, tilt };
     paint(held);
   };
 
@@ -628,6 +679,12 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
         aria-hidden="true"
       />
       {tool && <div ref={reachLine} aria-hidden="true" className="write-reach" hidden />}
+      {chosen && (
+        <>
+          <div aria-hidden="true" data-guide="x" className="guide" />
+          <div aria-hidden="true" data-guide="y" className="guide" />
+        </>
+      )}
       {chosen && <SelectionFrame frame={frameOf(chosen, scale, touch)} touch={touch} held={grips} />}
     </section>
   );

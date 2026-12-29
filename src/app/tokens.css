@@ -115,6 +115,7 @@
   --duration-feedback: 120ms;
   --ease-feedback: cubic-bezier(0.2, 0, 0, 1);
   --duration-panel-change: 160ms; /* what a panel holds changes */
+  --duration-guide: 80ms; /* a guide line comes */
   --duration-panel-open: 280ms;
   --ease-panel-open: cubic-bezier(0.2, 0, 0, 1);
   --duration-panel-close: 200ms;

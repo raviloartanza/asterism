@@ -75,11 +75,11 @@ export function reachOf(frame: Frame, touch: boolean) {
 }
 
 /** The box at `k` times its size, letters and all, about the point `anchor`; in whole sizes. */
-function sized(box: TextBox, k: number, anchor: Point): TextBox {
+function sized(box: TextBox, k: number, anchor: Point, exact = false): TextBox {
   // Whole sizes, within what a box may be: in letters, and in width.
   const least = Math.ceil(box.size * Math.max(SIZE.min / box.size, MIN_WIDTH / box.width));
   const most = Math.floor(box.size * Math.min(SIZE.max / box.size, PAGE_WIDTH / box.width));
-  const size = Math.min(most, Math.max(least, Math.round(box.size * k)));
+  const size = Math.min(most, Math.max(least, exact ? box.size * k : Math.round(box.size * k)));
   const by = size / box.size;
   return {
     ...box,
@@ -92,13 +92,13 @@ function sized(box: TextBox, k: number, anchor: Point): TextBox {
 }
 
 /** Larger or smaller by a corner dragged `by`, the corner across from it standing still. */
-export function scaled(start: TextBox, grip: Grip, by: Point): TextBox {
+export function scaled(start: TextBox, grip: Grip, by: Point, exact = false): TextBox {
   const [across, down] = GRIPS[grip];
   const half = turned({ x: (across * start.width) / 2, y: (down * start.height) / 2 }, start.tilt);
   const anchor = { x: start.x - half.x, y: start.y - half.y };
   // How far the drag goes along the diagonal, as a share of the diagonal.
   const k = 1 + (by.x * half.x * 2 + by.y * half.y * 2) / (4 * (half.x ** 2 + half.y ** 2));
-  return sized(start, k, anchor);
+  return sized(start, k, anchor, exact);
 }
 
 /**

@@ -346,3 +346,37 @@ describe("the selection frame and its handles (DESIGN.md, Selection frame)", () 
     expect(one().size).toBe(51);
   });
 });
+
+describe("guide lines while an item is dragged (DESIGN.md, Effects: Guide line)", () => {
+  const line = (axis: "x" | "y") => document.querySelector<HTMLElement>(`[data-guide="${axis}"]`)!;
+  const item = () => screen.getByRole("group", { name: "a" });
+  /** Takes the box by its middle, at (250, 200) px, and moves it by so much. */
+  const take = (dx: number, dy: number, more: object = {}) => {
+    act(() => item().focus());
+    act(() => {
+      fireEvent.pointerDown(item(), { pointerId: 1, button: 0, isPrimary: true, clientX: 250, clientY: 200 });
+      fireEvent.pointerMove(item(), { pointerId: 1, clientX: 250 + dx, clientY: 200 + dy, ...more });
+    });
+  };
+  const let_ = () => act(() => void fireEvent.pointerUp(item(), { pointerId: 1 }));
+
+  it("holds the box at the page's middle and says so, until it is let go", () => {
+    const store = open(box("a", 500, 400));
+    // 36 units of the way to the middle of the page, 4 short of it.
+    take(18, 0);
+    expect(line("x").hasAttribute("data-on")).toBe(true);
+    expect(line("x").style.transform).toBe("translateX(270px)");
+    expect(line("y").hasAttribute("data-on")).toBe(false);
+    let_();
+    expect(items(store)[0].x).toBe(540);
+    expect(line("x").hasAttribute("data-on")).toBe(false);
+  });
+
+  it("is set aside by Alt", () => {
+    const store = open(box("a", 500, 400));
+    take(18, 0, { altKey: true });
+    expect(line("x").hasAttribute("data-on")).toBe(false);
+    let_();
+    expect(items(store)[0].x).toBe(536);
+  });
+});

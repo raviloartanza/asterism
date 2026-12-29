@@ -747,6 +747,35 @@
     cursor: grab;
   }
 
+  /* A hair of gold where the dragged item meets something: there in 80 ms, gone at once. */
+  .guide {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 9;
+    background: var(--color-gold);
+    box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--color-black) 55%, transparent);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .guide[data-guide="x"] {
+    width: 1px;
+    height: 100%;
+    margin-left: -0.5px;
+  }
+
+  .guide[data-guide="y"] {
+    width: 100%;
+    height: 1px;
+    margin-top: -0.5px;
+  }
+
+  .guide[data-on] {
+    opacity: 1;
+    transition: opacity var(--duration-guide) linear;
+  }
+
   /* While the item is dragged only the corners stay. */
   [data-gesture] .item-grip:not([data-corner]) {
     opacity: 0;
