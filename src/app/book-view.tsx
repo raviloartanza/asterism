@@ -42,6 +42,7 @@ import { useGlide, useGlidingLayout } from "./use-glide";
 import { useLeaving } from "./use-leaving";
 import { barPlace } from "./bar-place";
 import { usePanels } from "./use-panels";
+import "./editor.css";
 
 export type BookHandle = {
   /** Puts what is being written into the book, lands any turn, and tells where it lies open. */

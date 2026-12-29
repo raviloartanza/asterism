@@ -1,0 +1,239 @@
+/*
+ * What only the open book has: the tool in use, the frame of a selected item, the guide lines,
+ * and the item bar. It is fetched with the open book's code, so that the closed book does not
+ * wait for it.
+ */
+@reference "./globals.css";
+
+@layer components {
+  /* ——— A tool in use ——— */
+
+  .write-reach {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 10;
+    contain: strict;
+    border: 1px dashed var(--color-gold);
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--color-black) 55%, transparent),
+      inset 0 0 0 1px color-mix(in oklab, var(--color-black) 55%, transparent);
+    pointer-events: none;
+  }
+
+  /* One line above the dock that says what the tool waits for. */
+  .tool-line {
+    position: absolute;
+    z-index: 25;
+    right: 0;
+    left: 0;
+    display: flex;
+    justify-content: center;
+    padding-inline: 0.5rem;
+    pointer-events: none;
+  }
+
+  .tool-line > span {
+    padding: 0.375rem 0.875rem;
+    text-align: center;
+    @apply text-label;
+  }
+
+  /* Write has a pointer of its own over the page. */
+  .open-book[data-tool="write"] .flat-page {
+    cursor: var(--cut-quill) 3 21, text;
+  }
+
+  /* The frame of a selected item, on its own edge (page/selection-frame.tsx): a point at the
+     item's middle, turned with it, from which each handle is carried to its place. */
+  .item-frame {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 10;
+    width: 0;
+    height: 0;
+  }
+
+  .item-grip {
+    position: absolute;
+    width: 0;
+    height: 0;
+  }
+
+  /* What is touched: about the handle's mark, and out of the item's way. */
+  .item-grip::before {
+    content: "";
+    position: absolute;
+    top: calc(var(--target) / -2);
+    left: calc(var(--target) / -2);
+    width: var(--target);
+    height: var(--target);
+    touch-action: none;
+  }
+
+  .item-grip svg {
+    position: absolute;
+    top: -10px;
+    left: -10px;
+    translate: var(--in-x) var(--in-y);
+    overflow: visible;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+    transition: scale var(--duration-feedback) var(--ease-feedback);
+  }
+
+  .item-grip:hover svg {
+    scale: 1.2;
+  }
+
+  /* Gold, with a thin dark edge, so that it is seen on each of the four papers. */
+  .grip-edge {
+    stroke: var(--color-black);
+  }
+
+  .grip-gold {
+    stroke: var(--color-gold);
+  }
+
+  .grip-star {
+    fill: var(--color-gold);
+    stroke: var(--color-black);
+    stroke-width: 1.25;
+  }
+
+  :is([data-grip="nw"], [data-grip="se"])::before {
+    cursor: nwse-resize;
+  }
+
+  :is([data-grip="ne"], [data-grip="sw"])::before {
+    cursor: nesw-resize;
+  }
+
+  :is([data-grip="west"], [data-grip="east"])::before {
+    cursor: ew-resize;
+  }
+
+  [data-grip="tilt"]::before {
+    cursor: grab;
+  }
+
+  /* A hair of gold where the dragged item meets something: there in 80 ms, gone at once. */
+  .guide {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 9;
+    background: var(--color-gold);
+    box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--color-black) 55%, transparent);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .guide[data-guide="x"] {
+    width: 1px;
+    height: 100%;
+    margin-left: -0.5px;
+  }
+
+  .guide[data-guide="y"] {
+    width: 100%;
+    height: 1px;
+    margin-top: -0.5px;
+  }
+
+  .guide[data-on] {
+    opacity: 1;
+    transition: opacity var(--duration-guide) linear;
+  }
+
+  /* While the item is dragged only the corners stay. */
+  [data-gesture] .item-grip:not([data-corner]) {
+    opacity: 0;
+  }
+
+  /* Two fingers on a page with a selected item are the item's, not the browser's zoom. */
+  .flat-page:has(.item-frame) {
+    touch-action: none;
+  }
+
+  @media (forced-colors: active) {
+    .grip-edge {
+      stroke: Canvas;
+    }
+
+    .grip-gold {
+      stroke: Highlight;
+    }
+
+    .grip-star {
+      fill: Highlight;
+      stroke: Canvas;
+    }
+  }
+
+  /* ——— What stands by a selected item ——— */
+
+  .item-bar {
+    position: absolute;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+    width: max-content;
+    max-width: calc(100% - 1rem);
+    padding: 0.25rem;
+    overflow-x: auto;
+    transition: opacity var(--duration-feedback) var(--ease-feedback);
+  }
+
+  @starting-style {
+    .item-bar {
+      opacity: 0;
+    }
+  }
+
+  /* A phone: at its one place (ui/item-bar.tsx says how high), sliding sideways where it is
+     longer than the window. */
+  .item-bar[data-docked] {
+    position: fixed;
+    z-index: 40;
+    right: 0;
+    left: 0;
+    margin-inline: auto;
+    scrollbar-width: none;
+  }
+
+  .bar-size {
+    display: flex;
+    align-items: center;
+  }
+
+  .bar-figure {
+    min-width: 2.25rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    @apply text-label;
+  }
+
+  /* Out of the way while the item is being dragged, resized, or tilted. */
+  .open-book:has([data-gesture]) .item-bar {
+    visibility: hidden;
+  }
+
+  .carry-on {
+    position: absolute;
+    z-index: 20;
+    translate: -50% 0;
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    /* A handle is at its size at once. */
+    .item-grip svg {
+      transition: none;
+    }
+  }
+}

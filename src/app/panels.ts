@@ -2,6 +2,8 @@
  * The panels of the open book, fetched together when one is first asked for, so that opening
  * the book owes them nothing.
  */
+import "./panels.css";
+
 export { ItemParts } from "@/ui/item-parts";
 export { PageOverview } from "@/ui/page-overview";
 export { PaperPanel } from "@/ui/paper-panel";

@@ -286,3 +286,10 @@ test.describe("without JavaScript", () => {
     await expect(page.getByRole("group", { name: "Theme mode" })).toHaveCount(0);
   });
 });
+
+// Each sheet the first paint waits for costs a slow line one more round trip. Styles of the
+// open book go with its code, so that the two sheets of the first load stay one.
+test("the first paint waits for one style sheet", async ({ request }) => {
+  const html = await (await request.get("/")).text();
+  expect(html.match(/<link rel="stylesheet"/g)).toHaveLength(1);
+});

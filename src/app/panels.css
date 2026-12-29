@@ -1,0 +1,275 @@
+/*
+ * What only the panels of the open book have. It is fetched with their code (panels.ts).
+ */
+@reference "./globals.css";
+
+@layer components {
+  /* ——— A panel beside the book, or below it ——— */
+
+  .side-panel {
+    position: absolute;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    /* What scrolls ends inside the plate's cut line, not under it. */
+    padding-bottom: 0.375rem;
+    transition:
+      translate var(--duration-panel-open) var(--ease-panel-open),
+      opacity var(--duration-panel-open) var(--ease-panel-open);
+  }
+
+  .side-panel:focus-visible {
+    outline-color: var(--color-focus);
+    outline-width: 2px;
+  }
+
+  .side-panel:is([data-side="left"], [data-side="right"]) {
+    top: 3.75rem;
+    bottom: 0.5rem;
+  }
+
+  .side-panel[data-side="left"] {
+    left: 0.5rem;
+  }
+
+  /* On a small phone lying down the dock has no room beside the panel: the panel ends above it. */
+  @media (max-width: 47.999rem) {
+    .side-panel[data-side="left"] {
+      bottom: calc(var(--dock-kept) + max(0.25rem, env(safe-area-inset-bottom)));
+    }
+  }
+
+  .side-panel[data-side="right"] {
+    right: 0.5rem;
+  }
+
+  .side-panel[data-side="bottom"] {
+    right: 0.5rem;
+    bottom: calc(5rem + env(safe-area-inset-bottom));
+    left: 0.5rem;
+  }
+
+  .side-panel[data-leaving] {
+    opacity: 0;
+    transition:
+      translate var(--duration-panel-close) var(--ease-panel-close),
+      opacity var(--duration-panel-close) var(--ease-panel-close);
+  }
+
+  .side-panel[data-leaving][data-side="left"] {
+    translate: -100% 0;
+  }
+
+  .side-panel[data-leaving][data-side="right"] {
+    translate: 100% 0;
+  }
+
+  .side-panel[data-leaving][data-side="bottom"] {
+    translate: 0 40%;
+  }
+
+  @starting-style {
+    .side-panel {
+      opacity: 0;
+    }
+
+    .side-panel[data-side="left"] {
+      translate: -100% 0;
+    }
+
+    .side-panel[data-side="right"] {
+      translate: 100% 0;
+    }
+
+    .side-panel[data-side="bottom"] {
+      translate: 0 40%;
+    }
+  }
+
+  .side-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 0.75rem 0.5rem 1rem;
+  }
+
+  .side-panel-head h2 {
+    margin-right: auto;
+    font-family: var(--font-title);
+    font-size: 1.375rem;
+    font-weight: 400;
+    line-height: 1.75rem;
+  }
+
+  .page-choice {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .side-panel-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 0;
+    padding: 0.5rem 1rem 0.75rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* Five pieces to a row, so that the five papers lie in one; the four colours under them. */
+  .paper-choices {
+    display: flex;
+    justify-content: center;
+    gap: 0.625rem;
+  }
+
+  /* A small piece of the real paper, lying on the plate. */
+  .paper-choice {
+    position: relative;
+    width: min(4rem, (100% - 2.5rem) / 5);
+    aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-1);
+    cursor: pointer;
+    transition: box-shadow var(--duration-feedback) var(--ease-feedback);
+  }
+
+  .paper-choice:hover {
+    box-shadow: var(--shadow-2);
+  }
+
+  .paper-piece {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+  }
+
+  /* The one chosen: a ring of gold with a brass edge, and a tick. */
+  .paper-choice[aria-pressed="true"] {
+    box-shadow:
+      0 0 0 2px var(--color-surface),
+      0 0 0 5px var(--color-gold),
+      0 0 0 6px var(--color-action-edge);
+  }
+
+  .paper-chosen {
+    position: absolute;
+    right: -0.375rem;
+    bottom: -0.375rem;
+    display: grid;
+    place-items: center;
+    width: 1.375rem;
+    height: 1.375rem;
+    border: 1px solid var(--color-brass);
+    border-radius: 50%;
+    background: var(--color-gold);
+    color: var(--color-black);
+  }
+
+  .paper-all {
+    align-self: center;
+  }
+
+  /* In the plate at the right: the papers upright, three in a row, the colours under them in
+     one row, both rows from edge to edge. */
+  .side-panel[data-side="right"] :is(.paper-choices[data-upright], .paper-tones) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .side-panel[data-side="right"] .paper-tones {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .side-panel[data-side="right"] .paper-choice {
+    width: 100%;
+  }
+
+  .side-panel[data-side="right"] .paper-choices[data-upright] .paper-choice {
+    aspect-ratio: 3 / 4;
+  }
+
+  /* ——— The named parts of the properties panel ——— */
+
+  /* Its rows stand one under another at a side, and two by two where the panel is wide. */
+  .panel-part {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+    align-content: start;
+    gap: 0.625rem 2rem;
+    width: 100%;
+  }
+
+  .panel-part h3 {
+    grid-column: 1 / -1;
+    font-family: var(--font-title);
+    font-size: 1.125rem;
+    font-weight: 400;
+    line-height: 1.5rem;
+  }
+
+  .place-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .place-name {
+    width: 3rem;
+    @apply text-label;
+  }
+
+  /* A copy and the removal, apart from what moves. */
+  .place-last {
+    margin-top: 0.25rem;
+  }
+
+  /* A figure cut into the plate, to be read and typed. */
+  .figure-field {
+    width: 4rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    box-shadow:
+      inset 0 1px 2px color-mix(in oklab, var(--color-black) 35%, transparent),
+      inset 0 0 0 1px color-mix(in oklab, var(--color-brass) 70%, transparent);
+    color: inherit;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    @apply text-label;
+  }
+
+  /* A wide panel from the bottom of a low window: the papers and the colours in one row. */
+  @media (min-width: 48rem) and (max-height: 56rem) {
+    .side-panel[data-side="bottom"] .side-panel-body {
+      flex-flow: row wrap;
+      justify-content: center;
+      align-content: flex-start;
+      column-gap: 2rem;
+    }
+
+    .side-panel[data-side="bottom"] .paper-choice {
+      width: 4rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    /* A panel fades in where it stands. */
+    .side-panel,
+    .side-panel[data-leaving] {
+      translate: none !important;
+      transition:
+        opacity var(--duration-reduced) linear;
+    }
+  }
+}
