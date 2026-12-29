@@ -172,8 +172,8 @@ test("a box is chosen, set by its bar and by Place, and the panel is closed agai
     return at.x >= 0 && at.y >= 0 && at.x + at.width <= window.width + 0.5 && at.y + at.height <= window.height + 0.5;
   };
   expect(await inWindow(bar)).toBe(true);
-  // The bar is over neither the writing nor a handle.
-  for (const part of [item, ...(await page.locator("[data-grip]").all())])
+  // The bar is over neither the writing nor a handle's mark.
+  for (const part of [item, ...(await page.locator("[data-grip] svg").all())])
     expect(shared(await box(bar), await box(part))).toBe(0);
   await bar.getByRole("button", { name: "Larger" }).click();
   await expect(bar.getByRole("status", { name: "Size 52" })).toBeVisible();
@@ -281,4 +281,38 @@ test("on a phone the page moves up for the panel, and what is chosen stays in vi
   await expect.poll(async () => shared(await box(item), await box(panel)) === 0 && (await box(sheet)).y < was.y).toBe(true);
   // The page keeps its size.
   expect((await box(sheet)).width).toBeCloseTo(was.width, 0);
+});
+
+test("on a phone lying down the bar stays off the handles beside the panel", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "a phone, turned");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await takeBook(page);
+  await write(page, "Sea air", 1, 0.42);
+  await page.keyboard.press("Escape");
+  await page.getByRole("group", { name: "Sea air" }).click();
+  const bar = page.getByRole("toolbar", { name: "Writing: Sea air" });
+  await bar.getByRole("button", { name: "Details" }).click();
+  const tilt = page.getByRole("complementary", { name: "Writing" }).getByRole("textbox", { name: "Tilt" });
+  await tilt.fill("-12");
+  await tilt.press("Enter");
+  // Once the book is at rest beside the panel.
+  await expect
+    .poll(async () => {
+      const at = await box(bar);
+      let over = 0;
+      for (const mark of await page.locator("[data-grip] svg").all()) over += shared(at, await box(mark));
+      return over;
+    })
+    .toBe(0);
+});
+
+test("on a small phone lying down the panel ends above the dock", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "a phone, turned");
+  await page.setViewportSize({ width: 667, height: 375 });
+  await takeBook(page);
+  await tool(page, "Paper").click();
+  const panel = page.getByRole("complementary", { name: "Paper" });
+  await expect(panel).toBeVisible();
+  const dock = page.getByRole("toolbar", { name: "Tools" });
+  await expect.poll(async () => shared(await box(panel), await box(dock))).toBe(0);
 });

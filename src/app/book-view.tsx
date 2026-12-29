@@ -320,7 +320,8 @@ export function BookView({
       left: beside?.side === "left" ? beside.size : 0,
       top: TOP_ROW,
       right: viewport!.width - (beside?.side === "right" ? beside.size : 0),
-      bottom: viewport!.height - keptUnder(viewport!, aside ? place : null),
+      // A plate at a side leaves the dock as it was; only one from below stands over more.
+      bottom: viewport!.height - keptUnder(viewport!, aside && place?.side === "bottom" ? place : null),
     });
   };
   const actionsOf = (pageId: string, item: TextBox): ItemActions => ({
