@@ -10,10 +10,10 @@ import { gapAt, glowSheets } from "./light";
 vi.mock("./tokens", () => ({ colourOf: () => new Color() }));
 vi.stubGlobal("document", { documentElement: { dataset: { theme: "light" } } });
 
-/** The closed book's frame as the styles size it on a laptop: the book 68% of the window high. */
+/** The closed book's frame as the styles size it on a laptop: by the book's share of the window. */
 function frameIn({ width, height }: { width: number; height: number }) {
   const { frame } = CLOSED_BOOK;
-  const unit = (height * 0.68) / CLOSED_BOOK.height;
+  const unit = (height * CLOSED_BOOK.heightShare) / CLOSED_BOOK.height;
   const box = {
     width: (CLOSED_BOOK.width + frame.left + frame.right) * unit,
     height: (CLOSED_BOOK.height + frame.top + frame.bottom) * unit,

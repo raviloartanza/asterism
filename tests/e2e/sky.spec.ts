@@ -220,7 +220,7 @@ test.describe("the living sky", () => {
     await page.mouse.click(12, Math.round(page.viewportSize()!.height * 0.6));
     await page.waitForTimeout(500);
     expect(await page.evaluate(() => [document.activeElement === document.body, scrollY])).toEqual([true, 0]);
-    await expect(page.getByRole("button", { name: "Draw one for me" })).toBeVisible();
+    await expect(page.getByText("Join the stars to open it.")).toBeVisible();
     expect(errors).toEqual([]);
   });
 

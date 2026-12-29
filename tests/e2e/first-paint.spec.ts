@@ -1,8 +1,11 @@
 // What whoever arrives sees (PRD FR-01): the closed book, at once.
 import { expect, test, type Locator } from "@playwright/test";
-import { close, cover, dockAtRest, joinStars, open, openButton, showThemes, star, titlePiece, withoutGraphics } from "./helpers";
+import { cover, dockAtRest, joinStars, openButton, openPiece, showThemes, star, withoutGraphics, writeTitle } from "./helpers";
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
+
+/** The closed book's picture shows this far below its cover, as a share of the cover's width. */
+const TAIL = 0.0373;
 
 test("the first paint shows the closed book, and says what this is", async ({ page }, info) => {
   await page.goto("/");
@@ -10,20 +13,19 @@ test("the first paint shows the closed book, and says what this is", async ({ pa
   await expect(page.getByRole("heading", { level: 1, name: "Asterism" })).toBeAttached();
   await expect(cover(page)).toBeInViewport({ ratio: 1 });
   await expect(page.getByText("Join the stars to open it.")).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("button", { name: "Draw one for me" })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("button", { name: /^Star / })).toHaveCount(16);
-  // A title is written once the cover has its gold.
-  await expect(titlePiece(page)).toHaveCount(0);
+  // With no star joined the dock holds nothing of the book, and nothing draws a figure.
+  await expect(page.getByRole("button", { name: /draw|take back|open|start a new/i })).toHaveCount(0);
   const sideways = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(sideways).toBe(0);
 
-  // 68% of the window's height, on a tablet 60%; on a phone 72% of its width.
+  // 62% of the window's height, on a tablet 60%; on a phone 72% of its width.
   const window_ = page.viewportSize()!;
   const book = await box(cover(page));
   if (info.project.name === "phone") expect(book.width).toBeCloseTo(window_.width * 0.72, -1);
-  else expect(book.height).toBeCloseTo(window_.height * (info.project.name === "tablet" ? 0.6 : 0.68), -1);
+  else expect(book.height).toBeCloseTo(window_.height * (info.project.name === "tablet" ? 0.6 : 0.62), -1);
   // In the exact middle of the window, both ways, with what to do between it and the dock.
   expect(Math.abs(book.x + book.width / 2 - window_.width / 2)).toBeLessThanOrEqual(0.5);
   expect(Math.abs(book.y + book.height / 2 - window_.height / 2)).toBeLessThanOrEqual(0.5);
@@ -61,7 +63,6 @@ test("stays whole with text at twice the size on the narrowest phone", async ({ 
     expect(under.x + under.width).toBeLessThanOrEqual(320);
   };
   await stays(page.getByText("Join the stars to open it."));
-  await stays(page.getByRole("button", { name: "Draw one for me" }));
   await joinStars(page);
   await stays(openButton(page));
 });
@@ -85,16 +86,22 @@ const SIZES = [
   [360, 640],
   [360, 800],
   [390, 844],
+  [430, 932],
   [667, 375],
   [844, 390],
+  [932, 430],
+  // A foldable, unfolded.
+  [673, 841],
   [768, 1024],
   [1024, 768],
   [820, 1180],
   [1180, 820],
   [1280, 640],
+  [1280, 720],
   [1366, 768],
   [1440, 900],
   [1920, 1080],
+  [3440, 1440],
 ] as const;
 
 test("the closed book stands at one place in the exact middle: unopened, in gold, and titled", async ({ page }, info) => {
@@ -102,11 +109,15 @@ test("the closed book stands at one place in the exact middle: unopened, in gold
   await page.addInitScript(withoutGraphics);
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-sky", "none");
+  // Laid out as with a moving sky: the dock's fullest, with "Sky" among its pieces.
+  const withSky = () => page.evaluate(() => document.documentElement.removeAttribute("data-sky"));
+  await withSky();
   const stands = async () => {
     const places: number[][] = [];
     for (const [width, height] of SIZES) {
       await page.setViewportSize({ width, height });
       await dockAtRest(page);
+      await expect(page.locator(".dock"), `${width}x${height}`).not.toHaveAttribute("data-flows");
       const book = await box(cover(page));
       expect(Math.abs(book.x + book.width / 2 - width / 2), `${width}x${height} across`).toBeLessThanOrEqual(0.5);
       expect(Math.abs(book.y + book.height / 2 - height / 2), `${width}x${height} down`).toBeLessThanOrEqual(0.5);
@@ -115,15 +126,33 @@ test("the closed book stands at one place in the exact middle: unopened, in gold
     return places;
   };
   const unopened = await stands();
-  await open(page);
-  await close(page);
-  await expect(titlePiece(page)).toBeVisible();
+  await writeTitle(page, "Tides");
+  await expect(openPiece(page)).toBeVisible();
+  await withSky();
   expect(await stands()).toEqual(unopened);
-  // The title is typed on the cover: the book holds its place under the typing.
-  const before = await box(cover(page));
-  await titlePiece(page).click();
-  await dockAtRest(page);
-  expect(await box(cover(page))).toEqual(before);
+});
+
+test("keeps its one line in the middle of the room between the book and the dock", async ({ page }, info) => {
+  test.skip(info.project.name !== "laptop", "the sizes are set here");
+  await page.addInitScript(withoutGraphics);
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-sky", "none");
+  const words = page.getByText("Join the stars to open it.");
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await dockAtRest(page);
+    const book = await box(cover(page));
+    const line = await box(words);
+    const dock = await box(page.getByRole("toolbar", { name: "Tools" }));
+    const above = line.y - (book.y + book.height + book.width * TAIL);
+    const below = dock.y - (line.y + line.height);
+    const at = `${width}x${height}: ${above.toFixed(1)} above, ${below.toFixed(1)} below`;
+    expect(Math.min(above, below), at).toBeGreaterThanOrEqual(19.5);
+    expect(Math.abs(above - below), at).toBeLessThanOrEqual(1);
+    // As large as the room allows: at the least 28 px, on a phone, upright or lying, 24.
+    const size = await words.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+    expect(size, at).toBeGreaterThanOrEqual(width < 768 || height < 500 ? 24 : 28);
+  }
 });
 
 test("nothing lies over anything at any size, unopened or with its stars joined", async ({ page }, info) => {
@@ -252,7 +281,6 @@ test.describe("without JavaScript", () => {
     await expect(cover(page)).toBeVisible();
     // Nothing that nothing would answer: no star to press, and no offer to draw.
     await expect(page.getByRole("button", { name: /^Star / })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Draw one for me" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Report a problem" })).toBeVisible();
     // A control nothing would answer is not shown.
     await expect(page.getByRole("group", { name: "Theme mode" })).toHaveCount(0);

@@ -1,7 +1,7 @@
-// The joining of the stars on the cover (PRD FR-38, FR-47): by mouse, touch, and keyboard, on
-// request, taken back, and found again in gold. Nothing is drawn in 3D (scene.spec.ts is).
+// The joining of the stars on the cover (PRD FR-38, FR-47): by mouse, touch, and keyboard,
+// taken back, and found again in gold. Nothing is drawn in 3D (scene.spec.ts is).
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { close, dockAtRest, joinStars, open, openBook, openButton, star, titlePiece, withoutGraphics } from "./helpers";
+import { close, dockAtRest, joinStars, open, openBook, openButton, openPiece, star, withoutGraphics } from "./helpers";
 
 test.describe.configure({ timeout: 120_000 });
 test.beforeEach(({ page }) => page.addInitScript(withoutGraphics));
@@ -9,7 +9,6 @@ test.beforeEach(({ page }) => page.addInitScript(withoutGraphics));
 const touches = (name: string) => name !== "laptop";
 const count = (page: Page) => page.locator(".joining [role=status]");
 const take = (page: Page) => page.getByRole("button", { name: "Take back" });
-const draw = (page: Page) => page.getByRole("button", { name: /^Draw (one for me|another)$/ });
 const gold = (page: Page) => page.locator("[data-gold] .gold-star");
 const laid = (page: Page) => page.locator("[data-laid] > :not(.leaving)");
 const figure = (page: Page) => page.evaluate(() => localStorage.getItem("asterism.figure"));
@@ -88,8 +87,6 @@ test("opens by a tap made right after a quick stroke across the stars", async ({
   const touch = (type: "touchStart" | "touchMove" | "touchEnd", at?: { x: number; y: number }) =>
     session.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
   const [from, over, to] = await Promise.all([1, 5, 8].map((at) => middle(star(page, at))));
-  // Where the button that ends a figure will stand, known before the stroke so that nothing delays the tap.
-  await page.getByRole("button", { name: "Draw one for me" }).waitFor();
   await touch("touchStart", from);
   for (const [a, b] of [[from, over], [over, to]]) {
     for (let step = 1; step <= 8; step++) {
@@ -115,35 +112,28 @@ test("is joined from the keyboard: one stop for Tab, arrows, Enter, and Backspac
   await expect(count(page)).toHaveText("2 stars joined.");
   await page.keyboard.press("Enter");
   await expect(count(page)).toHaveText("3 stars joined.");
-  // Tab leaves the stars at once, for the dock, where the next but one ends the figure: its
-  // pieces are reached in the order they are seen.
-  await page.keyboard.press("Tab");
-  await expect(take(page)).toBeFocused();
+  // Tab leaves the stars at once, for the dock, whose first piece ends the figure: its pieces
+  // are reached in the order they are seen.
   await page.keyboard.press("Tab");
   await expect(openButton(page)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(take(page)).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Enter");
   await expect(openBook(page)).toHaveAttribute("data-live", "true");
   await expect(openBook(page)).toBeFocused();
 });
 
-test("draws a figure on request, and another, and takes a step back", async ({ page }) => {
+test("takes a step back by the dock, which holds it from the first star to the last", async ({ page }) => {
   await arrive(page);
-  await draw(page).click();
-  await expect(openButton(page)).toBeVisible();
-  await expect(draw(page)).toHaveText("Draw another");
-  await expect.poll(() => laid(page).count()).toBeGreaterThanOrEqual(4);
-  const lines = () => laid(page).evaluateAll((all) => all.map((line) => line.getAttribute("data-line")).join());
-  const first = await lines();
-  await draw(page).click();
-  await expect.poll(lines).not.toBe(first);
-
-  // Joined by hand from here on: it can be taken back. Two stars are pressed, since the figure
-  // drawn may end on the first, and a press there changes nothing.
+  await expect(take(page)).toHaveCount(0);
   await star(page, 1).click();
-  await star(page, 2).click();
+  await star(page, 5).click();
   await take(page).click();
-  await expect(draw(page)).toHaveCount(0);
-  await expect(take(page)).toBeVisible();
+  await expect(count(page)).toHaveText("1 star joined.");
+  await take(page).click();
+  await expect(take(page)).toHaveCount(0);
+  await expect(count(page)).toHaveText("No star joined.");
 });
 
 test("leaves nothing holding the lines once they lie", async ({ page }) => {
@@ -159,7 +149,7 @@ test("leaves nothing holding the lines once they lie", async ({ page }) => {
   await expect.poll(held).toBe(0);
 });
 
-test("holds its controls still while stars are joined and taken back", async ({ page }) => {
+test("holds its controls still while stars are joined and taken back", async ({ page }, info) => {
   await arrive(page);
   // With no graphics the sky gives up, and its piece leaves the dock: waited for, as that
   // is no doing of the stars'.
@@ -170,23 +160,25 @@ test("holds its controls still while stars are joined and taken back", async ({ 
   const first = await at();
   await star(page, 5).click();
   expect(await at()).toEqual(first);
-  // The third star brings "Open the book" into the dock, which widens about its middle
-  // (DESIGN.md, Layout: the dock): the button gives way, and stays under a pointer that was
-  // at its middle.
+  // The third star brings "Open" into the dock before it, which widens about its middle
+  // (DESIGN.md, The dock): the button gives way, and stays under a pointer that was at its
+  // middle, so that a second press there takes back again and opens nothing. A phone's plate is
+  // as wide as the window whatever it holds, and there "Open" takes the first place.
   await star(page, 8).click();
   await expect(openButton(page)).toBeVisible();
   await dockAtRest(page);
-  const under = await page.evaluate(
-    ([x, y]) => document.elementFromPoint(x, y)?.closest("button")?.textContent,
-    [first.x + first.width / 2, first.y + first.height / 2],
-  );
-  expect(under).toBe("Take back");
-  const offered = await at();
+  if (info.project.name !== "phone") {
+    const under = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.closest("button")?.textContent,
+      [first.x + first.width / 2, first.y + first.height / 2],
+    );
+    expect(under).toBe("Take back");
+  }
   await take(page).click();
   await take(page).click();
   await expect(count(page)).toHaveText("1 star joined.");
   await dockAtRest(page);
-  expect(await at()).toEqual(offered);
+  expect(await at()).toEqual(first);
 });
 
 for (const calm of [false, true]) {
@@ -206,7 +198,7 @@ for (const calm of [false, true]) {
       await held;
       await route.continue();
     });
-    const opener = page.getByRole("button", { name: "Open the book" });
+    const opener = page.locator(".cover-open");
     await opener.click();
     await expect(opener).toHaveAttribute("aria-busy", "true");
     expect(await opener.evaluate((button) => getComputedStyle(button, "::before").content)).toBe("none");
@@ -239,11 +231,11 @@ test("is found in gold after a reload, painted before the application's scripts 
   await open(page);
   await close(page);
   const stars = await gold(page).count();
-  expect(stars).toBeGreaterThanOrEqual(5);
+  expect(stars).toBe(3);
 
   await page.reload();
   await expect(openButton(page)).toBeVisible();
-  await expect(titlePiece(page)).toBeVisible();
+  await expect(openPiece(page)).toBeVisible();
   await expect(gold(page)).toHaveCount(stars);
 
   // With the built scripts held back only the script of the first paint has run.
@@ -278,7 +270,7 @@ test("only cross-fades the stars when less motion is asked for", async ({ page }
   expect(paces).toEqual(["0.15s"]);
 });
 
-// The leather is dark by day too, so the day's dark focus ring would be lost on it.
+// The leather is darker than the sky by day too, so the day's dark focus ring would be lost on it.
 for (const mode of ["light", "dark"]) {
   test(`shows where the keyboard stands on the leather in ${mode} mode`, async ({ page }) => {
     await page.addInitScript((chosen) => localStorage.setItem("asterism.themeMode", chosen), mode);

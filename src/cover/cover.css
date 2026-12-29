@@ -697,91 +697,9 @@
     background-clip: text;
     color: transparent;
     filter: drop-shadow(0 -1px 0 color-mix(in oklab, var(--color-black) 80%, transparent))
-      drop-shadow(0 1px 0 color-mix(in oklab, var(--color-silver) 24%, transparent));
-  }
-
-  /* The title as it is typed (ui/cover-title.tsx): a field laid as the lettering is, its own
-     letters not seen, so that only its caret stands among the cover's gold. */
-  .cover-title-field {
-    position: absolute;
-    top: calc(var(--title-at) * 100%);
-    left: calc(var(--title-across) * 100%);
-    width: calc(var(--title-width) * 100%);
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    resize: none;
-    border: 0 solid transparent;
-    border-radius: var(--radius-control);
-    background: transparent;
-    color: transparent;
-    caret-color: color-mix(in oklab, var(--color-gold) 60%, var(--color-white));
-    font-family: var(--font-title);
-    font-size: calc(var(--title-scale) * var(--title-size) * 100cqw);
-    line-height: var(--title-leading);
-    text-align: center;
-    overflow-wrap: anywhere;
-    translate: -50% -50%;
-  }
-
-  .cover-title-field::placeholder {
-    color: color-mix(in oklab, var(--color-silver) 70%, transparent);
-  }
-
-  .cover-title-field::selection {
-    background: color-mix(in oklab, var(--color-gold) 45%, transparent);
-    color: transparent;
-  }
-
-  /* The ring of the keyboard's focus, with its star, round a field that can have nothing laid
-     over it: drawn outside its box by its border's picture, which moves no letter. */
-  .cover-title-field:focus-visible {
-    border-image: var(--cut-ring-leather) 14 / 14px / 9px stretch;
-    outline: 3px solid transparent;
-    outline-offset: 6px;
-  }
-
-  @media (forced-colors: active) {
-    .cover-title-field:focus-visible {
-      border-image: none;
-    }
-  }
-
-  /* Written: a light runs over it, once. */
-  .closed-book-title.title-shine [data-line] {
-    background: linear-gradient(105deg, transparent 40%, color-mix(in oklab, var(--color-white) 92%, var(--color-gold)) 50%, transparent 60%)
-      no-repeat;
-    background-size: 300% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    filter: none;
-    animation: title-shine var(--duration-gilding) var(--ease-panel-close) both;
-  }
-
-  @keyframes title-shine {
-    from {
-      background-position: 100% 0;
-    }
-
-    to {
-      background-position: 0% 0;
-    }
-  }
-
-  /* Up, so that the title being typed stands above a phone's keyboard. */
-  .closed-book {
-    translate: 0 calc(var(--lift, 0px) * -1);
-    transition: translate var(--duration-panel-open) var(--ease-panel-open);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .title-shine {
-      display: none;
-    }
-
-    .closed-book {
-      transition: none;
-    }
+      drop-shadow(0 1px 0 color-mix(in oklab, var(--color-silver) 24%, transparent))
+      /* By day the stamp's shade parts the gold from the blue. */
+      drop-shadow(0 0 2px color-mix(in oklab, var(--color-black) calc(var(--cover-day-share, 0) * 70%), transparent));
   }
 
   /* What the leather of the 3D book has is not drawn over it a second time. */

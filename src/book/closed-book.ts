@@ -18,8 +18,10 @@ const BETWEEN = 25;
 export const CLOSED_BOOK = {
   width: WIDTH,
   height: HEIGHT,
+  /** What the picture of the closed book shows below its cover: the pages and the back board. */
+  tail: 42,
   /** DESIGN.md, Layout: its share of the window's height on a laptop... */
-  heightShare: 0.68,
+  heightShare: 0.62,
   /** ...on a tablet, and on a larger one with touch, for the sky round it... */
   tabletShare: 0.6,
   /** ...and of its width on a phone. In the middle of the window on all three. */

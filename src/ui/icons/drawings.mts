@@ -8,44 +8,18 @@ import type { Stroke } from "./burin.mts";
 
 /** What the closed book shows: it comes with the page. */
 export const CLOSED = {
-  /** "Draw one for me": a figure of stars being joined. */
-  drawStars: [
-    { d: "M6 14.6 L9.4 9", weight: 1.15, anew: true },
-    { d: "M13.4 6.5 L15.8 5.8", weight: 1.15 },
-    { d: "M18.7 8.6 C18.5 10.4 18.2 12 17.8 13.5", weight: 1.15 },
-    { star: [4.8, 17.4, 3.4] },
-    { star: [10.8, 6.9, 2.8] },
-    { star: [19, 5, 3.4] },
-    { star: [17.3, 17.2, 3] },
-  ],
   /** "Take back": the last star is drawn back. */
   takeBack: [
     { d: "M18 11.6 C18.2 15.9 15.6 18.7 12 18.7 C8.6 18.7 6.2 16.4 6.1 13 L6 8.2", anew: true },
     { d: "M2.8 11.4 L6 7.8 L9.6 11.2" },
     { star: [17.9, 6.2, 3.4] },
   ],
-  /** "Draw another": round again. */
-  drawAnother: [
-    { d: "M4.8 10.8 C5.6 7 8.8 4.7 12.4 4.8 C15.4 4.9 17.6 6.3 18.9 8.6", anew: true },
-    { d: "M19.5 4.4 L19.2 8.9 L14.8 8.8" },
-    { d: "M19.2 13.4 C18.3 17.1 15.2 19.3 11.6 19.2 C8.7 19.1 6.4 17.7 5.1 15.4" },
-    { d: "M4.5 19.6 L4.8 15.1 L9.2 15.2" },
-    { star: [12, 12, 2.6] },
-  ],
-  /** "Open the book": the book lies open, a star on its page. */
+  /** "Open": the book lies open, a star on its page. */
   openBook: [
     { d: "M12 7.4 C10 5.7 6.8 5.1 3.3 5.9 L3.4 17.8 C6.9 17.1 10 17.6 12 19.4" },
     { d: "M12 7.4 C14.1 5.6 17.2 5.1 20.7 5.8 L20.6 17.7 C17.1 17.1 14 17.6 12 19.4", anew: true },
     { d: "M12 7.9 L12 18.7" },
     { star: [16.4, 11.3, 2.7] },
-  ],
-  /** "Title": a capital, cut. */
-  title: [
-    { d: "M5 6.3 C9.5 5.7 14.6 5.6 19 6.1" },
-    { d: "M5.2 6 L4.9 9.4", weight: 0.85 },
-    { d: "M18.8 5.9 L19.1 9.3", weight: 0.85 },
-    { d: "M12 6 L12 18.4", weight: 1.3, anew: true },
-    { d: "M8.7 19 C10.8 18.4 13.3 18.4 15.4 18.9" },
   ],
   /** "New book": a shut book, and one more. */
   newBook: [

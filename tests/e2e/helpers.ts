@@ -9,7 +9,10 @@ export function withoutGraphics() {
   } as typeof get;
 }
 
-export const openButton = (page: Page) => page.getByRole("button", { name: "Open the book" });
+/** What opens the book: the cover once it has gold, else the dock's "Open". */
+export const openButton = (page: Page) => page.getByRole("button", { name: "Open the book" }).first();
+/** The dock's "Open". */
+export const openPiece = (page: Page) => page.getByRole("toolbar", { name: "Tools" }).getByRole("button", { name: "Open the book" });
 export const closeButton = (page: Page) => page.getByRole("button", { name: "Close the book" });
 export const titleField = (page: Page) => page.getByRole("textbox", { name: "Title" });
 export const openBook = (page: Page) => page.getByRole("region", { name: "Open book" });
@@ -31,32 +34,21 @@ export async function showThemes(page: Page) {
   }
 }
 
-/** The dock's "Title", on a closed book that has its figure. */
-export const titlePiece = (page: Page) => page.getByRole("button", { name: "Title", exact: true });
 /** The closed book's title as its cover shows it. */
 export const coverTitle = (page: Page) => page.locator(".closed-book-title").first();
-
-/** Writes the closed book's title on its cover: "Title", the words, Enter. */
-export async function writeTitle(page: Page, title: string) {
-  await titlePiece(page).click();
-  await titleField(page).fill(title);
-  await titleField(page).press("Enter");
-  await expect(titleField(page)).toHaveCount(0);
-}
 
 /** The closed book as it is drawn, unopened or in gold. */
 export const cover = (page: Page) => page.locator(".closed-book");
 export const star = (page: Page, number: number) => page.getByRole("button", { name: new RegExp(`^Star ${number},`) });
 
 /**
- * Gives an unopened cover its figure, drawn on request so that every device does it alike; a
- * cover that has its gold is left as it is.
+ * Gives an unopened cover its figure, three stars pressed; a cover that has its gold is left
+ * as it is.
  */
 export async function joinStars(page: Page) {
-  const draw = page.getByRole("button", { name: "Draw one for me" });
   await expect(async () => {
-    // Asked again where the application was not yet there to hear it.
-    if (await draw.isVisible()) await draw.click();
+    // Pressed again where the application was not yet there to hear it.
+    if (!(await openButton(page).isVisible())) for (const number of [1, 5, 8]) await star(page, number).click();
     await expect(openButton(page)).toBeVisible({ timeout: 1000 });
   }).toPass();
 }
@@ -76,6 +68,17 @@ export async function open(page: Page) {
 export async function close(page: Page) {
   await closeButton(page).click();
   await expect(openBook(page)).toHaveCount(0, { timeout: 60_000 });
+}
+
+/**
+ * Writes the book's title, which is typed above the open book alone: opens it, writes, and
+ * closes it again.
+ */
+export async function writeTitle(page: Page, title: string) {
+  await open(page);
+  await titleField(page).fill(title);
+  await titleField(page).press("Enter");
+  await close(page);
 }
 
 /** Taps a little below a page's head, writes, and ends. */

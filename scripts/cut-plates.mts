@@ -149,8 +149,6 @@ const rules = (night: boolean) =>
 const css = `/* Cut by scripts/cut-plates.mts from the tokens. Not to be changed by hand. */
 :root {
 ${rules(false)}
-  /* The cover's leather is dark in either mode, so a ring on it keeps the night's. */
-  --cut-ring-leather: ${faces(true).ring};
 }
 
 :root[data-theme="dark"] {

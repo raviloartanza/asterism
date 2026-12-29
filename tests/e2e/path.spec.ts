@@ -9,8 +9,8 @@ import {
   open,
   openBook,
   openButton,
+  openPiece,
   titleField,
-  titlePiece,
   withoutGraphics,
   write,
   writeTitle,
@@ -21,7 +21,7 @@ test.beforeEach(({ page }) => page.addInitScript(withoutGraphics));
 test("opens to the pages, and closes by its button with the keyboard back on the book", async ({ page }) => {
   await page.goto("/");
   await open(page);
-  await expect(openButton(page)).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Open the book" })).toHaveCount(1);
   // Behind the open book nothing is within reach.
   await expect(page.locator("main")).toHaveAttribute("inert", "");
   await expect(closeButton(page)).toBeVisible();
@@ -71,19 +71,18 @@ test("is closed by the browser's Back button, which then leads away", async ({ p
   await expect(page).toHaveURL("about:blank");
 });
 
-test("takes its title on the cover once it has gold, and in the top row when open", async ({ page }) => {
+test("takes its title in the top row when open, and bears it on the closed book", async ({ page }) => {
   await page.goto("/");
-  await expect(titlePiece(page)).toHaveCount(0);
   await open(page);
-  await close(page);
-  await titlePiece(page).click();
-  await expect(titleField(page)).toBeFocused();
   await expect(titleField(page)).toHaveAttribute("placeholder", "Give it a title");
   await titleField(page).fill("Summer by the sea");
   await titleField(page).press("Enter");
-  await expect(titlePiece(page)).toBeFocused();
+  await close(page);
   await expect(coverTitle(page)).toHaveText("Summer by the sea");
   await expect(openButton(page)).toHaveAccessibleDescription("Summer by the sea");
+  await expect(openPiece(page)).toHaveAccessibleDescription("Summer by the sea");
+  // The title is typed above the open book only.
+  await expect(titleField(page)).toHaveCount(0);
 
   await open(page);
   await expect(titleField(page)).toHaveValue("Summer by the sea");
@@ -98,8 +97,6 @@ test("takes its title on the cover once it has gold, and in the top row when ope
 
 test("a title as long as it may be stays inside the cover", async ({ page }) => {
   await page.goto("/");
-  await open(page);
-  await close(page);
   await writeTitle(page, "The long summer we walked the whole of the northern coast");
   const cover = (await openButton(page).boundingBox())!;
   const lines = page.locator(".closed-book-title [data-line]");

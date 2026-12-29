@@ -23,9 +23,9 @@
   /* Where the closed book stands, said once for the book and for the sky round it: its width,
      its height, and how far down its top and its middle are. It stands in the exact middle of
      the window both ways, unopened and with its gold alike, so as much lies over it as under
-     it. Under it go its tail, one line of what to do, and the dock: where they need more room
-     than that leaves, the line is the first to give way, in size, and then the book, in size
-     and never in place (DESIGN.md, Layout). */
+     it. Under it go its tail, one line of what to do in the middle of the room that is left, and
+     the dock: where they need more room than that leaves, the line is the first to give way, in
+     size, and then the book, in size and never in place (DESIGN.md, Layout). */
   .closed-stage {
     /* The frame round the book may reach past a narrow window: nothing is scrolled for it. */
     overflow-x: clip;
@@ -34,22 +34,24 @@
     --line-least: 1.75rem;
     --line-most: 3rem;
     --leading: 1.125;
-    /* Between the book's tail and the line. */
-    --tail: 0.25rem;
-    /* The dock from the window's lower edge, with what stands free above it: the height kept
-       for it, or the height it has where text is set large (ui/dock.tsx). */
-    --dock-kept: 4.5rem;
-    --dock-room: calc(max(var(--dock-kept), var(--dock-tall, 0px)) + max(0.75rem, env(safe-area-inset-bottom)));
-    /* What has to fit under the book. */
-    --under: calc(var(--tail) + var(--leading) * var(--line-least) + var(--dock-room));
-    /* The book's tail shows below its cover by this share of its width. Never less than a third
-       of the window high, so that text at twice its size leaves a book to see: the line then
-       runs on below, and the page scrolls to it. */
+    /* What stands free above the line and below it, at the least. */
+    --line-clear: 20px;
+    /* The dock from the window's lower edge: the height kept for it, or the height it has
+       where text is set large (ui/dock.tsx), and what stands free under it. */
+    --dock-kept: 4.25rem;
+    --dock-foot: max(0.75rem, env(safe-area-inset-bottom));
+    --dock-room: calc(max(var(--dock-kept), var(--dock-tall, 0px)) + var(--dock-foot));
+    /* What has to fit under the book's tail. */
+    --under: calc(2 * var(--line-clear) + var(--leading) * var(--line-least) + var(--dock-room));
+    /* The book's tail shows below its cover by a share of its width. The book is never less
+       than 30% of the window high, so that text at twice its size leaves a book to see: the line
+       then runs on below, and the page scrolls to it. */
     --book-w: min(
       calc(var(--height-share) * var(--cover-ratio) * 100dvh),
-      calc(max(34dvh, (100dvh - 2 * var(--under)) / (1 + 0.09 * var(--cover-ratio))) * var(--cover-ratio)),
+      calc(max(30dvh, (100dvh - 2 * var(--under)) / (1 + 2 * var(--tail-share) * var(--cover-ratio))) * var(--cover-ratio)),
       calc(100vw - 2rem)
     );
+    --book-tail: calc(var(--book-w) * var(--tail-share));
     --book-h: calc(var(--book-w) / var(--cover-ratio));
     --middle: calc((100dvh - var(--book-h)) / 2);
     --book-top: var(--middle);
@@ -89,11 +91,11 @@
     /* Over the reach of the book's frame. */
     position: relative;
     grid-row: 2;
-    align-self: start;
+    /* In the middle of the room between the book's tail and the dock. */
+    align-self: center;
     max-width: 100%;
-    /* Under the book's tail and back board, which show below its cover. */
-    margin-top: calc(var(--tail) + var(--book-w) * 0.045);
-    padding: 0 1rem var(--dock-room);
+    margin-block: var(--book-tail) var(--dock-room);
+    padding: var(--line-clear) 1rem;
     text-align: center;
   }
 
@@ -103,7 +105,7 @@
     font-size: clamp(
       var(--line-least),
       min(
-        ((100dvh - var(--book-h)) / 2 - var(--dock-room) - var(--tail) - var(--book-w) * 0.045) / var(--leading),
+        ((100dvh - var(--book-h)) / 2 - var(--book-tail) - 2 * var(--line-clear) - var(--dock-room)) / var(--leading),
         (100vw - 2rem) / 9.4
       ),
       var(--line-most)
@@ -143,24 +145,33 @@
     .closed-stage {
       --book-w: min(
         calc(var(--width-share) * 100vw),
-        calc(max(34dvh, (100dvh - 2 * var(--under)) / (1 + 0.09 * var(--cover-ratio))) * var(--cover-ratio))
+        calc(max(30dvh, (100dvh - 2 * var(--under)) / (1 + 2 * var(--tail-share) * var(--cover-ratio))) * var(--cover-ratio))
       );
     }
   }
 
-  /* A phone too narrow for one row of the dock (below): room for two under the line, unopened
-     and in gold alike, so that the book keeps its place and its size. */
-  @media (max-width: 26.1875rem) and (min-height: 31.25rem) {
+  /* Narrower than 360 px the closed book's dock has two rows (below): room for both is kept,
+     unopened and in gold alike, so that the book keeps its place and its size. With no star
+     joined it has one row, and the line stands in the middle of the room that leaves. */
+  @media (max-width: 22.4375rem) and (min-height: 31.25rem) {
     .closed-stage {
       --dock-kept: 6.25rem;
+    }
+
+    .closed-stage > .joining {
+      transition: margin-bottom var(--duration-panel-open) var(--ease-panel-open);
+    }
+
+    html:not([data-figure]) body:not(:has(.dock [data-piece="take-back"], .dock[data-flows])) .closed-stage > .joining {
+      margin-bottom: calc(4.25rem + var(--dock-foot));
     }
   }
 
   /* A window too low for names in the dock: it lies lower and flatter. */
   @media (max-height: 31.249rem) {
     .closed-stage {
-      --tail: 0rem;
-      --dock-room: calc(max(3.625rem, var(--dock-tall, 0px)) + max(0.25rem, env(safe-area-inset-bottom)));
+      --dock-kept: 3.375rem;
+      --dock-foot: max(0.25rem, env(safe-area-inset-bottom));
     }
   }
 
@@ -221,12 +232,6 @@
     opacity: 0.45;
     pointer-events: none;
     transition: opacity var(--duration-panel-close) var(--ease-panel-close);
-  }
-
-  /* One name after another in one button: wide enough for the longest, so that nothing moves
-     under a pointer that presses it again and again. */
-  .dock .joining-action {
-    width: 8.25rem;
   }
 
   /* Groups are parted by the engraved line with 16 px free on each side of it, the row's own
@@ -301,17 +306,10 @@
       padding-inline: 0.125rem;
     }
 
-    /* Wide enough for "Open the" on one line. */
-    .dock :is(.joining-action, .piece[data-variant="primary"]):not(.theme-modes *) {
+    /* The primary action is the widest of them. */
+    .dock .piece[data-variant="primary"]:not(.theme-modes *) {
       flex-grow: 2;
       min-width: 4.5rem;
-    }
-
-    /* "Done" alone: a piece in the middle of the plate, not a bar of gold. */
-    .dock[data-state="titling"] .piece:not(.theme-modes *) {
-      flex: 0 0 auto;
-      width: auto;
-      min-width: 6rem;
     }
 
     /* A name is one line on every phone; where the row cannot hold them, a piece goes to the
@@ -333,56 +331,53 @@
     }
   }
 
-  /* Too narrow for the two of joining beside the rest: theirs is a row of their own, the lower
-     one, so that the button under the finger stays where it was. Each name stands beside its
-     icon, so that two rows stay low. From 360 px wide the dock is one row until it offers to
-     open; on a narrower window the joining button has its own from the start. */
-  @media (max-width: 26.1875rem) and (min-height: 31.25rem) {
-    .dock-body:has([data-piece="open"]:not([hidden])) {
-      padding-block: 0.25rem;
+  /* Where the longest row, with "Open" and "Take back", only just fits: less beside the line. */
+  @media (max-width: 24.3125rem) {
+    .dock-body {
+      padding-inline: 0.375rem;
     }
 
-    .dock-body:has([data-piece="open"]:not([hidden])) .piece:not(.theme-modes *) {
-      flex-direction: row;
-      gap: 0.375rem;
-      min-height: 2.75rem;
-    }
-
-    /* A break before the two, however few stand in the row above. */
-    .dock-body:has([data-piece="open"]:not([hidden])):not(:has(> .theme-modes))::before {
-      content: "";
-      flex-basis: 100%;
-      order: 1;
-    }
-
-    .dock-body:has([data-piece="open"]:not([hidden])) .piece:is(.joining-action, .joining-open) {
-      order: 1;
-      flex-basis: calc(50% - 0.25rem);
-    }
-
-    .dock-body:has([data-piece="open"]:not([hidden])) .groove {
-      display: none;
+    .dock .groove {
+      margin-inline: 0.375rem;
     }
   }
 
+  /* Narrower than 360 px, "Open" and "Take back" have a row of their own, below the rest, and
+     the line after them goes: none stands at the end of a row. Each name stands beside its
+     icon, so that two rows stay low. On every wider phone the closed book's dock is one row. */
   @media (max-width: 22.4375rem) and (min-height: 31.25rem) {
-    .dock-body:has([data-when="unopened"]:not([hidden])) {
-      padding-block: 0.25rem;
-    }
+    .dock-body:has([data-piece="take-back"]):not(:has(> .theme-modes)),
+    html[data-figure] .dock-body:has([data-when="gold"]):not(:has(> .theme-modes)) {
+      /* A closed book with its gold has four beside their line in the upper row: at 320 px
+         every point of it counts. */
+      column-gap: 0;
+      padding: 0.25rem;
 
-    .dock-body:has([data-when="unopened"]:not([hidden])) .piece:not(.theme-modes *) {
-      flex-direction: row;
-      gap: 0.375rem;
-      min-height: 2.75rem;
-    }
+      .piece:not(.theme-modes *) {
+        flex-direction: row;
+        gap: 0.25rem;
+        min-height: 2.75rem;
+      }
 
-    .dock-body:has([data-when="unopened"]:not([hidden])) .joining-action {
-      order: 1;
-      flex-basis: 100%;
-    }
+      .groove {
+        margin-inline: 0.25rem;
+      }
 
-    .dock-body:has([data-when="unopened"]:not([hidden])) .groove {
-      display: none;
+      /* The break before the row of the two, however few stand in the row above. */
+      &::before {
+        content: "";
+        flex-basis: 100%;
+        order: 1;
+      }
+
+      .piece:is([data-piece="open"], [data-piece="take-back"]) {
+        order: 1;
+        flex-basis: calc(50% - 0.25rem);
+      }
+
+      :is([data-piece="open"], [data-piece="take-back"]) + .groove {
+        display: none;
+      }
     }
   }
 
@@ -427,12 +422,9 @@
       white-space: nowrap;
     }
 
-    .dock .joining-action {
-      width: auto;
-    }
   }
 
-  /* Too tall to lie over a closed book (ui/dock.tsx): after the page, where a scroll finds it. */
+  /* Too tall to lie under a closed book (ui/dock.tsx): after the page, where a scroll finds it. */
   body:has(.dock[data-flows]) .closed-stage {
     --dock-room: 1rem;
   }
@@ -444,11 +436,6 @@
     left: 0 !important;
     width: auto;
     margin: 0.5rem 0.5rem max(0.5rem, env(safe-area-inset-bottom));
-  }
-
-  /* While the title is typed the dock stands on the keyboard, with "Done" alone. */
-  .dock[data-state="titling"] {
-    bottom: calc(var(--keyboard, 0px) + max(0.5rem, env(safe-area-inset-bottom)));
   }
 
   /* ——— The name of a piece that shows its icon alone ——— */
@@ -556,13 +543,14 @@
     }
   }
 
-  /* A sky that stands of itself has nothing to hold. */
-  :root[data-sky="none"] .sky-hold {
+  /* A sky that stands of itself has nothing to hold; and no line stands at the dock's end. */
+  :root[data-sky="none"] :is(.sky-hold, .groove:has(+ .sky-hold:last-child)) {
     display: none;
   }
 
   @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-    .sky-hold {
+    .sky-hold,
+    .groove:has(+ .sky-hold:last-child) {
       display: none;
     }
   }

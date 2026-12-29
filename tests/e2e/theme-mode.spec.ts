@@ -23,7 +23,8 @@ test("makes theme a state of the dock, which a press elsewhere only brings back"
   const whole = await width();
   await showThemes(page);
   await dockAtRest(page);
-  expect(await width()).toBeLessThan(whole);
+  // Three pieces of their own: wider than the unopened book's few, narrower than a fuller dock.
+  expect(await width()).not.toBe(whole);
   await expect(page.locator(".dock-body .piece:visible")).toHaveText(["Light", "Dark", "System"]);
   await expect(page.getByRole("radio", { name: "Dark" })).toBeFocused();
 

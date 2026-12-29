@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * The one dock (DESIGN.md, Layout: the dock): what it holds before each thing the visitor may
- * have before them, where the keyboard goes as it changes, and the title typed on the cover.
+ * have before them, and where the keyboard goes as it changes.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -73,6 +73,12 @@ const star = (number: number) =>
   screen.getByRole("button", { name: (name) => name.startsWith(`Star ${number},`) });
 const join = (...numbers: number[]) => numbers.forEach((number) => fireEvent.click(star(number)));
 const onCover = () => document.querySelector(".closed-book-title")!.textContent;
+/** The engraved lines and the pieces to be seen, in their order: "|" for a line. */
+const laid = () =>
+  [...dock().querySelectorAll<HTMLElement>("[data-piece]")]
+    .filter((part) => !part.closest("[hidden]"))
+    .map((part) => (part.matches(".groove") ? "|" : part.textContent))
+    .join(" ");
 const openBook = () => screen.queryByRole("region", { name: "Open book" });
 const press = async (name: string) => {
   const found = piece(name);
@@ -82,37 +88,47 @@ const press = async (name: string) => {
 const gold = async (title = "Summer") => {
   await kept(title);
   render(<Stage />);
-  await waitFor(() => expect(piece("Title")).toBeDefined());
+  await waitFor(() => expect(piece("Start a new book")).toBeDefined());
 };
 const open = async () => {
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Open the book" })));
+  await act(async () => fireEvent.click(piece("Open the book")));
   await waitFor(() => expect(openBook()?.getAttribute("data-live")).toBe("true"));
 };
-const unread = () => waitFor(() => expect(within(dock()).queryByRole("button", { name: "Title" })).toBeNull());
+const unread = () => waitFor(() => expect(within(dock()).queryByRole("button", { name: "Start a new book" })).toBeNull());
 
 describe("the dock", () => {
-  it("holds, for a book never opened, the way to a figure, the sky, the theme, and the report", async () => {
+  it("holds, for a book never opened, only the sky, the theme, and the report", async () => {
     render(<Stage />);
     await unread();
-    expect(pieces()).toEqual(["Draw one for me", "Hold the sky still", "Theme", "Report a problem"]);
+    expect(pieces()).toEqual(["Hold the sky still", "Theme", "Report a problem"]);
+    // No line stands at an end of the dock.
+    expect(laid()).toBe("Sky Theme Report");
   });
 
-  it("holds Take back from the first star joined by hand, and Open the book from the third", async () => {
+  it("holds Take back from the first star joined, and Open before it from the third", async () => {
     render(<Stage />);
     await unread();
     join(1);
     expect(pieces()).toEqual(["Take back", "Hold the sky still", "Theme", "Report a problem"]);
+    expect(laid()).toBe("Take back | Sky Theme Report");
     join(5, 8);
-    expect(pieces()).toEqual(["Take back", "Open the book", "Hold the sky still", "Theme", "Report a problem"]);
+    expect(pieces()).toEqual(["Open the book", "Take back", "Hold the sky still", "Theme", "Report a problem"]);
+    expect(laid()).toBe("Open Take back | Sky Theme Report");
     expect(piece("Open the book").dataset.variant).toBe("primary");
+    // Two stars are no figure: it goes, not waits.
+    await press("Take back");
+    expect(within(dock()).queryByRole("button", { name: "Open the book" })).toBeNull();
   });
 
-  it("holds, for a closed book with its gold, its title, a new book, and the rest", async () => {
+  it("holds, for a closed book with its gold, Open, a new book, and the rest", async () => {
     await gold();
-    expect(pieces()).toEqual(["Title", "Start a new book", "Hold the sky still", "Theme", "Report a problem"]);
-    // The title is on the cover, and no field stands under the book.
+    expect(pieces()).toEqual(["Open the book", "Start a new book", "Hold the sky still", "Theme", "Report a problem"]);
+    expect(laid()).toBe("Open | New | Sky Theme Report");
+    expect(piece("Open the book").dataset.variant).toBe("primary");
     expect(onCover()).toBe("Summer");
+    // The title is typed above the open book, and only there.
     expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+    await open();
   });
 
   it("holds, for an open book, the tools that work, the page buttons, and the sky", async () => {
@@ -127,7 +143,9 @@ describe("the dock", () => {
     await gold();
     await open();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Close the book" })));
-    await waitFor(() => expect(pieces()).toEqual(["Title", "Start a new book", "Hold the sky still", "Theme", "Report a problem"]));
+    await waitFor(() =>
+      expect(pieces()).toEqual(["Open the book", "Start a new book", "Hold the sky still", "Theme", "Report a problem"]),
+    );
   });
 
   it("holds the sky still and lets it go", async () => {
@@ -205,7 +223,7 @@ describe("the dock", () => {
   it("is brought back by a press anywhere else, which does nothing more", async () => {
     await gold();
     await press("Theme");
-    const book = screen.getByRole("button", { name: "Open the book" });
+    const book = document.querySelector<HTMLButtonElement>(".cover-open")!;
     let down = true;
     await act(async () => void (down = fireEvent.pointerDown(book)));
     // Refused, so that neither the focus nor anything under it hears of it.
@@ -233,7 +251,6 @@ describe("the dock", () => {
     await act(async () => void fireEvent.click(star(1)));
     fireEvent.pointerUp(star(1));
     expect(chosen()).toBeNull();
-    expect(pieces()).toContain("Draw one for me");
     expect(pieces()).not.toContain("Take back");
   });
 
@@ -326,6 +343,8 @@ describe("the dock", () => {
       render(<Stage />);
       await unread();
       join(1, 5);
+      // The dock hears of what changed once the act is over.
+      await act(async () => {});
       const had = bodyWidth();
       join(8);
       const takes = bodyWidth();
@@ -376,6 +395,7 @@ describe("the dock", () => {
       render(<Stage />);
       await unread();
       join(1, 5);
+      await act(async () => {});
       dock().setAttribute("data-flows", "");
       slid.length = 0;
       eased.length = 0;
@@ -423,12 +443,12 @@ describe("the dock", () => {
 
   it("goes along its pieces by the arrows", async () => {
     await gold();
-    piece("Title").focus();
-    fireEvent.keyDown(piece("Title"), { key: "ArrowRight" });
+    piece("Open the book").focus();
+    fireEvent.keyDown(piece("Open the book"), { key: "ArrowRight" });
     expect(document.activeElement).toBe(piece("Start a new book"));
     fireEvent.keyDown(piece("Start a new book"), { key: "ArrowLeft" });
-    expect(document.activeElement).toBe(piece("Title"));
-    fireEvent.keyDown(piece("Title"), { key: "End" });
+    expect(document.activeElement).toBe(piece("Open the book"));
+    fireEvent.keyDown(piece("Open the book"), { key: "End" });
     expect(document.activeElement).toBe(within(dock()).getByRole("link", { name: "Report a problem" }));
   });
 });
@@ -458,80 +478,26 @@ describe("the keyboard", () => {
     expect(dock().contains(document.activeElement)).toBe(true);
   });
 
-  it("goes to a neighbour when Open the book has no figure left to open", async () => {
+  it("goes to Take back as Open goes with the third star taken back", async () => {
     render(<Stage />);
     await unread();
     join(1, 5, 8);
     piece("Open the book").focus();
-    fireEvent.keyDown(piece("Open the book"), { key: "Backspace" });
-    await waitFor(() => expect(piece("Open the book").disabled).toBe(true));
-    await waitFor(() => expect(dock().contains(document.activeElement)).toBe(true));
-    expect(document.activeElement).not.toBe(piece("Open the book"));
-  });
-});
-
-describe("the title typed on the cover", () => {
-  const field = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Title" });
-  const typing = () => screen.queryByRole("textbox", { name: "Title" });
-
-  it("is opened by Title, with only Done in the dock", async () => {
-    await gold();
-    await press("Title");
-    expect(document.activeElement).toBe(field());
-    expect(field().value).toBe("Summer");
-    expect(field().maxLength).toBe(60);
-    expect(pieces()).toEqual(["Done"]);
+    await act(async () => fireEvent.keyDown(piece("Open the book"), { key: "Backspace" }));
+    await waitFor(() => expect(document.activeElement).toBe(piece("Take back")));
   });
 
-  it("stands on the cover as it is typed, and is kept", async () => {
-    await gold();
-    await press("Title");
-    await act(async () => fireEvent.change(field(), { target: { value: "Winter in Kyoto" } }));
-    await waitFor(() => expect(onCover()).toBe("Winter in Kyoto"));
-    fireEvent.keyDown(field(), { key: "Enter" });
-    expect(typing()).toBeNull();
-    await waitFor(async () => {
-      const loaded = await storage.loadBook();
-      expect(loaded.ok && loaded.value?.title).toBe("Winter in Kyoto");
-    });
-    cleanup();
+  it.each(["its button", "Backspace"])("goes back to the stars as the last star is taken back by %s", async (how) => {
     render(<Stage />);
-    await waitFor(() => expect(onCover()).toBe("Winter in Kyoto"));
-  });
-
-  it.each(["Enter", "Escape"])("ends at %s, and the keyboard goes back to Title", async (key) => {
-    await gold();
-    await press("Title");
-    await act(async () => fireEvent.keyDown(field(), { key }));
-    expect(typing()).toBeNull();
-    expect(document.activeElement).toBe(piece("Title"));
-  });
-
-  it("ends at Done", async () => {
-    await gold();
-    await press("Title");
-    await press("Done");
-    expect(typing()).toBeNull();
-    expect(document.activeElement).toBe(piece("Title"));
-  });
-
-  it("ends at a press elsewhere, which does nothing else", async () => {
-    await gold();
-    await press("Title");
-    await act(async () => fireEvent.pointerDown(document.body));
-    expect(typing()).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Open the book" }));
-    expect(openBook()).toBeNull();
-    // The press is over: the next click is the visitor's again.
-    fireEvent.pointerUp(document.body);
-    await act(() => new Promise((next) => setTimeout(next)));
-  });
-
-  it("takes no line break, also from what is pasted", async () => {
-    await gold();
-    await press("Title");
-    await act(async () => fireEvent.change(field(), { target: { value: "Sea\nair" } }));
-    expect(field().value).toBe("Sea air");
+    await unread();
+    join(1);
+    piece("Take back").focus();
+    await act(async () =>
+      how === "Backspace" ? fireEvent.keyDown(piece("Take back"), { key: "Backspace" }) : fireEvent.click(piece("Take back")),
+    );
+    // Not to the piece beside it, which would hold the sky at the next press.
+    await act(async () => {});
+    expect(document.activeElement).toBe(star(1));
   });
 });
 
@@ -564,11 +530,11 @@ describe("the room the dock needs", () => {
   }
 
   // The closed book keeps room under it for the dock as it stands; with text so large that the
-  // dock would lie over the least book, the dock goes after the page.
+  // dock would lie over the line under the least book, the dock goes after the page.
   it.each([
     ["a dock of one row", 68, false],
-    ["a dock of rows that text at twice its size made, short of the book", 220, false],
-    ["a dock that would lie over the book", 240, true],
+    ["a dock of rows that text at twice its size made, short of the line", 150, false],
+    ["a dock that would lie over the line", 160, true],
   ])("is said to the page for %s", (_, tall, flows) => {
     expect(measured("gold", tall)).toEqual({ flows, kept: `${tall}px` });
   });

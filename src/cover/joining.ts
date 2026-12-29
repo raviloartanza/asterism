@@ -13,7 +13,6 @@ import {
   constellationOf,
   COVER_STARS,
   NO_FIGURE,
-  onRequest,
   SQUARE,
   startAt,
   step,
@@ -29,13 +28,9 @@ import { drawGold, drawLeaving, drawWave } from "./gold";
 export type Joining = {
   joined: readonly number[];
   end: number | null;
-  /** The last change was the visitor's own hand: it can be taken back. */
-  hand: boolean;
-  /** A figure has been made on request: asking again gives another. */
-  drawn: boolean;
 };
 
-export const UNJOINED: Joining = { joined: [], end: null, hand: false, drawn: false };
+export const UNJOINED: Joining = { joined: [], end: null };
 
 /** How a star is met, in CSS pixels (DESIGN.md, Effects, "Star that answers"). */
 const MOUSE = { reach: 90, snap: 24, hit: 28 };
@@ -90,11 +85,6 @@ export function createCover(
   let figure: Figure = NO_FIGURE;
   /** The figure the cover holds in gold: not until the wave has run over it. */
   let gilt: Constellation | null = null;
-  let hand = false;
-  let drawn = false;
-  /** The steps of a figure on request that are still to be drawn. */
-  let pending: number[] = [];
-  let drawing: ReturnType<typeof setTimeout> | undefined;
   /** The wave of gilding, while it runs. */
   let wave: { done: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
   let running: Animation | null = null;
@@ -151,7 +141,7 @@ export function createCover(
   };
   /** The typeface the title is set in. */
   const family = () => getComputedStyle(find(".closed-book-title")).fontFamily;
-  const tell = () => onStar({ joined: figure.joined, end: figure.end, hand, drawn });
+  const tell = () => onStar({ joined: figure.joined, end: figure.end });
 
   /** The star nearest the point within `reach` of it, or none. */
   function nearest(x: number, y: number, reach: number) {
@@ -311,26 +301,13 @@ export function createCover(
     thread.hasAttribute("data-taut") &&
     (end.to === star || (end.x === COVER_STARS[star].x && end.y === COVER_STARS[star].y));
 
-  /** A step, by hand or as part of a figure on request. */
-  function go(to: number, { own = true, landing = lies(to) } = {}) {
+  function go(to: number, landing = lies(to)) {
     const next = step(figure, to);
     if (next === figure) return;
     figure = next;
-    hand = own;
     slacken();
     redraw({ landing });
     tell();
-  }
-
-  /** Draws at once what is left of a figure on request. */
-  function cut() {
-    clearTimeout(drawing);
-    while (pending.length) go(pending.shift()!, { own: false });
-  }
-
-  function drawNext() {
-    go(pending.shift()!, { own: false });
-    if (pending.length) drawing = setTimeout(drawNext, duration("draw-step"));
   }
 
   /* ——— The pointer ——— */
@@ -338,7 +315,6 @@ export function createCover(
   function down(event: PointerEvent) {
     if (event.button !== 0 || !event.isPrimary || coloured()) return;
     moved();
-    cut();
     const meet = event.pointerType === "touch" ? FINGER : MOUSE;
     const at = nearest(squareX(event.clientX), squareY(event.clientY), meet.hit * scale());
     if (at < 0) return;
@@ -375,7 +351,7 @@ export function createCover(
     const over = x > -48 && y > -48 && x < width + 48 && y < height + 48;
     host.toggleAttribute("data-lit", over);
     if (over) light.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-    if (coloured() || pending.length) return;
+    if (coloured()) return;
 
     const pressing = press.id === event.pointerId;
     // A finger is a pointer only while it is down.
@@ -412,7 +388,7 @@ export function createCover(
       if (dx * dx + dy * dy <= meet.snap * units * meet.snap * units) met = at;
     }
     // Drawn over a star, the thread lies down there and goes on from it.
-    if (pressing && met >= 0) go(met, { landing: true });
+    if (pressing && met >= 0) go(met, true);
     if (figure.end === null) reach(sx, sy);
     else if (pressing) draw(sx, sy, met);
     else rest(canOpen(figure) ? met : at);
@@ -671,33 +647,15 @@ export function createCover(
     /** A star is pressed by its button: by the keyboard, or by a screen reader. */
     press(star: number) {
       if (byPointer || coloured()) return;
-      cut();
       go(star);
     },
 
     take() {
-      if (coloured()) return;
-      cut();
-      if (!figure.back) return;
+      if (coloured() || !figure.back) return;
       figure = takeBack(figure);
-      hand = figure.joined.length > 0;
       slacken();
       redraw();
       tell();
-    },
-
-    /** Draws a figure for the visitor, star by star. */
-    draw() {
-      if (coloured()) return;
-      clearTimeout(drawing);
-      pending = onRequest(Math.random, figure);
-      figure = NO_FIGURE;
-      drawn = true;
-      hand = false;
-      answer(-1);
-      redraw();
-      if (quiet()) cut();
-      else drawNext();
     },
 
     /**
@@ -730,9 +688,7 @@ export function createCover(
 
     /** Ends the figure: it turns to gold, and is handed on to be kept. */
     finish() {
-      if (coloured()) return;
-      cut();
-      if (!canOpen(figure)) return;
+      if (coloured() || !canOpen(figure)) return;
       const constellation = constellationOf(figure);
       answer(-1);
       slacken();
@@ -776,7 +732,6 @@ export function createCover(
       paintGold(host, null);
       gilt = null;
       figure = NO_FIGURE;
-      hand = drawn = false;
       redraw();
       tell();
     },
@@ -841,7 +796,6 @@ export function createCover(
     },
 
     dispose() {
-      clearTimeout(drawing);
       wave?.done();
       still();
       spilt?.parentElement!.remove();

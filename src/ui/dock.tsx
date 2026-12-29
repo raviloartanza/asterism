@@ -192,9 +192,9 @@ function keep(dock: HTMLElement) {
   };
 }
 
-/** More of the window's height than this, and the dock would lie over the book: the least
-    book is a third of the window high and stands in its middle (app/globals.css). */
-const TALL = 0.3;
+/** More of the window's height than this, and the dock would lie over the line under the book:
+    the least book is 30% of the window high and stands in its middle (app/globals.css). */
+const TALL = 0.2;
 
 /**
  * The arrows go along a toolbar as well as the Tab key (WAI-ARIA, Toolbar); on the page buttons

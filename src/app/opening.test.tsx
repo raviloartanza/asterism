@@ -138,7 +138,8 @@ async function kept() {
   await storage.saveBook({ ...recordOf(book), lastPage: 4 }, book.pages);
 }
 
-const openButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Open the book" });
+/** What opens the book: the cover once it has gold, else the dock's "Open". */
+const openButton = () => screen.getAllByRole<HTMLButtonElement>("button", { name: "Open the book" })[0];
 const star = (number: number) => screen.getByRole("button", { name: (name) => name.startsWith(`Star ${number},`) });
 const openBook = () => screen.queryByRole("region", { name: "Open book", hidden: true });
 const closedStage = () => document.querySelector("main")!;

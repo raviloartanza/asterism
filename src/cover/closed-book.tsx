@@ -17,7 +17,6 @@ import {
   useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent,
-  type ReactNode,
   type Ref,
   type RefObject,
 } from "react";
@@ -64,7 +63,7 @@ const noChanges = () => () => {};
 
 export type ClosedBookHandle = Pick<
   Cover,
-  "draw" | "take" | "finish" | "settle" | "unfinish" | "show" | "frame" | "holds" | "gold" | "leaving" | "wave" | "flash" | "lettering" | "stands" | "passOn" | "handOver"
+  "take" | "finish" | "settle" | "unfinish" | "show" | "frame" | "holds" | "gold" | "leaving" | "wave" | "flash" | "lettering" | "stands" | "passOn" | "handOver"
 > & {
   /** Puts the keyboard on the book's button. */
   focus(): void;
@@ -81,7 +80,7 @@ export function ClosedBook({
   onStar,
   onFinish,
   inScene,
-  editor,
+  titleId,
   ref,
 }: {
   title: string;
@@ -96,11 +95,12 @@ export function ClosedBook({
   onFinish: (constellation: Constellation, gilded: Promise<void>, byScene: boolean) => void;
   /** Whether the gilding is to run in the leather of the 3D book (joining.ts). */
   inScene?: () => boolean;
-  /** While the title is typed: the field that lies over its place, given the lines it takes. */
-  editor?: (rows: number) => ReactNode;
+  /** The id of the lettering, where what stands outside the book is described by the title. */
+  titleId?: string;
   ref?: Ref<ClosedBookHandle>;
 }) {
   const id = useId();
+  const letteringId = titleId ?? `${id}-title`;
   const host = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -110,13 +110,6 @@ export function ClosedBook({
   /** The one star the Tab key stops at. */
   const [stop, setStop] = useState(0);
   const [joined, setJoined] = useState<readonly number[]>([]);
-  // Once the title has been written a light runs over it.
-  const [wrote, setWrote] = useState(false);
-  const [shine, setShine] = useState(0);
-  if (wrote !== (editor !== undefined)) {
-    setWrote(!wrote);
-    if (wrote) setShine(shine + 1);
-  }
   // The script is in the server's markup, and has run by the time React is here.
   const serverMarkup = useSyncExternalStore(noChanges, () => false, () => true);
 
@@ -141,7 +134,6 @@ export function ClosedBook({
   useImperativeHandle(
     ref,
     () => ({
-      draw: () => cover.current!.draw(),
       take: () => cover.current!.take(),
       finish: () => cover.current!.finish(),
       settle: () => cover.current!.settle(),
@@ -272,7 +264,7 @@ export function ClosedBook({
           </g>
         </svg>
       </span>
-      <span ref={lettering} id={id} className="closed-book-title">
+      <span ref={lettering} id={letteringId} className="closed-book-title">
         {lines.map((line, at) => (
           <span key={at} data-line>
             {line}
@@ -319,22 +311,12 @@ export function ClosedBook({
         className="cover-open"
         hidden={gold === false}
         aria-label="Open the book"
-        aria-describedby={title ? id : undefined}
+        aria-describedby={title ? letteringId : undefined}
         aria-busy={busy || undefined}
         onClick={() => {
           if (!busy) onOpen();
         }}
       />
-      {shine > 0 && lines.length > 0 && (
-        <span key={shine} className="closed-book-title title-shine" aria-hidden="true" onAnimationEnd={() => setShine(0)}>
-          {lines.map((line, at) => (
-            <span key={at} data-line>
-              {line}
-            </span>
-          ))}
-        </span>
-      )}
-      {editor?.(lines.length)}
       {serverMarkup && (
         // A constant of ours, never a visitor's text. It reads numbers alone (first-paint.ts).
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: coverScript() }} />

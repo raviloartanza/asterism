@@ -2,13 +2,13 @@
 
 /**
  * Where everyone arrives: the closed book in the middle (PRD FR-01). While it is unopened its
- * stars are joined there (PRD FR-38); once it has its figure its title is below it, and the open
- * book comes over them when it is opened.
+ * stars are joined there (PRD FR-38); once it has its figure it waits to be opened, and the open
+ * book comes over it.
  */
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
@@ -28,14 +28,13 @@ import { newBook } from "@/book/new";
 import { createIndexedStorage } from "@/storage/indexed-db";
 import { createLocks } from "@/store/locks";
 import { createVisitorBook } from "@/store/visitor-book";
-import { CoverTitle } from "@/ui/cover-title";
 import { Dock, durationOf, Piece } from "@/ui/dock";
-import { done, newBook as newBookCut, report, title as titleCut } from "@/ui/icons/closed";
+import { newBook as newBookCut, report } from "@/ui/icons/closed";
 import { Tooltip } from "@/ui/tooltip";
 import { Icon } from "@/ui/icons/icon";
 import { SkyHoldControl } from "@/ui/sky-hold-control";
 import { ThemeModeControl } from "@/ui/theme-mode-control";
-import { JoiningLine, JoiningPieces } from "./joining-controls";
+import { Groove, JoiningLine, JoiningPieces, OpenPiece } from "./joining-controls";
 import { lazyPictures } from "./lazy-pictures";
 import { NewBookDialog } from "./new-book-dialog";
 import { Notices } from "./notices";
@@ -60,6 +59,7 @@ const MEASURE = {
   "--laptop-share": CLOSED_BOOK.heightShare,
   "--tablet-share": CLOSED_BOOK.tabletShare,
   "--width-share": CLOSED_BOOK.widthShare,
+  "--tail-share": CLOSED_BOOK.tail / CLOSED_BOOK.width,
 } as CSSProperties;
 
 /** The pages of a book that has none yet: what is made ready from it serves any book. */
@@ -89,11 +89,8 @@ export function Stage({ nonce }: { nonce?: string }) {
     () => 0,
   );
   const [joining, setJoining] = useState<Joining>(UNJOINED);
-  /** The title is being typed on the cover. */
-  const [titling, setTitling] = useState(false);
-  /** The keyboard is to go back to "Title" once it is typed. */
-  const titlePiece = useRef<HTMLButtonElement>(null);
-  const backToTitle = useRef(false);
+  /** The cover's lettering, by which the dock's "Open" says which book it opens. */
+  const titleId = useId();
   /** Where the open book's tools go in the dock, and what a panel beside it takes of the window. */
   const [tools, setTools] = useState<HTMLDivElement | null>(null);
   const [aside, setAside] = useState(0);
@@ -218,41 +215,35 @@ export function Stage({ nonce }: { nonce?: string }) {
     [open, intoLeather],
   );
 
-  const titled = useCallback(
-    (back: boolean) => {
-      backToTitle.current = back;
-      setTitling(false);
-      // A light over the title just written: the scene's, where its book stands; else the cover's.
-      if (visitor.book()?.title && !calm()) scene?.shine();
-      void visitor.settle();
-    },
-    [visitor, scene],
-  );
-  // Before the dock looks for a neighbour of the "Done" that is gone.
-  useLayoutEffect(() => {
-    if (titling || !backToTitle.current) return;
-    backToTitle.current = false;
-    titlePiece.current?.focus({ preventScroll: true });
-  }, [titling]);
-  // Only a closed book has its title typed on it.
-  if (titling && at !== "closed") setTitling(false);
-
   /** What is before the visitor, by which the dock is laid out. */
-  const before = titling
-    ? "titling"
-    : opened && (at === "opening" || at === "open")
-      ? "open"
-      : gold === true
-        ? "gold"
-        : gold === false
-          ? "unopened"
-          : "unknown";
+  const before =
+    opened && (at === "opening" || at === "open") ? "open" : gold === true ? "gold" : gold === false ? "unopened" : "unknown";
 
-  /** Backspace takes the last joined star back, also from the dock; not while text is written. */
-  const takeBack = useCallback((event: KeyboardEvent) => {
-    const writing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
-    if (event.key === "Backspace" && !writing) cover.current?.take();
-  }, []);
+  /** The closed book is pressed, on its cover or in the dock. */
+  const openClosed = () => {
+    // Where the scene moves the book, the movement flashes it and rings the sky.
+    if (!scene) {
+      cover.current?.flash();
+      alive.current?.wave(true);
+    }
+    void open();
+  };
+
+  /** The last joined star is taken back, by the dock or by Backspace. */
+  const stepBack = useCallback(() => {
+    // With the last star "Take back" goes, and the keyboard goes to the stars rather than to
+    // the piece beside it.
+    if (joining.joined.length === 1 && document.activeElement?.closest('[data-piece="take-back"]')) cover.current?.focusStar();
+    cover.current?.take();
+  }, [joining]);
+  /** Backspace, also from the dock; not while text is written. */
+  const takeBack = useCallback(
+    (event: KeyboardEvent) => {
+      const writing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
+      if (event.key === "Backspace" && !writing) stepBack();
+    },
+    [stepBack],
+  );
 
   // A new book: the keyboard is on its stars. After the cover has been given it, above.
   useEffect(() => {
@@ -304,29 +295,11 @@ export function Stage({ nonce }: { nonce?: string }) {
           gold={gold}
           busy={at === "opening"}
           nonce={nonce}
-          onOpen={() => {
-            // Where the scene moves the book, the movement flashes it and rings the sky.
-            if (!scene) {
-              cover.current?.flash();
-              alive.current?.wave(true);
-            }
-            void open();
-          }}
+          titleId={titleId}
+          onOpen={openClosed}
           onStar={onStar}
           onFinish={onFinish}
           inScene={inScene}
-          editor={
-            titling
-              ? (rows) => (
-                  <CoverTitle
-                    title={title}
-                    rows={rows}
-                    onRename={(next) => void visitor.rename(next)}
-                    onDone={titled}
-                  />
-                )
-              : undefined
-          }
         />
         <JoiningLine joining={joining} hidden={gold === true} />
       </main>
@@ -347,57 +320,34 @@ export function Stage({ nonce }: { nonce?: string }) {
         />
       )}
       <Dock state={before} aside={before === "open" ? aside : 0} onKeyDown={takeBack}>
-        {titling ? (
-          <Piece
-            id="done"
-            variant="primary"
-            cut={done}
-            name="Done"
-            data-title-done
-            // The field keeps the keyboard until the press is over, and a phone its keyboard.
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={() => titled(true)}
-          />
-        ) : (
-          <>
-            {/* Until the book is read both are there: the styles show the one the first paint does. */}
-            {(before === "unopened" || before === "unknown") && (
-              <div className="dock-when" data-when="unopened" inert={at !== "closed"}>
-                <JoiningPieces
-                  joining={joining}
-                  openRef={openFigure}
-                  onOpen={() => cover.current?.finish()}
-                  onTake={() => cover.current?.take()}
-                  onDraw={() => cover.current?.draw()}
-                />
-              </div>
-            )}
-            {(before === "gold" || before === "unknown") && !damaged && (
-              <div className="dock-when" data-when="gold" inert={at !== "closed"}>
-                <Piece id="title" ref={titlePiece} cut={titleCut} name="Title" onClick={() => setTitling(true)} />
-                <Piece
-                  id="new-book"
-                  cut={newBookCut}
-                  name="New"
-                  aria-label="Start a new book"
-                  onClick={() => {
-                    setWanted(true);
-                    renewal.ask();
-                  }}
-                />
-              </div>
-            )}
-          </>
+        {/* Until the book is read both are there: the styles show the one the first paint does. */}
+        {(before === "unopened" || before === "unknown") && (
+          <div className="dock-when" data-when="unopened" inert={at !== "closed"}>
+            <JoiningPieces joining={joining} openRef={openFigure} onOpen={() => cover.current?.finish()} onTake={stepBack} />
+          </div>
+        )}
+        {(before === "gold" || before === "unknown") && !damaged && (
+          <div className="dock-when" data-when="gold" inert={at !== "closed"}>
+            <OpenPiece describedBy={title ? titleId : undefined} onClick={openClosed} />
+            <Groove />
+            <Piece
+              id="new-book"
+              cut={newBookCut}
+              name="New"
+              aria-label="Start a new book"
+              onClick={() => {
+                setWanted(true);
+                renewal.ask();
+              }}
+            />
+            <Groove />
+          </div>
         )}
         {/* The open book puts its tools here (book-view.tsx). */}
         <div ref={setTools} className="dock-open" hidden={before !== "open"} inert={at !== "open"} />
-        {!titling && (
-          <>
-            <span className="groove" data-piece="groove" aria-hidden="true" />
-            <SkyHoldControl />
-          </>
-        )}
-        {!titling && before !== "open" && (
+        {before === "open" && <Groove />}
+        <SkyHoldControl />
+        {before !== "open" && (
           <>
             <ThemeModeControl />
             <a href={CONTACT} className="piece" data-piece="report" data-tip="Report a problem" aria-label="Report a problem">

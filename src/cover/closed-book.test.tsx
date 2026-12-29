@@ -121,7 +121,7 @@ describe("the unopened cover", () => {
   it("joins a star by its button, as the keyboard and screen readers press it", () => {
     const { host, said } = show();
     fireEvent.click(star(/^Star 1,/));
-    expect(said()).toMatchObject({ joined: [0], end: 0, hand: true });
+    expect(said()).toEqual({ joined: [0], end: 0 });
     fireEvent.click(star(/^Star 4,/));
     expect(said()).toMatchObject({ joined: [0, 3], end: 3 });
     expect(mark(host, 3).hasAttribute("data-lit")).toBe(true);
@@ -308,54 +308,16 @@ describe("joining by the pointer", () => {
   });
 });
 
-describe("taking back and drawing on request", () => {
+describe("taking back", () => {
   it("takes the last step back", () => {
     const { host, ref, said } = show();
     tap(host, 0);
     tap(host, 4);
     act(() => ref.current!.take());
-    expect(said()).toMatchObject({ joined: [0], end: 0, hand: true });
+    expect(said()).toEqual({ joined: [0], end: 0 });
     act(() => ref.current!.take());
-    expect(said()).toMatchObject({ joined: [], end: null, hand: false });
+    expect(said()).toEqual({ joined: [], end: null });
     expect(mark(host, 0).hasAttribute("data-lit")).toBe(false);
-  });
-
-  it("draws a figure star by star, and another when asked again", () => {
-    vi.useFakeTimers();
-    const { host, ref, said } = show();
-    act(() => ref.current!.draw());
-    // The first at once, the rest one by one.
-    expect(said()!.joined).toHaveLength(1);
-    act(() => vi.advanceTimersByTime(5000));
-    const first = said()!;
-    expect(first.joined.length).toBeGreaterThanOrEqual(5);
-    expect(first).toMatchObject({ drawn: true, hand: false });
-    const lines = () => [...laid(host)].map((line) => line.getAttribute("data-line")).sort();
-    const before = lines();
-    act(() => ref.current!.draw());
-    act(() => vi.advanceTimersByTime(5000));
-    expect(lines()).not.toEqual(before);
-  });
-
-  it("keeps the pace of the token, however the build writes it", () => {
-    // The build writes 170ms as .17s.
-    document.documentElement.style.setProperty("--duration-draw-step", ".17s");
-    vi.useFakeTimers();
-    const { ref, said } = show();
-    act(() => ref.current!.draw());
-    act(() => vi.advanceTimersByTime(160));
-    expect(said()!.joined).toHaveLength(1);
-    act(() => vi.advanceTimersByTime(20));
-    expect(said()!.joined).toHaveLength(2);
-    document.documentElement.style.removeProperty("--duration-draw-step");
-  });
-
-  it("is cut short by a press", () => {
-    vi.useFakeTimers();
-    const { host, ref, said } = show();
-    act(() => ref.current!.draw());
-    down(host, { clientX: 20, clientY: 1500 });
-    expect(said()!.joined.length).toBeGreaterThanOrEqual(5);
   });
 });
 

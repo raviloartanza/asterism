@@ -2,7 +2,7 @@
 // Most of it needs no graphics and no movement. All of it runs on the laptop; its heart, tagged,
 // also on the phone and in the other engines, which keeps CI short.
 import { expect, test, type Page } from "@playwright/test";
-import { close, coverTitle, emptyPage, open, openBook, openButton, titlePiece, withoutGraphics, write, writeTitle } from "./helpers";
+import { close, coverTitle, emptyPage, open, openBook, openButton, withoutGraphics, write, writeTitle } from "./helpers";
 
 test.describe.configure({ timeout: 120_000 });
 test.use({ contextOptions: { reducedMotion: "reduce" } });
@@ -34,18 +34,11 @@ async function writeAndLetGo(page: Page, text: string, number = 1, down = 0.2) {
 /** Comes to the page, and writes what is given in the book: then closes it. */
 async function make(page: Page, title: string, text = "") {
   await page.goto("/");
-  await name(page, title);
+  await writeTitle(page, title);
   await open(page);
   if (text) await write(page, text);
   await expect(saved(page)).toHaveText("Saved");
   await close(page);
-}
-
-/** Gives the book its title, which it takes once it has its figure: opened and closed once. */
-async function name(page: Page, title: string) {
-  await open(page);
-  await close(page);
-  await writeTitle(page, title);
 }
 
 /** What the database holds, read behind the app's back. */
@@ -68,7 +61,7 @@ const stored = (page: Page, store: "books" | "pages" | "settings") =>
 
 test("a reload keeps what was written, the title, and the page it lies open at", engines, async ({ page }) => {
   await page.goto("/");
-  await name(page, "Tides");
+  await writeTitle(page, "Tides");
   await open(page);
   await writeAndLetGo(page, "Low water at nine");
   await page.getByRole("button", { name: "Next page" }).click();
@@ -230,7 +223,7 @@ test("a browser that keeps nothing is said, and the visitor can go on", async ({
   });
   await page.goto("/");
   await expect(notice(page, REFUSED)).toBeVisible();
-  await name(page, "For now");
+  await writeTitle(page, "For now");
   await open(page);
   await write(page, "Gone with the tab");
   await expect(saved(page)).toHaveText("Not saved");
@@ -273,7 +266,7 @@ test("a book that cannot be read is said, left as it is, and gives way to a new 
   );
   await page.reload();
   await expect(notice(page, DAMAGED)).toBeVisible();
-  await expect(titlePiece(page)).toHaveCount(0);
+  await expect(newBookControl(page)).toHaveCount(0);
   await openButton(page).click();
   await expect(openBook(page)).toHaveCount(0);
 
@@ -309,7 +302,7 @@ test("a new book takes the old one's place, and a reload shows it", engines, asy
 
   await startOver(page);
   await expect(unopened(page)).toBeVisible();
-  await expect(titlePiece(page)).toHaveCount(0);
+  await expect(newBookControl(page)).toHaveCount(0);
   const books = await stored(page, "books");
   expect(books).toHaveLength(1);
   expect(books[0].id).not.toBe(id);
@@ -368,5 +361,5 @@ test("a book open in one tab is not replaced from another, which shows the new o
   // The first tab comes back into view.
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(unopened(page)).toBeVisible();
-  await expect(titlePiece(page)).toHaveCount(0);
+  await expect(newBookControl(page)).toHaveCount(0);
 });

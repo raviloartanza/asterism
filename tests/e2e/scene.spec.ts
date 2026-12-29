@@ -115,7 +115,8 @@ test("starts a new book: the gold rises over the whole window, and the blank boo
   await expect(page.locator(".new-book-flight canvas")).toHaveCount(0, { timeout: 120_000 });
   await stands(page, "blind");
   await expect(page.locator(".closed-book canvas")).toHaveCount(1);
-  await expect(star(page, 1)).toBeFocused();
+  // On the stars, at the one the keyboard or the pointer had last (joinStars).
+  await expect(star(page, 8)).toBeFocused();
   expect(errors).toEqual([]);
 });
 

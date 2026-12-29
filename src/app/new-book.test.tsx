@@ -96,7 +96,6 @@ async function kept(title: string, filled = 2) {
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
 /** The dock's "New": the question it asks has a button of the same name. */
 const startButton = () => within(screen.getByRole("toolbar", { name: "Tools" })).queryByRole("button", { name: "Start a new book" });
-const titleField = () => screen.queryByRole<HTMLInputElement>("textbox", { name: "Title" });
 const dialog = () => screen.queryByRole("alertdialog");
 const main = () => document.querySelector("main")!;
 const onCover = () => document.querySelector(".closed-book-title")!.textContent;
@@ -124,7 +123,6 @@ const confirm = async () =>
 async function expectNewBook() {
   await waitFor(() => expect(document.documentElement.dataset.figure).toBeUndefined());
   expect(onCover()).toBe("");
-  expect(titleField()).toBeNull();
   expect(startButton()).toBeNull();
   expect(screen.getByText("Join the stars to open it.")).toBeDefined();
   expect(screen.getAllByRole("button", { name: /^Star / })).toHaveLength(16);
@@ -154,8 +152,7 @@ describe("Start a new book", () => {
   it("is not on an unopened book", async () => {
     render(<Stage />);
     await waitFor(() => expect(startButton()).toBeNull());
-    expect(titleField()).toBeNull();
-  });
+    });
 
   it.each([
     ["Summer in Bandung", 2, "‘Summer in Bandung’ and its 2 filled pages are gone for good."],

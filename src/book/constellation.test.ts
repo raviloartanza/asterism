@@ -4,14 +4,11 @@ import {
   canOpen,
   constellationOf,
   COVER_STARS,
-  crosses,
   NO_FIGURE,
-  onRequest,
   SQUARE,
   startAt,
   step,
   takeBack,
-  type Figure,
   type Point,
 } from "./constellation";
 
@@ -159,61 +156,5 @@ describe("joining", () => {
       [1, 2],
       [2, 0],
     ]);
-  });
-});
-
-describe("a figure made on request", () => {
-  /** A repeatable chance, stirred first: the first numbers after a small seed are small. */
-  const seeded = (seed: number) => {
-    const next = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
-    for (let at = 0; at < 8; at++) next();
-    return next;
-  };
-
-  const figureOf = (seed: number, before?: Figure) => onRequest(seeded(seed), before).reduce(step, NO_FIGURE);
-
-  const lines = (figure: Figure) =>
-    figure.lines.map(([a, b]) => [Math.min(a, b), Math.max(a, b)].join("-")).sort();
-
-  it("has 5 to 8 stars, and no two lines that cross", () => {
-    const counts = new Set<number>();
-    for (let seed = 1; seed <= 400; seed++) {
-      const figure = figureOf(seed);
-      counts.add(figure.joined.length);
-      expect(figure.joined.length).toBeGreaterThanOrEqual(5);
-      expect(figure.joined.length).toBeLessThanOrEqual(8);
-      for (const [i, [a, b]] of figure.lines.entries()) {
-        for (const [c, d] of figure.lines.slice(i + 1)) {
-          const meet = a === c || a === d || b === c || b === d;
-          const cross = crosses(COVER_STARS[a], COVER_STARS[b], COVER_STARS[c], COVER_STARS[d]);
-          expect(!meet && cross, `seed ${seed}: ${a}-${b} and ${c}-${d}`).toBe(false);
-        }
-      }
-    }
-    expect([...counts].sort()).toEqual([5, 6, 7, 8]);
-  });
-
-  it("gives another when asked again", () => {
-    for (let seed = 1; seed <= 100; seed++) {
-      const first = figureOf(seed);
-      expect(lines(figureOf(seed, first))).not.toEqual(lines(first));
-    }
-  });
-
-  it("still gives one when chance never changes", () => {
-    for (const fixed of [0, 0.5, 0.999999]) {
-      const figure = onRequest(() => fixed).reduce(step, NO_FIGURE);
-      expect(figure.joined.length).toBeGreaterThanOrEqual(5);
-      expect(lines(onRequest(() => fixed, figure).reduce(step, NO_FIGURE))).not.toEqual(lines(figure));
-    }
-  });
-});
-
-describe("whether two lines cross", () => {
-  const at = (x: number, y: number) => ({ x, y });
-  it("is true where they pass through each other, and not where they only reach toward", () => {
-    expect(crosses(at(0, 0), at(10, 10), at(0, 10), at(10, 0))).toBe(true);
-    expect(crosses(at(0, 0), at(10, 10), at(20, 0), at(11, 10))).toBe(false);
-    expect(crosses(at(0, 0), at(10, 0), at(0, 5), at(10, 5))).toBe(false);
   });
 });
