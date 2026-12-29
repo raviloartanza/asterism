@@ -4,6 +4,7 @@
  */
 import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Page, type Paper, type TextBox } from "@/book/types";
 import { pageColour } from "./colours";
+import { drawFoil } from "./foil";
 import { paintPaper } from "./paper";
 import { shownOn } from "./shown";
 import { loadTypeface } from "./typefaces";
@@ -17,8 +18,10 @@ function paintText(context: Context, item: TextBox, paper: Paper) {
   context.translate(box.x, box.y);
   context.rotate((box.tilt * Math.PI) / 180);
   context.translate(-box.width / 2, -box.height / 2);
-  context.fillStyle = pageColour(inkOn(box.colour, paper.tone));
-  writeLines(context, box);
+  if (box.finish === "ink") {
+    context.fillStyle = pageColour(inkOn(box.colour, paper.tone));
+    writeLines(context, box);
+  } else drawFoil(context, box, box.finish);
   context.restore();
 }
 

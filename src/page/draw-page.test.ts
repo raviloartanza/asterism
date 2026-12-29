@@ -50,6 +50,10 @@ describe("writing as a page draws it", () => {
     expect(written({ kind: "plain", tone: "black" }, { colour: "rubric" })[0].colour).toBe("rubric");
   });
 
+  it("is written in the metal's colour where no picture of foil can be made", () => {
+    expect(written({ kind: "plain", tone: "black" }, { finish: "gold" })[0].colour).toBe("gold");
+  });
+
   // An engine whose canvas has no letter spacing of its own is given the letters one by one.
   it("sets letters apart by hand where the canvas cannot", () => {
     const letters = written({ kind: "plain", tone: "white" }, { letterSpacing: 0.25, text: "ox", lines: ["ox"] });

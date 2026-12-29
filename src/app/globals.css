@@ -664,6 +664,13 @@
     user-select: text;
   }
 
+  /* Writing in foil is a picture laid over its box, a little past it on every side. */
+  .page-foil {
+    position: absolute;
+    max-width: none;
+    pointer-events: none;
+  }
+
   /* A few words on a phone are smaller than a finger: they are taken from as far round as one. */
   @media (pointer: coarse) {
     .page-box::before {

@@ -8,7 +8,9 @@ const HEIGHT = 1440;
 
 test.use({ viewport: { width: WIDTH * 2, height: HEIGHT }, deviceScaleFactor: 1 });
 
-/** Black text: darker than this is ink, and any pixel darker than the second may answer for it. */
+/** Black text: darker than this is ink, and any pixel darker than the second may answer for it.
+ * Foil is bright, so it is read as `marks`: how far a pixel stands from the paper of the lab,
+ * on the same scale, short of the gutter's side that only the flat page shades. */
 const INK = 100;
 const FAINT = 160;
 /** Ink with nothing to answer for it this near is reported as this far off. */
@@ -36,9 +38,9 @@ type Apart = { px: number; over: number; at: [number, number]; ink: number };
  * `b`: the furthest any pixel of ink in either one lies from ink in the other. No line or shape
  * is picked out, so letters that touch the next line's cannot be counted on the wrong side.
  */
-async function apart(tool: Page, shot: Buffer, a: number, b: number): Promise<Apart> {
+async function apart(tool: Page, shot: Buffer, a: number, b: number, read: "ink" | "marks" = "ink"): Promise<Apart> {
   return tool.evaluate(
-    async ({ data, a, b, width, height, INK, FAINT, LOST }) => {
+    async ({ data, a, b, width, height, marks, INK, FAINT, LOST }) => {
       const image = new Image();
       image.src = `data:image/png;base64,${data}`;
       await image.decode();
@@ -49,7 +51,9 @@ async function apart(tool: Page, shot: Buffer, a: number, b: number): Promise<Ap
         const { data } = context.getImageData(from, 0, width, height);
         const out = new Uint8Array(width * height);
         for (let i = 0; i < out.length; i++) {
-          out[i] = 0.2126 * data[i * 4] + 0.7152 * data[i * 4 + 1] + 0.0722 * data[i * 4 + 2];
+          const [r, g, b] = [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]];
+          if (!marks) out[i] = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          else out[i] = i % width > width - 100 ? 255 : Math.max(0, 255 - Math.abs(r - 237) - Math.abs(g - 233) - Math.abs(b - 224));
         }
         return out;
       };
@@ -79,9 +83,63 @@ async function apart(tool: Page, shot: Buffer, a: number, b: number): Promise<Ap
       }
       return worst;
     },
-    { data: shot.toString("base64"), a, b, width: WIDTH, height: HEIGHT, INK, FAINT, LOST },
+    { data: shot.toString("base64"), a, b, width: WIDTH, height: HEIGHT, marks: read === "marks", INK, FAINT, LOST },
   );
 }
+
+/** Pixels of a warm metal in the flat half: the foil is there, on the page as it rests. */
+async function golden(tool: Page, shot: Buffer) {
+  return tool.evaluate(
+    async ({ data, width, height }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const context = new OffscreenCanvas(image.width, image.height).getContext("2d", { willReadFrequently: true })!;
+      context.drawImage(image, 0, 0);
+      const pixels = context.getImageData(0, 0, width, height).data;
+      let count = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] - pixels[i + 2] > 45 && pixels[i] > pixels[i + 1]) count++;
+      }
+      return count;
+    },
+    { data: shot.toString("base64"), width: WIDTH, height: HEIGHT },
+  );
+}
+
+test("foil, room between letters, and each alignment: the flat page and the drawn page agree", async ({ page, context }, info) => {
+  await page.addInitScript(() => localStorage.setItem("asterism.themeMode", "light"));
+  await page.goto("/drawing-lab");
+  await page.getByLabel("Typeface").selectOption("looks");
+  await expect(page.locator("[data-ready=true]")).toBeAttached({ timeout: 30_000 });
+  await page.addStyleTag({
+    content: ".item-frame{display:none} textarea{caret-color:transparent} section{outline:none!important}",
+  });
+  await expect(page.locator(`[data-item]`)).toHaveCount(4);
+  const lines: string[][] = JSON.parse((await page.locator("[data-lines]").getAttribute("data-lines"))!);
+  expect(lines[0]).toEqual(["Clear skies"]);
+
+  const tool = await context.newPage();
+  const shot = await page.screenshot();
+  const resting = await apart(tool, shot, 0, WIDTH, "marks");
+  expect(resting.ink, "there is writing to compare").toBeGreaterThan(8000);
+  expect(await golden(tool, shot), "there is gold").toBeGreaterThan(3000);
+  console.log(`drawing ${info.project.name} looks: flat page ${resting.px} px`);
+  expect.soft(resting.px, "flat page against drawPage").toBeLessThanOrEqual(1);
+
+  // Being written, each stays where it was, and writing it changes not one break.
+  for (const sample of ["gold", "silver", "spaced", "tilted"]) {
+    const item = page.locator(`[data-item="${sample}"]`);
+    await item.click();
+    await item.click();
+    await expect(item.locator("textarea")).toBeFocused();
+    const writing = await apart(tool, await page.screenshot(), 0, WIDTH, "marks");
+    console.log(`drawing ${info.project.name} looks: ${sample} being written ${writing.px} px at ${writing.at}`);
+    expect.soft(writing.px, `${sample} being written`).toBeLessThanOrEqual(1);
+    await page.keyboard.press("Escape");
+    expect(JSON.parse((await page.locator("[data-lines]").getAttribute("data-lines"))!)).toEqual(lines);
+  }
+});
 
 for (const { id, name } of TYPEFACES) {
   test(`${name}: the flat page and the drawn page agree`, async ({ page, context }, info) => {

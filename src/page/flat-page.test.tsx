@@ -410,3 +410,18 @@ describe("words whose typeface is not there yet (DESIGN.md, Typography)", () => 
     expect(words().getAttribute("visibility")).toBeNull();
   });
 });
+
+describe("writing in foil (DESIGN.md, Foil)", () => {
+  it("is shown as a picture, not as letters, and typed with letters that are clear", () => {
+    const store = open(newTextBox({ id: "g", x: 540, y: 300, width: 400, text: "Sea", lines: ["Sea"], finish: "gold" }));
+    const item = () => document.querySelector<HTMLElement>('[data-item="g"]')!;
+    expect(item().querySelector("canvas.page-foil")).not.toBeNull();
+    expect(item().querySelector("text")).toBeNull();
+    act(() => void fireEvent.click(item()));
+    key(item(), "Enter");
+    expect(field().style.color).toBe("transparent");
+    expect(field().style.caretColor).not.toBe("transparent");
+    expect(item().querySelector("canvas.page-foil")).not.toBeNull();
+    expect(items(store)).toHaveLength(1);
+  });
+});

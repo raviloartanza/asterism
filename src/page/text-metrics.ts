@@ -20,6 +20,27 @@ export function fontMetrics(font: string, size: number): FontMetrics {
 
 const BEFORE = { start: 0, middle: 0.5, end: 1 } as const;
 
+let wide: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * How wide the browser sets a line, its letters' room with it. The ruler is set as the page and
+ * the field are, with advances as the font gives them: left alone, a canvas fits them to this
+ * size's pixels, and a line measured so stands off by some units.
+ */
+function widthOf(font: string, text: string, spacing: number): number {
+  wide ??= document.createElement("canvas").getContext("2d");
+  if (!wide) return 0;
+  Object.assign(wide, { textRendering: "geometricPrecision", fontKerning: "normal" });
+  wide.font = font;
+  if (!spacing) return wide.measureText(text).width;
+  // Where the canvas sets letters apart itself it also leaves off the ligatures, as layout does.
+  if (!Reflect.has(wide, "letterSpacing")) return wide.measureText(text).width + graphemes(text).length * spacing;
+  wide.letterSpacing = `${spacing}px`;
+  const { width } = wide.measureText(text);
+  wide.letterSpacing = "0px";
+  return width;
+}
+
 /** Characters as a reader sees them, so that an emoji or an accent is never split. */
 export const graphemes = (text: string): string[] =>
   typeof Intl.Segmenter === "function"
@@ -32,7 +53,7 @@ export const graphemes = (text: string): string[] =>
  */
 export function placed(line: Line, box: TextBox, font: string) {
   const spacing = box.size * box.letterSpacing;
-  const width = (measure(font, line.text)?.width ?? 0) + (spacing ? graphemes(line.text).length * spacing : 0);
+  const width = widthOf(font, line.text, spacing);
   return { x: line.x - width * BEFORE[line.anchor], width, spacing };
 }
 

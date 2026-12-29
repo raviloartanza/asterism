@@ -20,6 +20,7 @@ import type { Rect } from "@/book/open-book";
 import { TEXT_DEFAULTS } from "@/book/new";
 import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Page, type Paper, type TextBox } from "@/book/types";
 import { pageColour } from "./colours";
+import { foilFrame, foilPicture, type Metal } from "./foil";
 import { layoutLines, moved, ruledUnder, tilted, topLeft, turned, type Point } from "./geometry";
 import { FREE, guideMove, guidesOf, guideTilt, lean, PULL, type Held } from "./guides";
 import { frameOf, GRIPS, pinched, scaled, turnedToward, widened, type Grip } from "./handles";
@@ -149,6 +150,37 @@ function Writing({ box, tone, underlinesOnly = false }: { box: TextBox; tone: Pa
   );
 }
 
+/**
+ * Writing in foil: the very picture drawPage lays down, at the screen's density, painted anew
+ * only when what it shows changes. It lies still.
+ */
+function Foil({ box, finish, density }: { box: TextBox; finish: Metal; density: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const painted = useRef("");
+  const there = shows(box);
+  const { x, y, width, height, pixels } = foilFrame(box, density);
+  const { lines, typeface, size, weight, italic, underline, align, letterSpacing, lineSpacing } = box;
+  const look = JSON.stringify([lines, typeface, size, weight, italic, underline, align, letterSpacing, lineSpacing, box.width, finish, density, there]);
+  useLayoutEffect(() => {
+    if (painted.current === look) return;
+    painted.current = look;
+    const context = canvas.current!.getContext("2d");
+    const picture = context && there ? foilPicture(box, finish, density) : null;
+    context?.clearRect(0, 0, pixels.width, pixels.height);
+    if (picture) context!.drawImage(picture, 0, 0);
+  });
+  return (
+    <canvas
+      ref={canvas}
+      width={pixels.width}
+      height={pixels.height}
+      aria-hidden="true"
+      className="page-foil"
+      style={{ left: x, top: y, width, height }}
+    />
+  );
+}
+
 /** By reading order: from the top, and from the left within one line. */
 const readingOrder = (a: TextBox, b: TextBox) => {
   const [first, second] = [topLeft(a), topLeft(b)];
@@ -186,6 +218,8 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
   const gesture = useRef<Gesture | null>(null);
   const [dragged, setDragged] = useState<TextBox | null>(null);
   const scale = rect.width / PAGE_WIDTH;
+  /** Pixels of the screen to a page unit. */
+  const density = pixels.width / PAGE_WIDTH;
 
   const selection = editing.selection?.pageId === page.id ? editing.selection : null;
   const draft = selection?.draft ?? null;
@@ -653,8 +687,13 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
           >
             {draft?.id === box.id ? (
               <>
-                {/* A field draws its underline its own way; the page's is drawn here instead. */}
-                {box.underline && <Writing box={box} tone={page.paper.tone} underlinesOnly />}
+                {/* Foil is shown as the drawn page lays it, under a field whose own letters are clear.
+                    A field draws its underline its own way; the page's is drawn here instead. */}
+                {box.finish !== "ink" ? (
+                  <Foil box={box} finish={box.finish} density={density} />
+                ) : (
+                  box.underline && <Writing box={box} tone={page.paper.tone} underlinesOnly />
+                )}
                 <textarea
                   ref={field}
                   aria-label="Text"
@@ -666,7 +705,8 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
                       "--field-room": `${box.size}px`,
                       // A line to spare below, so that the field never scrolls what it holds.
                       height: box.height + box.size * (box.lineSpacing + 2),
-                      color: pageColour(inkOn(box.colour, page.paper.tone)),
+                      color: box.finish === "ink" ? pageColour(inkOn(box.colour, page.paper.tone)) : "transparent",
+                      caretColor: pageColour(inkOn(box.colour, page.paper.tone)),
                       textAlign: box.align === "centre" ? "center" : box.align,
                     } as CSSProperties
                   }
@@ -692,6 +732,8 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
                   }}
                 />
               </>
+            ) : box.finish !== "ink" ? (
+              <Foil box={box} finish={box.finish} density={density} />
             ) : (
               <Writing box={box} tone={page.paper.tone} />
             )}

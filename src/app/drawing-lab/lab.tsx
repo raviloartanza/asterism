@@ -32,13 +32,50 @@ const SAMPLES = [
   },
 ] as const;
 
+/** What a box can wear beside its typeface: foil, room between letters, a rule under them. */
+const LOOKS = [
+  { id: "gold", y: 170, text: "Clear skies", align: "left", typeface: "cinzel", weight: 600, size: 84, letterSpacing: 0.04, finish: "gold" },
+  {
+    id: "silver",
+    y: 460,
+    text: "Sea air\nGulls at noon",
+    align: "centre",
+    typeface: "caveat",
+    weight: 700,
+    size: 72,
+    letterSpacing: 0.1,
+    underline: true,
+    finish: "silver",
+  },
+  {
+    id: "spaced",
+    y: 800,
+    text: "Extraordinarily unhurried photosynthesis; misunderstandings everywhere.",
+    align: "right",
+    typeface: "instrument-sans",
+    size: 46,
+    letterSpacing: 0.2,
+  },
+  {
+    id: "tilted",
+    y: 1180,
+    text: "A tilted note in gold, underlined, on two lines",
+    align: "left",
+    typeface: "permanent-marker",
+    size: 56,
+    tilt: -11,
+    underline: true,
+    finish: "gold",
+  },
+] as const;
+
 const SIZE = { width: 1080, height: 1440 };
 
 const never = () => () => {};
 
 /** The test picks the face on the page: the application reads nothing from its address. */
 export function Lab() {
-  const [typeface, setTypeface] = useState<TypefaceId>();
+  const [typeface, setTypeface] = useState<TypefaceId | "looks">();
   // Off until the page listens, so that a choice is never made too soon to be heard.
   const listening = useSyncExternalStore(never, () => true, () => false);
   if (typeface) return <Compared typeface={typeface} />;
@@ -49,6 +86,7 @@ export function Lab() {
         <option value="" disabled>
           Choose one
         </option>
+        <option value="looks">Foil and spacing</option>
         {TYPEFACES.map(({ id, name }) => (
           <option key={id} value={id}>
             {name}
@@ -59,7 +97,7 @@ export function Lab() {
   );
 }
 
-function Compared({ typeface }: { typeface: TypefaceId }) {
+function Compared({ typeface }: { typeface: TypefaceId | "looks" }) {
   const [store] = useState(() => {
     const made = createBookStore();
     let next = 0;
@@ -76,9 +114,9 @@ function Compared({ typeface }: { typeface: TypefaceId }) {
   useEffect(() => {
     let gone = false;
     void (async () => {
-      for (const sample of SAMPLES) {
+      for (const sample of typeface === "looks" ? LOOKS : SAMPLES) {
         const { y, ...given } = sample;
-        const box = newTextBox({ ...given, x: 540, y, width: 620, size: 46, typeface, lines: [""] });
+        const box = newTextBox({ x: 540, width: 620, size: 46, typeface: typeface === "looks" ? "caveat" : typeface, ...given, y, lines: [""] });
         await loadTypeface(box);
         if (gone || store.book()!.pages[0].items.some((item) => item.id === box.id)) continue;
         const lines = measureLines(box.text, box);

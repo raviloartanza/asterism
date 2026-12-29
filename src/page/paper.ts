@@ -12,7 +12,7 @@ type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 type Random = () => number;
 
 /** A small seeded generator (mulberry32). */
-function randomFrom(seed: string): Random {
+export function randomFrom(seed: string): Random {
   let state = 2166136261;
   for (let i = 0; i < seed.length; i++) state = Math.imul(state ^ seed.charCodeAt(i), 16777619);
   return () => {
