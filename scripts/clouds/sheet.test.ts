@@ -1,6 +1,5 @@
 // The painter of the day's clouds (docs/ARCHITECTURE.md, The sky by day), on a small picture.
 import { describe, expect, it } from "vitest";
-import { cirrus } from "./cirrus.mts";
 import { fine } from "./fine.mts";
 import { half, paint, type Spec } from "./sheet.mts";
 
@@ -9,7 +8,6 @@ const SPEC: Spec = {
   height: 96,
   seed: 3,
   towers: { columns: 4, rows: 2, width: [0.1, 0.17], tall: [0.8, 1.1], skip: 0.1, lean: 0.3, back: 1 },
-  wisps: 5,
 };
 
 type Picture = { width: number; height: number; data: Uint8Array };
@@ -58,6 +56,18 @@ describe("a ring's picture", () => {
     expect(share).toBeLessThan(0.85);
   });
 
+  it("draws nothing out into a thread: there is haze only at a cloud's own edge", () => {
+    const thick = (x: number, y: number) => at(sheet, x, y, 0) > 128;
+    const near = (x: number, y: number) => {
+      for (let j = -14; j <= 14; j++) for (let i = -14; i <= 14; i++) if (thick(x + i, y + j)) return true;
+      return false;
+    };
+    let strays = 0;
+    for (let y = 0; y < sheet.height; y++)
+      for (let x = 0; x < sheet.width; x++) if (at(sheet, x, y, 0) > 40 && !near(x, y)) strays++;
+    expect(strays).toBe(0);
+  });
+
   it("lights its clouds on the side toward the eye, which is up in the picture", () => {
     const edge = (toward: number) => {
       let sum = 0;
@@ -98,45 +108,5 @@ describe("the fine picture", () => {
 
   it("tiles without a seam", () => {
     for (const along of ["x", "y"] as const) expect(step(picture, along, 127)).toBeLessThanOrEqual(roughest(picture, along) * 1.1);
-  });
-});
-
-describe("the cirrus's picture", () => {
-  const picture = cirrus(512, 192, 5);
-  const share = (over: number) => {
-    let many = 0;
-    for (let at = 0; at < picture.data.length; at += 3) if (picture.data[at] > over) many++;
-    return many / (512 * 192);
-  };
-
-  it("is its size, and the same each time it is painted", () => {
-    expect([picture.width, picture.height, picture.data.length]).toEqual([512, 192, 512 * 192 * 3]);
-    expect(cirrus(512, 192, 5).data).toEqual(picture.data);
-    expect(cirrus(512, 192, 6).data).not.toEqual(picture.data);
-  });
-
-  it("closes on itself both ways, so that it turns and is drawn in without a seam", () => {
-    for (const along of ["x", "y"] as const) {
-      const last = along === "x" ? picture.width - 1 : picture.height - 1;
-      expect(step(picture, along, last)).toBeLessThanOrEqual(roughest(picture, along) * 1.1);
-    }
-  });
-
-  it("lies over about a third of the blue, some strands dense and some hardly there", () => {
-    expect(share(24)).toBeGreaterThan(0.24);
-    expect(share(24)).toBeLessThan(0.45);
-    expect(share(180)).toBeGreaterThan(0.01);
-    expect(share(180)).toBeLessThan(0.15);
-    expect(share(230)).toBeLessThan(0.05);
-  });
-
-  it("is combed: its strands run along the stream, so that it differs far more across them than along", () => {
-    const mean = (along: "x" | "y") => {
-      const many = along === "x" ? picture.width - 1 : picture.height - 1;
-      let sum = 0;
-      for (let at = 0; at < many; at++) sum += step(picture, along, at);
-      return sum / many;
-    };
-    expect(mean("y")).toBeGreaterThan(mean("x") * 1.6);
   });
 });

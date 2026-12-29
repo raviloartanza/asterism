@@ -10,11 +10,11 @@ import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
-import { cirrus } from "./clouds/cirrus.mts";
+import { banks } from "./clouds/banks.mts";
 import { fine } from "./clouds/fine.mts";
 import { half, paint, type Sheet } from "./clouds/sheet.mts";
 import { SPECS } from "./clouds/specs.mts";
-import { CIRRUS, DETAIL } from "../src/sky/whirl.ts";
+import { BANKS, DETAIL } from "../src/sky/whirl.ts";
 
 type Raw = { raw: { width: number; height: number; channels: 3 } };
 type Picture = {
@@ -31,8 +31,8 @@ const address = `http://127.0.0.1:${PORT}`;
     still picture is looked at, through nothing. */
 const PAINTED = 70;
 const STILL = 50;
-/** The cirrus is faint and soft in the sky, and its fine strands are dear to keep. */
-const FEATHERS = 55;
+/** The far clouds are soft and nothing is drawn in them: they cost little. */
+const FAR_OFF = 60;
 /** The least luminance the still picture is painted in. Its encoder rings at the clouds' edges
     and takes a pixel some steps darker than it was painted, and black words must be read on
     every one (4.5:1), so the deepest blue is lifted a little before. */
@@ -65,9 +65,9 @@ const save = (name: string, { width, height, data }: Sheet, quality = PAINTED) =
   write(name, sharp(data, { raw: { width, height, channels: 3 } }), quality);
 
 await save("detail", fine(DETAIL));
-const feathers = cirrus(CIRRUS.width, CIRRUS.height, 41);
-await save("cirrus", feathers, FEATHERS);
-await save("cirrus-s", half(feathers), FEATHERS);
+const distant = banks(BANKS.width, BANKS.height, 41);
+await save("banks", distant, FAR_OFF);
+await save("banks-s", half(distant), FAR_OFF);
 for (const [name, spec] of Object.entries(SPECS)) {
   const sheet = paint(spec);
   await save(name, sheet);

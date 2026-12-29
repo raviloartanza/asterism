@@ -121,12 +121,12 @@ beforeEach(() => {
 });
 
 describe("what the day is made of", () => {
-  it("fetches the painted rings and the cirrus, at half size on a phone", async () => {
+  it("fetches the painted rings and the far clouds, at half size on a phone", async () => {
     await aDay();
     await aDay(PLACE, true);
     expect(wanted).toEqual([
-      { names: ["near", "mid", "far", "cirrus", "detail"], small: false },
-      { names: ["near", "mid", "far", "cirrus", "detail"], small: true },
+      { names: ["near", "mid", "far", "banks", "detail"], small: false },
+      { names: ["near", "mid", "far", "banks", "detail"], small: true },
     ]);
     expect(asked).toEqual(["whirl", "spread", "birds", "motes", "fields"]);
   });
@@ -243,50 +243,72 @@ describe("behind the closed book", () => {
   });
 });
 
-describe("the blue behind the clouds", () => {
-  /** The bands of the blue: where each lies, how wide, how far round it is, and how light. */
-  const bands = () =>
-    Array.from({ length: told["whirl.u_bands"].length / 4 }, (_, at) => told["whirl.u_bands"].slice(at * 4, at * 4 + 4)).filter(
-      ([, width]) => width > 0,
-    );
-  const painted = async (mist: number, place = PLACE, small = false) => {
-    const day = await aDay(place, small);
-    draw(day, aFrame({ mist }));
-    return bands();
-  };
+describe("the far clouds and the haze", () => {
+  /** The two ranks of far cloud: how far round, how far drawn in, and how thick at its thickest,
+      least and most. */
+  const sails = () => [0, 1].map((at) => told["whirl.u_sail"].slice(at * 4, at * 4 + 4));
+  const share = (v: number) => ((v % 1) + 1) % 1;
 
-  it("has five to seven bands from the eye to the edge, no two of one width, lighter and darker by turns", async () => {
-    const laid = await painted(0);
-    expect(laid).toHaveLength(7);
-    const far = Math.log(Math.hypot(720, 450) / eyeOf(PLACE.view.scale, 1440, 900));
-    expect(Math.min(...laid.map(([v, width]) => v - width))).toBeLessThan(0.1);
-    expect(Math.max(...laid.map(([v, width]) => v + width))).toBeGreaterThan(far - 0.05);
-    expect(new Set(laid.map(([, width]) => width.toFixed(3))).size).toBe(7);
-    laid.slice(1).forEach(([, , , light], at) => expect(Math.sign(light)).toBe(-Math.sign(laid[at][3])));
-  });
-
-  it("has five on a phone", async () => {
-    expect(await painted(0, PLACE, true)).toHaveLength(5);
-  });
-
-  it("turns each band once in 3 to 6 minutes, each at a pace of its own", async () => {
-    const [before, after] = [await painted(100), await painted(130)];
-    const turns = before.map(([, , turn], at) => 30 / ((((after[at][2] - turn) % 1) + 1) % 1));
-    for (const seconds of turns) {
-      expect(seconds).toBeGreaterThanOrEqual(180 - 1e-6);
-      expect(seconds).toBeLessThanOrEqual(360 + 1e-6);
+  it("stand in two ranks, 35% to 55% at their thickest, the farther the paler", async () => {
+    draw(await aStandingDay(), aFrame());
+    const [[, , least, most], [, , farLeast, farMost]] = sails();
+    for (const value of [least, most, farLeast, farMost]) {
+      expect(value).toBeGreaterThanOrEqual(0.35 - 1e-6);
+      expect(value).toBeLessThanOrEqual(0.55 + 1e-6);
     }
-    expect(new Set(turns.map((seconds) => Math.round(seconds))).size).toBe(turns.length);
+    expect(most).toBeGreaterThan(farMost);
   });
 
-  it("turns the cirrus about once in five minutes, drawn inward as the clouds are", async () => {
+  it("turn once in 6 to 8 minutes, the farther the slower, and are drawn inward", async () => {
     const day = await aStandingDay();
     draw(day, aFrame({ mist: 100, stretch: 0.1 }));
-    const [turn, drawn] = told["whirl.u_feather"];
+    const before = sails();
+    now += 100;
     draw(day, aFrame({ mist: 130, stretch: 0.1 }));
-    const [later, deeper] = told["whirl.u_feather"];
-    expect(30 / ((((later - turn) % 1) + 1) % 1)).toBeCloseTo(300, 0);
-    expect((((deeper - drawn) % 1) + 1) % 1).toBeGreaterThan(0);
+    const after = sails();
+    const [near, far] = before.map(([turn], at) => 30 / share(after[at][0] - turn));
+    expect(near).toBeGreaterThanOrEqual(360 - 1e-6);
+    expect(far).toBeGreaterThan(near);
+    expect(far).toBeLessThanOrEqual(480 + 1e-6);
+    before.forEach(([, drawn], at) => {
+      expect(share(after[at][1] - drawn)).toBeGreaterThan(0);
+      expect(share(after[at][1] - drawn)).toBeLessThan(0.1);
+    });
+  });
+
+  it("are carried less far than any cloud before them as the sky surges", async () => {
+    const day = await aStandingDay();
+    draw(day, aFrame({ mist: 10, stretch: 0.1 }));
+    const [rings, ranks] = [RINGS.map((_, at) => told["whirl.u_ring"][at * 4]), sails()];
+    now += 100;
+    draw(day, aFrame({ mist: 10, surged: 1, stretch: 0.1 }));
+    const least = Math.min(...rings.map((turn, at) => share(told["whirl.u_ring"][at * 4] - turn)));
+    sails().forEach(([turn], at) => {
+      expect(share(turn - ranks[at][0])).toBeGreaterThan(0);
+      expect(share(turn - ranks[at][0])).toBeLessThan(least);
+    });
+  });
+
+  it("swell up and thin out over 20 s or more", async () => {
+    const day = await aStandingDay();
+    draw(day, aFrame({ mist: 100, stretch: 0.1 }));
+    const [before] = told["whirl.u_swell"];
+    now += 100;
+    draw(day, aFrame({ mist: 110, stretch: 0.1 }));
+    // A whole swelling and thinning, so that each way takes half of it.
+    expect(10 / share(told["whirl.u_swell"][0] - before)).toBeGreaterThanOrEqual(40 - 1e-6);
+  });
+
+  it("have a thin haze between them, up to a quarter, that turns as the night's does: none at first", async () => {
+    const day = await aStandingDay();
+    draw(day, aFrame({ drift: 0, woken: 0.5 }));
+    expect(told["fields.u_thin"][0]).toBe(0);
+    draw(day, aFrame({ drift: 60, woken: 0.5 }));
+    const [strength, turned] = told["fields.u_thin"];
+    expect(strength).toBeGreaterThan(0.15);
+    expect(strength).toBeLessThanOrEqual(0.25);
+    // Once in four minutes, as the night's haze (shaders.ts).
+    expect(Math.abs(turned)).toBeCloseTo((2 * Math.PI * 60) / 240, 5);
   });
 
   it("is told where the texts stand, near which it is never deeper than black words can be read on", async () => {

@@ -27,6 +27,9 @@ const DIMMED = 0.6;
     the other may lie on any place, the fields' own counted, so that none is lighter or darker
     than the design allows. */
 const MARBLE = { night: { strong: 0.9, light: 0.19, dark: 0.45 }, day: { strong: 0.9, light: 0.45, dark: 0.55 } };
+/** The day's haze: how strong at its thickest, and one turn, s, as the night's. */
+const HAZE = 0.24;
+const HAZE_TURN = 240;
 
 const number = (v: number) => v.toFixed(4);
 
@@ -46,7 +49,8 @@ uniform int u_many;
 uniform vec4 u_ink;            // how far drawn about (CSS px), the fields' time, the shorter side
 uniform vec2 u_front;          // how far the wave has come from the pole, CSS px; how strong
 uniform float u_day, u_scale;  // 1 over the day's ground; CSS px to a unit of the chart
-uniform vec3 u_sunlight, u_pale, u_blue, u_deep, u_cobalt;
+uniform vec3 u_sunlight, u_pale, u_blue, u_deep, u_cobalt, u_body;
+uniform vec2 u_thin;           // the haze: how strong, and how far turned
 uniform vec3 u_marble;         // the ink: how strong, and the most of its lighter and its darker
 uniform vec3 u_lighter, u_darker;
 uniform sampler2D u_grain;
@@ -78,9 +82,17 @@ float marble(vec2 from) {
   vec2 w = vec2(cos(a) * from.x - sin(a) * from.y, sin(a) * from.x + cos(a) * from.y) / u_ink.z;
   float t = u_ink.y;
   vec2 q = vec2(noise(w * 1.6 + vec2(0.021, -0.013) * t).x, noise(w * 1.6 + vec2(7.3, 3.1) - 0.017 * t).y) - 0.5;
-  vec2 p = w * 2.1 + q * 2.6;
+  vec2 p = w * 2.1 + q * 1.5;
   float n = 0.68 * noise(p + vec2(-0.03, 0.022) * t).z + 0.32 * noise(p * 2.2 + 0.04 * t + 19.0).w;
-  return smoothstep(0.32, 0.68, n) * 2.0 - 1.0;
+  return smoothstep(0.28, 0.72, n) * 2.0 - 1.0;
+}
+
+// The thin haze between the day's far clouds, turning as the night's does (shaders.ts).
+float hazed(vec2 from) {
+  float c = cos(u_thin.y), s = sin(u_thin.y);
+  vec2 q = vec2(c * from.x - s * from.y, s * from.x + c * from.y) / u_ink.z;
+  float d = 0.55 * noise(q * 3.1 + 5.0).x + 0.3 * noise(q * 6.7 + 31.0).y + 0.15 * noise(q * 14.0 + 57.0).z;
+  return smoothstep(0.42, 0.7, d);
 }
 
 void main() {
@@ -123,6 +135,7 @@ void main() {
     float a = abs(n) * max(0.0, (n > 0.0 ? u_marble.y : u_marble.z) - held);
     laid = vec4((n > 0.0 ? u_lighter : u_darker) * a, a) + laid * (1.0 - a);
   }
+  if (u_day > 0.5) laid.rgb = mix(laid.rgb, u_body, u_thin.x * hazed(px - u_over.xy));
   // A grain of chance, so that no step between tones is left in so faint a picture.
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   color = laid + (dither - 0.5) / 255.0 * step(0.001, laid.a);
@@ -222,6 +235,9 @@ export function fieldsBuffer(gl: WebGL2RenderingContext, unit: number, grain: nu
       gl.uniform2f(of.at.u_front, frame_.front, frame_.strength);
       gl.uniform1i(of.at.u_grain, grain);
       gl.uniform1f(of.at.u_day, sky ? 1 : 0);
+      // It comes with the drawing about of the fields: at its first moment the sky is as the
+      // first paint lays it.
+      gl.uniform2f(of.at.u_thin, HAZE * faint * grown, (-2 * Math.PI * frame_.time) / HAZE_TURN);
       sky?.();
       gl.bindVertexArray(none);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

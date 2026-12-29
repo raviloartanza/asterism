@@ -1,20 +1,19 @@
 // A ring's picture (docs/ARCHITECTURE.md, The sky by day): the whirl unrolled, the angle round
 // the pole along it and the logarithm of the distance down it, so that up is toward the eye.
-// Towers of cloud stand on it in arms that wind inward, thin torn wisps between them; both
-// sides of it close on themselves. Its three numbers to a pixel are the cloud's edge as a ramp
+// Towers of cloud stand on it in arms that wind inward, open sky between them; both sides of it
+// close on themselves. Its three numbers to a pixel are the cloud's edge as a ramp
 // over its distance (red: 0.5 is the edge; less is vapour), how brightly it is lit (green), and
 // how deep in shade it lies (blue).
 import { layTowers, type Towers } from "../../src/sky/heaps.ts";
 import { heap, raster } from "./heap.mts";
 import { blur, light } from "./light.mts";
-import { chance, clamp, noise, wrap } from "./noise.mts";
+import { chance, clamp, wrap } from "./noise.mts";
 
 export type Spec = {
   width: number;
   height: number;
   seed: number;
   towers: Towers;
-  wisps: number;
 };
 
 export type Sheet = { width: number; height: number; data: Uint8Array };
@@ -60,48 +59,8 @@ export function paint(spec: Spec): Sheet {
     }
   }
 
-  // ——— Wisps: thin, torn threads drawn out along the stream, winding inward with it.
-  const vapour = new Float32Array(n);
-  for (let k = 0; k < spec.wisps; k++) {
-    const cx = next() * W;
-    const cy = next() * H;
-    const long = (0.1 + 0.14 * next()) * W;
-    const broad = long * (0.025 + 0.045 * next());
-    const bend = (next() - 0.5) * long * 0.25;
-    const slope = -0.22 - 0.22 * next();
-    const threads = 14 + Math.floor(next() * 14);
-    const strong = 0.22 + 0.34 * next();
-    for (let t = 0; t < threads; t++) {
-      const off = (next() - 0.5) * broad * 2;
-      const from = -0.5 + next() * 0.5;
-      const to = from + 0.25 + next() * 0.55;
-      const thick = broad * (0.08 + 0.3 * next() ** 2);
-      const phase = next() * 6.28;
-      const freq = 2 + next() * 5;
-      const count = Math.ceil((long * (to - from)) / 2);
-      for (let q = 0; q <= count; q++) {
-        const s = from + ((to - from) * q) / count;
-        const e = q / count;
-        const taper = Math.sin(Math.PI * e) ** 0.8;
-        const px = cx + s * long;
-        const py = cy + slope * s * long + bend * (1 - 4 * s * s) + off * (1 - 0.6 * e) + Math.sin(s * freq * 6.28 + phase) * broad * 0.22;
-        const radius = Math.max(1.5, thick * taper);
-        const a = strong * taper * (0.55 + 0.45 * noise(px / (broad * 3), py / (broad * 0.8), k));
-        for (let yy = Math.floor(py - radius); yy <= py + radius; yy++) {
-          const row = wrap(yy, H) * W;
-          for (let xx = Math.floor(px - radius); xx <= px + radius; xx++) {
-            const d2 = ((xx - px) ** 2 + (yy - py) ** 2) / (radius * radius);
-            if (d2 >= 1) continue;
-            const at = row + wrap(xx, W);
-            vapour[at] += a * (1 - d2) * 0.3 * (0.9 - vapour[at]) * 0.35;
-          }
-        }
-      }
-    }
-  }
-
   // ——— The edge of the solid cloud as a ramp over its distance, crisp above and wide at the
-  //     foot, and the vapour under half.
+  //     foot.
   const inside = new Uint8Array(n);
   for (let i = 0; i < n; i++) inside[i] = cover[i] > 0.5 ? 1 : 0;
   const { distance, from } = signedDistance(inside, W, H, 40 * SS);
@@ -128,11 +87,9 @@ export function paint(spec: Spec): Sheet {
           // At the foot the edge is lost in its own haze.
           const ramp =
             clamp(0.5 + distance[at] / (2 * spread)) * (1 - softly[at] * 0.35) + hazy[at] * softly[at] * 0.35;
-          const mist = vapour[at] * (1 - cover[at]) * 0.9;
-          d += Math.max(ramp, mist);
-          // Vapour is bright; the cloud has its own light.
-          l += mist > ramp ? 0.82 : lit[at];
-          s += mist > ramp ? 0.18 : shade[at];
+          d += ramp;
+          l += lit[at];
+          s += shade[at];
         }
       }
       const at = (y * spec.width + x) * 3;

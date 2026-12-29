@@ -97,15 +97,10 @@ export const GROUND = { sunlight: 330, pale: 620, blue: 960 } as const;
     blue and the cobalt, as shares of the way from the pole to the window's sides, each way. */
 export const DEEPENS = { from: 0.55, deep: 0.86, cobalt: 1.14 } as const;
 
-/** The most bands of other blues there are in it. */
-export const BANDS = 7;
-
-/** The picture of the high cirrus, px: round the pole, and outward, as a ring's is unrolled. A
-    phone takes it at half the size each way. */
-export const CIRRUS = { width: 1024, height: 384 } as const;
-export const CIRRUS_PERIOD = (2 * Math.PI * CIRRUS.height) / CIRRUS.width;
-/** How much of its strongest strand is seen, at most. */
-export const CIRRUS_SEEN = 0.45;
+/** The picture of the far clouds, px: round the pole, and outward, as a ring's is unrolled
+    (scripts/clouds/banks.mts). A phone takes it at half the size each way. */
+export const BANKS = { width: 1024, height: 384 } as const;
+export const BANKS_PERIOD = (2 * Math.PI * BANKS.height) / BANKS.width;
 
 /** The sun's bloom over everything, behind the book: how much of its light lies at its middle,
     where it begins to fall off and where it is gone, chart units, and how much farther it
