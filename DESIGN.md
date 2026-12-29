@@ -121,6 +121,8 @@ The Fell types were cut in the century of the great star atlases and keep the un
 
 A new text box starts in the style Handwriting: Caveat, 44 units high on a page 1080 units wide, with a line spacing of 1.25: about 23 px on a laptop and 15 px on a phone. The lines of lined paper stand 55 units apart, so writing in the starting size keeps their pace. On lined and squared paper every text box keeps it: its lines are one pace apart, or as many whole paces as its size needs, and its letters stand 6 units above the line of the paper, close to it and never on it. The paper decides this whenever the page is drawn, and the text keeps its own line spacing for the day it lies on another paper. Where the wider pace would push a text box past the bottom of the page it moves up; one that is too long for that keeps its own spacing. Sizes up to 50 units take one pace. On lined paper no writing stands below the last line: what does not fit above it goes on to the next page. "Move up" and "Move down" move a box by one line there. Tilted text goes free.
 
+A text box begun with a click is as wide as its words: it widens as they come, up to the margin of the page, and wraps from there on, and its frame stands close round them. Its left edge, its middle, or its right edge stays where it is, by its alignment. A box begun with a drag, or once set to a width by a handle or a step, keeps that width.
+
 ### Ready Styles
 
 | Style | Typeface and size | Spacing | Colour and finish | For |
@@ -155,8 +157,8 @@ The laptop is designed first. The phone gets the same features in a layout of it
 | Open book | Two facing pages, centred before the dimmed sky | Two facing pages held sideways, one upright; where one page is shown the book takes 92% of the width, with sky on every side of it | One page; the book takes 90% of the width, and sky is seen on every side of it. Where one page is shown, on either device, what runs on to its left fades into the sky |
 | Dock | One plate at the bottom, in the middle | The same | The same, as wide as the window less 8 px on each side, above the system bar |
 | Catalogues: stickers, tape, photos, pages | A plate at the left edge, 340 px wide; the book moves aside and stays whole | A plate from the bottom, 45% high | A plate from the bottom, 55% high; the page moves up and stays in view |
-| Properties panel | A plate at the right edge, 320 px wide; the book moves aside once, when it opens, and stays whole | Held sideways as on the laptop, 300 px; upright from the bottom, 40% high | From the bottom, 45% high; the page moves up so that the selected item stands in view above it |
-| Item bar | A short plate 12 px above the selected item, below it where there is no room, always inside the window and never over a handle | The same | At one place: right above the dock, and on the keyboard while text is typed. It slides sideways where it is longer than the window |
+| Properties panel | A plate at the right edge, 320 px wide; the book moves aside once, when it opens, and stays whole | Held sideways as on the laptop, 300 px; upright from the bottom, 40% high, the book whole above it | From the bottom, 45% high; the page keeps its size and moves up once, so that the selected item stands in view above it; with nothing selected the whole page is shown above it |
+| Item bar | A short plate 12 px above the selected item, below it where there is no room, always inside the window and never over a handle | The same | At one place: right above the dock, and on the keyboard while text is typed. It slides sideways where it is longer than the window, and is away while the properties panel stands |
 | Top row, open book | A thin row of the same plate: close at the left; the title, which is also its field, and the saved state in the middle; undo, redo, Share at the right | The same | The same, the saved state as its sign alone |
 | The application's name | The logo and the name, small and quiet, in the upper left corner of the sky; never over an open book. It is the only thing there | The same | The same |
 
@@ -189,9 +191,9 @@ A tool stands in the dock only once it works. In a window lower than 500 px the 
 | Nothing | No bar | *Paper*: the page it is for where two lie open, five papers, four colours, "Use for all pages" |
 | Draw, while in use | Over the dock and not at an item: pen, marker, gold, eraser, width, colour, "Done" | *Line* |
 
-*Place* is the same part for every item: size and tilt as figures with - and +, four arrows that move it (and two that make writing narrower and wider), forward, back, copy, remove. So nothing needs a drag (WCAG 2.5.7), and nothing that the bar leaves out is lost.
+*Place* is the same part for every item: size and tilt as figures with - and +, four arrows that move it (and two that make writing narrower and wider), forward, back, copy, remove. So nothing needs a drag (WCAG 2.5.7), and nothing that the bar leaves out is lost. A piece that the typeface in use cannot serve, such as italic with Caveat, is not in the bar.
 
-**Panels in odd windows.** A window wider than it is high and lower than 500 px has the panel at the left, 45% of its width and at most 340 px. A panel from the bottom holds the page buttons in its head, beside its name.
+**Panels in odd windows.** A window wider than it is high and lower than 500 px has the panel at the left, 45% of its width and at most 340 px. Where such a window is narrower than 768 px, the panel ends above the dock. A panel from the bottom holds the page buttons in its head, beside its name.
 
 No feature is left out on any device.
 
@@ -214,9 +216,9 @@ No feature is left out on any device.
 | Star | Waiting, near, joined, last joined | Waiting it has its light (Effects, Stars that wait); it brightens and opens its rays toward a near pointer; joined it is gold; focus shows the ring; its name for a screen reader is its number and its place, "Star 3, upper left" |
 | Dock | A book never opened, a closed book, an open book, Theme | Changing from one to the next: what was there fades, the plate's width eases, what comes fades in, together 280 ms. The piece in use is gold |
 | Panel | Left (catalogues), right (properties), bottom | Opening, open, closing; one at a time. When the selection changes, the properties panel stands still and what it holds changes in 160 ms; it keeps to the part the visitor scrolled to where the new item has it too |
-| Item bar | By the kind of the item | Fades in 120 ms after the selection; away while the item moves; a value that opens a choice (typeface, colour, mount) opens it as a small plate at the bar, never as the panel. For a screen reader it is a toolbar named after the item, reached from the item with Tab |
+| Item bar | By the kind of the item | Fades in 120 ms after the selection; away while the item moves, also while the book glides beside a panel; a value that opens a choice (typeface, colour, mount) opens it as a small plate at the bar, never as the panel. For a screen reader it is a toolbar named after the item, reached from the item with Tab |
 | Paper, in the properties panel | Papers, then colours, then "Use for all pages" | It acts on one page: where two pages lie open its head offers them by number, and it starts at the page last written on. Both rows begin and end at the same two edges. In the plate at the right the papers are upright pieces in the shape of a page, three in a row, large enough to see their grain, and the four colours stand in one row below them. In a window 768 px or wider and up to 896 px high, a panel from the bottom shows papers and colours in one row |
-| Selection frame | Text, sticker, photo, drawing | It lies on the item's own edge, and only the item bar stands near it. Writing, whole photos, tape, and drawings have four engraved corners of gold and no full box; a sticker and a cut-out have a thin gold line round their own shape. The handles sit on that edge: four at the corners change the size, a small star on the upper side tilts, and on writing one on the left and one on the right set the width. On touch screens two fingers do the same. While the item is dragged only the corners stay. Every line and handle has a thin dark edge, so that it is seen on each of the papers. A copy lies just under its original, by whole lines on lined and squared paper, or above it where there is no room below |
+| Selection frame | Text, sticker, photo, drawing | It lies on the item's own edge, and only the item bar stands near it. It stands 3 px clear of the item and is never smaller than 44 px, or 60 px on touch screens, so that the handles cover neither each other nor the writing. Writing, whole photos, tape, and drawings have four engraved corners of gold and no full box; a sticker and a cut-out have a thin gold line round their own shape. The handles sit on that edge: four at the corners change the size, a small star on the upper side tilts, and on writing one on the left and one on the right set the width. On touch screens two fingers do the same. While the item is dragged only the corners stay. Every line and handle has a thin dark edge, so that it is seen on each of the papers. A copy lies just under its original, by whole lines on lined and squared paper, or above it where there is no room below |
 | Place, in the properties panel | Size, tilt, move, narrower and wider, order | Each step is 8 units, 1 with Alt, or 1°, 5° when held; a figure can also be typed |
 | Sticker sheet | Groups, "My stickers", tape rolls, search result | Empty search: one line and a way to clear it; a peeled sticker leaves its outline behind; an empty "My stickers" shows how to cut one out |
 | Swatch row | Ink, paper, marker, finish | Selected: a ring and a tick |
@@ -359,6 +361,7 @@ Techniques for realistic scenes that Asterism leaves out: planar reflection, cau
 - The stars on the cover are real buttons in reading order, and one stop for the Tab key. Arrow keys move to the nearest star in that direction, Enter joins it, Backspace takes the last step back, and "Open" ends it. How many stars are joined is announced.
 - The closed book is a real button, said as "Open the book" with its title. "Open" in the dock does the same and is said with the same words.
 - Keyboard in an open book: Tab moves between items on a page in reading order, arrow keys move the selected item by 8 units (1 with Alt), `+` and `-` change its size, `[` and `]` tilt it, Delete removes it, and with nothing selected the arrow keys turn the page.
+- Write by keyboard: Enter on Write takes the tool and sends the keyboard to the page last written on, or the first in view; Enter there begins a text box at the next free place. Escape puts the tool away.
 - Words that stand on the turning sky (the line of a first visit) are parted from it letter by letter with the surface colour, so that no star turns into a letter and no cloud takes their contrast, however the whirl stands.
 - Screen readers read a page as its text boxes in reading order, photos with the description the visitor gave, and stickers by name.
 - Status messages (saved, exported, storage full) are announced without taking the focus.
@@ -374,6 +377,7 @@ Short, calm, and concrete. A little wonder is welcome in the sky and never appea
 | A figure is ready, or a closed book | "Open" | "Submit" |
 | Undoing a step | "Take back" | "Undo last node" |
 | The first page | "Write, stick, draw. It's yours." | "Get started by adding your first element" |
+| The first use of Write | "Click where you want to write.", on touch "Tap where you want to write.", by keyboard "Press Enter to write on this page." | "Select an insertion point" |
 | The title | "Give it a title" | "Please enter a project name" |
 | Saved | "Saved" | "All changes synced successfully" |
 | Not saved yet | "Saving" | "Sync in progress" |

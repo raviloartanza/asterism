@@ -71,7 +71,7 @@ Source and pictures are both in the repository; a changed source is rendered aga
 
 **First paint.** The server sends the chart, the picture of the closed book, its unlit stars, and the line of text as HTML and inline SVG. A small inline script knows before that paint which theme mode applies and, from the visitor's constellation in `localStorage`, whether to show the unlit stars or their figure in gold, and whether the sky is held still; it also asks for the one picture that fits the theme mode and the window, with high priority. The code that joins stars is part of the first load and needs no 3D. The scene is loaded once the page is idle or at the first star, whichever comes first, and only where the browser has WebGPU or WebGL 2; it builds the book behind the drawing; it takes over only when its first frame is ready. If the figure is finished before that, light seeps from between the pages until it is. The title field's typeface is not preloaded, because the field comes only with the open book; nor is the title's own on the cover, because a first visit shows no title, and where a figure is kept the first paint's script asks for it.
 
-**Panels.** The properties panel, the catalogues, and the page overview are fetched when they are first asked for, never in the first load. What the item bar and the properties panel offer for an item is one list by the item's kind, so that a new kind of item brings its settings to both places at once, and both change the book through the same commands.
+**Panels.** The properties panel, the catalogues, and the page overview are fetched when they are first asked for, never in the first load. Their styles come with them (`src/app/panels.css`), and the styles of the open book's editor come with the open book's code (`src/app/editor.css`); an end-to-end test keeps the first load to one style sheet. What the item bar and the properties panel offer for an item is one list by the item's kind, so that a new kind of item brings its settings to both places at once, and both change the book through the same commands.
 
 **Quality steps.** The scene measures its frame time and steps down: pixel ratio, then shadow map size, then the number of flecks. A frame drawn at 2.5 or more device pixels to one of the page's is drawn without multisampling. Only frames of a steady movement count, never those of loading, building, or a change of size. A device with clear room to spare is tried one step sharper, and stays below for good where that did not hold, so quality never swings back and forth. It draws only when something moves; at rest the book is drawn at the device's own pixels. The drawing buffers are let go one second after the last frame and made again by the next movement. No step removes a movement or a feature.
 
@@ -95,7 +95,7 @@ Every item has an `id`, a place (`x`, `y`), a size, a tilt, and one of five kind
 
 | Kind | Its own fields |
 | --- | --- |
-| Text box | Text, stored lines, typeface, size, weight, italic, underline, colour, finish, alignment, letter spacing, line spacing |
+| Text box | Text, stored lines, whether its width follows its words, typeface, size, weight, italic, underline, colour, finish, alignment, letter spacing, line spacing |
 | Sticker | Name in the catalogue, or the id of a cut-out |
 | Tape | Pattern, length, and the seed of its torn ends |
 | Photo | Photo id, crop, mount, description |
