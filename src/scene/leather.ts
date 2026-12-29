@@ -7,12 +7,12 @@
  * pressure are laid on the front board and the spine from it (src/cover/gold.ts).
  */
 import {
+  Color,
   DataTexture,
   LinearFilter,
   LinearMipmapLinearFilter,
   MeshStandardNodeMaterial,
   RepeatWrapping,
-  type Color,
   type Node,
   type Texture,
   type TextureNode,
@@ -34,6 +34,7 @@ import {
   sin,
   smoothstep,
   texture,
+  uniform,
   uv,
   vec2,
   vec3,
@@ -49,10 +50,15 @@ type Colour = (name: string) => Color;
 /** How broad one repeat of the grain lies on the skin, in scene units. */
 const TILE = 0.3;
 /**
- * The least of its own colour that foil is seen in. Foil shows the room, and tilted to a dark
- * part of it would be lost against the skin; the title keeps 3:1 against it in every light.
+ * The least of its own colour that foil is seen in, by night and by day. Foil shows the room,
+ * and tilted to a dark part of it would be lost against the skin; the title keeps 3:1 against
+ * it in every light, and the lighter skin of the day asks more of the gold.
  */
-const KEPT = 0.38;
+const KEPT = { night: 0.38, day: 0.86 };
+/** How much deeper the day's dye lies where the lamp falls fullest, at the board's head. */
+const LAMPWARD = 0.2;
+/** How deep the stamp's shade lies in the skin beside the foil, by night and by day. */
+const PRESSED = { night: 0.3, day: 0.5 };
 /** How far from a band's middle the line tooled beside it runs, in scene units. */
 const FILLET = 0.031;
 
@@ -67,11 +73,33 @@ const tileOf = (data: Uint8Array<ArrayBuffer>, size: number) => {
   return made;
 };
 
-export type Skin = { grain: Texture; mottle: Texture };
+/**
+ * The goatskin's dye, told to every piece of leather at once, so that it changes with the sky
+ * and builds no program anew: midnight by night and sky blue by day.
+ */
+export function dyeOf(colour: Colour) {
+  const dye = uniform(new Color());
+  /** Where the dye is worn through, the hide shows paler. */
+  const pale = uniform(new Color());
+  /** 1 by day, 0 by night. */
+  const day = uniform(0);
+  const theme = (night: boolean) => {
+    dye.value.copy(colour(night ? "leather" : "leather-day"));
+    // By night the worn hide is the dye itself far brighter; by day, which is bright enough, it
+    // loses colour instead, toward the hide it is dyed on.
+    if (night) pale.value.copy(dye.value).multiplyScalar(2.3).lerp(colour("ochre"), 0.16);
+    else pale.value.copy(dye.value).lerp(colour("ivory"), 0.17).lerp(colour("ochre"), 0.12);
+    day.value = night ? 0 : 1;
+  };
+  theme(true);
+  return { dye, pale, day, theme };
+}
 
-export function skinOf({ grain, mottle, size, mottleSize }: Tiles): Skin & { dispose(): void } {
+export type Skin = { grain: Texture; mottle: Texture; dye: ReturnType<typeof dyeOf> };
+
+export function skinOf({ grain, mottle, size, mottleSize }: Tiles, colour: Colour): Skin & { dispose(): void } {
   const made = { grain: tileOf(grain, size), mottle: tileOf(mottle, mottleSize) };
-  return { ...made, dispose: () => Object.values(made).forEach((one) => one.dispose()) };
+  return { ...made, dye: dyeOf(colour), dispose: () => Object.values(made).forEach((one) => one.dispose()) };
 }
 
 /** Where a piece of leather ends: the fore edge and half its height, in scene units. */
@@ -173,20 +201,29 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
 
   // ——— The dyed skin ———
 
-  const dye = colour("leather");
-  const pale = dye.clone().multiplyScalar(2.3).lerp(colour("ochre"), 0.16);
+  const { dye, pale, day } = skin.dye;
+  const byDay = (values: { night: number; day: number }) => mix(float(values.night), float(values.day), day);
+  // Where the lamp falls fullest on the closed book: its head, at the spine.
+  const lamp = tooled ? ramp(0.9, 0.15, length(vec2(at.x, at.y.sub(half)))) : float(0);
+  // Dyed by hand, it takes the colour unevenly, which daylight shows.
   const tone = broad.g
     .sub(0.5)
-    .mul(0.5)
-    .add(mottle.g.sub(0.5).mul(0.22))
+    .mul(byDay({ night: 0.5, day: 0.8 }))
+    .add(mottle.g.sub(0.5).mul(byDay({ night: 0.22, day: 0.34 })))
     .add(1);
-  const creased = mix(float(0.66), float(1.1), smoothstep(0.08, 0.86, height));
+  // By day the light is broad and fills the grain: its creases are dyed the deeper for it.
+  const creased = mix(byDay({ night: 0.66, day: 0.42 }), byDay({ night: 1.1, day: 1.12 }), smoothstep(0.08, 0.86, height));
   const hide = mix(vec3(dye.r, dye.g, dye.b).mul(tone).mul(creased), vec3(pale.r, pale.g, pale.b).mul(creased), rubbed)
-    .mul(hand.mul(-0.07).add(1))
+    // Where a hand holds it, the dye has drunk its oils and lies deeper.
+    .mul(hand.mul(byDay({ night: -0.07, day: -0.2 })).add(1))
+    // By day the lamp's side of the board is dyed a little deeper than its own glare: there too
+    // the gold has to stand clear of the skin.
+    .mul(lamp.mul(day).mul(-LAMPWARD).add(1))
     .mul(shade);
   const soft = clamp(
     float(0.55)
-      .sub(hand.mul(0.17))
+      // By day the burnish that hands give it shows.
+      .sub(hand.mul(byDay({ night: 0.17, day: 0.24 })))
       .sub(rubbed.mul(0.08))
       .add(float(1).sub(height).mul(0.14))
       .add(broad.b.sub(0.5).mul(0.16)),
@@ -262,9 +299,9 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
       .mul(height.mul(0.12).add(0.95))
       .mul(broad.r.sub(0.5).mul(0.16).add(1));
 
-    material.colorNode = vec4(mix(hide.mul(float(1).sub(depthOf(drawn).mul(onBoard).mul(laidDown).mul(0.3))), laid, foil), 1);
+    material.colorNode = vec4(mix(hide.mul(float(1).sub(depthOf(drawn).mul(onBoard).mul(laidDown).mul(byDay(PRESSED)))), laid, foil), 1);
     material.metalnessNode = foil;
-    kept = laid.mul(foil).mul(KEPT);
+    kept = laid.mul(foil).mul(byDay(KEPT));
     material.roughnessNode = mix(
       // In the joint no light comes clean enough to shine, and a sharp line there would crawl.
       soft.add(ramp(0.9, 0.6, shade).mul(0.4)),

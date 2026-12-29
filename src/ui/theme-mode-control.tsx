@@ -36,7 +36,12 @@ const noChanges = () => () => {};
 const chosenMode = () => document.documentElement.dataset.themeMode ?? "dark";
 const unknownOnTheServer = () => null;
 
-export function ThemeModeControl() {
+export function ThemeModeControl({
+  onShow,
+}: {
+  /** The three modes are about to show: what a change of mode needs can be fetched. */
+  onShow?: () => void;
+}) {
   // Which mode is chosen only the browser knows: the three appear once JavaScript can answer.
   const current = useSyncExternalStore(noChanges, chosenMode, unknownOnTheServer);
   const piece = useRef<HTMLButtonElement>(null);
@@ -102,7 +107,10 @@ export function ThemeModeControl() {
         className="piece theme-piece"
         data-piece="theme"
         data-tip="Theme"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          onShow?.();
+          setOpen(true);
+        }}
       >
         <Icon cut={theme} size={22} />
         <span className="piece-name">Theme</span>

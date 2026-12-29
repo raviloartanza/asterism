@@ -69,6 +69,8 @@ export type ClosedBookHandle = Pick<
   focus(): void;
   /** The keyboard on the star it would stand on. */
   focusStar(): void;
+  /** Fetches the picture of the other mode, ahead of a change to it. */
+  readyOther(): void;
 };
 
 export function ClosedBook({
@@ -149,6 +151,12 @@ export function ClosedBook({
       stands: (on, fade) => cover.current!.stands(on, fade),
       passOn: () => cover.current!.passOn(),
       handOver: () => cover.current!.handOver(),
+      readyOther: () => {
+        // The mode about to be left for: its picture, so that it is there when the sky turns.
+        const other = document.documentElement.dataset.theme === "light" ? "--cover-night" : "--cover-day";
+        const href = /url\(["']?([^"')]+)/.exec(getComputedStyle(host.current!).getPropertyValue(other))?.[1];
+        if (href) new Image().src = href;
+      },
       focus: () => opener.current?.focus({ preventScroll: true }),
       focusStar: () => host.current?.querySelector<HTMLElement>('.cover-button[tabindex="0"]')?.focus({ preventScroll: true }),
     }),

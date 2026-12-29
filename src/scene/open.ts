@@ -458,6 +458,7 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, c
 
     theme() {
       table.theme();
+      binding.theme();
     },
 
     lend: (): Lent => ({

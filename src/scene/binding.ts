@@ -1,6 +1,6 @@
 /**
- * The open book (DESIGN.md, Art Direction): two boards in midnight leather turned in over their
- * edges, ivory endpapers, a block of leaves under each page, sewn through the fold.
+ * The open book (DESIGN.md, Art Direction): two boards in the closed book's leather turned in
+ * over their edges, ivory endpapers, a block of leaves under each page, sewn through the fold.
  *
  * Book space: one unit a page's width, the spine along x = 0, the head up (+y), and the pages
  * that lie open at z = 0.
@@ -155,6 +155,8 @@ export type Binding = {
   print(chart: Texture): void;
   /** How much of the book's shade on the table shows, 0 to 1. */
   shade(strength: number): void;
+  /** The leather's dye changed with the sky (leather.ts). */
+  theme(): void;
   dispose(): void;
 };
 
@@ -169,13 +171,17 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
 
   // ——— What it is made of ———
 
-  const dyed = tint("leather");
-  // Where a hand has worn it the dye is gone and the hide shows paler.
-  const worn = dyed.clone().lerp(colour("silver"), 0.2);
   // The very leather of the closed book, told the open boards' own edges.
   const boards = own(leather(colour, skin, { fore: REACH, half: TOP }));
-  const crease = stuff({ colour: dyed.clone().multiplyScalar(0.45) });
-  const lip = stuff({ colour: dyed.clone().lerp(worn, 0.6) });
+  const crease = stuff({ colour: new Color() });
+  const lip = stuff({ colour: new Color() });
+  /** The fold at a corner and the worn lip of a board, of the dye in force. */
+  const dyed = () => {
+    crease.color.copy(skin.dye.dye.value).multiplyScalar(0.45);
+    // Where a hand has worn it the dye is gone and the hide shows paler.
+    lip.color.copy(skin.dye.dye.value).lerp(colour("silver"), 0.12);
+  };
+  dyed();
   // Shape geometry takes its coordinates for its picture's, so the fibre is tiled by them.
   const fibres = own(fibre.clone());
   fibres.repeat.set(2.4, 2.4);
@@ -512,6 +518,7 @@ export function openBinding(colour: Colour, fibre: Texture, skin: Skin): Binding
     shade(strength) {
       underBook.opacity = underShade * strength;
     },
+    theme: dyed,
     dispose() {
       still.clear();
       boarded.clear();

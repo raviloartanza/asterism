@@ -349,7 +349,7 @@ export function Stage({ nonce }: { nonce?: string }) {
         <SkyHoldControl />
         {before !== "open" && (
           <>
-            <ThemeModeControl />
+            <ThemeModeControl onShow={() => cover.current?.readyOther()} />
             <a href={CONTACT} className="piece" data-piece="report" data-tip="Report a problem" aria-label="Report a problem">
               <Icon cut={report} size={22} />
               <span className="piece-name">Report</span>

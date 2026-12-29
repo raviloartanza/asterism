@@ -58,10 +58,19 @@
     }
   }
 
-  /* While the sun rises or sets (sky.ts) the book's light goes with the sky: the day's picture
-     under, the night's over it, giving way as far as the sun is up. */
+  /* While the sun rises or sets (sky.ts) the book's light and its leather go with the sky: the
+     day's picture under, the night's over it, giving way as far as the sun is up. The night's
+     lies under the day's too, so that nothing shows through while that one is still coming. */
   .closed-stage:has(> .sky[data-sun]) .closed-book {
     --cover-picture: var(--cover-day);
+    --cover-day-share: var(--sky-sun, 0);
+    --cover-leather: color-mix(in oklab, var(--color-leather-day) calc(var(--sky-sun, 0) * 100%), var(--color-leather));
+  }
+
+  .closed-stage:has(> .sky[data-sun]) .closed-book:not([data-scene]) .closed-book-frame::before {
+    background:
+      var(--cover-day) center / 100% 100% no-repeat,
+      var(--cover-night) center / 100% 100% no-repeat;
   }
 
   .closed-stage:has(> .sky[data-sun]) .closed-book:not([data-scene]) .closed-book-frame::after {
@@ -139,10 +148,12 @@
     fill: var(--wall-shade);
   }
 
+  /* On the day's lighter leather the walls stand further apart: brighter where lit, and the
+     shade dyed deeper. */
   .cover-star {
-    --wall-lit: color-mix(in oklab, var(--color-silver) 82%, var(--color-leather));
-    --wall-half: color-mix(in oklab, var(--color-silver) 52%, var(--color-leather));
-    --wall-shade: color-mix(in oklab, var(--color-silver) 22%, var(--color-black));
+    --wall-lit: color-mix(in oklab, color-mix(in oklab, var(--color-white) 40%, var(--color-silver)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-silver) 82%, var(--cover-leather)));
+    --wall-half: color-mix(in oklab, color-mix(in oklab, var(--color-silver) 90%, var(--cover-leather)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-silver) 52%, var(--cover-leather)));
+    --wall-shade: color-mix(in oklab, color-mix(in oklab, var(--cover-leather) 44%, var(--color-black)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-silver) 22%, var(--color-black)));
   }
 
   /* The brighter star that answers lies over the other, and fades in: nothing but transform
@@ -150,7 +161,7 @@
   .cover-star .answer {
     --wall-lit: var(--color-white);
     --wall-half: color-mix(in oklab, var(--color-white) 55%, var(--color-silver));
-    --wall-shade: color-mix(in oklab, var(--color-silver) 68%, var(--color-leather));
+    --wall-shade: color-mix(in oklab, var(--color-silver) 68%, var(--cover-leather));
     opacity: 0;
   }
 
@@ -162,7 +173,8 @@
   .gold-star,
   .cover-loupe[data-lit] {
     --wall-lit: color-mix(in oklab, var(--color-gold) 55%, var(--color-white));
-    --wall-half: var(--color-gold);
+    /* By day the gold catches more of the light: the token stands only just 3:1 on that leather. */
+    --wall-half: color-mix(in oklab, var(--color-white) calc(var(--cover-day-share, 0) * 22%), var(--color-gold));
     --wall-shade: color-mix(in oklab, var(--color-brass) 82%, var(--color-black));
   }
 
@@ -264,7 +276,7 @@
   }
 
   .line-gold {
-    stroke: var(--color-gold);
+    stroke: color-mix(in oklab, var(--color-white) calc(var(--cover-day-share, 0) * 16%), var(--color-gold));
     stroke-width: 5.4;
   }
 
@@ -356,26 +368,28 @@
 
   html[data-figure="gilding"] .closed-book:not([data-scene]) .cover-star[data-lit] {
     --wall-lit: color-mix(in oklab, var(--color-brass) 55%, var(--color-silver));
-    --wall-half: color-mix(in oklab, var(--color-brass) 70%, var(--color-leather));
+    --wall-half: color-mix(in oklab, var(--color-brass) 70%, var(--cover-leather));
     --wall-shade: color-mix(in oklab, var(--color-brass) 40%, var(--color-black));
   }
 
   /* ——— Foil ——— */
 
+  /* By day the foil is gold and its highlights, with little of the brass: each stop keeps 3:1 on
+     the day's leather, which brass does not. */
   .foil-stop-0 {
-    stop-color: color-mix(in oklab, var(--color-gold) 74%, var(--color-brass));
+    stop-color: color-mix(in oklab, color-mix(in oklab, var(--color-gold) 86%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-gold) 74%, var(--color-brass)));
   }
 
   .foil-stop-1 {
-    stop-color: color-mix(in oklab, var(--color-gold) 62%, var(--color-white));
+    stop-color: color-mix(in oklab, color-mix(in oklab, var(--color-gold) 50%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-gold) 62%, var(--color-white)));
   }
 
   .foil-stop-2 {
-    stop-color: var(--color-gold);
+    stop-color: color-mix(in oklab, color-mix(in oklab, var(--color-gold) 84%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), var(--color-gold));
   }
 
   .foil-stop-3 {
-    stop-color: color-mix(in oklab, var(--color-gold) 30%, var(--color-brass));
+    stop-color: color-mix(in oklab, color-mix(in oklab, var(--color-gold) 68%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-gold) 30%, var(--color-brass)));
   }
 
   /* Stamped a little under the surface: dark at its upper left, bright at its lower right. */
@@ -568,7 +582,12 @@
     left: -55cqw;
     width: 110cqw;
     height: 110cqw;
-    background: radial-gradient(closest-side, color-mix(in oklab, var(--color-white) 11%, transparent), transparent);
+    /* Over the day's leather, which is light already, less of it. */
+    background: radial-gradient(
+      closest-side,
+      color-mix(in oklab, var(--color-white) calc(11% - var(--cover-day-share, 0) * 5%), transparent),
+      transparent
+    );
   }
 
   .closed-book[data-lit] .cover-light {
@@ -585,7 +604,7 @@
     height: 4.5rem;
     border: 1px solid color-mix(in oklab, var(--color-gold) 70%, transparent);
     border-radius: 50%;
-    background: var(--color-leather);
+    background: var(--cover-leather);
     box-shadow: var(--shadow-3);
     opacity: 0;
     pointer-events: none;
@@ -599,7 +618,7 @@
   .cover-loupe {
     --wall-lit: var(--color-white);
     --wall-half: color-mix(in oklab, var(--color-white) 55%, var(--color-silver));
-    --wall-shade: color-mix(in oklab, var(--color-silver) 68%, var(--color-leather));
+    --wall-shade: color-mix(in oklab, var(--color-silver) 68%, var(--cover-leather));
   }
 
   .cover-loupe svg {
@@ -687,10 +706,10 @@
     white-space: pre;
     background: linear-gradient(
       112deg,
-      color-mix(in oklab, var(--color-gold) 74%, var(--color-brass)),
-      color-mix(in oklab, var(--color-gold) 62%, var(--color-white)) 34%,
-      var(--color-gold) 52%,
-      color-mix(in oklab, var(--color-gold) 52%, var(--color-brass)) 72%,
+      color-mix(in oklab, color-mix(in oklab, var(--color-gold) 86%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-gold) 74%, var(--color-brass))),
+      color-mix(in oklab, color-mix(in oklab, var(--color-gold) 50%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-gold) 62%, var(--color-white))) 34%,
+      color-mix(in oklab, color-mix(in oklab, var(--color-gold) 84%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), var(--color-gold)) 52%,
+      color-mix(in oklab, color-mix(in oklab, var(--color-gold) 76%, var(--color-white)) calc(var(--cover-day-share, 0) * 100%), color-mix(in oklab, var(--color-gold) 52%, var(--color-brass))) 72%,
       color-mix(in oklab, var(--color-gold) 80%, var(--color-white))
     );
     -webkit-background-clip: text;

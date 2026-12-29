@@ -551,6 +551,31 @@ describe("the cover in gold", () => {
   });
 });
 
+describe("the other mode's picture", () => {
+  it.each([
+    ["dark", "/cover/day-720.avif"],
+    ["light", "/cover/night-720.avif"],
+  ])("is asked for ahead of a change from %s", (mode, other) => {
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "Image",
+      class {
+        set src(href: string) {
+          asked.push(href);
+        }
+      },
+    );
+    document.documentElement.dataset.theme = mode;
+    const { host, ref } = show();
+    host.style.setProperty("--cover-day", 'url("/cover/day-720.avif")');
+    host.style.setProperty("--cover-night", 'url("/cover/night-720.avif")');
+    act(() => ref.current!.readyOther());
+    expect(asked).toEqual([other]);
+    delete document.documentElement.dataset.theme;
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("the title on the cover", () => {
   it("is stamped on up to three lines, and then smaller", async () => {
     letters(60);

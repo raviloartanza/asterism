@@ -12,6 +12,7 @@ import type { Tiles } from "./grain.worker";
 import { createRenderer, smoothFor } from "./graphics";
 import type { Mesh, Object3D } from "three/webgpu";
 import { skinOf } from "./leather";
+import { colourOf } from "./tokens";
 import type { Toward } from "./motion";
 import { createMovement, type MovementView } from "./movement";
 import { openBook, type SheetSpec, type TurnHandle, type View } from "./open";
@@ -122,7 +123,7 @@ export async function createScene(onLost: () => void, tell?: (said: string | nul
   const [{ renderer, canvas, backend, rest, unlisten }, made] = await Promise.all([createRenderer(onLost), tiles()]);
   renderer.setClearColor(0x000000, 0);
   await breathe();
-  const skin = skinOf(made);
+  const skin = skinOf(made, colourOf);
   await breathe();
   const closed = await closedStage(renderer, skin);
 

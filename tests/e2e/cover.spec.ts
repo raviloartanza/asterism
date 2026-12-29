@@ -289,7 +289,7 @@ for (const mode of ["light", "dark"]) {
           .reduce((sum, v, at) => sum + v * [0.2126, 0.7152, 0.0722][at], 0);
       };
       const ring = luminance(getComputedStyle(button).outlineColor);
-      const leather = luminance(getComputedStyle(document.documentElement).getPropertyValue("--color-leather"));
+      const leather = luminance(getComputedStyle(document.documentElement).getPropertyValue("--cover-leather"));
       return (Math.max(ring, leather) + 0.05) / (Math.min(ring, leather) + 0.05);
     });
     expect(contrast).toBeGreaterThanOrEqual(3);

@@ -15,6 +15,7 @@
   --color-brass: oklch(0.56 0.1 75);
   --color-silver: oklch(0.8 0.012 245);
   --color-leather: oklch(0.27 0.06 250);
+  --color-leather-day: oklch(0.5 0.11 240);
   --color-rubric: oklch(0.5 0.14 30);
   --color-rose: oklch(0.74 0.09 20);
   --color-ochre: oklch(0.7 0.11 70);
@@ -57,7 +58,7 @@
   --color-danger: oklch(0.5 0.17 28);
   --color-success: oklch(0.44 0.08 165);
   --color-focus: oklch(0.45 0.1 250);
-  /* The cover's leather is dark in either mode, so a ring on it keeps the night value. */
+  /* The cover's leather is darker than the ring in either mode, so a ring on it keeps the night value. */
   --color-focus-on-leather: oklch(0.86 0.09 220);
 
   /* The papers, their fibre in shade and light, and what is printed on them (DESIGN.md,
@@ -154,6 +155,15 @@
 @layer base {
   :root {
     color-scheme: light;
+    /* The leather of the book in force, and how far it is the day's: as the sky stands, which
+       while the sun moves is told to the closed book alone (cover.css). */
+    --cover-leather: var(--color-leather);
+    --cover-day-share: 0;
+  }
+
+  :root[data-theme="light"] {
+    --cover-leather: var(--color-leather-day);
+    --cover-day-share: 1;
   }
 
   :root[data-theme="dark"] {

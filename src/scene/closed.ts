@@ -146,6 +146,7 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   const fore = BOOK.width;
   const half = BOOK.height / 2;
   const tooled = { sheet: gold, spine: SPINE_MIDDLE, bands: BANDS, clasp: UNDER_CLASP, strap, wave, release };
+  skin.dye.theme(night());
   const gilded = leather(colourOf, skin, { fore, half }, tooled);
   // Turned in over the head band, where little light reaches.
   const cap = leather(colourOf, skin, { fore, half });
@@ -207,6 +208,9 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   /** `picture` is the room of the theme in force, where it was painted beforehand. */
   const theme = (picture = studio(colourOf, night())) => {
     const dark = night();
+    skin.dye.theme(dark);
+    // Turned in over the block and out of the light: a shadow of the dye itself.
+    materials.hollow.color.copy(colourOf(dark ? "leather" : "leather-day")).multiplyScalar(0.35);
     room?.dispose();
     const made = prefilter.fromEquirectangular(picture);
     picture.dispose();
