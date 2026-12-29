@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { birdsAt, raysAt, RAYS_LAST } from "./moments";
+import { birdsAt, pairAfter, raysAt, RAYS_LAST, RAYS_WAIT, SECOND } from "./moments";
 import { createSky, type Frame, type MakeCanvas, type SkyCanvas, type Told } from "./sky";
 
 /** The frames asked for, run by hand. */
@@ -53,7 +53,7 @@ function fake() {
             gaps: frame.flow.gaps.slice(),
             rode: frame.flow.rode.slice(),
           },
-          rays: { ...frame.rays },
+          rays: [{ ...frame.rays[0] }, { ...frame.rays[1] }],
           birds: [{ ...frame.birds[0] }, { ...frame.birds[1] }],
           hand: {
             wake: frame.hand.wake.slice(),
@@ -1245,6 +1245,16 @@ describe("the sky by day", () => {
     seconds(1, 100);
     expect(last().keeps).toEqual([[10, 20, 110, 50]]);
   });
+
+  it("tells the rays of the solid things too, so that none breaks out under the dock", async () => {
+    const { last } = await byDay();
+    const button = document.querySelector("[data-keep-clear]")!;
+    button.setAttribute("data-solid", "");
+    button.getBoundingClientRect = () => ({ left: 10, top: 20, right: 110, bottom: 50 }) as DOMRect;
+    seconds(1, 100);
+    expect(last().clear).toEqual([[10, 20, 110, 50]]);
+    expect(last().keeps).toEqual([]);
+  });
 });
 
 describe("a chart that changes size with no word from the window", () => {
@@ -1316,7 +1326,19 @@ describe("what comes by itself in the day's sky", () => {
   /** Frames are far apart here: only the sky's time matters. */
   const sky = (to: number) => seconds(to, 50);
   const first = raysAt(0);
-  const rays = (drawn: Frame[]) => drawn.filter((frame) => frame.rays.age >= 0);
+  const rays = (drawn: Frame[]) => drawn.filter((frame) => frame.rays.some((ray) => ray.age >= 0));
+  const standing = (frame: Frame) => frame.rays.filter((ray) => ray.age >= 0);
+  const burst = (frame: Frame, k: number) => standing(frame).find((ray) => ray.k === k);
+  /** As the day's painter does: it says how late it found each burst's cloud. */
+  const found =
+    (wait: number) =>
+    ({ canvas }: ReturnType<typeof fake>) => {
+      const draw = canvas.draw.getMockImplementation()!;
+      canvas.draw.mockImplementation((frame) => {
+        for (const ray of frame.rays) if (ray.age >= 0) ray.wait = wait;
+        draw(frame);
+      });
+    };
   const flying = (frame: Frame) => frame.birds.filter((group) => group.age >= 0);
   /** Each group that was seen, once, as it was first seen. */
   const groups = (drawn: Frame[]) => {
@@ -1330,17 +1352,45 @@ describe("what comes by itself in the day's sky", () => {
     sky(first - 0.5);
     expect(rays(drawn)).toEqual([]);
     sky(1.5);
-    expect(last().rays).toMatchObject({ k: 0, strength: 1 });
-    expect(last().rays.age).toBeGreaterThan(0.5);
-    expect(last().rays.age).toBeLessThan(1.5);
+    expect(burst(last(), 0)).toMatchObject({ strength: 1 });
+    expect(burst(last(), 0)!.age).toBeGreaterThan(0.5);
+    expect(burst(last(), 0)!.age).toBeLessThan(1.5);
     sky(raysAt(1) - first);
-    expect(last().rays).toMatchObject({ k: 1, strength: 1 });
+    expect(burst(last(), 1)).toMatchObject({ strength: 1 });
+  });
+
+  it("sends a second from another place in the list soon after about every third", async () => {
+    const { drawn } = await byDay(found(0));
+    const list = Array.from({ length: 9 }, (_, k) => k);
+    sky(raysAt(9) - 0.5);
+    for (const k of list) {
+      const seen = drawn.find((frame) => burst(frame, SECOND + k));
+      if (!pairAfter(k)) expect(seen).toBeUndefined();
+      // The first of the two has stood that long by then.
+      else expect(burst(seen!, k)!.age - burst(seen!, SECOND + k)!.age).toBeCloseTo(pairAfter(k), 1);
+    }
+    expect(list.filter(pairAfter)).toHaveLength(3);
+    expect(Math.max(...drawn.map((frame) => standing(frame).length))).toBe(2);
+  });
+
+  it("holds a place for rays no longer than they stand, from when their cloud was found", async () => {
+    const { last } = await byDay(found(3));
+    sky(first + RAYS_LAST + 2.5);
+    expect(burst(last(), 0)).toBeDefined();
+    sky(1);
+    expect(burst(last(), 0)).toBeUndefined();
+  });
+
+  it("gives the place back at once where no cloud would do", async () => {
+    const { drawn } = await byDay(found(-RAYS_LAST));
+    sky(first + 1);
+    expect(drawn.filter((frame) => burst(frame, 0))).toHaveLength(1);
   });
 
   it("lets them be once their time and any wait for a cloud are over", async () => {
     const { last } = await byDay();
-    sky(first + RAYS_LAST + 11);
-    expect(last().rays.age).toBe(-1);
+    sky(first + RAYS_LAST + RAYS_WAIT + 0.5);
+    expect(burst(last(), 0)).toBeUndefined();
   });
 
   it("sends groups of birds, never more than two at once", async () => {
@@ -1374,7 +1424,7 @@ describe("what comes by itself in the day's sky", () => {
     expect(groups(drawn)).toEqual([]);
     held.hold(false);
     sky(raysAt(1) - first);
-    expect(last().rays.k).toBe(1);
+    expect(burst(last(), 1)).toBeDefined();
     expect(groups(drawn).every((group) => birdsAt(group.k) > first)).toBe(true);
   });
 
@@ -1384,17 +1434,17 @@ describe("what comes by itself in the day's sky", () => {
   ])("lets the rays give way softly when %s, and no more come", async (_, turn) => {
     const { made: living, drawn, last } = await byDay();
     sky(first + 4);
-    expect(last().rays.strength).toBe(1);
+    expect(burst(last(), 0)!.strength).toBe(1);
     const from = drawn.length;
     for (let i = 1; i <= 30; i++) {
       turn(living, i / 30);
       run(1);
     }
     seconds(raysAt(1) - first);
-    const after = drawn.slice(from).map((frame) => (frame.rays.age < 0 ? 0 : frame.rays.strength));
+    const after = drawn.slice(from).map((frame) => burst(frame, 0)?.strength ?? 0);
     const steps = after.map((strength, i) => (i ? after[i - 1] - strength : 1 - strength));
     expect(Math.max(...steps)).toBeLessThan(0.1);
-    expect(last().rays.age).toBe(-1);
+    expect(standing(last())).toEqual([]);
   });
 
   it("lets the birds go softly when stars are taken up", async () => {
@@ -1417,10 +1467,10 @@ describe("what comes by itself in the day's sky", () => {
     const ages = flying(last()).map((group) => group.age);
     await attribute("data-sky-still", "");
     seconds(3);
-    const after = drawn.slice(from).map((frame) => (frame.rays.age < 0 ? 0 : frame.rays.strength));
+    const after = drawn.slice(from).map((frame) => burst(frame, 0)?.strength ?? 0);
     const steps = after.map((strength, i) => (i ? after[i - 1] - strength : 1 - strength));
     expect(Math.max(...steps)).toBeLessThan(0.1);
-    expect(last().rays.age).toBe(-1);
+    expect(standing(last())).toEqual([]);
     expect(flying(last()).map((group) => group.age)).toEqual(ages);
     // It rests, and nothing asks for more frames.
     expect(frames).toEqual([]);

@@ -135,16 +135,16 @@ uniform float u_far;
 uniform vec3 u_cloud, u_body, u_shade, u_core, u_gilt, u_haze;
 // xy where it is now, z how open, w how long along the stream, px.
 uniform vec4 u_gap[${GAPS}];
-// The rays from behind a cloud: the cloud's place (CSS px), the way the fan's middle points
+// The rays from behind a cloud, two bursts at most: the cloud's place (CSS px), the way the fan's middle points
 // (turns), and how strongly they are there; half the cloud's breadth and height, its ring, and
 // how far the rays reach, px; and each ray: its way from the middle and half its width, turns,
 // its length, px, and how strong.
-uniform vec4 u_burst, u_heap;
+uniform vec4 u_burst[2], u_heap[2];
 // The left, top, right, and bottom of what the closed book hides.
 uniform vec4 u_behind;
 // How much of a ray the clouds before its own hide.
 uniform float u_veil;
-uniform vec4 u_rays[${MOST_RAYS}];
+uniform vec4 u_rays[${2 * MOST_RAYS}];     // the first burst's, then the second's
 ${BEHIND}
 ${GAP}
 out vec4 color;
@@ -161,8 +161,13 @@ float runWay(float t) {
 float torn = 0.0, lip = 0.0, shred = 0.0, glow = 0.0;
 // Where a gap is, how much cloud there was to tear: threads trail only from that.
 float stood = 0.0;
-// How strongly the ring being looked at holds the cloud the rays break out behind.
-float shine = 0.0;
+// How strongly the ring being looked at holds the cloud each burst breaks out behind.
+vec2 shine = vec2(0.0);
+
+// And how strongly the ring of this number does.
+vec2 shines(float which) {
+  return vec2(u_burst[0].w, u_burst[1].w) * (1.0 - step(vec2(0.5), abs(vec2(u_heap[0].z, u_heap[1].z) - which)));
+}
 
 // What one ring holds at this pixel: its colour, and how much of it there is.
 vec4 ring(sampler2D sheet, vec2 size, vec4 place, vec4 band, vec4 kind) {
@@ -225,17 +230,18 @@ vec4 ring(sampler2D sheet, vec2 size, vec4 place, vec4 band, vec4 kind) {
   // Its edges light up white under the hand, and gold where the wave passes.
   float edged = 1.0 - smoothstep(0.55, 0.9, d);
   c = mix(c, u_cloud, warm * (0.3 + 0.7 * edged));
-  // The cloud the rays break out behind: its middle darkens and its rim catches fire.
-  if (shine > 0.0) {
-    vec2 out_ = normalize(u_burst.xy - u_pole);
-    vec2 off_ = px - u_burst.xy;
-    float q = length(vec2(dot(off_, vec2(-out_.y, out_.x)) / u_heap.x, dot(off_, out_) / u_heap.y));
-    float its = (1.0 - smoothstep(1.0, 1.7, q)) * shine;
+  // A cloud the rays break out behind: its middle darkens and its rim catches fire.
+  for (int b = 0; b < 2; b++) {
+    if (shine[b] <= 0.0) continue;
+    vec2 out_ = normalize(u_burst[b].xy - u_pole);
+    vec2 off_ = px - u_burst[b].xy;
+    float q = length(vec2(dot(off_, vec2(-out_.y, out_.x)) / u_heap[b].x, dot(off_, out_) / u_heap[b].y));
+    float its = (1.0 - smoothstep(1.0, 1.7, q)) * shine[b];
     if (its > 0.0) {
       // How much of the cloud lies round about: little of it near the outline, far into it.
       float around = textureLod(sheet, at, max(0.0, log2(size.x) - base) + 4.0).r;
       float edged_ = 1.0 - smoothstep(0.42, 0.74, around);
-      c = mix(c, u_core, 0.85 * (1.0 - smoothstep(0.35, 1.25, q)) * smoothstep(0.54, 0.8, d) * (1.0 - edged_) * shine);
+      c = mix(c, u_core, 0.85 * (1.0 - smoothstep(0.35, 1.25, q)) * smoothstep(0.54, 0.8, d) * (1.0 - edged_) * shine[b]);
       // The fire of the rim: gold within, white at the very edge.
       c = mix(c, mix(u_sunlight, u_gilt, 0.4), edged_ * its);
       c = mix(c, u_cloud, (1.0 - smoothstep(0.52, 0.82, d)) * its);
@@ -328,19 +334,19 @@ void main() {
   pull += twist;
 
   // ——— The rings, the nearest first.
-  shine = u_heap.z < 0.5 ? u_burst.w : 0.0;
+  shine = shines(0.0);
   vec4 sum = ring(u_near, vec2(${SHEETS.near.width}.0, ${SHEETS.near.height}.0), u_ring[0], u_band[0], u_kind[0]);
   sum.rgb = mix(sum.rgb, u_pale * sum.a, u_kind[0].y);
-  // The cloud and all that stands before it: the rays come from behind that.
-  vec4 hiding = sum;
+  // How much cloud stands up to each ring: the rays come from behind theirs.
+  float by0 = sum.a;
   ${[1, 2, 3]
     .map(
-      (i) => `shine = ${i === 1 ? "u_heap.z > 0.5 ? u_burst.w : 0.0" : "0.0"};
+      (i) => `shine = ${i === 1 ? "shines(1.0)" : "vec2(0.0)"};
   if (sum.a < 0.985) {
     vec4 next = ring(${["u_near", "u_mid", "u_distant", "u_distant"][i]}, vec2(${SHEETS[RINGS[i].sheet].width}.0, ${SHEETS[RINGS[i].sheet].height}.0), u_ring[${i}], u_band[${i}], u_kind[${i}]);
     next.rgb = mix(next.rgb, u_pale * next.a, u_kind[${i}].y);
     sum += next * (1.0 - sum.a);
-  }${i === 1 ? "\n  if (u_heap.z > 0.5) hiding = sum;" : ""}`,
+  }${i === 1 ? "\n  float by1 = sum.a;" : ""}`,
     )
     .join("\n  ")}
   // Behind the open book they stand at half strength, with less contrast.
@@ -355,31 +361,32 @@ void main() {
 
   // ——— The rays: from behind that cloud, over the blue and the clouds farther off, each of
   // another width, length, and strength, soft at its end; beside one the air is a shade deeper.
-  if (u_burst.w > 0.0) {
-    vec2 to = px - u_burst.xy;
+  for (int b = 0; b < 2; b++) {
+    vec4 burst = u_burst[b], heap = u_heap[b];
+    if (burst.w <= 0.0) continue;
+    vec2 to = px - burst.xy;
     float out_ = length(to);
-    float phi = fract(atan(to.y, to.x) / TAU - u_burst.z + 0.5) - 0.5;
-    if (out_ < u_heap.w && abs(phi) < 0.3) {
-      float beam = 0.0, beside = 0.0;
-      for (int i = 0; i < ${MOST_RAYS}; i++) {
-        vec4 ray = u_rays[i];
-        if (ray.w <= 0.0) continue;
-        float q = (phi - ray.x) / ray.y;
-        if (abs(q) >= 2.6) continue;
-        float run = 1.0 - smoothstep(0.4 * ray.z, ray.z, out_);
-        beam += ray.w * run * (1.0 - smoothstep(0.4, 1.2, abs(q))) * (0.86 + 0.14 * sin(q * 5.0 + float(i) * 2.7));
-        beside = max(beside, run * (1.0 - smoothstep(1.2, 2.6, abs(q))));
-      }
-      // Out of the cloud's own rim, never out of one point, and faint where a text stands.
-      float there = smoothstep(0.3, 1.0, out_ / min(u_heap.x, u_heap.y)) * u_burst.w * quiet(px);
-      beam = min(beam, 0.4) * there;
-      float unlit = max(0.0, beside * there - beam * 2.5);
-      // Never deeper than the deepest blue of the day, on which black text still reads (4.5:1).
-      vec3 shaded = max(sky * (1.0 - unlit * (2.0 - u_veil) * vec3(0.24, 0.17, 0.07)), min(sky, u_deep));
-      // Its own cloud hides them whole; what stands farther from it may let a little through.
-      float veil = mix(1.0, u_veil, smoothstep(1.0, 1.7, out_ / min(u_heap.x, u_heap.y)));
-      sky += (mix(shaded, mix(u_sunlight, u_gilt, 1.2 - u_veil), beam) - sky) * (1.0 - veil * hiding.a);
+    float phi = fract(atan(to.y, to.x) / TAU - burst.z + 0.5) - 0.5;
+    if (out_ >= heap.w || abs(phi) >= 0.3) continue;
+    float beam = 0.0, beside = 0.0;
+    for (int i = 0; i < ${MOST_RAYS}; i++) {
+      vec4 ray = u_rays[b * ${MOST_RAYS} + i];
+      if (ray.w <= 0.0) continue;
+      float q = (phi - ray.x) / ray.y;
+      if (abs(q) >= 2.6) continue;
+      float run = 1.0 - smoothstep(0.4 * ray.z, ray.z, out_);
+      beam += ray.w * run * (1.0 - smoothstep(0.4, 1.2, abs(q))) * (0.86 + 0.14 * sin(q * 5.0 + float(i) * 2.7));
+      beside = max(beside, run * (1.0 - smoothstep(1.2, 2.6, abs(q))));
     }
+    // Out of the cloud's own rim, never out of one point, and faint where a text stands.
+    float there = smoothstep(0.3, 1.0, out_ / min(heap.x, heap.y)) * burst.w * quiet(px);
+    beam = min(beam, 0.4) * there;
+    float unlit = max(0.0, beside * there - beam * 2.5);
+    // Never deeper than the deepest blue of the day, on which black text still reads (4.5:1).
+    vec3 shaded = max(sky * (1.0 - unlit * (2.0 - u_veil) * vec3(0.24, 0.17, 0.07)), min(sky, u_deep));
+    // Its own cloud hides them whole; what stands farther from it may let a little through.
+    float veil = mix(1.0, u_veil, smoothstep(1.0, 1.7, out_ / min(heap.x, heap.y)));
+    sky += (mix(shaded, mix(u_sunlight, u_gilt, 1.2 - u_veil), beam) - sky) * (1.0 - veil * (heap.z > 0.5 ? by1 : by0));
   }
 
   // ——— The sun straight overhead, behind the book: its bloom lies over everything.

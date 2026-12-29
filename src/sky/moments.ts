@@ -10,12 +10,19 @@ import { own, smooth } from "./sun.ts";
     out of its place by up to half of `sway` either way: so two are `every` apart, give or take
     less than `sway`. */
 type Beat = { first: number; every: number; sway: number; from: number };
-const RAYS: Beat = { first: 9, every: 27.5, sway: 7.4, from: 2000 };
+const RAYS: Beat = { first: 9, every: 16, sway: 4, from: 2000 };
 const BIRDS: Beat = { first: 5, every: 18.5, sway: 6.4, from: 3000 };
 const at = ({ first, every, sway, from }: Beat, k: number) => first + every * k + (own(from + k) - 0.5) * sway;
 
 /** The sky's time at which the rays break out for the `k`th time, s. */
 export const raysAt = (k: number) => at(RAYS, k);
+/** How long after the `k`th a second burst follows it, from a cloud on the other side of the
+    book, s; 0 where none does. One in each three has one, at no fixed place among the three. */
+export const pairAfter = (k: number) =>
+  k % 3 === Math.floor(own(7000 + Math.floor(k / 3)) * 3) ? 1 + 2.9 * own(7100 + k) : 0;
+/** The second burst of a pair stands this much farther along the list, so that it has a cloud
+    and a fan of its own. */
+export const SECOND = 1000;
 /** And at which the `k`th group of birds sets out. */
 export const birdsAt = (k: number) => at(BIRDS, k);
 

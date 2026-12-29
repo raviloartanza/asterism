@@ -176,6 +176,31 @@ it("looks on a little for a cloud with open blue about it, where the one at hand
   expect(burst.wait).toBeLessThanOrEqual(RAYS_WAIT);
 });
 
+const TABLET: View = { x: 410, y: 590, scale: 0.6, width: 820, height: 1180 };
+
+it.each([
+  ["a laptop", LAPTOP, false, "x"],
+  ["a tablet held upright", TABLET, false, "y"],
+  ["a phone held upright", PHONE, true, "y"],
+] as const)("breaks a second burst out on the other side of the book, and not before the first, on %s", (_, view, small, axis) => {
+  const eye = eyeOf(view.scale, view.width, view.height);
+  let found = 0;
+  for (let k = 0; k < 30; k++) {
+    const stands = standing(9 + 27 * k);
+    const spot = (burst: Burst) =>
+      spotOf(aSpot(), RINGS[burst.ring].sheet, burst.heap, burst.n, standsLater(stands[burst.ring], burst.ring, burst.wait), view.x, view.y, eye);
+    const [first, second] = [aBurst(), aBurst()];
+    if (!pickBurst(first, k, stands, view, eye, texts(view), small, { x: -1e4, y: -1e4 })) continue;
+    const one = spot(first);
+    if (!pickBurst(second, 1000 + k, stands, view, eye, texts(view), small, one, one, first.wait)) continue;
+    found++;
+    expect(second.wait).toBeGreaterThanOrEqual(first.wait);
+    expect(second.wait).toBeLessThanOrEqual(RAYS_WAIT);
+    expect((spot(second)[axis] - view[axis]) * (one[axis] - view[axis])).toBeLessThan(0);
+  }
+  expect(found).toBeGreaterThanOrEqual(20);
+});
+
 it("comes on a phone from a cloud above or below the book", () => {
   for (const spot of spotsOf(PHONE, true, 0)) expect(Math.abs(spot.y - PHONE.y)).toBeGreaterThan(BOOK.tall * PHONE.scale);
 });
@@ -234,6 +259,18 @@ describe("the fan", () => {
     expect(slow).toBeLessThan(0.004);
     expect(far).toBeGreaterThan(0.02);
   });
+});
+
+it("lays the motes of a second burst after the first's", () => {
+  const { eye, all } = bursts(LAPTOP, false);
+  const [{ burst, stands }] = all;
+  const spot = spotOf(aSpot(), RINGS[burst.ring].sheet, burst.heap, burst.n, stands[burst.ring], LAPTOP.x, LAPTOP.y, eye);
+  const rays = new Float32Array(MOST_RAYS * 4);
+  shineRays(rays, burst, 3, LAPTOP.height);
+  const into = new Float32Array(2 * MOTES.many * MOTE);
+  expect(placeMotes(into, burst, rays, spot, burst.tilt, 3, 1, [], false, MOTES.many)).toBe(MOTES.many);
+  expect(into.subarray(0, MOTES.many * MOTE).every((value) => value === 0)).toBe(true);
+  expect(into.subarray(MOTES.many * MOTE).some((value) => value !== 0)).toBe(true);
 });
 
 it("lights fine motes in the rays, none over a text", () => {

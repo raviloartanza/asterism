@@ -8,7 +8,7 @@
  * written into one `Frame`,
  * which the canvas draws and nothing else (canvas.ts); its code comes after the first paint.
  */
-import { birdsAt, groupOf, openGap, raysAt, RAYS_LAST, RAYS_WAIT } from "./moments";
+import { birdsAt, groupOf, openGap, pairAfter, raysAt, RAYS_LAST, RAYS_WAIT, SECOND } from "./moments";
 import { RING_LASTS, turnSun, WAVE_BY_DAY, WAVE_LASTS, WAVE_LEAP } from "./sun";
 import { aFlow, aStream, push, readStream, tear, type Flow } from "./run";
 import { aStirred, makeHand, type Stirred } from "./hand";
@@ -21,6 +21,11 @@ import type { Box } from "./time";
     let be seen, 0 to 1, how long it is in sight, and whether it is one of the list, a few that
     pass behind the open book, or a flock the great wave broke out of the clouds. */
 export type Group = { k: number; age: number; strength: number; lasts: number; kind: "list" | "few" | "burst" };
+
+/** A burst of rays: which in their list, how long since it was due, s, below 0 for none, how
+    strongly it is let stand, 0 to 1, and how long after it was due the day's painter found its
+    cloud, s, which the painter writes here. */
+export type Burst = { k: number; age: number; strength: number; wait: number };
 
 /** All the canvas needs to draw one moment. One object, written over for every frame. */
 export type Frame = {
@@ -68,13 +73,14 @@ export type Frame = {
   calm: boolean;
   /** By day: the runs of the whirl and the gaps torn in it (run.ts). */
   flow: Flow;
-  /** The rays from behind a cloud (moments.ts): which in their list, how long since they were
-      due, s, below 0 for none, and how strongly they are let stand, 0 to 1. */
-  rays: { k: number; age: number; strength: number };
+  /** The rays from behind a cloud (moments.ts), two bursts at most. */
+  rays: readonly [Burst, Burst];
   /** The groups of birds in the air, two at most. */
   birds: readonly [Group, Group];
   /** The boxes of the texts, which no bird flies over. */
   keeps: readonly Box[];
+  /** Those and the solid things before the sky (the dock, a plate), which no ray stands under. */
+  clear: readonly Box[];
 };
 
 export type SkyCanvas = {
@@ -217,12 +223,16 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     day: 0,
     calm: false,
     flow: aFlow(),
-    rays: { k: 0, age: -1, strength: 0 },
+    rays: [
+      { k: 0, age: -1, strength: 0, wait: 0 },
+      { k: 0, age: -1, strength: 0, wait: 0 },
+    ],
     birds: [
       { k: 0, age: -1, strength: 0, lasts: 0, kind: "list" },
       { k: 0, age: -1, strength: 0, lasts: 0, kind: "list" },
     ],
     keeps: [],
+    clear: [],
   };
   const stream = aStream();
   let canvas: SkyCanvas | null = null;
@@ -265,8 +275,11 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
   // behind the open book the birds come by a clock of their own.
   let nextRays = 0;
   let raysDue = raysAt(0);
-  /** When the rays that stand came: kept, so that no frame works it out anew. */
-  let raysBegan = 0;
+  /** A second burst that is to follow the last: its place in the list, and when. */
+  let pairK = 0;
+  let pairDue = Infinity;
+  /** When each burst that stands came: kept, so that no frame works it out anew. */
+  const raysBegan = [0, 0];
   let nextBirds = 0;
   let birdsDue = birdsAt(0);
   let opened = openGap(0);
@@ -307,7 +320,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     canvas?.ready() === false ||
     canvas?.fading() === true ||
     // Rays that are giving way, in a sky that has come to stand.
-    (state.rays.age >= 0 && still());
+    (still() && (state.rays[0].age >= 0 || state.rays[1].age >= 0));
 
   /** For the styles: what is not the canvas's to dim. */
   const shade = (dim: number) => {
@@ -330,6 +343,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     const texts = boxes("[data-keep-clear]:not([data-solid])");
     texts.slice(0, 4).forEach((box, at) => state.hush.set(box, at * 4));
     state.keeps = texts;
+    state.clear = boxes("[data-keep-clear]");
   };
 
   /** A comet when one is due: none while stars are being joined, nor in a sky that stands. */
@@ -342,28 +356,49 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     due = canvas!.comet(state.laps, comets++, state.time, state.surged, dimTo > 0, keeps);
   };
 
+  /** A burst breaks out, where one of the two places is free; false where none is. */
+  const breakOut = (k: number, due: number) => {
+    const at = state.rays[0].age < 0 ? 0 : 1;
+    const burst = state.rays[at];
+    if (burst.age >= 0) return false;
+    raysBegan[at] = due;
+    burst.k = k;
+    burst.age = state.time - due;
+    burst.strength = 1;
+    // The day's painter says when it found the cloud; until then, as late as that can be.
+    burst.wait = RAYS_WAIT;
+    return true;
+  };
+
   /** The rays from behind a cloud (moments.ts): they come at their times where the sky is the
       day's own, and give way softly where the sky is taken from them. Ones whose time passes
       otherwise are let go. */
   const rays = (dt: number) => {
-    const { rays } = state;
     // Not behind the book or while its stars are joined, nor where the sky stands, or is drawn
     // by a processor.
     const stays = !still() && !software && !dimTo && !held;
-    if (rays.age >= 0) {
-      rays.age = state.time - raysBegan;
-      rays.strength = approach(rays.strength, stays ? 1 : 0, dt / GIVES);
-      // The cloud for them may be found a little late (rays.ts).
-      if (rays.age >= RAYS_LAST + RAYS_WAIT || !rays.strength) rays.age = -1;
+    for (let at = 0; at < 2; at++) {
+      const burst = state.rays[at];
+      if (burst.age < 0) continue;
+      burst.age = state.time - raysBegan[at];
+      burst.strength = approach(burst.strength, stays ? 1 : 0, dt / GIVES);
+      // Its place is free once it has stood its time, from when its cloud was found (rays.ts).
+      if (burst.age >= RAYS_LAST + burst.wait || !burst.strength) burst.age = -1;
     }
+    const may = stays && state.day === 1 && !state.dim && state.woken === 1 && !state.busy;
     while (state.time >= raysDue) {
-      if (stays && state.day === 1 && !state.dim && state.woken === 1 && !state.busy) {
-        rays.k = nextRays;
-        raysBegan = raysDue;
-        rays.age = state.time - raysDue;
-        rays.strength = 1;
+      if (may && breakOut(nextRays, raysDue)) {
+        const after = pairAfter(nextRays);
+        if (after) {
+          pairK = SECOND + nextRays;
+          pairDue = raysDue + after;
+        }
       }
       raysDue = raysAt(++nextRays);
+    }
+    if (state.time >= pairDue) {
+      if (may) breakOut(pairK, pairDue);
+      pairDue = Infinity;
     }
   };
 

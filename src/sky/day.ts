@@ -14,7 +14,7 @@ import { FIELDS, fieldsBuffer } from "./fields-pass";
 import { aPath, BIRD, layPath, MOST_BIRDS, placeBirds, type View } from "./flock";
 import { WAKE } from "./hand";
 import { aSpot, spotOf, type Stands } from "./heaps";
-import { groupOf, raysLevel } from "./moments";
+import { groupOf, RAYS_LAST, raysLevel } from "./moments";
 import { loadPictures } from "./pictures";
 import { programs, type Program } from "./programs";
 import { DAY, sharpOf } from "./quality";
@@ -173,23 +173,30 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     return { data, buffer, array };
   };
   const birds = instanced(MOST_BIRDS * BIRD);
-  const motes = instanced(MOTES_LIT.many * MOTE);
+  // Two bursts of rays may stand, each with its own.
+  const motes = instanced(2 * MOTES_LIT.many * MOTE);
 
   // ——— What comes by itself: found or laid once, then only followed ———
 
   /** The way of each group of birds in the air. */
   const paths = [aPath(), aPath()] as const;
-  /** The burst of rays, which of the list it is, and whether a cloud was found for it. */
-  const burst = aBurst();
-  let burstOf = -1;
-  let found = false;
-  const spot = aSpot();
+  /** The rays of both bursts, as the whirl is told of them. */
+  const rayed = new Float32Array(2 * MOST_RAYS * 4);
+  /** The bursts of rays, two at most: which of the list each is, whether a cloud was found for
+      it, that cloud's place, the way its fan's middle points, turns, and how strongly it is
+      there. */
+  const bursts = [0, 1].map((at) => ({
+    burst: aBurst(),
+    of: -1,
+    found: false,
+    spot: aSpot(),
+    lit: { x: 0, y: 0, middle: 0, level: 0 },
+    shining: rayed.subarray(at * MOST_RAYS * 4, (at + 1) * MOST_RAYS * 4),
+  }));
   /** Where the last burst's cloud stood: the next is another. */
   const last = { x: -1e4, y: -1e4 };
-  /** The burst as it stands: its cloud's place, the way its fan's middle points, turns, and how
-      strongly it is there. */
-  const lit = { x: 0, y: 0, middle: 0, level: 0 };
-  const shining = new Float32Array(MOST_RAYS * 4);
+  const burstAt = new Float32Array(8);
+  const heapAt = new Float32Array(8);
   /** How each ring stands, its turns and periods counted on without end. */
   const stands: Stands[] = RINGS.map(() => ({ turn: 0, drawn: 0, asideX: 0, asideY: 0, carried: 0 }));
 
@@ -322,20 +329,28 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     return carried;
   };
 
-  /** The rays' burst: its cloud found when it first comes, then followed. */
-  const shine = (frame: Frame) => {
-    const { rays } = frame;
+  /** A burst's cloud: found when it first comes, on the other side of the book from one that
+      still stands, then followed. */
+  const shine = (frame: Frame, at: 0 | 1) => {
+    const its = bursts[at];
+    const { burst, spot, lit } = its;
+    const rays = frame.rays[at];
     lit.level = 0;
     if (rays.age < 0) return;
     const { view } = place!;
-    if (burstOf !== rays.k) {
-      burstOf = rays.k;
-      found = pickBurst(burst, rays.k, stands, view, eye, frame.keeps, small, last);
+    if (its.of !== rays.k) {
+      its.of = rays.k;
+      const other = bursts[1 - at];
+      const others = frame.rays[1 - at];
+      const beside = others.age >= 0 && other.of === others.k && other.found && others.age < other.burst.wait + RAYS_LAST;
+      // And where that one has yet to show, not before it does.
+      const from = beside && others.age < other.burst.wait ? other.burst.wait : 0;
+      its.found = pickBurst(burst, rays.k, stands, view, eye, frame.clear, small, last, beside ? other.lit : null, from);
+      // The sky holds the burst's place no longer than it stands.
+      rays.wait = its.found ? burst.wait : -RAYS_LAST;
     }
-    if (!found) return;
+    if (!its.found) return;
     const age = rays.age - burst.wait;
-    lit.level = raysLevel(age) * rays.strength * frame.woken;
-    if (lit.level <= 0) return;
     const ring = RINGS[burst.ring];
     const one = stands[burst.ring];
     const out = eye * (1 + 0.36 * widening(frame));
@@ -344,15 +359,20 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     one.carried = (carriedAt(frame, spot.x, spot.y) * ring.run) / 360;
     spotOf(spot, ring.sheet, burst.heap, burst.n, one, view.x, view.y, out);
     one.carried = (frame.flow.done * ring.run) / 360;
-    lit.x = last.x = spot.x;
-    lit.y = last.y = spot.y;
+    lit.x = spot.x;
+    lit.y = spot.y;
+    lit.level = raysLevel(age) * rays.strength * frame.woken;
+    if (lit.level <= 0) return;
+    last.x = spot.x;
+    last.y = spot.y;
     lit.middle = Math.atan2(spot.y - view.y, spot.x - view.x) / TAU + burst.tilt;
-    shineRays(shining, burst, age, view.height);
+    shineRays(its.shining, burst, age, view.height);
   };
 
   const reckon = (frame: Frame) => {
     ride(frame);
-    shine(frame);
+    shine(frame, 0);
+    shine(frame, 1);
     running = false;
     for (let i = 0; i < RUNS; i++) if (frame.flow.runs[i * 4 + 3] > 0) running = true;
     awake = false;
@@ -471,9 +491,20 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     const tall = frame.covered ? BOOK.tall * view.scale * BEHIND_BOOK : 0;
     if (frame.covered) gl.uniform4f(of.at.u_behind, view.x - wide, view.y - tall, view.x + wide, view.y + tall);
     else gl.uniform4f(of.at.u_behind, 0, 0, 0, 0);
-    gl.uniform4f(of.at.u_burst, lit.x, lit.y, frac(lit.middle), lit.level);
-    gl.uniform4f(of.at.u_heap, spot.wide, spot.tall, burst.ring, view.height * RAY_REACH);
-    gl.uniform4fv(of.at.u_rays, shining);
+    for (let at = 0; at < 2; at++) {
+      const { burst, spot, lit } = bursts[at];
+      burstAt[at * 4] = lit.x;
+      burstAt[at * 4 + 1] = lit.y;
+      burstAt[at * 4 + 2] = frac(lit.middle);
+      burstAt[at * 4 + 3] = lit.level;
+      heapAt[at * 4] = spot.wide;
+      heapAt[at * 4 + 1] = spot.tall;
+      heapAt[at * 4 + 2] = burst.ring;
+      heapAt[at * 4 + 3] = view.height * RAY_REACH;
+    }
+    gl.uniform4fv(of.at.u_burst, burstAt);
+    gl.uniform4fv(of.at.u_heap, heapAt);
+    gl.uniform4fv(of.at.u_rays, rayed);
     // Over a phone's narrow band of cloud the rays show a little through the clouds before them.
     gl.uniform1f(of.at.u_veil, small ? 0.25 : 1);
     gl.uniform4fv(of.at.u_run, frame.flow.runs);
@@ -612,9 +643,15 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
 
   /** The motes in the rays. */
   const light = (frame: Frame, level: number) => {
-    if (lit.level <= 0 || level <= 0) return;
+    if (level <= 0) return;
+    let count = 0;
+    for (let at = 0; at < 2; at++) {
+      const { burst, shining, spot, lit } = bursts[at];
+      if (lit.level <= 0) continue;
+      count += placeMotes(motes.data, burst, shining, spot, lit.middle, frame.rays[at].age - burst.wait, lit.level, frame.keeps, small, count);
+    }
+    if (!count) return;
     const { view } = place!;
-    const count = placeMotes(motes.data, burst, shining, spot, lit.middle, frame.rays.age - burst.wait, lit.level, frame.keeps, small);
     fill(motes, count);
     const of = made.motes;
     gl.useProgram(of.program);

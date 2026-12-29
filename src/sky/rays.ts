@@ -228,7 +228,9 @@ const soon: Stands[] = LIT.map(() => ({ ...scratch }));
 /**
  * Finds the cloud for the `k`th burst, the rings standing as `stands` says now (the near and the
  * middle), and lays its fan into `into`. It is another place than `last`'s each time. Where no
- * cloud will do at once, one that will a little later is taken, and `into.wait` says when.
+ * cloud will do at once, one that will a little later is taken, and `into.wait` says when, never
+ * sooner than `from`. Where another burst stands, at `beside`, this one is on the other side of
+ * the book: left and right of it, or above and below where the window stands upright.
  * False where none will.
  */
 export function pickBurst(
@@ -240,6 +242,8 @@ export function pickBurst(
   keeps: readonly Box[],
   small: boolean,
   last: { x: number; y: number },
+  beside: { x: number; y: number } | null = null,
+  from = 0,
 ) {
   const next = chance(7001 + k * 613);
   const fan = (100 + 60 * next()) / 360;
@@ -249,7 +253,7 @@ export function pickBurst(
   // Clouds are looked at now and then a little later, until one with open blue has been seen.
   let weighed = 0;
   let openest = 0;
-  for (let wait = 0; wait <= RAYS_WAIT && openest < (small ? OPEN.narrow : OPEN.wide); wait += LOOKED) {
+  for (let wait = from; wait <= RAYS_WAIT && openest < (small ? OPEN.narrow : OPEN.wide); wait += LOOKED) {
     for (const ring of LIT) {
       const { sheet, band } = RINGS[ring];
       const period = periodOf(sheet);
@@ -271,6 +275,8 @@ export function pickBurst(
           const late = shown(at, view);
           spotOf(at, sheet, heap, n, soon[ring], view.x, view.y, eye);
           if (Math.min(at.wide, at.tall) < LEAST || Math.hypot(at.x - last.x, at.y - last.y) <= apart) continue;
+          const upright = view.height > view.width;
+          if (beside && (upright ? (at.y - view.y) * (beside.y - view.y) : (at.x - view.x) * (beside.x - view.x)) >= 0) continue;
           // Most of the cloud is in sight, so that it is plain which one the rays come from.
           if (!small && Math.min(late, shown(at, view)) < 0.7) continue;
           if (ring > 0 && covered(at, soon[0], view, eye)) continue;
@@ -323,7 +329,8 @@ export const MOTE = 8;
 /**
  * The motes in the rays `age` s into a burst: in the rays of `shining` (as `shineRays` left
  * them), from the cloud at `spot` whose fan has its middle at `middle`, turns. They drift
- * outward and twinkle, as strongly as `level` lets them. Returns how many were written.
+ * outward and twinkle, as strongly as `level` lets them. They are written from the `first`th mote
+ * of `into` on; returns how many were written.
  */
 export function placeMotes(
   into: Float32Array,
@@ -335,6 +342,7 @@ export function placeMotes(
   level: number,
   keeps: readonly Box[],
   small: boolean,
+  first = 0,
 ) {
   const many = small ? MOTES.few : MOTES.many;
   const from = Math.min(spot.wide, spot.tall) * 0.8;
@@ -354,7 +362,7 @@ export function placeMotes(
     }
     const twinkle = 0.4 + 0.6 * Math.sin(age * (2 + 3 * rolled(own + i * 5 + 3)) + rolled(own + i * 5 + 4) * TAU) ** 2;
     const ends = Math.min(1, u / 0.15) * Math.min(1, (1 - u) / 0.25);
-    const at_ = i * MOTE;
+    const at_ = (first + i) * MOTE;
     into[at_] = x;
     into[at_ + 1] = y;
     into[at_ + 2] = 0;

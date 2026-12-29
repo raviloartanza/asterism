@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeDay, type Day, type Place } from "./day";
 import { BIRDS, MOTES, SPREAD, TORN, WHIRL } from "./day-shaders";
 import { FIELDS } from "./fields-pass";
-import { groupOf, RAYS_LAST } from "./moments";
+import { groupOf, RAYS_LAST, RAYS_WAIT } from "./moments";
+import { MOST_RAYS } from "./rays";
 import { aStirred } from "./hand";
 import { DAY } from "./quality";
 import { aFlow, GAPS, type Flow } from "./run";
@@ -78,13 +79,22 @@ const aFrame = (change: Partial<Frame> = {}) =>
     busy: false,
     covered: false,
     keeps: [],
+    clear: [],
     hush: new Float32Array(16),
     hand: aStirred(),
     flow: aFlow(),
-    rays: { k: 0, age: -1, strength: 0 },
+    rays: [aBurstNone(), aBurstNone()],
     birds: [flying(-1), flying(-1)],
     ...change,
   }) as unknown as Frame;
+
+/** A burst's place in the frame: none there, or one whose cloud the painter has yet to find. */
+function rayed(age: number, strength = 1, k = 0) {
+  return { k, age, strength, wait: 0 };
+}
+function aBurstNone() {
+  return rayed(-1, 0);
+}
 
 function draw(day: Day, frame = aFrame()) {
   drawn = [];
@@ -138,7 +148,7 @@ describe("what the day is made of", () => {
 
   it("tells its programs only what they declare", async () => {
     const hole = flowWith((flow) => flow.gaps.set([200, 200, 1, 240]));
-    const shown = { flow: hole, rays: { k: 0, age: 3, strength: 1 }, birds: [flying(3), flying(-1)] as const };
+    const shown = { flow: hole, rays: [rayed(3), rayed(3, 1, 1)] as const, birds: [flying(3), flying(-1)] as const };
     for (const level of [0, SOFTWARE]) draw(await aDay({ ...PLACE, level }), aFrame(shown));
     const sources = { whirl: WHIRL, spread: SPREAD, torn: TORN, birds: BIRDS, motes: MOTES, fields: FIELDS };
     const declared = ({ vertex, fragment }: { vertex: string; fragment: string }) =>
@@ -429,7 +439,7 @@ describe("nothing of the day is there all at once", () => {
 });
 
 describe("the rays from behind a cloud", () => {
-  const rays = (age: number, strength = 1, k = 0) => ({ k, age, strength });
+  const rays = (age: number, strength = 1, k = 0) => [rayed(age, strength, k), aBurstNone()] as const;
   /** The whirl is drawn every other frame: two frames, and it has been. */
   const shown = (day: Day, frame: Frame) => (draw(day, frame), draw(day, frame));
   const burst = () => told["whirl.u_burst"];
@@ -479,6 +489,47 @@ describe("the rays from behind a cloud", () => {
     const place = (k: number) => (shown(day, aFrame({ rays: rays(3, 1, k) })), [burst()[0], burst()[1]]);
     const [a, b] = [place(0), place(1)];
     expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(200);
+  });
+
+  it("break a second out on the other side of the book while the first stands", async () => {
+    const day = await aStandingDay();
+    let found = 0;
+    for (let k = 0; k < 6; k++) {
+      const frame = aFrame({ rays: [rayed(3, 1, 2 * k), rayed(2, 1, 1000 + k)] });
+      shown(day, frame);
+      if (frame.rays[0].wait < 0 || frame.rays[1].wait < 0) continue;
+      found++;
+      // Each in full from a while after its cloud was found.
+      for (const ray of frame.rays) ray.age = ray.wait + 5;
+      shown(day, frame);
+      const [x, , , level, other, , , second] = burst();
+      expect(level).toBe(1);
+      expect(second).toBe(1);
+      expect((x - 720) * (other - 720)).toBeLessThan(0);
+      expect(told["whirl.u_rays"].slice(4 * MOST_RAYS).some((value) => value > 0)).toBe(true);
+    }
+    expect(found).toBeGreaterThanOrEqual(5);
+  });
+
+  it("break out nowhere under what stands before the sky", async () => {
+    const day = await aStandingDay();
+    for (let k = 0; k < 4; k++) {
+      const frame = aFrame({ rays: rays(3, 1, k), clear: [[0, 0, 1440, 450]] });
+      shown(day, frame);
+      if (frame.rays[0].wait < 0) continue;
+      frame.rays[0].age = frame.rays[0].wait + 5;
+      shown(day, frame);
+      expect(burst()[1]).toBeGreaterThan(450);
+    }
+  });
+
+  it("say how late the cloud for each was found", async () => {
+    const day = await aStandingDay();
+    const frame = aFrame({ rays: rays(1) });
+    frame.rays[0].wait = 99;
+    shown(day, frame);
+    expect(frame.rays[0].wait).toBeGreaterThanOrEqual(0);
+    expect(frame.rays[0].wait).toBeLessThanOrEqual(RAYS_WAIT);
   });
 
   it("light motes in them, and none without", async () => {
