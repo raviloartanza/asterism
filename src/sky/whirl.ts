@@ -107,5 +107,10 @@ export const CIRRUS_PERIOD = (2 * Math.PI * CIRRUS.height) / CIRRUS.width;
 /** How much of its strongest strand is seen, at most. */
 export const CIRRUS_SEEN = 0.45;
 
+/** The sun's bloom over everything, behind the book: how much of its light lies at its middle,
+    where it begins to fall off and where it is gone, chart units, and how much farther it
+    reaches when it breathes out. sky.css lays it too, before the canvas comes. */
+export const BLOOM = { most: 0.9, from: 240, to: 940, breath: 100 } as const;
+
 /** The closed book's half size, chart units. */
 export const BOOK = { half: 370, tall: 500 } as const;

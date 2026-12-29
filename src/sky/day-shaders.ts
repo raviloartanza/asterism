@@ -10,7 +10,7 @@ import { BEATS } from "./flock";
 import { WAKE } from "./hand";
 import { GAPS, RUN_LASTS, RUNS, SPREADS } from "./run";
 import { MOST_RAYS } from "./rays";
-import { BANDS, CIRRUS_PERIOD, CIRRUS_SEEN, DEEPENS, DETAIL, DETAIL_ROUND, GROUND, RINGS, SHEETS } from "./whirl";
+import { BANDS, BLOOM, CIRRUS_PERIOD, CIRRUS_SEEN, DETAIL, DETAIL_ROUND, RINGS, SHEETS } from "./whirl";
 
 const HEAD = `#version 300 es
 precision highp float;
@@ -30,21 +30,18 @@ const number = (v: number) => v.toFixed(4);
     of the other. */
 const BLOWN = 28 / 44;
 
-/** The sky between the clouds. Round the book, by the distance from the pole in chart units,
+/** The sky between the clouds: round the book, by the distance from the pole in chart units,
     the sunlight gives way to the pale of the eye and that to the blue; toward the window's
-    edges, whatever its shape, the blue deepens to cobalt. sky.css lays the first paint with the
-    same. */
+    edges, whatever its shape, the blue deepens to cobalt; and the fields of blue drift over it
+    (fields-pass.ts). sky.css lays the first paint with the same. */
 const BEHIND = `
 uniform vec3 u_sunlight, u_pale, u_blue, u_deep, u_cobalt;
 uniform float u_scale;
-uniform vec2 u_half;         // the pole to the farther side of the window, each way, CSS px
+uniform sampler2D u_ground;  // the day's ground with its fields of blue (fields-pass.ts)
+uniform vec4 u_over;         // the pole, and the window, CSS px
 vec3 behind(vec2 from) {
-  float units = length(from) / u_scale;
-  vec3 c = mix(u_sunlight, u_pale, smoothstep(${number(GROUND.sunlight)}, ${number(GROUND.pale)}, units));
-  c = mix(c, u_blue, smoothstep(${number(GROUND.pale)}, ${number(GROUND.blue)}, units));
-  float out_ = length(from / u_half); // 1 at the window's sides
-  c = mix(c, u_deep, clamp((out_ - ${number(DEEPENS.from)}) / ${number(DEEPENS.deep - DEEPENS.from)}, 0.0, 1.0));
-  return mix(c, u_cobalt, clamp((out_ - ${number(DEEPENS.deep)}) / ${number(DEEPENS.cobalt - DEEPENS.deep)}, 0.0, 1.0));
+  vec2 uv = (from + u_over.xy) / u_over.zw;
+  return texture(u_ground, vec2(uv.x, 1.0 - uv.y)).rgb;
 }`;
 
 /** The blue's own depth (DESIGN.md, Effects: Blue in layers, High cirrus): broad bands of other
@@ -400,9 +397,9 @@ void main() {
   }
 
   // ——— The sun straight overhead, behind the book: its bloom lies over everything.
-  float bloom = 1.0 - smoothstep(240.0, 940.0 + 100.0 * u_breath, units);
+  float bloom = 1.0 - smoothstep(${number(BLOOM.from)}, ${number(BLOOM.to)} + ${number(BLOOM.breath)} * u_breath, units);
   bloom = bloom * bloom * (1.0 - 0.35 * u_dim);
-  sky = mix(sky, u_sunlight, bloom * 0.9);
+  sky = mix(sky, u_sunlight, bloom * ${number(BLOOM.most)});
   // Sunlight falls through where the cloud is torn.
   sky += (u_sunlight - sky) * glow * (1.0 - 0.7 * cover) * 0.6;
   sky = mix(sky, u_cloud, shred * stood * (1.0 - 0.6 * cover) * 0.55);

@@ -11,8 +11,10 @@ import { WAKE } from "./hand";
 import { inksOf } from "./inks";
 import { COMET, cometGap, drawnIn, gatherOf, SPARK_LIFE, startComet, startRace, type Laps, type Sight } from "./laps";
 import { headAngle } from "./motion";
-import { RING_LASTS, RING_STRENGTH, WAVE_CROSSES } from "./sun";
+import { RING_LASTS, RING_STRENGTH, WAVE_CROSSES, WAVE_EASE } from "./sun";
 import { DUST as GRAIN_OF_DUST, dust, grain, LAP, packLaps, packStars, STAR } from "./pack";
+import { NIGHT_FIELDS } from "./fields";
+import { FIELDS, fieldsBuffer } from "./fields-pass";
 import { COMETS, DUST, FLASH, HAZE, HEADS, LAY, SEGMENTS, SHED, SPARKS, TRAILS } from "./shaders";
 import { pause, programs, type Program } from "./programs";
 import { byProcessor, DAY, dayAfter, LIGHT, NIGHT, nightAfter } from "./quality";
@@ -35,6 +37,10 @@ const BEHIND = 1 / 2;
 const FADES = 1000;
 /** The texture unit of the buffer that fades out: the night has 0 and 1, the day 2 to 7. */
 const BEFORE = 12;
+/** The texture unit of the night's fields of blue, and how many frames each drawing of them
+    stands. */
+const FIELDS_UNIT = 10;
+const FIELDS_EVERY = 3;
 /** A screen narrower than this each way is a phone's: it takes the day's pictures at half
     size. */
 const PHONE = 600;
@@ -42,7 +48,7 @@ const PHONE = 600;
 /** A buffer the haze is drawn on. */
 type Buffer = { frame: WebGLFramebuffer; texture: WebGLTexture; width: number; height: number };
 
-const SOURCES = { trails: TRAILS, heads: HEADS, dust: DUST, shed: SHED, flash: FLASH, haze: HAZE, lay: LAY };
+const SOURCES = { trails: TRAILS, heads: HEADS, dust: DUST, shed: SHED, flash: FLASH, haze: HAZE, lay: LAY, fields: FIELDS };
 type Name = keyof typeof SOURCES;
 
 export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanvas | null> {
@@ -85,6 +91,9 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   // The haze's buffer, and the one of the step before, which fades out from `faded` on.
   let small: Buffer;
   let before: Buffer;
+  // The night's fields of blue, and how many frames since they were last drawn.
+  let fields: ReturnType<typeof fieldsBuffer>;
+  let since = 0;
   let faded = -Infinity;
   let stepping = false;
 
@@ -157,6 +166,9 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     before = buffer();
     size(before, 1, 1);
     faded = -Infinity;
+    fields = fieldsBuffer(gl, FIELDS_UNIT, 1);
+    gl.useProgram(made.lay.program);
+    gl.uniform1i(made.lay.at.u_fields, FIELDS_UNIT);
     gl.useProgram(made.haze.program);
     gl.uniform1i(made.haze.at.u_grain, 1);
     gl.useProgram(made.lay.program);
@@ -170,14 +182,12 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   const styles = inksOf(host);
   const inks = new Float32Array(16);
   /** The light under the hand, the gold of the wave and the ivory in it, the dust and its
-      glint, the haze at its thinnest, middling, and thickest, and the light behind the book. */
-  const TONES = ["lit", "gold", "ivory", "dust", "glint", "haze-low", "haze", "haze-high", "light"] as const;
+      glint, the haze at its thinnest, middling, and thickest, and the two blues of the fields. */
+  const TONES = ["lit", "gold", "ivory", "dust", "glint", "haze-low", "haze", "haze-high", "field-light", "field-dark"] as const;
   const tones = new Float32Array(TONES.length * 4);
   const tone = (name: (typeof TONES)[number]) => TONES.indexOf(name) * 4;
   /** The styles ask for the day. */
   let light = false;
-  /** How long the light behind the book takes to breathe once, s. */
-  let breath = 0;
   // ——— The place ———
 
   let width = 0;
@@ -195,7 +205,6 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     styles.reading(() => {
       ["blue", "white", "yellow", "orange"].forEach((name, at) => styles.read(`--sky-star-${name}`, inks, at * 4));
       TONES.forEach((name, at) => styles.read(`--sky-${name}`, tones, at * 4));
-      breath = parseFloat(styles.value("--duration-sky-breath"));
     });
   };
 
@@ -300,6 +309,24 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     waveAt[2] = frame.small ? RING_LASTS : WAVE_CROSSES;
     waveAt[3] = frame.small ? RING_STRENGTH : 1;
     return waveAt;
+  };
+
+  // Where the fields lie and when, written over for each drawing of them.
+  const fieldsAt = { poleX: 0, poleY: 0, width: 0, height: 0 };
+  const fieldsFrame = { time: 0, dim: 0, front: 0, strength: 0 };
+  const paints = { light: tones.subarray(tone("field-light")), dark: tones.subarray(tone("field-dark")), warm: tones.subarray(tone("field-light")) };
+  const placeFields = (frame: Frame) => {
+    fieldsAt.poleX = view.x;
+    fieldsAt.poleY = view.y;
+    fieldsAt.width = width;
+    fieldsAt.height = height;
+    fieldsFrame.time = frame.drift;
+    fieldsFrame.dim = frame.dim;
+    // Round, where the light itself runs out round the book's outline: near enough.
+    const at = wave(frame);
+    const share = 1 - (1 - Math.min(1, Math.max(0, at[0] / at[2]))) ** WAVE_EASE;
+    fieldsFrame.front = BOOK.half * view.scale + (share * at[1]) / ratio;
+    fieldsFrame.strength = frame.wave >= 0 ? at[3] : 0;
   };
 
   const gatherAt = new Float32Array(COMETS * 4);
@@ -448,6 +475,14 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       haze(frame);
     }
 
+    // The fields of blue drift far slower than a frame: drawn every few, and while the wave
+    // parts them every one.
+    if (hazy && (stale || frame.wave >= 0 || since++ >= FIELDS_EVERY - 1)) {
+      since = 0;
+      placeFields(frame);
+      fields.draw(made.fields, fieldsAt, fieldsFrame, NIGHT_FIELDS, paints);
+    }
+
     gl.viewport(0, 0, element.width, element.height);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -465,12 +500,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       four(made.lay.at.u_low, scaled, tone("haze-low"));
       four(made.lay.at.u_mid, scaled, tone("haze"));
       four(made.lay.at.u_high, scaled, tone("haze-high"));
-      // The light behind the book breathes: the styles' share of it stands, and a tenth more
-      // comes and goes here.
-      const lightness = (0.05 + 0.05 * Math.cos((2 * Math.PI * frame.time) / breath)) * (1 - frame.dim) * (1 - frame.day);
-      four(made.lay.at.u_light, tones, tone("light"));
-      const reach = Math.max(view.x, width - view.x, view.y, height - view.y);
-      gl.uniform4f(made.lay.at.u_at, view.x * ratio, element.height - view.y * ratio, reach * ratio, lightness);
+      gl.uniform1f(made.lay.at.u_veil, 1 - frame.day);
       gl.uniform1f(made.lay.at.u_ratio, ratio);
       gl.uniform4fv(made.lay.at.u_hush, hushAt);
       gl.uniform4fv(made.lay.at.u_book, book);
@@ -615,6 +645,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       element.removeEventListener("webglcontextlost", lost);
       element.removeEventListener("webglcontextrestored", restored);
       gl.deleteTexture(grainTexture);
+      fields.dispose();
       day?.dispose();
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     },

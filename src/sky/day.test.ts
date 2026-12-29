@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeDay, type Day, type Place } from "./day";
 import { BIRDS, MOTES, SPREAD, TORN, WHIRL } from "./day-shaders";
+import { FIELDS } from "./fields-pass";
 import { groupOf, RAYS_LAST } from "./moments";
 import { aStirred } from "./hand";
 import { DAY } from "./quality";
@@ -71,6 +72,7 @@ const aFrame = (change: Partial<Frame> = {}) =>
     dim: 0,
     stretch: 0,
     trailing: 0,
+    drift: 0,
     wave: -1,
     calm: false,
     busy: false,
@@ -126,7 +128,7 @@ describe("what the day is made of", () => {
       { names: ["near", "mid", "far", "cirrus", "detail"], small: false },
       { names: ["near", "mid", "far", "cirrus", "detail"], small: true },
     ]);
-    expect(asked).toEqual(["whirl", "spread", "birds", "motes"]);
+    expect(asked).toEqual(["whirl", "spread", "birds", "motes", "fields"]);
   });
 
   it("is not made where its pictures cannot be had, so that the still picture stands", async () => {
@@ -138,7 +140,7 @@ describe("what the day is made of", () => {
     const hole = flowWith((flow) => flow.gaps.set([200, 200, 1, 240]));
     const shown = { flow: hole, rays: { k: 0, age: 3, strength: 1 }, birds: [flying(3), flying(-1)] as const };
     for (const level of [0, SOFTWARE]) draw(await aDay({ ...PLACE, level }), aFrame(shown));
-    const sources = { whirl: WHIRL, spread: SPREAD, torn: TORN, birds: BIRDS, motes: MOTES };
+    const sources = { whirl: WHIRL, spread: SPREAD, torn: TORN, birds: BIRDS, motes: MOTES, fields: FIELDS };
     const declared = ({ vertex, fragment }: { vertex: string; fragment: string }) =>
       new Set((vertex + fragment).match(/uniform [^;]*;/g)?.flatMap((line) => line.match(/u_\w+/g) ?? []));
     const unknown = Object.keys(told).filter((key) => {
@@ -150,7 +152,7 @@ describe("what the day is made of", () => {
 
   it("draws only birds and torn places where there is no graphics chip", async () => {
     const day = await aDay({ ...PLACE, level: SOFTWARE });
-    expect(asked).toEqual(["torn", "birds"]);
+    expect(asked).toEqual(["torn", "birds", "fields"]);
     expect(wanted).toEqual([{ names: ["detail"], small: false }]);
     expect(draw(day)).not.toContain("torn");
     const flow = flowWith((flow) => flow.gaps.set([200, 200, 1, 240]));
@@ -293,6 +295,39 @@ describe("the blue behind the clouds", () => {
     hush.set([10, 20, 110, 50]);
     draw(day, aFrame({ hush }));
     expect(told["whirl.u_hush"]).toEqual(Array.from(hush));
+  });
+});
+
+describe("the ground and its fields of blue", () => {
+  it("is laid before the whirl, by the fields' own clock, and fainter behind the open book", async () => {
+    const day = await aStandingDay();
+    const laid = draw(day, aFrame({ drift: 20, dim: 0.5 }));
+    expect(laid.indexOf("fields")).toBeGreaterThanOrEqual(0);
+    expect(laid.indexOf("fields")).toBeLessThan(laid.indexOf("whirl"));
+    expect(told["fields.u_day"]).toEqual([1]);
+    expect(told["fields.u_ink"][1]).toBe(20);
+    const faint = Math.max(...told["fields.u_paint"].filter((_, i) => i % 4 === 3));
+    draw(day, aFrame({ drift: 20, dim: 0 }));
+    expect(Math.max(...told["fields.u_paint"].filter((_, i) => i % 4 === 3))).toBeGreaterThan(faint);
+  });
+
+  it("begins as the first paint lays it, nothing drawn about, and is drawn about only with time", async () => {
+    const day = await aStandingDay();
+    draw(day, aFrame({ drift: 0, woken: 0.5 }));
+    expect(told["fields.u_ink"][0]).toBe(0);
+    // Nor any of the ink that lies over them as in water.
+    expect(told["fields.u_marble"][0]).toBe(0);
+    draw(day, aFrame({ drift: 60, woken: 0.5 }));
+    expect(told["fields.u_ink"][0]).toBeGreaterThan(20);
+    expect(told["fields.u_marble"][0]).toBeGreaterThan(0.6);
+  });
+
+  it("is laid under a torn place where the processor draws", async () => {
+    const day = await aDay({ ...PLACE, level: SOFTWARE });
+    const flow = flowWith((flow) => flow.gaps.set([200, 200, 1, 240]));
+    const laid = draw(day, aFrame({ flow }));
+    expect(laid.indexOf("fields")).toBeGreaterThanOrEqual(0);
+    expect(laid.indexOf("fields")).toBeLessThan(laid.indexOf("torn"));
   });
 });
 

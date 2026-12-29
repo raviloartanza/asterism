@@ -21,6 +21,7 @@ import { filledPages } from "@/book/filled";
 import { ClosedBook, type ClosedBookHandle } from "@/cover/closed-book";
 import { rememberFigure } from "@/cover/first-paint";
 import { UNJOINED, type Joining } from "@/cover/joining";
+import { FIELD_STYLE } from "@/sky/fields";
 import { SkyPlate } from "@/sky/plate";
 import { createSky, type Sky } from "@/sky/sky";
 import { WORDMARK } from "@/sky/wordmark";
@@ -270,7 +271,7 @@ export function Stage({ nonce }: { nonce?: string }) {
         inert={at === "open" || at === "closing" || renewal.renewing}
         onKeyDown={takeBack}
       >
-        <div ref={skyHost} className="sky" aria-hidden="true">
+        <div ref={skyHost} className="sky" style={FIELD_STYLE} aria-hidden="true">
           <SkyPlate />
         </div>
         <h1 className="sky-name" data-keep-clear>

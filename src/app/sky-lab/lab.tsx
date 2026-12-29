@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef } from "react";
 import { makeDay, type Place } from "@/sky/day";
+import { FIELD_STYLE } from "@/sky/fields";
 import { aStirred } from "@/sky/hand";
 import { inksOf } from "@/sky/inks";
 import { aLaps } from "@/sky/laps";
@@ -29,6 +30,7 @@ const frame = (): Frame => ({
   woken: 1,
   surged: 0,
   trailing: 0,
+  drift: SECONDS,
   stretch: 0,
   busy: false,
   covered: false,
@@ -87,5 +89,5 @@ export function SkyLab() {
     });
   }, []);
 
-  return <div ref={host} className="sky" />;
+  return <div ref={host} className="sky" style={FIELD_STYLE} />;
 }

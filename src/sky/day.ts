@@ -9,6 +9,8 @@
  * here.
  */
 import { BIRDS, MOTES, SPREAD, TORN, WHIRL } from "./day-shaders";
+import { DAY_FIELDS } from "./fields";
+import { FIELDS, fieldsBuffer } from "./fields-pass";
 import { aPath, BIRD, layPath, MOST_BIRDS, placeBirds, type View } from "./flock";
 import { WAKE } from "./hand";
 import { aSpot, spotOf, type Stands } from "./heaps";
@@ -43,9 +45,9 @@ const BEHIND_BOOK = 0.8;
 const frac = (x: number) => x - Math.floor(x);
 
 /** What the sky of a graphics chip draws with, and what that of a processor does. */
-const SOURCES = { whirl: WHIRL, spread: SPREAD, birds: BIRDS, motes: MOTES };
-const SOFTWARE = { torn: TORN, birds: BIRDS };
-type Name = "whirl" | "spread" | "torn" | "birds" | "motes";
+const SOURCES = { whirl: WHIRL, spread: SPREAD, birds: BIRDS, motes: MOTES, fields: FIELDS };
+const SOFTWARE = { torn: TORN, birds: BIRDS, fields: FIELDS };
+type Name = "whirl" | "spread" | "torn" | "birds" | "motes" | "fields";
 
 export type Place = {
   /** The pole, and px for one chart unit, CSS px. */
@@ -76,6 +78,7 @@ type Read = (name: string, into: Float32Array, at: number) => void;
 const TONES = [
   "sunlight", "day-pale", "day-blue", "day-deep", "day-cobalt",
   "cloud", "cloud-mid", "cloud-shade", "cloud-deep", "gilt", "gold", "haze-day", "bird",
+  "day-field-light", "day-field-dark", "day-field-warm",
 ] as const;
 type Tone = (typeof TONES)[number];
 /** Which of them each uniform of the sky's colours takes. */
@@ -85,8 +88,13 @@ const UNIFORMS = {
   u_gilt: "gilt", u_haze: "haze-day",
 } as const satisfies Record<string, Tone>;
 
+/** The texture unit of the grain of chance, which the canvas keeps for both skies. */
+const GRAIN_UNIT = 1;
+
 /** Those of them a torn place over the still picture takes. */
-const TORN_TONES = ["u_sunlight", "u_pale", "u_blue", "u_deep", "u_cobalt", "u_cloud"] as const;
+const TORN_TONES = ["u_sunlight", "u_cloud"] as const;
+/** And those the day's ground is made of. */
+const GROUND_TONES = ["u_sunlight", "u_pale", "u_blue", "u_deep", "u_cobalt"] as const;
 
 /**
  * `small` takes the pictures at half size, as a phone does. `level` is the lowest step the sky
@@ -117,7 +125,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
   };
 
   // Units 2 to 8: 0 and 1 are the night's. The detail is the last of the pictures.
-  const UNIT = { near: 2, mid: 3, distant: 4, fine: 5, soft: 6, birds: 7, cirrus: 8 };
+  const UNIT = { near: 2, mid: 3, distant: 4, fine: 5, soft: 6, birds: 7, cirrus: 8, ground: 9 };
   const units = whole ? [UNIT.near, UNIT.mid, UNIT.distant, UNIT.cirrus, UNIT.fine] : [UNIT.fine];
   const painted = pictures.map((picture, at) => {
     const one = texture(units[at], gl.REPEAT, gl.LINEAR_MIPMAP_NEAREST);
@@ -129,6 +137,9 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     return one;
   });
   const birdSheet = texture(UNIT.birds, gl.CLAMP_TO_EDGE, gl.LINEAR_MIPMAP_LINEAR);
+
+  /** The day's ground and its fields of blue, on a buffer of their own (fields-pass.ts). */
+  const ground = fieldsBuffer(gl, UNIT.ground, GRAIN_UNIT);
 
   /** The buffer the whirl is drawn on. */
   const soft = { texture: texture(UNIT.soft, gl.CLAMP_TO_EDGE, gl.LINEAR), frame: gl.createFramebuffer(), width: 0, height: 0 };
@@ -380,8 +391,34 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
   const widening = (frame: Frame) =>
     frame.wave < 0 || frame.small ? 0 : between(0, 0.8, frame.wave) * (1 - between(1.2, 2.8, frame.wave));
 
+  // Where the ground lies and when, written over for each drawing of it.
+  const groundAt = { poleX: 0, poleY: 0, width: 0, height: 0 };
+  const groundFrame = { time: 0, dim: 0, front: 0, strength: 0 };
+  const paints = {
+    light: tones.subarray(TONES.indexOf("day-field-light") * 4),
+    dark: tones.subarray(TONES.indexOf("day-field-dark") * 4),
+    warm: tones.subarray(TONES.indexOf("day-field-warm") * 4),
+  };
+  const made_ = () => {
+    for (const uniform of GROUND_TONES) tone(made.fields.at[uniform], UNIFORMS[uniform]);
+    gl.uniform1f(made.fields.at.u_scale, place!.view.scale);
+  };
+  const lay = (frame: Frame) => {
+    const { view } = place!;
+    groundAt.poleX = view.x;
+    groundAt.poleY = view.y;
+    groundAt.width = view.width;
+    groundAt.height = view.height;
+    groundFrame.time = frame.drift;
+    groundFrame.dim = frame.dim;
+    groundFrame.front = Math.max(0, front(frame));
+    groundFrame.strength = frame.wave < 0 ? 0 : frame.small ? RING_STRENGTH : 1;
+    ground.draw(made.fields, groundAt, groundFrame, DAY_FIELDS, paints, made_);
+  };
+
   const paint = (frame: Frame) => {
     const { view } = place!;
+    lay(frame);
     const of = made.whirl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, soft.frame);
     gl.viewport(0, 0, soft.width, soft.height);
@@ -393,6 +430,8 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     gl.uniform1i(of.at.u_distant, UNIT.distant);
     gl.uniform1i(of.at.u_fine, UNIT.fine);
     gl.uniform1i(of.at.u_cirrus, UNIT.cirrus);
+    gl.uniform1i(of.at.u_ground, UNIT.ground);
+    gl.uniform4f(of.at.u_over, view.x, view.y, view.width, view.height);
     for (let at = 0; at < BANDS; at++) blues[at * 4 + 2] = frac(frame.mist / TURNS[at] + LEAPS * frame.surged + at * 0.137);
     gl.uniform4fv(of.at.u_bands, blues);
     gl.uniform4f(
@@ -404,7 +443,6 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
       0,
     );
     gl.uniform4fv(of.at.u_hush, frame.hush);
-    gl.uniform2f(of.at.u_half, Math.max(view.x, view.width - view.x), Math.max(view.y, view.height - view.y));
     gl.uniform2f(of.at.u_css, view.width, view.height);
     gl.uniform2f(of.at.u_buf, soft.width, soft.height);
     gl.uniform1f(of.at.u_zoom, soft.width / view.width);
@@ -558,12 +596,16 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     const { view } = place!;
     ride(frame);
     if (!open) return;
+    lay(frame);
+    gl.viewport(0, 0, place!.across, place!.down);
+    gl.enable(gl.BLEND);
     const of = made.torn;
     gl.useProgram(of.program);
     gl.uniform2f(of.at.u_css, view.width, view.height);
     gl.uniform2f(of.at.u_pole, view.x, view.y);
     gl.uniform1f(of.at.u_scale, view.scale);
-    gl.uniform2f(of.at.u_half, Math.max(view.x, view.width - view.x), Math.max(view.y, view.height - view.y));
+    gl.uniform1i(of.at.u_ground, UNIT.ground);
+    gl.uniform4f(of.at.u_over, view.x, view.y, view.width, view.height);
     gl.uniform1i(of.at.u_fine, UNIT.fine);
     gl.uniform1f(of.at.u_faint, frame.day);
     for (const uniform of TORN_TONES) tone(of.at[uniform], UNIFORMS[uniform]);
@@ -622,6 +664,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     life,
     dispose() {
       textures.forEach((one) => gl.deleteTexture(one));
+      ground.dispose();
       painted.length = 0;
       gl.deleteFramebuffer(soft.frame);
       buffers.forEach((one) => gl.deleteBuffer(one));

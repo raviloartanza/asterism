@@ -27,6 +27,12 @@
     --sky-haze-low: color-mix(in oklab, var(--color-dusk) 22%, transparent);
     --sky-haze: color-mix(in oklab, color-mix(in oklab, var(--color-dusk) 72%, var(--color-silver)) 20%, transparent);
     --sky-haze-high: color-mix(in oklab, color-mix(in oklab, var(--color-silver) 70%, var(--color-dusk)) 20%, transparent);
+    /* The fields of blue that lie over the ground (fields.ts): lighter and darker than it. */
+    --sky-field-light: color-mix(in oklab, var(--color-night-light) 70%, var(--color-day-blue));
+    --sky-field-dark: color-mix(in oklab, var(--color-night-dim) 55%, black);
+    --sky-day-field-light: var(--color-day-pale);
+    --sky-day-field-dark: var(--color-day-deep);
+    --sky-day-field-warm: var(--color-sunlight);
     /* The light behind the book, and the warm rim right round it. */
     --sky-light: var(--color-night-light);
     --sky-rim: color-mix(in oklab, var(--color-gold) 14%, transparent);
@@ -63,8 +69,8 @@
 
   /* By day the blue of noon, as the whirl lays it between its clouds (whirl.ts, GROUND and
      DEEPENS), so that nothing shifts when it comes: the pale of the eye and the blue round the
-     book, the deep blue and cobalt toward the window's edges, and the name's corner never
-     deeper than black words can be read on. While the sun rises the night is kept under the
+     book, the deep blue and cobalt toward the window's edges, the name's corner never deeper
+     than black words can be read on, and over all of it the sun's bloom (whirl.ts, BLOOM). While the sun rises the night is kept under the
      canvas. */
   :root[data-theme="light"] .sky:not([data-sun]) {
     --sky-light: transparent;
@@ -74,6 +80,17 @@
   :root[data-theme="light"] .sky:not([data-sun]),
   .sky[data-clouds][data-sun]::before {
     background:
+      radial-gradient(
+        circle at 50% var(--book-y) in srgb,
+        color-mix(in srgb, var(--sky-sunlight) 90%, transparent) calc(var(--book-h) * 0.24),
+        color-mix(in srgb, var(--sky-sunlight) 72%, transparent) calc(var(--book-h) * 0.4),
+        color-mix(in srgb, var(--sky-sunlight) 38%, transparent) calc(var(--book-h) * 0.56),
+        color-mix(in srgb, var(--sky-sunlight) 11%, transparent) calc(var(--book-h) * 0.72),
+        color-mix(in srgb, var(--sky-sunlight) 1%, transparent) calc(var(--book-h) * 0.88),
+        transparent calc(var(--book-h) * 1.04)
+      ),
+      var(--sky-day-fields-wide),
+      var(--sky-day-fields),
       radial-gradient(ellipse 22rem 9rem at 0 0 in srgb, var(--sky-day-deep) 55%, transparent 100%),
       radial-gradient(
         ellipse farthest-side at 50% var(--book-y) in srgb,
@@ -210,12 +227,8 @@
   .sky-light > div {
     position: absolute;
     inset: 0;
-    background: radial-gradient(
-      farthest-side at 50% var(--book-y),
-      var(--sky-light) 8%,
-      color-mix(in oklab, var(--sky-light) 55%, transparent) 36%,
-      transparent 68%
-    );
+    /* One soft shape upon another, so that it reaches another way on every side (fields.ts). */
+    background: var(--sky-night-glow);
     animation: sky-breath var(--duration-sky-breath) ease-in-out infinite;
   }
 
@@ -239,9 +252,9 @@
     }
   }
 
-  /* Under the canvas it stands, a tenth less, and the canvas breathes the tenth: a layer
-     that changes under another is costly where there is no graphics chip. */
-  .sky[data-live] .sky-light > div {
+  /* Under the canvas it stands, a tenth less, where there is no graphics chip: a layer that
+     changes under another is costly there. */
+  .sky[data-live]:not([data-fields]) .sky-light > div {
     animation: none;
     opacity: 0.9;
   }
@@ -254,6 +267,32 @@
     .sky-light > div {
       animation: none;
     }
+  }
+
+  /* ——— The fields of blue ——— */
+
+  /* By night, over the light behind the book, as the first paint lays them (fields.ts) and as
+     they stay where there is no graphics chip; the canvas draws its own, moving, in their
+     place. By day they are part of the day's ground, above. */
+  .sky-fields {
+    position: absolute;
+    inset: 0;
+    background-image: var(--sky-night-fields-wide), var(--sky-night-fields);
+    opacity: calc((1 - var(--sky-dim, 0) * 0.6) * (1 - var(--sky-sun, 0)));
+  }
+
+  /* A narrow window has three or four fields of either sky, not six (fields.ts, WIDE): the
+     others are none. */
+  @media (max-width: 1023.98px) {
+    .sky {
+      --sky-night-fields-wide: none !important;
+      --sky-day-fields-wide: none !important;
+    }
+  }
+
+  .sky[data-fields] .sky-fields,
+  :root[data-theme="light"] .sky:not([data-sun]) .sky-fields {
+    visibility: hidden;
   }
 
   /* ——— The living sky ——— */
@@ -387,6 +426,7 @@
      is not said in words. The logo follows that ground. */
   @media (forced-colors: active) {
     .sky-clouds,
+    .sky-fields,
     .sky-light,
     .sky-depth,
     .sky-canvas,

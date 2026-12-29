@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DEEPENS, DRIFT, eyeOf, GROUND, periodOf, RINGS, runAt, turnAt } from "./whirl";
+import { BLOOM, DEEPENS, DRIFT, eyeOf, GROUND, periodOf, RINGS, runAt, turnAt } from "./whirl";
 
 /** ln of the distance over the eye's, at the eye's rim and far out toward the window's edge. */
 const BY_THE_BOOK = -0.2;
@@ -60,4 +60,18 @@ it("deepens them toward the window's edges as the styles do", () => {
     `ellipse farthest-side at 50% var(--book-y) in srgb, transparent ${percent(DEEPENS.from)}, ` +
       `var(--sky-day-deep) ${percent(DEEPENS.deep)}, var(--sky-day-cobalt) ${percent(DEEPENS.cobalt)}`,
   );
+});
+
+it("has the sun's bloom in the styles too, on the shader's own curve, so the canvas brings no new light", () => {
+  const styles = readFileSync("src/sky/sky.css", "utf8");
+  const stops = [...styles.matchAll(/var\(--sky-sunlight\) (\d+)%, transparent\)\s+calc\(var\(--book-h\) \* ([\d.]+)\)/g)].map(
+    ([, share, books]) => [Number(share) / 100, Number(books) * 1000],
+  );
+  expect(stops.length).toBeGreaterThanOrEqual(5);
+  for (const [share, units] of stops) {
+    // As it stands when the canvas takes over: at its widest (day-shaders.ts).
+    const t = Math.min(1, Math.max(0, (units - BLOOM.from) / (BLOOM.to + BLOOM.breath - BLOOM.from)));
+    expect(share).toBeCloseTo(BLOOM.most * (1 - t * t * (3 - 2 * t)) ** 2, 1);
+  }
+  expect(stops.at(-1)![1]).toBeGreaterThanOrEqual(BLOOM.to - 100);
 });

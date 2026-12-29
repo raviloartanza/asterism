@@ -487,6 +487,49 @@ describe("behind the open book", () => {
   });
 });
 
+describe("the fields of blue", () => {
+  it("drift by their own clock, on while a book moves, and stand where the sky is held", async () => {
+    const { made: sky, last } = await kept();
+    seconds(3);
+    expect(last().drift).toBeCloseTo(last().time, 1);
+    sky.busy(true);
+    run(2);
+    const before = last();
+    seconds(2);
+    expect(last().drift - before.drift).toBeGreaterThan(1.5);
+    sky.busy(false);
+    await attribute("data-sky-still", "");
+    seconds(1);
+    const stood = last().drift;
+    seconds(2);
+    expect(last().drift).toBe(stood);
+  });
+
+  it("are pushed on as the book opens, by more than the time that takes", async () => {
+    const { made: sky, last, drawn } = await kept();
+    seconds(3);
+    const before = last();
+    for (let i = 1; i <= 100; i++) {
+      sky.dim(i / 100);
+      run(1);
+    }
+    seconds(0.6);
+    const after = drawn[drawn.length - 1];
+    expect(after.drift - before.drift - (after.time - before.time)).toBeGreaterThan(3);
+  });
+
+  it("are the canvas's to draw on a graphics chip, and the styles' where there is none", async () => {
+    const { sky } = await kept();
+    expect(sky.hasAttribute("data-fields")).toBe(true);
+  });
+
+  it("are left to the styles where a processor draws", async () => {
+    const all = await live(undefined, (spy) => spy.canvas.quality.mockReturnValue({ step: 0, software: true }));
+    made.push(all.made);
+    expect(all.sky.hasAttribute("data-fields")).toBe(false);
+  });
+});
+
 describe("comets", () => {
   it("are asked for every so often, clear of the book and of what is written and pressed", async () => {
     const { canvas, last } = await kept();

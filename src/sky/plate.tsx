@@ -42,6 +42,8 @@ export function SkyPlate() {
       <div className="sky-light">
         <div />
       </div>
+      {/* The fields of blue, at their first moment (fields.ts). */}
+      <div className="sky-fields" />
       {DEPTHS.map(({ depth, name }, at) => (
         <div key={depth} className="sky-depth" data-depth={depth}>
           {/* A constant of ours, written by scripts/draw-chart.mts. */}

@@ -43,6 +43,9 @@ export type Frame = {
   /** How far the night's trails are drawn out by it, in surges (tail.ts). It grows no faster
       than the surge carries the stars, so that no far end runs back. */
   trailing: number;
+  /** The clock of the fields of blue, s: the sky's time, which a surge pushes on. It runs on
+      while a book moves, and stands where the sky is held. */
+  drift: number;
   /** The book is moving: the haze holds its frame. */
   busy: boolean;
   /** The closed book lies still before the sky: what it covers need not be painted. */
@@ -136,6 +139,8 @@ const HALF = 1000 / 30;
 const JUMP = 0.2;
 /** A closing surges this much as strongly as an opening. */
 const CLOSING = 0.6;
+/** A whole surge pushes the fields of blue on by so many seconds of their drift. */
+const PUSHED = 6;
 /** How long the trails take to be drawn out or let go, ms: a movement turned back jerks none. */
 const STRETCHES = 150;
 /** The light over all the stars is over this long after it sets out, s. */
@@ -200,6 +205,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     surged: 0,
     stretch: 0,
     trailing: 0,
+    drift: 0,
     busy: false,
     covered: false,
     laps: aLaps(),
@@ -414,6 +420,8 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
       const share = closing ? CLOSING : 1;
       carried = share * (surgeWay(now) - surgeWay(before));
       state.surged += carried;
+      // The fields are carried too, less than the stars before them.
+      state.drift += carried * PUSHED;
       drawnOut = share * surgeSpeed(now);
     }
     state.stretch = approach(state.stretch, drawnOut, dt / STRETCHES);
@@ -495,6 +503,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     const rate = smooth(go) * (1 - (1 - SLOWED) * state.dim);
     state.time += (rate * dt) / 1000;
     if (!state.busy) state.mist += (rate * dt) / 1000;
+    state.drift += (rate * dt) / 1000;
 
     if (!held && dimTo === 0 && !still()) {
       const share = 1 - Math.exp(-dt / SOFT);
@@ -542,6 +551,8 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     draw(performance.now());
     live = true;
     host.setAttribute("data-live", "");
+    // On a graphics chip the canvas draws the fields of blue: the styles' own give way.
+    host.toggleAttribute("data-fields", !software);
     report();
     wake();
   };
@@ -728,6 +739,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     lost() {
       live = false;
       host.removeAttribute("data-live");
+      host.removeAttribute("data-fields");
       host.removeAttribute("data-sun");
       rest();
     },
@@ -804,6 +816,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
       canvas = null;
       live = false;
       host.removeAttribute("data-live");
+      host.removeAttribute("data-fields");
       host.removeAttribute("data-sun");
       tell?.(null);
     },

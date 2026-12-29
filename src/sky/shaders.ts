@@ -721,8 +721,8 @@ void main() {
 }`,
 };
 
-/** The small buffer laid over the plate, coloured and dithered so that no step shows: the haze,
-    the light behind the book, and the great wave. */
+/** The small buffers laid over the plate, coloured and dithered so that no step shows: the
+    fields of blue, the haze, and the great wave. */
 export const LAY = {
   vertex: COVER,
   fragment: `${HEAD}
@@ -731,11 +731,11 @@ uniform vec4 u_gold, u_ivory;
 uniform float u_night; // how much of the night is on the screen
 ${WAVE}${HUSH}
 uniform sampler2D u_mist, u_was;
+uniform sampler2D u_fields;   // the night's fields of blue (fields-pass.ts)
+uniform float u_veil;         // how much of the night they are seen by
 uniform float u_new; // how far the buffer of this step has taken over from the one before, 0 to 1
 uniform vec2 u_res;
 uniform vec4 u_low, u_mid, u_high; // the colours at its thinnest and thickest
-uniform vec4 u_light; // the light behind the book
-uniform vec4 u_at;    // its middle and reach, px from the bottom left, and how much of it
 out vec4 color;
 void main() {
   vec2 uv = gl_FragCoord.xy / u_res;
@@ -745,11 +745,8 @@ void main() {
   vec4 tone = mix(mix(u_low, u_mid, smoothstep(0.05, 0.5, d)), u_high,
     smoothstep(0.45, 1.0, d) * smoothstep(0.3, 0.7, found.g));
   vec4 laid = tone * d;
-  // Under the haze, falling off as the styles' light does (sky.css).
-  float far = length(gl_FragCoord.xy - u_at.xy) / u_at.z;
-  float glow = far < 0.36 ? mix(1.0, 0.55, clamp((far - 0.08) / 0.28, 0.0, 1.0))
-    : mix(0.55, 0.0, clamp((far - 0.36) / 0.32, 0.0, 1.0));
-  color = laid + u_light * glow * u_at.w * (1.0 - laid.a);
+  // Under the haze, the fields.
+  color = laid + texture(u_fields, uv) * u_veil * (1.0 - laid.a);
   if (u_wave.x >= 0.0) {
     // The light itself on the sky: a bright front, and a golden glow that stays a moment.
     vec2 px = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y);
