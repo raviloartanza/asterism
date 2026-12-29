@@ -18,7 +18,8 @@
     "cover": "node scripts/render-cover.mts",
     "clouds": "node scripts/draw-clouds.mts",
     "cut-icons": "node scripts/cut-icons.mts",
-    "cut-plates": "node scripts/cut-plates.mts"
+    "cut-plates": "node scripts/cut-plates.mts",
+    "type-names": "node scripts/draw-type-names.mts"
   },
   "dependencies": {
     "gsap": "3.15.1",
