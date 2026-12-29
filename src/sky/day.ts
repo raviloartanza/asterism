@@ -19,15 +19,13 @@ import { DAY, sharpOf } from "./quality";
 import { GAPS, RUNS } from "./run";
 import type { Frame } from "./sky";
 import { drawBirds } from "./sprites";
-import { WAVE_BY_DAY } from "./sun";
+import { frontShare, RING_LASTS, RING_STRENGTH, smooth as between, WAVE_BY_DAY, WAVE_CROSSES } from "./sun";
 import { DROP, layShafts, MOST_DROPS, MOST_SHAFTS, placeMotes, placeShower, sweepShafts } from "./weather";
 import { BOOK, DETAIL_ROUND, DRIFT, eyeOf, periodOf, RINGS, runAt, turnAt } from "./whirl";
 
 /** The clouds, and with them the birds, come up over this long, ms: nothing of the day is
     there all at once. */
 const FORMS = 700;
-/** The wave of gold by day: how long its front takes to the window's corner, s. */
-const ACROSS = 1.2;
 /** The shafts of sun fall from the eye to past the window's corner in this long, s. */
 const FALLS = 3;
 const TAU = 2 * Math.PI;
@@ -303,16 +301,30 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
   };
 
   /** How far the wave of gold has come from the pole, CSS px; below 0, none. */
-  const front = (wave: number) => {
-    if (wave < 0 || wave > ACROSS) return -1;
+  const front = (frame: Frame) => {
+    if (frame.wave < 0) return -1;
     const from = BOOK.half * place!.view.scale * 0.6;
-    return from + (wave / ACROSS) * (far + 160 - from);
+    return from + frontShare(frame.wave / (frame.small ? RING_LASTS : WAVE_CROSSES)) * (far + 220 - from);
   };
 
-  /** How strongly the halo stands: of itself, and in full with the wave of gold; never behind
-      the open book. */
+  /** How strong the wave is, and how much of the gold it laid on the edges it passed stays. */
+  const gilding = (frame: Frame) => {
+    if (frame.wave < 0) return [0, 0] as const;
+    const strength = frame.small ? RING_STRENGTH : 1;
+    const gone = frame.small ? between(0.3, RING_LASTS, frame.wave) : between(WAVE_CROSSES, 2.8, frame.wave);
+    return [strength, strength * (1 - gone)] as const;
+  };
+
+  /** The great wave drives the clouds outward, so that the eye stands wide for a moment; the
+      opening then draws them back in. 0 to 1. */
+  const widening = (frame: Frame) =>
+    frame.wave < 0 || frame.small ? 0 : between(0, 0.8, frame.wave) * (1 - between(1.2, 2.8, frame.wave));
+
+  /** How strongly the halo stands: of itself, and in full with the great wave of gold; never
+      behind the open book. */
   const halo = (frame: Frame) => {
-    const waved = frame.wave >= 0 ? Math.min(1, frame.wave / 0.4) * Math.min(1, (WAVE_BY_DAY - frame.wave) / 1.2) : 0;
+    const waved =
+      frame.wave >= 0 && !frame.small ? Math.min(1, frame.wave / 0.4) * Math.min(1, (WAVE_BY_DAY - frame.wave) / 1.2) : 0;
     return Math.max(standing(frame, HALO), waved) * (1 - frame.dim) * frame.woken * Math.max(0, frame.day * 2 - 1);
   };
 
@@ -333,7 +345,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     gl.uniform1f(of.at.u_zoom, soft.width / view.width);
     gl.uniform2f(of.at.u_pole, view.x, view.y);
     gl.uniform1f(of.at.u_scale, view.scale);
-    gl.uniform1f(of.at.u_eye, eye);
+    gl.uniform1f(of.at.u_eye, eye * (1 + 0.36 * widening(frame)));
     gl.uniform1f(of.at.u_far, far);
 
     // No depth parts from another behind the open book.
@@ -360,7 +372,8 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     gl.uniform1f(of.at.u_breath, 0.5 + 0.5 * Math.cos((TAU * frame.time) / 12));
     gl.uniform1f(of.at.u_halo, halo(frame));
     gl.uniform1f(of.at.u_around, Math.hypot(BOOK.half, BOOK.tall) * view.scale + BOOK.clear);
-    gl.uniform1f(of.at.u_front, front(frame.wave));
+    gl.uniform1f(of.at.u_front, front(frame));
+    gl.uniform2f(of.at.u_waved, ...gilding(frame));
 
     gl.uniform4fv(of.at.u_shaft, shafts);
     gl.uniform2f(of.at.u_shafts, fallen, frame.moment.age);
@@ -532,7 +545,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     if (!DAY[place.level].sharp) tear(frame);
 
-    const count = placeFlock(flock.data, frame.flock, frame.time, view, frame.keeps, frame.hand, frame.wave);
+    const count = placeFlock(flock.data, frame.flock, frame.time, view, frame.keeps, frame.hand, frame.small ? -1 : frame.wave);
     fill(flock, count);
     const passing = placeStrangers(strangers.data, frame.flight.age, frame.flight.seed, view, frame.keeps, frame.hand);
     fill(strangers, passing);

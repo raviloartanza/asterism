@@ -21,6 +21,8 @@ export const GATHER = [1.4, 1.8] as const;
 export const BURNS = 1.5;
 /** How long a spark it sheds lives, s. */
 export const SPARK_LIFE = 1.4;
+/** From how far a gathering comet draws the dust in, CSS px. */
+export const REACHES = 90;
 /** How long the dust drawn in takes to fly back after the flare, s. */
 const RELEASES = 0.7;
 /** A quieted comet goes out in this long, s (shaders.ts). */
@@ -185,15 +187,20 @@ export function startComet(laps: Laps, sight: Sight, k: number, keeps: readonly 
 
   /** Makes a comet of one of the stars fit for it, setting off `after` seconds from now. */
   const make = (after: number, fits: (at: number) => boolean) => {
+    /** How much of each fit star's way is seen. */
+    const seen = new Map<number, number>();
     const fit = drawn.filter((at) => {
       if (busy.has(at) || !fits(at)) return false;
       const [x, y] = headOf(sight, at, after + gatherOf(trails[at].seed));
       if (x < 20 || y < 20 || x > view.width - 20 || y > view.height - 20) return false;
-      return !keeps.some((box) => within(x, y, box)) && inSight(sight, at, keeps) >= 0.4;
+      if (keeps.some((box) => within(x, y, box))) return false;
+      const share = inSight(sight, at, keeps);
+      if (share >= 0.4) seen.set(at, share);
+      return share >= 0.4;
     });
     if (!fit.length) return null;
-    // Mostly one of the brighter.
-    const weight = (at: number) => 0.04 + trails[at].strength ** 2;
+    // Mostly one of the brighter, and much rather one whose way is seen nearly all round.
+    const weight = (at: number) => (0.04 + trails[at].strength ** 2) * seen.get(at)! ** 4;
     let left = next() * fit.reduce((sum, at) => sum + weight(at), 0);
     const star = fit.find((at) => (left -= weight(at)) <= 0) ?? fit[fit.length - 1];
     const length = 6 + 3 * next();

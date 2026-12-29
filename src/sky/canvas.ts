@@ -10,7 +10,9 @@ import { CHART_BOX } from "./chart-box";
 import { makeDay, type Day } from "./day";
 import { WAKE } from "./hand";
 import { inksOf } from "./inks";
-import { COMET, cometGap, startComet, startRace, type Laps, type Sight } from "./laps";
+import { COMET, cometGap, drawnIn, gatherOf, SPARK_LIFE, startComet, startRace, type Laps, type Sight } from "./laps";
+import { headAngle } from "./motion";
+import { RING_LASTS, RING_STRENGTH, WAVE_CROSSES } from "./sun";
 import { DUST as GRAIN_OF_DUST, dust, grain, LAP, packLaps, packStars, STAR } from "./pack";
 import { COMETS, DUST, FLASH, HAZE, HEADS, LAY, SEGMENTS, SHED, SPARKS, TRAILS } from "./shaders";
 import { pause, programs, type Program } from "./programs";
@@ -27,7 +29,6 @@ const GRAINS: Record<number, number> = { 900: 12000, 500: 7000, 350: 4000 };
 const CROSSES = { phone: 6, wide: 12 };
 const GRAIN = 256;
 /** How long the light over all the stars takes to the window's corner, s. */
-const ACROSS = 1.2;
 /** How much of the sky is left behind the open book. */
 const BEHIND = 1 / 2;
 /** After a step, the haze of the new buffer takes over from the one before in this time, ms. */
@@ -297,10 +298,35 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
 
   /** From the pole to the window's farthest corner, CSS px. */
   const farthest = () => Math.hypot(Math.max(view.x, width - view.x), Math.max(view.y, height - view.y));
-  /** How far the light over all the stars has come from the book's edge, canvas px. */
-  const front = (wave: number) => {
-    if (wave < 0 || wave > ACROSS) return -1;
-    return (wave / ACROSS) * (farthest() - 370 * view.scale + 80) * ratio;
+  const waveAt = new Float32Array(4);
+  /** The light over all the sky in this frame: seconds since it set out, how far it goes from
+      the book's edge and how long that takes, and how strong it is (shaders.ts). */
+  const wave = (frame: Frame) => {
+    waveAt[0] = frame.wave;
+    waveAt[1] = (farthest() - 370 * view.scale + 240) * ratio;
+    waveAt[2] = frame.small ? RING_LASTS : WAVE_CROSSES;
+    waveAt[3] = frame.small ? RING_STRENGTH : 1;
+    return waveAt;
+  };
+
+  const gatherAt = new Float32Array(COMETS * 4);
+  /** Where the comets that gather stand, and how strongly each draws the dust in. */
+  const gathering = (frame: Frame) => {
+    gatherAt.fill(0);
+    let many = 0;
+    for (const lap of frame.laps.list) {
+      if (lap.kind !== COMET || many === COMETS) continue;
+      const star = trails[lap.star];
+      const pull = drawnIn(lap, gatherOf(star.seed), frame.time);
+      if (pull <= 0) continue;
+      const angle = headAngle(star, frame.time, frame.surged, lap);
+      const r = star.r * view.scale * ratio;
+      gatherAt[many * 4] = view.x * ratio + shifts[star.depth * 2] + r * Math.cos(angle);
+      gatherAt[many * 4 + 1] = view.y * ratio + shifts[star.depth * 2 + 1] + r * Math.sin(angle);
+      gatherAt[many * 4 + 2] = pull;
+      many++;
+    }
+    return gatherAt;
   };
 
   /** What the trails and the heads share. */
@@ -323,7 +349,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     four(of.at.u_lit, tones, tone("lit"));
     four(of.at.u_gold, tones, tone("gold"));
     gl.uniform4fv(of.at.u_book, book);
-    gl.uniform1f(of.at.u_front, front(frame.wave));
+    gl.uniform4fv(of.at.u_wave, wave(frame));
     gl.uniform4fv(of.at.u_hush, hushAt);
     gl.uniform4fv(of.at.u_wake, wakeAt);
     gl.uniform1fv(of.at.u_glow, frame.hand.glow);
@@ -368,11 +394,11 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     cometAt.fill(0);
     runAt.fill(0);
     for (const lap of frame.laps.list) {
-      if (lap.kind !== COMET || running === COMETS || frame.time >= lap.start + lap.length) continue;
+      if (lap.kind !== COMET || running === COMETS || frame.time >= lap.start + lap.length + SPARK_LIFE) continue;
       const star = trails[lap.star];
       const surge = (((25 + 45 * ((star.seed * 7.31) % 1)) * Math.PI) / 180) * frame.surged;
       cometAt.set([star.r * view.scale * ratio, star.head + surge, star.pace, star.depth], running * 4);
-      runAt.set([lap.start, lap.length, lap.until, 0], running * 4);
+      runAt.set([lap.start, lap.length, lap.until, lap.tail], running * 4);
       running++;
     }
     if (!running) return;
@@ -387,6 +413,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.uniform4fv(of.at.u_comet, cometAt);
     gl.uniform4fv(of.at.u_run, runAt);
     four(of.at.u_color, tones, tone("gold"));
+    four(of.at.u_tone, tones, tone("dust"));
     gl.bindVertexArray(arrays.none);
     gl.drawArrays(gl.POINTS, 0, running * SPARKS);
   };
@@ -473,6 +500,10 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       lit(made.lay);
       gl.uniform1f(made.lay.at.u_ratio, ratio);
       gl.uniform4fv(made.lay.at.u_hush, hushAt);
+      gl.uniform4fv(made.lay.at.u_book, book);
+      gl.uniform4fv(made.lay.at.u_wave, wave(frame));
+      gl.uniform1f(made.lay.at.u_night, level_ * (1 - frame.day));
+      four(made.lay.at.u_gold, tones, tone("gold"));
       gl.uniform2f(made.lay.at.u_gone, drawnAt(frame.dim), aura[LOOK.breath]);
       gl.uniform1f(made.lay.at.u_shown, aura[LOOK.bright] > 0 ? seenAt(frame.dim) * (1 - frame.day) : 0);
       four(made.lay.at.u_warm, tones, tone("aura"));
@@ -498,7 +529,8 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.uniform1f(speck.at.u_sun, frame.day);
     gl.uniform1f(speck.at.u_far, farthest() * ratio);
     gl.uniform4fv(speck.at.u_book, book);
-    gl.uniform1f(speck.at.u_front, front(frame.wave));
+    gl.uniform4fv(speck.at.u_wave, wave(frame));
+    gl.uniform4fv(speck.at.u_gather, gathering(frame));
     gl.uniform4fv(speck.at.u_hush, hushAt);
     gl.uniform4fv(speck.at.u_push, pushAt);
     gl.uniform1f(speck.at.u_reach, frame.hand.reach * ratio);

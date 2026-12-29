@@ -216,7 +216,7 @@ describe("a comet", () => {
     expect(pull(lap.start - gather - 0.1)).toBe(0);
     expect(pull(lap.start - gather / 2)).toBeGreaterThan(0.1);
     expect(pull(lap.start - gather / 2)).toBeLessThan(0.6);
-    expect(pull(lap.start)).toBe(1);
+    expect(pull(lap.start)).toBeCloseTo(1, 6);
     expect(pull(lap.start + 0.35)).toBeGreaterThan(0);
     expect(pull(lap.start + 0.35)).toBeLessThan(1);
     expect(pull(lap.start + 0.9)).toBe(0);

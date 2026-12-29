@@ -94,6 +94,7 @@ uniform vec4 u_band[${RINGS.length}];
 uniform vec4 u_kind[${RINGS.length}];       // period, paleness, turns of one run
 uniform vec3 u_boil;         // where the fine picture stands: its own slow drift, and the draw inward
 uniform float u_woken, u_sun, u_dim, u_stretch, u_breath, u_halo, u_around, u_front, u_calm;
+uniform vec2 u_waved;        // the wave of gold: how strong, and how much of its gold stays
 uniform vec4 u_run[${RUNS}];          // where from, seconds since, how much
 uniform float u_done, u_running;
 uniform vec4 u_stir[${WAKE}];
@@ -114,7 +115,7 @@ ${FIELD}
 out vec4 color;
 
 vec2 px, from, way, across, pull;
-float r, v, angle, base, carried, warm, front, coming, unrisen;
+float r, v, angle, base, carried, warm, front, gilded, coming, unrisen;
 
 float runWay(float t) {
   return t * t * t * (35.0 + t * (-105.0 + t * (126.0 + t * (-70.0 + t * 15.0))));
@@ -190,7 +191,7 @@ vec4 ring(sampler2D sheet, vec2 size, vec4 place, vec4 band, vec4 kind) {
   c = mix(c, u_cloud, warm * (0.3 + 0.7 * edged));
   // Where the wall grows thin for the sun its edges blaze.
   c = mix(c, mix(u_sunlight, u_gilt, 0.35), min(1.0, part * 1.2) * (1.0 - smoothstep(0.5, 0.68, d)));
-  c = mix(c, u_gilt, front * (0.25 + 0.75 * edged));
+  c = mix(c, u_gilt, min(1.0, gilded * (0.3 + 0.7 * edged) + front * 0.4));
   return vec4(c, 1.0) * alpha;
 }
 
@@ -250,10 +251,15 @@ void main() {
 
   // ——— The wave of gold.
   front = 0.0;
+  gilded = 0.0;
   if (u_front >= 0.0) {
-    float q = (r - u_front) / 110.0;
-    front = exp(-q * q);
-    pull += way * 36.0 * front;
+    // A bright edge and a soft wake, 220 px together; the gold it lays on every edge it passes
+    // stays for a moment.
+    float q = r - u_front;
+    float x = q > 0.0 ? q / 30.0 : q / 100.0;
+    front = exp(-x * x) * u_waved.x;
+    gilded = max(front, q < 0.0 ? exp(q / 320.0) * u_waved.y : 0.0);
+    pull += way * 40.0 * front;
   }
 
   // ——— The gaps, which twist the cloud round them as they open.
@@ -344,7 +350,10 @@ void main() {
   }
 
   // ——— The wave and the hand light the air too.
-  sky += (1.0 - sky) * (u_gilt * front * 0.22 + u_cloud * warm * 0.12);
+  float rim = u_waved.x > 0.0 ? pow(front / u_waved.x, 8.0) * u_waved.x : 0.0;
+  // The wave itself in the air: gold, its edge near white.
+  sky = mix(sky, u_gilt, min(1.0, front * 0.5 + gilded * 0.12));
+  sky += (1.0 - sky) * (mix(u_sunlight, u_cloud, 0.4) * rim * 0.7 + u_cloud * warm * 0.12);
   sky = mix(sky, u_haze, 0.34 * u_dim);
 
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));

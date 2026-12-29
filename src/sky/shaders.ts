@@ -8,12 +8,16 @@
  */
 import { FIELD, GRAIN_OF_GOLD, NOISE, OUTLINE, STANDS } from "./aura-shader";
 import { WAKE } from "./hand";
+import { BURNS, DIMS_IN, GATHER, REACHES, SPARK_LIFE } from "./laps";
+import { WAVE_EASE, WAVE_LEAP } from "./sun";
 
 /** The segments of a trail's ribbon, and one more round its head. */
 export const SEGMENTS = 32;
 /** Sparks to a comet, and how many comets shed them at once. */
-export const SPARKS = 160;
+export const SPARKS = 240;
 export const COMETS = 3;
+
+const float = (value: number) => value.toFixed(4);
 
 const HEAD = `#version 300 es
 precision highp float;
@@ -75,6 +79,10 @@ struct Star {
   float comet;
   float sweep;   // how far its trail reaches back
   float shown;   // whether it is there yet
+  float swell;   // a comet gathering, and settling into its run
+  float tremble;
+  float flare;   // the flash as it sets off
+  float burn;    // how far its tail has burnt down, from the far end
 };
 
 Star star() {
@@ -84,15 +92,32 @@ Star star() {
     + TAU * lapWay(run);
   s.lapping = 0.0;
   s.comet = 0.0;
+  s.swell = 0.0;
+  s.tremble = 0.0;
+  s.flare = 0.0;
+  s.burn = 0.0;
   float sweep = a_trail.z * (1.0 + u_stretch);
   if (a_lap.y > 0.0 && u_time < a_lap.x + a_lap.y) {
-    // It flares as it is set off, and is itself again as it comes back into its place.
-    float kept = 1.0 - smoothstep(0.0, 0.9, u_time - a_lap.w);
-    s.lapping = mix(0.75, 1.0, smoothstep(0.0, 0.08, run)) * (1.0 - smoothstep(0.7, 1.0, run)) * kept;
+    // A quieted one is itself again within a moment.
+    float kept = 1.0 - smoothstep(0.0, ${float(DIMS_IN)}, u_time - a_lap.w);
     if (a_lap.z > 0.0) {
+      // A comet gathers first (laps.ts, gatherOf): its trail draws in, and it swells and
+      // trembles. Then it flares and runs, and at the last its tail burns down.
+      float gathering = ${float(GATHER[0])} + ${float(GATHER[1] - GATHER[0])} * fract(a_look.w * 3.77);
+      float since = u_time - a_lap.x;
+      float g = clamp(1.0 + since / gathering, 0.0, 1.0);
+      s.swell = (since < 0.0 ? g * g : 1.0 - smoothstep(0.0, 1.1, since)) * kept;
+      s.tremble = since < 0.0 ? s.swell : 0.0;
+      s.flare = smoothstep(0.0, 0.07, since) * (1.0 - smoothstep(0.07, 0.8, since)) * kept;
+      s.burn = clamp((since - a_lap.y + ${float(BURNS)}) / ${float(BURNS)}, 0.0, 1.0);
+      s.lapping = since < 0.0 ? 0.75 * s.swell
+        : mix(0.75, 1.0, smoothstep(0.0, 0.08, run)) * (1.0 - smoothstep(0.86, 1.0, run)) * kept;
       s.comet = s.lapping * smoothstep(0.0, 0.15, run);
-      sweep = mix(sweep, a_lap.z, smoothstep(0.0, 0.3, run) * (1.0 - smoothstep(0.65, 1.0, run)) * kept);
+      sweep *= 1.0 - 0.8 * s.swell;
+      sweep = mix(sweep, a_lap.z, smoothstep(0.0, 0.3, run) * (1.0 - smoothstep(0.0, 1.0, s.burn)) * kept);
     } else {
+      // It flares as it is set off, and is itself again as it comes back into its place.
+      s.lapping = mix(0.75, 1.0, smoothstep(0.0, 0.08, run)) * (1.0 - smoothstep(0.7, 1.0, run)) * kept;
       // Three times its own at its fastest, and never too short to be seen.
       sweep = mix(sweep, min(max(3.0 * sweep, 1.3), 4.2), clamp(lapSpeed(run), 0.0, 1.0) * kept);
     }
@@ -122,17 +147,38 @@ float hushed(vec2 px) {
 }
 `;
 
-/** The light that runs out over the stars after the gilding, and the calm kept round a text. */
-const LIGHTS = `
+/**
+ * The light that goes out over all the sky after the gilding, and the quick ring of a later
+ * opening: a bright edge with a soft wake, 220 px together, from the book's edge past the
+ * window's corner, setting out fast (sun.ts, frontShare). What it has passed is told how long
+ * ago.
+ */
+const WAVE = `
 uniform vec4 u_book;    // the closed book's middle and half its size, canvas px
-uniform float u_front;  // how far from the book's edge the light has come; below 0, none
-float waved(vec2 px) {
-  if (u_front < 0.0) return 0.0;
-  vec2 d = abs(px - u_book.xy) - u_book.zw;
-  float q = (length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - u_front) / (80.0 * u_ratio);
-  return exp(-2.0 * q * q);
+// Seconds since it set out (below 0, none), how far it goes and how long that takes, and how
+// strong it is: 1, or a third for the quick ring.
+uniform vec4 u_wave;
+// How far out from the book's edge a place lies, on rings of the book's own proportion: a ripple
+// and no box.
+float fromBook(vec2 px) {
+  return length((px - u_book.xy) * vec2(1.0, u_book.z / u_book.w)) - u_book.z;
 }
-${HUSH}`;
+float waved(float d) {
+  if (u_wave.x < 0.0) return 0.0;
+  float share = 1.0 - pow(1.0 - clamp(u_wave.x / u_wave.z, 0.0, 1.0), ${float(WAVE_EASE)});
+  float q = (d - share * u_wave.y) / u_ratio;
+  float x = q > 0.0 ? q / 30.0 : q / 100.0;
+  // It thins out toward the edges of its way.
+  return exp(-x * x) * u_wave.w * (1.0 - 0.45 * share * share);
+}
+// Seconds since the front passed a place this far from the book; below 0, not yet.
+float sincePassed(float d) {
+  if (u_wave.x < 0.0) return -1.0;
+  return u_wave.x - u_wave.z * (1.0 - pow(1.0 - clamp(d / u_wave.y, 0.0, 1.0), ${float(1 / WAVE_EASE)}));
+}
+`;
+
+const LIGHTS = `${WAVE}${HUSH}`;
 
 /** Where the hand has passed: lit, and pushed after it. */
 const HAND = `
@@ -182,21 +228,31 @@ void main() {
   Star s = star();
   int depth = int(a_move.y);
   float radius = a_trail.x * u_scale;
+  // The great wave: it flares, and leaps a little ahead for good (sky.ts, WAVE_LEAP).
+  vec2 stood = u_origin + u_shift[depth] + radius * vec2(cos(s.angle), sin(s.angle));
+  float away = u_wave.x < 0.0 ? 0.0 : fromBook(stood);
+  float since = sincePassed(away);
+  float flashed = since > 0.0 ? smoothstep(0.0, 0.08, since) * exp(-2.6 * since) * u_wave.w : 0.0;
+  if (u_wave.w > 0.9)
+    s.angle += ${float(WAVE_LEAP)} * radians(25.0 + 45.0 * fract(a_look.w * 7.31)) * lapWay(clamp(since / 0.7, 0.0, 1.0));
   float arc = max(radius * s.sweep, 1.0);
   float strength = mix(a_look.x, 1.0, s.lapping);
-  float half0 = max(0.5 * a_trail.w * mix(1.0, u_lift, 0.5) * (1.0 + 0.6 * s.lapping + 0.5 * s.comet), 1.1 * s.lapping + 1.3 * s.comet) * u_ratio;
+  float half0 = max(0.5 * a_trail.w * mix(1.0, u_lift, 0.5) * (1.0 + 0.6 * s.lapping + 0.5 * s.comet), 1.1 * s.lapping + 1.8 * s.comet) * u_ratio;
   // The brighter ones glow a little along their way, and one that runs, more.
-  float glow = mix(0.3 * smoothstep(0.45, 1.0, strength), 0.55, s.lapping) + 0.25 * s.comet;
+  float glow = mix(0.3 * smoothstep(0.45, 1.0, strength), 0.55, s.lapping) + 0.4 * s.comet;
   float margin = (glow > 0.0 ? 4.0 + 10.0 * s.comet : 0.75) * u_ratio;
 
   // The first pair lies beyond the head, for its round end.
   float u = k == 0 ? -(half0 + margin) / arc : float(k - 1) / ${SEGMENTS.toFixed(1)};
   float along = clamp(u, 0.0, 1.0);
+  // The far end of a comet's tail glows where it is burning down.
+  float ember = s.burn > 0.0 ? smoothstep(0.82, 1.0, along) * min(1.0, 5.0 * s.burn) * (1.0 - smoothstep(0.8, 1.0, s.burn)) : 0.0;
   // A comet's tail thins away to a hair.
-  float half_ = half0 * (1.0 - mix(0.55, 0.85, s.comet) * along);
+  float half_ = half0 * (1.0 - mix(0.55, 0.85, s.comet) * along) + 1.6 * ember * u_ratio;
   float angle = s.angle - s.sweep * u;
   vec2 way = vec2(cos(angle), sin(angle));
   vec2 at = u_origin + u_shift[depth] + radius * way;
+  at += 1.7 * s.tremble * (1.0 - along) * u_ratio * vec2(sin(u_time * 47.0 + a_look.w * 40.0), sin(u_time * 59.0 + a_look.w * 23.0));
 
   vec2 push;
   float light = touched(at, push);
@@ -215,10 +271,14 @@ void main() {
   float passed = passing(angle, a_trail.x, u_time, u_scale) * (1.0 - s.lapping);
   own = mix(own, u_lit, 0.8 * passed);
   fade = max(fade, 0.55 * passed * (1.0 - 0.6 * along));
-  // A comet's tail warms toward its end.
+  // A comet's tail: near white at the head, warming toward its end.
+  own = mix(own, u_lit, 0.85 * s.comet * (1.0 - smoothstep(0.0, 0.25, u)));
   own = mix(own, u_gold, 0.8 * s.comet * smoothstep(0.05, 0.7, u));
-  float gold = waved(px);
+  own = mix(own, u_gold * 1.3, ember);
+  fade = max(fade, 0.75 * ember);
+  float gold = max(waved(away), flashed);
   own = mix(own, u_gold, gold);
+  fade = max(fade, 0.5 * flashed * (1.0 - 0.6 * along));
   float open_ = hushed(px);
   float seen = u_level * s.shown * mix(mix(0.5, 0.15, s.lapping), 1.0, open_);
   v_color = own * fade * seen;
@@ -228,7 +288,7 @@ void main() {
   v_half = half_;
   v_angle = angle;
   v_glow = glow * (1.0 - 0.6 * along);
-  v_soft = 2.4 + 3.6 * s.comet * along;
+  v_soft = 2.4 + 1.2 * s.comet + 4.0 * s.comet * along;
   v_seed = a_look.w;
   gl_Position = onScreen(px);
 }`,
@@ -267,15 +327,26 @@ void main() {
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
   Star s = star();
   float angle = s.angle;
-  vec2 at = u_origin + u_shift[int(a_move.y)] + a_trail.x * u_scale * vec2(cos(angle), sin(angle));
+  vec2 centre = u_origin + u_shift[int(a_move.y)];
+  float radius = a_trail.x * u_scale;
+  float away = u_wave.x < 0.0 ? 0.0 : fromBook(centre + radius * vec2(cos(angle), sin(angle)));
+  float since = sincePassed(away);
+  float flashed = since > 0.0 ? smoothstep(0.0, 0.08, since) * exp(-2.6 * since) * u_wave.w : 0.0;
+  if (u_wave.w > 0.9)
+    angle += ${float(WAVE_LEAP)} * radians(25.0 + 45.0 * fract(a_look.w * 7.31)) * lapWay(clamp(since / 0.7, 0.0, 1.0));
+  vec2 at = centre + radius * vec2(cos(angle), sin(angle));
+  at += 1.7 * s.tremble * u_ratio * vec2(sin(u_time * 47.0 + a_look.w * 40.0), sin(u_time * 59.0 + a_look.w * 23.0));
   vec2 push;
   float light = touched(at, push);
   float strength = mix(a_look.x, 1.0, s.lapping);
   float passed = passing(angle, a_trail.x, u_time, u_scale);
-  float core = (0.5 + pow(strength, 1.4)) * (1.0 + 0.6 * s.lapping + 1.0 * s.comet + 0.3 * light + 0.3 * passed) * u_ratio;
-  float halo = (2.0 + 5.0 * strength * strength) * (1.0 + 0.9 * s.lapping + 2.0 * s.comet + 0.3 * light + 0.5 * passed) * u_ratio;
+  float core = (0.5 + pow(strength, 1.4)) * (1.0 + 0.6 * s.lapping + 1.5 * s.comet + 1.4 * s.swell + 1.0 * s.flare
+    + 0.9 * flashed + 0.3 * light + 0.3 * passed) * u_ratio;
+  float halo = (2.0 + 5.0 * strength * strength) * (1.0 + 0.9 * s.lapping + 3.2 * s.comet + 2.4 * s.swell + 3.0 * s.flare
+    + 1.8 * flashed + 0.3 * light + 0.5 * passed) * u_ratio;
   float rays = a_move.w >= 2.0 ? (8.0 + 12.0 * a_look.x) * u_ratio : 0.0;
-  rays = max(rays, 20.0 * s.comet * u_ratio);
+  // Its rays open: as it sets off, and as the great wave passes it.
+  rays = max(rays, (32.0 * s.comet + 26.0 * s.swell * s.swell + 56.0 * s.flare + (14.0 + 16.0 * a_look.x) * flashed) * u_ratio);
 
   // Each star brightens and dims in its own time.
   float wave = sin(u_time * (1.1 + 2.3 * fract(a_look.w * 5.7)) + a_look.w * 40.0);
@@ -283,7 +354,9 @@ void main() {
   float peak = min(1.0, (0.16 + 0.84 * strength) * u_lift);
   vec4 ink = u_ink[int(a_look.y)];
   vec4 own = mix(mix(ink * peak * twinkle, u_lit, light), u_lit, 0.8 * passed);
-  float gold = waved(at);
+  // A comet's head burns near white, whatever star it was.
+  own = mix(own, u_lit, max(max(0.6 * s.swell, s.flare), 0.8 * s.comet));
+  float gold = max(waved(away), flashed);
   own = mix(own, u_gold, gold);
   float seen = u_level * s.shown * mix(mix(0.5, 0.15, s.lapping), 1.0, hushed(at));
   v_color = own * seen;
@@ -358,13 +431,34 @@ vec2 shoved(vec2 px) {
 }
 `;
 
+/** A gathering comet draws the dust round it in, in a small spiral (laps.ts, drawnIn). */
+const DRAWN = `
+uniform vec4 u_gather[${COMETS}]; // place, how strongly, canvas px
+float gathered(inout vec2 px) {
+  float held = 0.0;
+  for (int i = 0; i < ${COMETS}; i++) {
+    float pull = u_gather[i].z;
+    if (pull <= 0.0) continue;
+    vec2 from = px - u_gather[i].xy;
+    float near = 1.0 - length(from) / (${float(REACHES)} * u_ratio);
+    if (near <= 0.0) continue;
+    float firm = pull * smoothstep(0.0, 0.45, near);
+    float turn = firm * (1.4 + 3.2 * near);
+    float c = cos(turn), s = sin(turn);
+    px = u_gather[i].xy + mat2(c, s, -s, c) * from * (1.0 - 0.8 * firm);
+    held = max(held, firm);
+  }
+  return held;
+}
+`;
+
 /**
  * The dust: the finest stars, clockwise round the book, faster near and slower far, thick in
  * the arms. The hand pushes and turns it. The aura's grains of gold are drawn with it: the
  * places in its buffer that hold no grain of dust.
  */
 export const DUST = {
-  vertex: `${HEAD}${SCREEN}${ARMS}${LIGHTS}${PALE}${SHOVE}${OUTLINE}${GRAIN_OF_GOLD}
+  vertex: `${HEAD}${SCREEN}${ARMS}${LIGHTS}${PALE}${SHOVE}${DRAWN}${OUTLINE}${GRAIN_OF_GOLD}
 layout(location = 0) in vec4 a_grain; // distance, turn, size, seed
 uniform vec2 u_origin, u_shift;
 uniform float u_scale, u_time, u_level, u_woken;
@@ -394,11 +488,27 @@ void main() {
   float thick = arms(r, theta, u_time);
   vec2 px = u_origin + u_shift + r * u_scale * vec2(cos(theta), sin(theta));
   px += shoved(px) * (0.6 + 0.8 * fract(a_grain.w * 7.7));
+  float held = gathered(px);
+  float gold = 0.0;
+  if (u_wave.x >= 0.0) {
+    // The great wave drives it outward, and it swirls back; the quick ring only gilds it.
+    vec2 out_ = px - u_book.xy;
+    float since = sincePassed(fromBook(px));
+    gold = waved(fromBook(px));
+    if (since > 0.0 && u_wave.w > 0.9) {
+      vec2 way = normalize(out_ + 0.001);
+      float push = since / 0.16 * exp(1.0 - since / 0.16);
+      float swirl = since / 0.3 * exp(1.0 - since / 0.3);
+      px += u_ratio * (way * 34.0 * push + vec2(-way.y, way.x) * 26.0 * swirl) * (0.5 + fract(a_grain.w * 5.3));
+      gold = max(gold, exp(-2.2 * since) * 0.7);
+    }
+  }
 
-  // Most of the grains are there where the arm is thick: few between the arms.
+  // Most of the grains are there where the arm is thick: few between the arms. What a comet
+  // draws in is there.
   float there = smoothstep(-0.08, 0.08, thick * 1.3 + 0.1 - fract(a_grain.w * 3.17));
+  there = max(there, held);
   float own = fract(a_grain.w * 91.7);
-  float gold = waved(px);
   float seen = there * u_level * smoothstep(0.1, 0.9, u_woken) * (1.0 - smoothstep(1500.0, 2200.0, r))
     * mix(0.35, 1.0, hushed(px)) * paled(r * u_scale / u_far, 0.4 * a_grain.z);
   float size = (0.45 + 0.8 * a_grain.z) * u_ratio;
@@ -408,6 +518,9 @@ void main() {
   float young = step(0.975, own) * smoothstep(0.35, 0.8, thick);
   v_color = min(v_color * (1.5 + 1.5 * young), 1.0);
   size *= 1.0 + 0.7 * young;
+  // Drawn in, it burns brighter.
+  v_color = min(v_color + u_glint * (0.6 * held * seen), 1.0);
+  size *= 1.0 + 0.6 * held;
   v_color = mix(v_color, u_gold * there, gold);
   v_size = size;
   gl_PointSize = size + 1.5;
@@ -430,14 +543,15 @@ void main() {
 }`,
 };
 
-/** Sparks of dust a comet sheds: born at its head, left where they were born, gone in a moment. */
+/** Sparks of dust a comet sheds: born at its head, and, as its tail burns down, where that is
+    burning; left where they were born, and cooling into the dust as they go out. */
 export const SHED = {
   vertex: `${HEAD}${SCREEN}${LAPS}
 uniform vec2 u_origin, u_shift[3];
 uniform float u_time, u_level;
 uniform vec4 u_comet[${COMETS}]; // radius px, head before the sky turned, pace, depth
-uniform vec4 u_run[${COMETS}];   // start, length, until
-uniform vec4 u_color;
+uniform vec4 u_run[${COMETS}];   // start, length, until, tail
+uniform vec4 u_color, u_tone;
 out vec4 v_color;
 out float v_size;
 
@@ -448,24 +562,29 @@ void main() {
   float i = float(gl_VertexID - which * ${SPARKS});
   vec4 comet = u_comet[which];
   vec4 run = u_run[which];
-  const float LIFE = 1.4;
+  const float LIFE = ${float(SPARK_LIFE)};
   float age = mod(u_time + i * LIFE / ${SPARKS.toFixed(1)}, LIFE);
   float born = u_time - age;
   float share = (born - run.x) / max(run.y, 0.001);
-  if (run.y <= 0.0 || share <= 0.02 || share >= 0.96) {
+  if (run.y <= 0.0 || share <= 0.01 || share >= 0.985) {
     gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
     return;
   }
   float seed = chance(float(gl_VertexID) + floor((u_time + i * LIFE / ${SPARKS.toFixed(1)}) / LIFE) * 71.0);
   float angle = comet.y + comet.z * born + TAU * lapWay(share);
+  // Burning down, most are thrown from the far end of the tail, as far back as it still reaches.
+  float burn = clamp((born - run.x - run.y + ${float(BURNS)}) / ${float(BURNS)}, 0.0, 1.0);
+  if (burn > 0.0 && chance(seed + 5.3) < 0.7) angle -= run.w * (1.0 - smoothstep(0.0, 1.0, burn));
   // Thrown off to both sides, the further the longer it has been loose.
-  float radius = comet.x + (seed - 0.5) * (5.0 + 44.0 * age) * u_ratio;
+  float radius = comet.x + (seed - 0.5) * (5.0 + 52.0 * age) * u_ratio;
   float ahead = (chance(seed + 1.7) - 0.5) * age * 0.06;
   vec2 px = u_origin + u_shift[int(comet.w)] + radius * vec2(cos(angle + ahead), sin(angle + ahead));
   float left = 1.0 - age / LIFE;
-  v_color = min(u_color * left * (0.5 + lapSpeed(clamp(share, 0.05, 0.9))), 1.0)
-    * (1.0 - smoothstep(0.0, 0.9, u_time - run.z)) * u_level;
-  v_size = (1.0 + 2.6 * pow(chance(seed + 3.1), 2.0) * left) * u_ratio;
+  // Gold as it leaves, the dust's own colour as it falls back into it.
+  vec4 own = mix(u_tone, u_color, left * left);
+  v_color = min(own * left * (0.6 + lapSpeed(clamp(share, 0.05, 0.9))) * 1.25, 1.0)
+    * (1.0 - smoothstep(0.0, ${float(DIMS_IN)}, u_time - run.z)) * u_level;
+  v_size = (1.0 + 2.8 * pow(chance(seed + 3.1), 2.0) * left) * u_ratio;
   gl_PointSize = v_size + 1.5;
   gl_Position = onScreen(px);
 }`,
@@ -551,7 +670,9 @@ export const LAY = {
   vertex: COVER,
   fragment: `${HEAD}
 uniform float u_ratio;
-${HUSH}${OUTLINE}${STANDS}
+uniform vec4 u_gold;
+uniform float u_night; // how much of the night is on the screen
+${WAVE}${HUSH}${OUTLINE}${STANDS}
 uniform sampler2D u_mist, u_was;
 uniform float u_new; // how far the buffer of this step has taken over from the one before, 0 to 1
 uniform vec2 u_res;
@@ -589,6 +710,23 @@ void main() {
     color = vec4(own.rgb * light, covers) + color * (1.0 - covers);
     // The light of its deep breath, near white, over everything it runs past.
     color += mix(u_pale, vec4(1.0), 0.6) * stood.y * open_ * (1.0 - color * 0.5);
+  }
+  if (u_wave.x >= 0.0) {
+    // The light itself on the sky: a bright front, and a golden glow that stays a moment.
+    vec2 px = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y);
+    float d = fromBook(px);
+    float since = sincePassed(d);
+    float glow = since > 0.0 && d > 0.0 ? smoothstep(0.0, 0.2, since) * exp(-1.9 * since) * u_wave.w : 0.0;
+    float front = waved(d);
+    // Its edge is white hot, and rays run through its wake, so that it is light and no paint.
+    float rim = pow(front / max(u_wave.w, 0.001), 8.0) * u_wave.w;
+    vec2 from = px - u_book.xy;
+    float around = atan(from.y, from.x);
+    float rays = 0.86 + 0.3 * sin(around * 13.0 + 1.3) * sin(around * 29.0 + 4.1) * sin(around * 7.0 + 0.4);
+    float shown = u_night * mix(0.45, 1.0, hushed(px)) * step(0.0, d);
+    vec3 warm = mix(u_gold.rgb, u_pale.rgb, 0.35) * vec3(1.1, 0.98, 0.78);
+    vec3 light = (u_gold.rgb * (0.3 * front + 0.14 * glow) * rays + warm * 0.55 * rim) * shown;
+    color += vec4(light, max(light.r, light.g) * 0.55) * (1.0 - color.a * 0.5);
   }
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   color = max(color + (dither - 0.5) / 255.0 * step(0.0005, color.a), 0.0);
