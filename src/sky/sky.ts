@@ -154,7 +154,7 @@ const WRITING = "textarea, [contenteditable]:not([contenteditable=false]), input
 /** A press that travels further than this, px, or lasts longer, ms, is not a click. */
 const CLICK = { travels: 10, lasts: 600 };
 /** How far round a finger the sky is stirred, px; round a pointer, the hand's own reach. */
-const FINGER = 120;
+const FINGER = 90;
 /** Groups of birds that are of no list are numbered from here. */
 const STRAY = 10_000;
 /** How long the few behind the open book, and the flock out of the great wave, are in sight, s. */
@@ -423,7 +423,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
   };
 
   const draw = (now: number) => {
-    stirring = hand.read(now, state.dim, state.hand);
+    stirring = hand.read(now, state.dim, state.hand, state.day > 0.5);
     for (let at = 0; at < 2; at++) {
       const left = Math.max(0, 1 - (now - lit[at]) / FLASH);
       state.flash[at * 3 + 2] = left * left;

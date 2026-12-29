@@ -18,7 +18,12 @@ function draw(hand: Hand, speed: number, until: number) {
 }
 
 describe("the hand on the sky", () => {
-  it("lights the trails where it passes and bends them the way it goes, up to 24 px with its speed", () => {
+  // DESIGN.md: reach 130 px.
+  it("reaches 130 px round a pointer", () => {
+    expect(aStirred().reach).toBe(130);
+  });
+
+  it("lights the trails where it passes and bends them the way it goes, up to 18 px with its speed", () => {
     const slow = makeHand();
     draw(slow, 200, 320);
     const fast = makeHand();
@@ -26,8 +31,8 @@ describe("the hand on the sky", () => {
     expect(at(slow, 320).light).toBeGreaterThan(0.7);
     expect(at(slow, 320).bend).toBeGreaterThan(1);
     expect(at(slow, 320).bend).toBeLessThan(at(fast, 320).bend);
-    expect(at(fast, 320).bend).toBeLessThanOrEqual(24);
-    expect(at(fast, 320).bend).toBeGreaterThan(18);
+    expect(at(fast, 320).bend).toBeLessThanOrEqual(18);
+    expect(at(fast, 320).bend).toBeGreaterThan(13);
     // The bend goes the way of the pointer: to the right.
     at(fast, 320);
     for (let i = 0; i < WAKE; i++) expect(into.wake[i * 4 + 2]).toBeGreaterThanOrEqual(0);
@@ -99,12 +104,12 @@ describe("the hand on the sky", () => {
     expect(open.bend).toBeCloseTo(closed.bend / 3, 1);
   });
 
-  // DESIGN.md: dust pushed up to 60 px and turned, back in 1,600 ms.
-  it("pushes the dust farther than it bends the trails, up to 60 px, and lets it come back slowly", () => {
+  // DESIGN.md: dust pushed up to 44 px and turned, back in 1,600 ms.
+  it("pushes the dust farther than it bends the trails, up to 44 px, and lets it come back slowly", () => {
     const hand = makeHand();
     draw(hand, 3000, 320);
-    expect(at(hand, 320).push).toBeGreaterThan(40);
-    expect(at(hand, 320).push).toBeLessThanOrEqual(60);
+    expect(at(hand, 320).push).toBeGreaterThan(30);
+    expect(at(hand, 320).push).toBeLessThanOrEqual(44);
     hand.off(320);
     // The trails are back, and the dust is still on its way.
     const later = at(hand, 320 + 1000);
@@ -112,6 +117,17 @@ describe("the hand on the sky", () => {
     expect(later.push).toBeGreaterThan(0);
     expect(later.moving).toBe(true);
     expect(at(hand, 320 + 1620)).toMatchObject({ moving: false, push: 0 });
+  });
+
+  // DESIGN.md, Clouds that are blown at: back in 1,200 ms.
+  it("lets the clouds of the day come back sooner than the dust of the night", () => {
+    const hand = makeHand();
+    draw(hand, 3000, 320);
+    hand.off(320);
+    const noon = (now: number) => (hand.read(now, 0, into, true), Math.max(...into.dust.filter((_, i) => i % 4 === 2)));
+    expect(noon(320 + 900)).toBeGreaterThan(0);
+    expect(noon(320 + 1220)).toBe(0);
+    expect(at(hand, 320 + 1220).push).toBeGreaterThan(0);
   });
 
   it("forgets everything when told to", () => {

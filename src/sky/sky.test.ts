@@ -822,7 +822,7 @@ describe("the hand on the sky", () => {
     sweep();
     expect(lit(last())).toBeGreaterThan(0.6);
     expect(bent(last())).toBeGreaterThan(8);
-    expect(last().hand.reach).toBe(180);
+    expect(last().hand.reach).toBe(130);
     pointer("pointerout", 400, 300);
     seconds(1.2);
     expect(lit(last())).toBe(0);
@@ -982,7 +982,7 @@ describe("the hand on the sky", () => {
       run(1);
     }
     expect(lit(last())).toBeGreaterThan(0.6);
-    expect(last().hand.reach).toBe(120);
+    expect(last().hand.reach).toBe(90);
     touch("touchend", 400, 300);
     seconds(1.2);
     expect(lit(last())).toBe(0);

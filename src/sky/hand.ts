@@ -8,7 +8,7 @@
 /** Places the wake remembers; the first is the pointer itself. */
 export const WAKE = 12;
 /** How far a pointer stirs the sky, px, where no one says otherwise. */
-const REACH = 180;
+const REACH = 130;
 
 /** A place of the wake fades over this long, ms. */
 const LASTS = 900;
@@ -17,12 +17,13 @@ const RISES = 80;
 /** Two places of the wake are at least this far apart, px. */
 const APART = 26;
 /** The farthest a trail is bent, px, and the px of it for each px a millisecond of the hand. */
-const BEND = 24;
-const YIELDS = 20;
-/** The dust is pushed farther and takes longer to come back: px, px to a px a ms, and ms. */
-const PUSH = 60;
-const SCATTERS = 45;
-const SETTLES = 1600;
+const BEND = 18;
+const YIELDS = 15;
+/** The dust is pushed farther and takes longer to come back: px, px to a px a ms, and ms; by
+    day, when what is pushed is the clouds, not so long. */
+const PUSH = 44;
+const SCATTERS = 33;
+const SETTLES = { night: 1600, day: 1200 };
 /** The light under a pointer that rests, and in a sky that is to be calm, where it is all there is. */
 const RESTS = 0.35;
 const CALM = 0.8;
@@ -56,8 +57,8 @@ export type Hand = {
   rest(calm: boolean): void;
   clear(): void;
   /** Writes what the hand does at `now` into `into`; `dim` is how far the sky lies behind the
-      open book. True while any of it is still changing. */
-  read(now: number, dim: number, into: Stirred): boolean;
+      open book, `day` whether it is the day's sky. True while any of it is still changing. */
+  read(now: number, dim: number, into: Stirred, day?: boolean): boolean;
 };
 
 export function makeHand(): Hand {
@@ -146,7 +147,8 @@ export function makeHand(): Hand {
       born.fill(-Infinity);
     },
 
-    read(now, dim, into) {
+    read(now, dim, into, day = false) {
+      const settles = day ? SETTLES.day : SETTLES.night;
       const light = 1 - dim / 2;
       const bend = 1 - (dim * 2) / 3;
       let moving = false;
@@ -182,7 +184,7 @@ export function makeHand(): Hand {
         into.glow[i] = lighted * light;
 
         const rising = Math.min(1, (age + RISES / 2) / RISES);
-        const settling = age < SETTLES ? rising * (1 - age / SETTLES) ** 2 : 0;
+        const settling = age < settles ? rising * (1 - age / settles) ** 2 : 0;
         if (settling) moving = true;
         into.dust[i * 4] = x[i];
         into.dust[i * 4 + 1] = y[i];

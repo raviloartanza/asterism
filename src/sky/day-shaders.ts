@@ -26,6 +26,10 @@ void main() {
 
 const number = (v: number) => v.toFixed(4);
 
+/** How far the clouds are blown for each px the hand's dust is pushed: 44 px of the one is 28
+    of the other. */
+const BLOWN = 28 / 44;
+
 /** The sky between the clouds. Round the book, by the distance from the pole in chart units,
     the sunlight gives way to the pale of the eye and that to the blue; toward the window's
     edges, whatever its shape, the blue deepens to cobalt. sky.css lays the first paint with the
@@ -262,29 +266,22 @@ void main() {
   coming = min(smoothstep(0.1, 1.0, k), smoothstep(0.0, 0.85, woken));
   unrisen = (1.0 - woken) * (1.0 - woken);
 
-  // ——— The hand: the clouds are pushed after it, and curl into a small whirl where it went.
+  // ——— The hand: the clouds near it give way, as if blown at, and light up. Nothing turns.
   pull = vec2(0.0);
   warm = 0.0;
   if (u_awake > 0.5) {
-    vec2 curl = vec2(0.0);
     for (int i = 0; i < ${WAKE}; i++) {
       vec2 d = px - u_stir[i].xy;
       float near = max(0.0, 1.0 - dot(d, d) / (u_reach * u_reach));
       if (near <= 0.0) continue;
       near *= near;
-      float strong = length(u_stir[i].zw);
-      pull += u_stir[i].zw * near * 0.8;
-      // Turned about that place, up to 140 degrees at a fast hand's middle.
-      float turn = 2.44 * min(1.0, strong / 60.0) * near * near;
-      float s = sin(turn), c = cos(turn);
-      curl += (d - vec2(c * d.x + s * d.y, c * d.y - s * d.x)) * 0.45;
-      warm = max(warm, near * u_glow[i] * 0.8);
+      pull += u_stir[i].zw * near * ${number(BLOWN)};
+      warm = max(warm, near * u_glow[i] * 0.9);
     }
+    // 28 px at most.
     float most = length(pull);
-    if (most > 60.0) pull *= 60.0 / most;
-    float wound = length(curl);
-    if (wound > 80.0) curl *= 80.0 / wound;
-    pull = (pull + curl) * (1.0 - 0.67 * u_dim);
+    if (most > 28.0) pull *= 28.0 / most;
+    pull *= 1.0 - 0.67 * u_dim;
     warm *= 1.0 - 0.5 * u_dim;
   }
 
