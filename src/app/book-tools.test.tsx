@@ -337,6 +337,14 @@ describe("the bar of a selected item (PRD FR-19)", () => {
     expect(items(0)[0].size).toBe(44);
   });
 
+  it("steps nothing for a key that was down before the button had the keyboard", async () => {
+    const { items } = two();
+    await select("one");
+    // As where the button beside it has just stepped to its end, and handed the keyboard on.
+    await key("Enter", { repeat: true }, bar("one").getByRole("button", { name: "Larger" }));
+    expect(items(0)[0].size).toBe(44);
+  });
+
   it("keeps the first corner where it was, and moves writing up that would pass the bottom", async () => {
     const { items } = open((book) => void book.pages[0].items.push(words("one", 540, 300), words("low", 540, 1400)));
     const corner = (box: TextBox) => [box.x - box.width / 2, box.y - box.height / 2];

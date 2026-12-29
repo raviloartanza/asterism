@@ -34,6 +34,7 @@ import { newBook as newBookCut, report } from "@/ui/icons/closed";
 import { Tooltip } from "@/ui/tooltip";
 import { Icon } from "@/ui/icons/icon";
 import { SkyHoldControl } from "@/ui/sky-hold-control";
+import { keepFocus } from "@/ui/keep-focus";
 import { ThemeModeControl } from "@/ui/theme-mode-control";
 import { Groove, JoiningLine, JoiningPieces, OpenPiece } from "./joining-controls";
 import { lazyPictures } from "./lazy-pictures";
@@ -142,6 +143,9 @@ export function Stage({ nonce }: { nonce?: string }) {
       window.removeEventListener("pagehide", leaving);
     };
   }, [visitor]);
+
+  // Everywhere in the interface, a button that disables itself hands the keyboard on.
+  useEffect(() => keepFocus(), []);
 
   useEffect(() => {
     const made = createSky(skyHost.current!, undefined, (said) => readout("sky", said));

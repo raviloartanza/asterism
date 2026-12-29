@@ -52,14 +52,17 @@ export function useHold(step: Held) {
       if (!pressed(event)) return;
       // Stepped here, so that a key held down is one hold, and the click it makes is not.
       event.preventDefault();
-      if (!event.repeat || !key.current) key.current = {};
-      latest.current(key.current, event.altKey, event.repeat);
+      // A key that was down before this button had the keyboard is another button's hold.
+      if (event.repeat && !key.current) return;
+      if (!event.repeat) key.current = {};
+      latest.current(key.current!, event.altKey, event.repeat);
     },
     onKeyUp(event: KeyboardEvent) {
       if (!pressed(event)) return;
       event.preventDefault();
       key.current = null;
     },
+    onBlur: () => void (key.current = null),
     /** A press with no pointer and no key, as a screen reader makes it; a pointer's is done. */
     onClick(event: MouseEvent) {
       if (event.detail === 0) latest.current({}, event.altKey, false);
