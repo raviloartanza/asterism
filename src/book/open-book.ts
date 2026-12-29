@@ -44,13 +44,19 @@ export function dockRows(width: number, height: number): 1 | 2 {
   return (width < 768 && height >= 500) || width < 600 ? 2 : 1;
 }
 
+/** An edge of the window a panel stands at, and how much of the window it takes. */
+export type PanelPlace = { side: "left" | "right" | "bottom"; size: number };
+
 /**
- * Where a panel stands (DESIGN.md, Layout): a plate at the left edge of a laptop, from the
- * bottom of a tablet and a phone, and at the left of a window too low to give it the bottom.
+ * Where the properties panel stands (DESIGN.md, Layout): a plate at the right edge of a laptop
+ * and of a tablet held sideways, from the bottom of an upright tablet and of a phone, and at the
+ * left of a window too low to give it the bottom.
  */
-export function panelPlace({ width, height }: Viewport): { side: "left" | "bottom"; size: number } {
-  if (width >= 1024 || (width > height && height < 500)) return { side: "left", size: Math.min(340, Math.round(width * 0.45)) };
-  return { side: "bottom", size: Math.round(height * (width >= 768 ? 0.45 : 0.55)) };
+export function panelPlace({ width, height }: Viewport): PanelPlace {
+  if (width > height && height < 500) return { side: "left", size: Math.min(340, Math.round(width * 0.45)) };
+  if (width >= 1024) return { side: "right", size: 320 };
+  if (width >= 768 && width > height) return { side: "right", size: 300 };
+  return { side: "bottom", size: Math.round(height * (width >= 768 ? 0.4 : 0.45)) };
 }
 
 /** `panel`: whether one is open, for which the book moves aside or up and stays whole. */
@@ -58,12 +64,20 @@ export function openBookLayout(viewport: Viewport, panel = false): Layout {
   const { dpr } = viewport;
   const shown = pagesShown(viewport);
   const place = panel ? panelPlace(viewport) : null;
-  const aside = place?.side === "left" ? place.size : 0;
-  const width = viewport.width - aside;
+  const beside = place && place.side !== "bottom" ? place.size : 0;
+  const from = place?.side === "left" ? beside : 0;
+  const width = viewport.width - beside;
   // A panel from the bottom holds the page buttons itself.
   const { height } = viewport;
   const keptUnder =
-    place?.side === "bottom" ? place.size + 8 : dockRows(width, height) === 2 ? 136 : height < 500 ? 76 : 88;
+    place?.side === "bottom"
+      ? place.size + 8
+      : // The dock takes its second row by the window's width; a plate at the right leaves it room.
+        dockRows(place?.side === "right" ? viewport.width : width, height) === 2
+        ? 136
+        : height < 500
+          ? 76
+          : 88;
   const rim = BINDING.block + BINDING.cover;
   const half = BINDING.gutter + PAGE_WIDTH + rim;
   const bookWidth = shown === 2 ? half * 2 : half + BINDING.sliver;
@@ -81,8 +95,8 @@ export function openBookLayout(viewport: Viewport, panel = false): Layout {
 
   const spine =
     shown === 2
-      ? Math.round((aside + width / 2) * dpr)
-      : Math.round((aside + (width - bookWidth * scale) / 2 + BINDING.sliver * scale) * dpr);
+      ? Math.round((from + width / 2) * dpr)
+      : Math.round((from + (width - bookWidth * scale) / 2 + BINDING.sliver * scale) * dpr);
   const top = Math.round((KEPT_ABOVE + (room - page.height / dpr) / 2) * dpr);
   const at = (x: number): Rect => ({
     x: x / dpr,

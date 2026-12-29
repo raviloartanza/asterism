@@ -261,21 +261,26 @@ describe("the lower edge and the panels (DESIGN.md, Layout)", () => {
     expect(below({ width: 844, height: 390, dpr: 3 })).toBeLessThan(100);
   });
 
-  it("stands a panel at the left of a laptop, and the whole book moves aside for it", () => {
-    expect(panelPlace(laptop)).toEqual({ side: "left", size: 340 });
-    const layout = openBookLayout(laptop, true);
+  it.each([
+    ["a laptop", laptop, 320],
+    ["a tablet held sideways", { width: 1000, height: 700, dpr: 2 }, 300],
+  ])("stands the properties panel at the right of %s, and the whole book moves aside", (_, viewport, size) => {
+    expect(panelPlace(viewport)).toEqual({ side: "right", size });
+    const layout = openBookLayout(viewport, true);
     expect(layout.shown).toBe(2);
     for (const rect of rects(layout)) {
-      expect(rect.x).toBeGreaterThanOrEqual(340);
-      expect(rect.x + rect.width).toBeLessThanOrEqual(laptop.width);
-      expect(rect.y + rect.height).toBeLessThanOrEqual(laptop.height - 70);
+      expect(rect.x).toBeGreaterThanOrEqual(0);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(viewport.width - size);
+      expect(rect.y + rect.height).toBeLessThanOrEqual(viewport.height - 70);
     }
+    // In the middle of the room that is left.
+    expect(layout.spine).toBeCloseTo((viewport.width - size) / 2, 0);
     expect(layout.right.x - layout.spine).toBeCloseTo(layout.spine - (layout.left!.x + layout.left!.width), 6);
   });
 
-  it("raises a panel from the bottom of a tablet and a phone, and the page stays whole above it", () => {
-    expect(panelPlace(tablet)).toEqual({ side: "bottom", size: Math.round(1180 * 0.45) });
-    expect(panelPlace(phone)).toEqual({ side: "bottom", size: Math.round(844 * 0.55) });
+  it("raises it from the bottom of an upright tablet and of a phone, and the page stays whole above it", () => {
+    expect(panelPlace(tablet)).toEqual({ side: "bottom", size: Math.round(1180 * 0.4) });
+    expect(panelPlace(phone)).toEqual({ side: "bottom", size: Math.round(844 * 0.45) });
     for (const viewport of [tablet, phone, { width: 320, height: 568, dpr: 2 }]) {
       const layout = openBookLayout(viewport, true);
       expect(layout.shown).toBe(openBookLayout(viewport).shown);
@@ -288,9 +293,12 @@ describe("the lower edge and the panels (DESIGN.md, Layout)", () => {
     }
   });
 
-  it("stands it at the side of a window too low to give it the bottom", () => {
-    expect(panelPlace({ width: 844, height: 390, dpr: 3 }).side).toBe("left");
-    expect(panelPlace({ width: 1000, height: 700, dpr: 2 }).side).toBe("bottom");
+  it("stands it at the left of a window too low to give it the bottom", () => {
+    expect(panelPlace({ width: 844, height: 390, dpr: 3 })).toEqual({ side: "left", size: 340 });
+    expect(panelPlace({ width: 667, height: 375, dpr: 2 })).toEqual({ side: "left", size: 300 });
+    expect(panelPlace({ width: 1200, height: 480, dpr: 1 })).toEqual({ side: "left", size: 340 });
+    const layout = openBookLayout({ width: 844, height: 390, dpr: 3 }, true);
+    for (const rect of rects(layout)) expect(rect.x).toBeGreaterThanOrEqual(340);
   });
 });
 

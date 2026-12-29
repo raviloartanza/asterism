@@ -213,14 +213,14 @@ function along(event: KeyboardEvent<HTMLDivElement>) {
 
 export function Dock({
   state,
-  aside = 0,
+  aside,
   children,
   onKeyDown,
 }: {
   /** What is before the visitor: the styles lay the plate out by it. */
   state: string;
   /** How much of the window's left is taken by a panel beside the book. */
-  aside?: number;
+  aside?: { side: "left" | "right"; width: number };
   children: ReactNode;
   onKeyDown?: (event: KeyboardEvent) => void;
 }) {
@@ -262,7 +262,7 @@ export function Dock({
         data-chrome
         data-keep-clear
         data-solid
-        style={aside ? { left: aside } : undefined}
+        style={aside?.width ? { [aside.side]: aside.width } : undefined}
         onKeyDown={(event) => {
           along(event);
           onKeyDown?.(event);

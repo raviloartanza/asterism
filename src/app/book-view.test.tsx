@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createRef } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { newBook } from "@/book/new";
@@ -8,6 +8,8 @@ import type { Book } from "@/book/types";
 import { createBookStore } from "@/store/book-store";
 import type { Session } from "@/store/visitor-book";
 import { BookView, type BookHandle } from "./book-view";
+// Fetched ahead: in the view they come when first asked for.
+import "./panels";
 
 vi.mock("@/page/typefaces", () => ({
   fontOf: () => "400 28px serif",
@@ -112,43 +114,31 @@ describe("the open book without graphics", () => {
     expect(document.activeElement).toBe(screen.getByRole("region", { name: "Open book" }));
   });
 
-  it("moves, resizes, and tilts a selected box by buttons, with no dragging (WCAG 2.5.7)", async () => {
+  it("moves, resizes, and tilts a selected box by the buttons of Place, with no dragging (WCAG 2.5.7)", async () => {
     open();
     fireEvent.keyDown(screen.getByRole("group", { name: "Page 1. Press Enter to write." }), { key: "Enter" });
     fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "Sea air" } });
     await act(async () => fireEvent.keyDown(screen.getByRole("textbox", { name: "Text" }), { key: "Escape" }));
+    await press("Details");
+    const place_ = async (name: string) =>
+      act(async () => fireEvent.click(within(screen.getByRole("complementary", { name: "Writing" })).getByRole("button", { name })));
 
     const box = () => screen.getByRole("group", { name: "Sea air" });
     const place = () => [box().style.left, box().style.top, box().style.width].map(parseFloat);
     const [left, top, width] = place();
-    await press("Move right");
-    await press("Move down");
-    await press("Narrower");
+    await place_("Move right");
+    await place_("Move down");
+    await place_("Narrower");
     expect(place()[0]).toBe(left + 8);
     expect(place()[1]).toBe(top + 8);
     expect(place()[2]).toBe(width - 24);
-    await press("Tilt right");
+    await place_("Tilt right");
     expect(box().style.transform).toBe("rotate(3deg)");
-    await press("Tilt left");
-    await press("Move left");
-    await press("Move up");
-    await press("Wider");
+    await place_("Tilt left");
+    await place_("Move left");
+    await place_("Move up");
+    await place_("Wider");
     expect(place()[2]).toBe(width);
-  });
-
-  it("gives the page buttons back once nothing is selected", async () => {
-    open();
-    const first = screen.getByRole("group", { name: "Page 1. Press Enter to write." });
-    fireEvent.keyDown(first, { key: "Enter" });
-    fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "Sea air" } });
-    await act(async () => fireEvent.keyDown(screen.getByRole("textbox", { name: "Text" }), { key: "Escape" }));
-    expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
-    await act(async () => {
-      fireEvent.pointerDown(first);
-      fireEvent.click(first);
-    });
-    expect(screen.getByRole("button", { name: "Next page" })).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Move right" })).toBeNull();
   });
 
   it("has its title above it, to be written there, and a way to close it", async () => {

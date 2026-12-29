@@ -12,7 +12,7 @@ import { MAX_PAGES, type Book, type Page, type Paper } from "@/book/types";
 import { nextPlace, type Editing } from "@/page/use-editing";
 import type { BookStore } from "@/store/book-store";
 
-export type Panel = "paper" | "pages" | null;
+export type Panel = "properties" | "pages" | null;
 
 /** Makes a change the view has taken in when this returns, so that it can go to a page of it. */
 function taken<T>(change: () => T): T {

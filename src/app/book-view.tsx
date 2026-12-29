@@ -18,7 +18,6 @@ import { invited } from "@/page/invitation";
 import { shownOn } from "@/page/shown";
 import { useEditing } from "@/page/use-editing";
 import type { Session } from "@/store/visitor-book";
-import { ArrangeControls } from "@/ui/arrange-controls";
 import { Button } from "@/ui/button";
 import { Piece } from "@/ui/dock";
 import { FlatBookFrame } from "@/ui/flat-book-frame";
@@ -26,6 +25,7 @@ import { HistoryControls } from "@/ui/history-controls";
 import { Icon } from "@/ui/icons/icon";
 import { closeBook, pages as pagesCut, paper, write } from "@/ui/icons/open";
 import { ItemBar } from "@/ui/item-bar";
+import { OFFERS, type ItemActions } from "@/ui/offers";
 import { SkyHoldControl } from "@/ui/sky-hold-control";
 import { SaveStatus } from "@/ui/save-status";
 import { TitleField } from "@/ui/title-field";
@@ -82,8 +82,8 @@ export function BookView({
   onGone?: () => void;
   /** Where its tools stand: its part of the dock. */
   dock?: HTMLElement | null;
-  /** What a panel beside the book takes of the window's left, so that the dock makes way. */
-  onAside?: (width: number) => void;
+  /** What a panel beside the book takes of one side of the window, so that the dock makes way. */
+  onAside?: (side: "left" | "right", width: number) => void;
   ref?: Ref<BookHandle>;
 }) {
   const { store, saver } = session;
@@ -239,8 +239,13 @@ export function BookView({
   }, [turns.first, turns.turning, live]);
 
   const count = book.pages.length;
-  // A box that is selected and not being written gets the buttons that arrange it.
+  // A box that is selected and not being written gets its bar.
   const chosen = editing.selection && !editing.selection.draft ? editing.selection : null;
+  /** The selected item as it stands, being written or not. */
+  const item =
+    editing.selection &&
+    (editing.selection.draft ??
+      book.pages.find((page) => page.id === editing.selection!.pageId)?.items.find((one) => one.id === editing.selection!.itemId));
   const views = [turns.first, ...(turns.leaving === null ? [] : [turns.leaving])];
 
   const seen = layout ? viewOf(turns.first, layout.shown, count) : null;
@@ -250,15 +255,20 @@ export function BookView({
   const putAway = useCallback(() => setPanel(null), [setPanel]);
   const panels = usePanels(panel !== null, putAway);
   // The book moves aside once the panel is here to take the room.
-  const beside = panel === "paper" && panels !== null;
+  const beside = panel === "properties" && panels !== null;
   if (aside !== beside) setAside(beside);
-  const leavingPaper = useLeaving(panel === "paper");
+  const leavingPanel = useLeaving(panel === "properties");
   const place = viewport && panelPlace(viewport);
-  const free = (viewport?.width ?? 0) - (aside && place?.side === "left" ? place.size : 0);
   const inUse = panel !== null || editing.selection !== null;
   const narrow = (viewport?.width ?? 1024) < 768;
-  const taken = (viewport?.width ?? 0) - free;
-  useLayoutEffect(() => onAside?.(taken), [taken, onAside]);
+  const side = place?.side === "right" ? "right" : "left";
+  const taken = aside && place && place.side !== "bottom" ? place.size : 0;
+  useLayoutEffect(() => onAside?.(side, taken), [side, taken, onAside]);
+  const closePanel = () => {
+    setPanel(null);
+    // To the piece that opens it again.
+    document.querySelector<HTMLElement>(chosen ? "[data-details]" : '[data-tool="paper"]')?.focus();
+  };
 
   /** Where something of a page's box lies on the screen, in CSS pixels. */
   const onScreen = () => {
@@ -295,7 +305,15 @@ export function BookView({
       onTurn={(direction) => void turns.begin(direction, "bottom", "play")}
     />
   );
-  const fromBelow = leavingPaper !== null && place?.side === "bottom";
+  const fromBelow = leavingPanel !== null && place?.side === "bottom";
+  const actionsOf = (pageId: string, itemId: string): ItemActions => ({
+    first: order === 0,
+    last: order === itemsThere.length - 1,
+    step: (step) => editing.arrange(pageId, itemId, step),
+    order: (by) => editing.order(pageId, itemId, by),
+    duplicate: () => editing.duplicate(pageId, itemId),
+    remove: () => editing.remove(pageId, itemId),
+  });
   return (
     <div
       ref={root}
@@ -385,6 +403,8 @@ export function BookView({
           onBack={() => editing.order(chosen.pageId, chosen.itemId, -1)}
           onDuplicate={() => editing.duplicate(chosen.pageId, chosen.itemId)}
           onRemove={() => editing.remove(chosen.pageId, chosen.itemId)}
+          detailed={panel === "properties"}
+          onDetails={() => (panel === "properties" ? setPanel(null) : setPanel("properties"))}
         />
       )}
       {boxAt && editing.selection?.overflow != null && (boxAt.index < count - 1 || count < MAX_PAGES) && (
@@ -418,8 +438,13 @@ export function BookView({
               data-tool="paper"
               cut={paper}
               name="Paper"
-              aria-pressed={panel === "paper"}
-              onClick={() => setPanel(panel === "paper" ? null : "paper")}
+              aria-pressed={panel === "properties" && !editing.selection}
+              onClick={() => {
+                if (panel === "properties" && !editing.selection) return setPanel(null);
+                // The paper is what the panel holds while nothing is selected.
+                editing.finish();
+                setPanel("properties");
+              }}
             />
             <Piece
               id="pages"
@@ -433,57 +458,58 @@ export function BookView({
                 setPanel("pages");
               }}
             />
-            {/* The page buttons, or those that arrange a selected box; a panel from below holds
-                the page buttons in its head. */}
-            {(chosen || !(aside && fromBelow)) && (
+            {/* A panel from below holds the page buttons in its head. */}
+            {!(aside && fromBelow) && (
               <>
                 <span className="groove dock-groove-nav" data-piece="groove-nav" aria-hidden="true" />
-                <div className="dock-nav" data-arrange={chosen ? true : undefined}>
-                  {chosen ? (
-                    <ArrangeControls onStep={(step) => editing.arrange(chosen.pageId, chosen.itemId, step)} />
-                  ) : (
-                    turnControls(false)
-                  )}
-                </div>
+                <div className="dock-nav">{turnControls(false)}</div>
               </>
             )}
           </>,
           dock,
         )}
-      {layout && leavingPaper !== null && place && panels && (
+      {layout && leavingPanel !== null && place && panels && (
         <panels.SidePanel
-          title="Paper"
+          title={item ? OFFERS[item.kind].name : "Paper"}
+          holds={item ? item.id : "paper"}
           side={place.side}
           size={place.size}
-          leaving={leavingPaper}
+          leaving={leavingPanel}
           above={
             <>
-              {inView.length > 1 ? (
-                <div role="group" aria-label="Which page" className="page-choice">
-                  {inView.map((index) => (
-                    <Button
-                      key={index}
-                      className="px-3"
-                      variant={index === tools.current ? "primary" : "plain"}
-                      aria-pressed={index === tools.current}
-                      onClick={() => tools.choose(index)}
-                    >
-                      Page {index + 1}
-                    </Button>
-                  ))}
-                </div>
-              ) : (
-                !fromBelow && <p className="text-label tabular-nums">Page {tools.current + 1}</p>
-              )}
-              {fromBelow && !chosen && turnControls(true)}
+              {!item &&
+                (inView.length > 1 ? (
+                  <div role="group" aria-label="Which page" className="page-choice">
+                    {inView.map((index) => (
+                      <Button
+                        key={index}
+                        className="px-3"
+                        variant={index === tools.current ? "primary" : "plain"}
+                        aria-pressed={index === tools.current}
+                        onClick={() => tools.choose(index)}
+                      >
+                        Page {index + 1}
+                      </Button>
+                    ))}
+                  </div>
+                ) : (
+                  !fromBelow && <p className="text-label tabular-nums">Page {tools.current + 1}</p>
+                ))}
+              {fromBelow && turnControls(true)}
             </>
           }
-          onClose={() => {
-            setPanel(null);
-            document.querySelector<HTMLElement>('[data-tool="paper"]')?.focus();
-          }}
+          onClose={closePanel}
         >
-          <panels.PaperPanel paper={book.pages[tools.current].paper} onPaper={tools.setPaper} onAll={tools.paperAll} />
+          {item && editing.selection ? (
+            <panels.ItemParts kind={item.kind} actions={actionsOf(editing.selection.pageId, item.id)} />
+          ) : (
+            <panels.PaperPanel
+              paper={book.pages[tools.current].paper}
+              upright={place.side === "right"}
+              onPaper={tools.setPaper}
+              onAll={tools.paperAll}
+            />
+          )}
         </panels.SidePanel>
       )}
       {panel === "pages" && panels && (

@@ -94,7 +94,8 @@ export function Stage({ nonce }: { nonce?: string }) {
   const titleId = useId();
   /** Where the open book's tools go in the dock, and what a panel beside it takes of the window. */
   const [tools, setTools] = useState<HTMLDivElement | null>(null);
-  const [aside, setAside] = useState(0);
+  const [aside, setAside] = useState<{ side: "left" | "right"; width: number }>({ side: "left", width: 0 });
+  const makeWay = useCallback((side: "left" | "right", width: number) => setAside({ side, width }), []);
   const cover = useRef<ClosedBookHandle>(null);
   const openFigure = useRef<HTMLButtonElement>(null);
   /** A figure could not be kept: the keyboard goes back to the button that ends it. */
@@ -307,7 +308,7 @@ export function Stage({ nonce }: { nonce?: string }) {
       {opened && (
         <opened.View
           dock={tools}
-          onAside={setAside}
+          onAside={makeWay}
           scene={scene}
           graphics={graphics}
           ref={openBook}
@@ -320,7 +321,7 @@ export function Stage({ nonce }: { nonce?: string }) {
           onGone={gone}
         />
       )}
-      <Dock state={before} aside={before === "open" ? aside : 0} onKeyDown={takeBack}>
+      <Dock state={before} aside={before === "open" ? aside : undefined} onKeyDown={takeBack}>
         {/* Until the book is read both are there: the styles show the one the first paint does. */}
         {(before === "unopened" || before === "unknown") && (
           <div className="dock-when" data-when="unopened" inert={at !== "closed"}>

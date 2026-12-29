@@ -186,7 +186,9 @@
     width: max-content;
     max-width: calc(100% - 1rem);
     margin-inline: auto;
-    transition: left var(--duration-panel-open) var(--ease-panel-open);
+    transition:
+      left var(--duration-panel-open) var(--ease-panel-open),
+      right var(--duration-panel-open) var(--ease-panel-open);
   }
 
   /* The plate is drawn by itself, under the pieces, so that its width can ease while they are
@@ -273,14 +275,6 @@
 
   .turn-controls[data-compact] .page-count {
     min-width: 4rem;
-  }
-
-  .arrange-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 0.125rem;
   }
 
   /* A phone: as wide as the window less 8 px on each side. */
@@ -932,10 +926,17 @@
     outline-width: 2px;
   }
 
-  .side-panel[data-side="left"] {
+  .side-panel:is([data-side="left"], [data-side="right"]) {
     top: 3.75rem;
     bottom: 0.5rem;
+  }
+
+  .side-panel[data-side="left"] {
     left: 0.5rem;
+  }
+
+  .side-panel[data-side="right"] {
+    right: 0.5rem;
   }
 
   .side-panel[data-side="bottom"] {
@@ -955,6 +956,10 @@
     translate: -100% 0;
   }
 
+  .side-panel[data-leaving][data-side="right"] {
+    translate: 100% 0;
+  }
+
   .side-panel[data-leaving][data-side="bottom"] {
     translate: 0 40%;
   }
@@ -966,6 +971,10 @@
 
     .side-panel[data-side="left"] {
       translate: -100% 0;
+    }
+
+    .side-panel[data-side="right"] {
+      translate: 100% 0;
     }
 
     .side-panel[data-side="bottom"] {
@@ -1061,6 +1070,46 @@
 
   .paper-all {
     align-self: center;
+  }
+
+  /* In the plate at the right: the papers upright, three in a row, the colours under them in
+     one row, both rows from edge to edge. */
+  .side-panel[data-side="right"] :is(.paper-choices[data-upright], .paper-tones) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .side-panel[data-side="right"] .paper-tones {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .side-panel[data-side="right"] .paper-choice {
+    width: 100%;
+  }
+
+  .side-panel[data-side="right"] .paper-choices[data-upright] .paper-choice {
+    aspect-ratio: 3 / 4;
+  }
+
+  /* ——— The named parts of the properties panel ——— */
+
+  .panel-part {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+  }
+
+  .panel-part h3 {
+    font-family: var(--font-title);
+    font-size: 1.125rem;
+    font-weight: 400;
+    line-height: 1.5rem;
+  }
+
+  .place-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
 
   /* A wide panel from the bottom of a low window: the papers and the colours in one row. */

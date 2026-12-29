@@ -6,7 +6,7 @@
  */
 import { Button } from "./button";
 import { Icon } from "./icons/icon";
-import { bringForward, duplicate, remove, sendBack } from "./icons/open";
+import { bringForward, duplicate, paper as details, remove, sendBack } from "./icons/open";
 
 export function ItemBar({
   at,
@@ -16,6 +16,8 @@ export function ItemBar({
   onBack,
   onDuplicate,
   onRemove,
+  detailed,
+  onDetails,
 }: {
   /** Where its middle and its top are, in CSS pixels of the view. */
   at: { x: number; y: number };
@@ -26,16 +28,20 @@ export function ItemBar({
   onBack: () => void;
   onDuplicate: () => void;
   onRemove: () => void;
+  /** The properties panel is open. */
+  detailed: boolean;
+  onDetails: () => void;
 }) {
   const actions = [
     { name: "Bring forward", cut: bringForward, press: onForward, off: last },
     { name: "Send back", cut: sendBack, press: onBack, off: first },
     { name: "Duplicate", cut: duplicate, press: onDuplicate, off: false },
     { name: "Remove", cut: remove, press: onRemove, off: false },
+    { name: "Details", cut: details, press: onDetails, off: false, pressed: detailed },
   ];
   return (
     <div role="group" aria-label="Selected item" data-chrome data-controls className="item-bar plate" style={{ left: at.x, top: at.y }}>
-      {actions.map(({ name, cut, press, off }) => (
+      {actions.map(({ name, cut, press, off, pressed }) => (
         <Button
           key={name}
           aria-label={name}
@@ -43,6 +49,8 @@ export function ItemBar({
           variant="quiet"
           className="size-11"
           disabled={off}
+          aria-pressed={pressed}
+          data-details={name === "Details" || undefined}
           // The item keeps the focus, and with it its selection.
           onPointerDown={(event) => event.preventDefault()}
           onClick={press}

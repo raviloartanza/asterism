@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterAll, afterEach, beforeEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { newBook, newTextBox } from "@/book/new";
 import { MAX_PAGES, type Book, type TextBox } from "@/book/types";
 import { createBookStore } from "@/store/book-store";
@@ -114,6 +114,85 @@ describe("the Paper panel (PRD FR-16)", () => {
     expect(pages()[0].paper).toEqual({ kind: "lined", tone: "black" });
     expect(pages()[5].paper).toEqual({ kind: "plain", tone: "white" });
     expect(panel().getByRole("heading").textContent).toBe("Paper");
+  });
+});
+
+describe("the properties panel (DESIGN.md, Layout: the three places)", () => {
+  const panel = (name: string) => screen.queryByRole("complementary", { name });
+  const select = (name: string) => act(async () => screen.getByRole("group", { name }).focus());
+  const letGo = () =>
+    act(async () => {
+      fireEvent.pointerDown(page(1));
+      page(1).focus();
+      fireEvent.click(page(1));
+    });
+  const two = () => open((book) => void book.pages[0].items.push(words("one", 540, 300), words("two", 540, 600)));
+  const inDock = () => within(dock).getAllByRole("button").map((one) => one.textContent);
+
+  it("stands at the right, and opens with Details, never by itself", async () => {
+    two();
+    await select("one");
+    expect(screen.queryByRole("complementary")).toBeNull();
+    await press("Details");
+    expect(panel("Writing")!.getAttribute("data-side")).toBe("right");
+    expect(within(panel("Writing")!).getByRole("heading", { name: "Place" })).toBeDefined();
+    expect(button("Details").getAttribute("aria-pressed")).toBe("true");
+    await press("Details");
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
+
+  it("changes what it holds with the selection, and stays until it is closed", async () => {
+    two();
+    await select("one");
+    await press("Details");
+    await select("two");
+    expect(panel("Writing")).not.toBeNull();
+    await letGo();
+    expect(panel("Writing")).toBeNull();
+    expect(panel("Paper")).not.toBeNull();
+    expect(button("Paper").getAttribute("aria-pressed")).toBe("true");
+    await select("two");
+    expect(button("Paper").getAttribute("aria-pressed")).toBe("false");
+    await press("Close writing");
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
+
+  it("shows the paper at once where Paper is pressed with an item selected, letting go of it", async () => {
+    two();
+    await select("one");
+    await press("Paper");
+    expect(panel("Paper")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Details" })).toBeNull();
+  });
+
+  it("gives way to the pages, one panel at a time", async () => {
+    two();
+    await press("Paper");
+    await press("Pages");
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Pages" })).toBeDefined();
+  });
+
+  it("leaves the dock as it is, whatever is selected", async () => {
+    two();
+    const before = inDock();
+    await select("one");
+    expect(inDock()).toEqual(before);
+  });
+
+  it("holds the page buttons in its head where it comes from below, with an item selected too", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(390);
+    const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(844);
+    onTestFinished(() => {
+      width.mockReturnValue(1440);
+      height.mockReturnValue(900);
+    });
+    two();
+    await select("one");
+    await press("Details");
+    expect(panel("Writing")!.getAttribute("data-side")).toBe("bottom");
+    expect(within(panel("Writing")!).getByRole("button", { name: "Next page" })).toBeDefined();
+    expect(within(dock).queryByRole("button", { name: "Next page" })).toBeNull();
   });
 });
 

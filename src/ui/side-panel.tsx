@@ -1,17 +1,19 @@
 "use client";
 
 /**
- * A panel beside the open book (DESIGN.md, Layout): a plate at the left of a laptop, from
- * the bottom of a tablet and a phone. It takes nothing away from the book: pages turn, are
- * written on, and the book closes with it open.
+ * A panel beside the open book (DESIGN.md, Layout): a plate at the right of a laptop, from
+ * the bottom of an upright tablet and a phone. It takes nothing away from the book: pages
+ * turn, are written on, and the book closes with it open.
  */
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Button } from "./button";
+import { durationOf } from "./dock";
 import { Icon } from "./icons/icon";
 import { cross } from "./icons/open";
 
 export function SidePanel({
   title,
+  holds,
   side,
   size,
   leaving,
@@ -20,8 +22,10 @@ export function SidePanel({
   children,
 }: {
   title: string;
-  side: "left" | "bottom";
-  /** How wide it is at the left, or how high from the bottom, in CSS pixels. */
+  /** What it holds: as this changes the panel stands still, and what is in it changes. */
+  holds: string;
+  side: "left" | "right" | "bottom";
+  /** How wide it is at a side, or how high from the bottom, in CSS pixels. */
   size: number;
   /** It has been put away and is on its way out: out of reach and unsaid. */
   leaving: boolean;
@@ -34,6 +38,15 @@ export function SidePanel({
   useEffect(() => {
     if (!leaving) panel.current?.focus({ preventScroll: true });
   }, [leaving]);
+  const body = useRef<HTMLDivElement>(null);
+  const held = useRef(holds);
+  useLayoutEffect(() => {
+    if (held.current === holds) return;
+    held.current = holds;
+    // A control that had the keyboard went with what was held: the panel keeps it.
+    if (document.activeElement === document.body) panel.current?.focus({ preventScroll: true });
+    body.current?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: durationOf("--duration-panel-change") });
+  }, [holds]);
   return (
     <aside
       ref={panel}
@@ -46,8 +59,8 @@ export function SidePanel({
       data-side={side}
       data-leaving={leaving || undefined}
       className="side-panel plate"
-      // Inside the room the layout leaves it: at the left, its margins; below, the tool strip too.
-      style={side === "left" ? { width: size - 16 } : { height: size - 84 }}
+      // Inside the room the layout leaves it: at a side, its margins; below, the tool strip too.
+      style={side === "bottom" ? { height: size - 84 } : { width: size - 16 }}
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
         event.stopPropagation();
@@ -68,7 +81,9 @@ export function SidePanel({
           <Icon cut={cross} />
         </Button>
       </div>
-      <div className="side-panel-body">{children}</div>
+      <div ref={body} className="side-panel-body">
+        {children}
+      </div>
     </aside>
   );
 }
