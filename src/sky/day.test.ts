@@ -245,6 +245,14 @@ describe("the whirl turns", () => {
     const painted = Array.from({ length: 6 }, () => draw(day, aFrame(change)).includes("whirl"));
     expect(painted.filter(Boolean)).toHaveLength(6);
   });
+
+  it("goes on being drawn while the wave of gold is out, though the book is moving", async () => {
+    const day = await aStandingDay();
+    const busy = (change: Partial<Frame>) => Array.from({ length: 6 }, () => draw(day, aFrame({ busy: true, ...change })).includes("whirl"));
+    draw(day, aFrame({ busy: true }));
+    expect(busy({ wave: 0.5 }).filter(Boolean)).toHaveLength(6);
+    expect(busy({ wave: -1 }).filter(Boolean)).toHaveLength(0);
+  });
 });
 
 describe("a gap", () => {

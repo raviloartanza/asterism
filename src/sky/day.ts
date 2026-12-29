@@ -442,11 +442,12 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     const level = frame.woken < 1 ? 1 : Math.min(1, (now - shown) / FORMS);
     reckon(frame);
     lookAura(aura, frame.aura, frame.mist, frame.woken, frame.stretch);
-    // Drawn anew every so many frames; in each while anything but the slow turning happens.
+    // Drawn anew every so many frames; in each while anything but the slow turning happens. It
+    // holds while the book moves, but for the wave of gold, which sets out as the book opens.
     const urgent =
       running || open || awake || frame.wave >= 0 || (frame.day > 0 && frame.day < 1) || frame.woken < 1 || frame.stretch > 0 ||
       frame.dim !== dimmed || frame.aura.breath >= 0 || auraPainted[0] !== aura[LOOK.floor] || auraPainted[1] !== aura[LOOK.lift];
-    if (stale || (!frame.busy && (urgent || tick++ % every === 0))) {
+    if (stale || (frame.busy ? frame.wave >= 0 : urgent || tick++ % every === 0)) {
       paint(frame);
       stale = false;
       dimmed = frame.dim;
