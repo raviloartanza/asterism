@@ -106,3 +106,9 @@ export function starToward(from: number, [dx, dy]: readonly [number, number]) {
   }
   return best;
 }
+
+/**
+ * The order in which the stars that wait send out their rings, one after another: scattered,
+ * each far from the one before and the one after it, and never the reading order.
+ */
+export const RIPPLES: readonly number[] = [8, 3, 12, 9, 4, 13, 2, 7, 14, 0, 5, 15, 11, 6, 1, 10];

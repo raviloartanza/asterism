@@ -561,7 +561,8 @@
       display: none;
     }
 
-    .cover-stars {
+    .cover-stars,
+    .cover-waits {
       display: none;
     }
   }
@@ -1293,7 +1294,7 @@
 
   /* What a new book leaves joinable comes back softly: the line, and the unlit stars. */
   .closed-stage[data-renewed]:not([data-renewing]) > .joining,
-  .closed-stage[data-renewed]:not([data-renewing]) .cover-pressed {
+  .closed-stage[data-renewed]:not([data-renewing]) :is(.cover-pressed, .cover-waits) {
     animation: fade-in var(--duration-panel-open) linear;
   }
 
@@ -1311,7 +1312,7 @@
     .overview,
     .dialog::backdrop,
     .closed-stage[data-renewed] > .joining,
-    .closed-stage[data-renewed] .cover-pressed {
+    .closed-stage[data-renewed] :is(.cover-pressed, .cover-waits) {
       animation-duration: var(--duration-reduced);
     }
 

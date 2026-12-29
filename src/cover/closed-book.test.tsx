@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLOSED_BOOK } from "@/book/closed-book";
-import { constellationOf, COVER_STARS, NO_FIGURE, SQUARE, step } from "@/book/constellation";
+import { constellationOf, COVER_STARS, FIGURE_MAX, NO_FIGURE, SQUARE, step } from "@/book/constellation";
 import { ClosedBook, type ClosedBookHandle } from "./closed-book";
 import type { Joining } from "./joining";
 
@@ -527,6 +527,26 @@ describe("the cover in gold", () => {
     await waitFor(() => expect(out()).toBeNull());
   });
 
+  it("sends the lights of the waiting stars out over the movement, as strong as they were burning", async () => {
+    const lit = lights();
+    reduced();
+    const made = show();
+    for (const index of [0, 4, 7]) tap(made.host, index);
+    const waits = made.host.querySelector<HTMLElement>(".cover-waits")!;
+    // As the styles have them once the book may be opened.
+    waits.style.opacity = "0.5";
+    act(() => made.ref.current!.passOn());
+    const copy = document.querySelector<HTMLElement>(".cover-waits-out > .cover-waits")!;
+    expect(copy.querySelectorAll(".cover-wait[data-joined]")).toHaveLength(3);
+    const [from, to] = lit.find(({ on }) => on === copy.parentElement)!.frames;
+    expect([from.opacity, to.opacity]).toEqual(["0.5", 0]);
+    await waitFor(() => expect(document.querySelector(".cover-waits-out")).toBeNull());
+    // None where they are out already.
+    waits.style.opacity = "0";
+    act(() => made.ref.current!.passOn());
+    expect(document.querySelector(".cover-waits-out")).toBeNull();
+  });
+
   it("lets its light go out where the book opens with no movement", async () => {
     lights();
     const { seep, busy } = waited();
@@ -548,6 +568,58 @@ describe("the cover in gold", () => {
     letters(10);
     show({ gold: true, title: "Days" });
     expect(document.getElementById(book().getAttribute("aria-describedby")!)!.textContent).toBe("Days");
+  });
+});
+
+describe("the stars that wait", () => {
+  const waits = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>(".cover-wait")];
+  const apart = (a: number, b: number) => Math.hypot(COVER_STARS[a].x - COVER_STARS[b].x, COVER_STARS[a].y - COVER_STARS[b].y);
+
+  it("each has its light where it stands, there before any script has run", () => {
+    const { host } = show();
+    expect(waits(host)).toHaveLength(COVER_STARS.length);
+    const [first] = waits(host);
+    expect(first.style.left).toBe(stars()[0].style.left);
+    expect(first.style.top).toBe(stars()[0].style.top);
+    // The lights are decoration: a screen reader hears the stars' own buttons.
+    expect(host.querySelector(".cover-waits")!.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("send their rings out in turns, never in reading order, nor to a neighbour next", () => {
+    const { host } = show();
+    const turns = waits(host).map((wait) => Number(wait.style.getPropertyValue("--turn")));
+    expect([...turns].sort((a, b) => a - b)).toEqual(COVER_STARS.map((_, at) => at));
+    for (let turn = 0; turn < turns.length; turn++) {
+      const [now, next] = [turns.indexOf(turn), turns.indexOf((turn + 1) % turns.length)];
+      expect(Math.abs(now - next), `turn ${turn}`).toBeGreaterThan(1);
+      expect(apart(now, next), `turn ${turn}`).toBeGreaterThan(SQUARE * 0.4);
+    }
+  });
+
+  it("go out for a star as it is joined, and for all once no more can be joined", () => {
+    const { host, ref } = show();
+    tap(host, 0);
+    tap(host, 4);
+    expect(waits(host).map((wait) => wait.hasAttribute("data-joined")).filter(Boolean)).toHaveLength(2);
+    expect(waits(host)[4].hasAttribute("data-joined")).toBe(true);
+    act(() => ref.current!.take());
+    expect(waits(host)[4].hasAttribute("data-joined")).toBe(false);
+    expect(host.querySelector(".cover-waits")!.hasAttribute("data-full")).toBe(false);
+    for (let at = 1; at < FIGURE_MAX; at++) tap(host, at);
+    expect(host.querySelector(".cover-waits")!.hasAttribute("data-full")).toBe(true);
+  });
+
+  it("hold back their rings near the pointer", () => {
+    const { host } = show();
+    const held = () => waits(host).flatMap((wait, at) => (wait.hasAttribute("data-held") ? [at] : []));
+    move(host, at(8));
+    expect(held()).toContain(8);
+    expect(held().length).toBeLessThan(6);
+    move(host, { clientX: -500, clientY: -500 });
+    expect(held()).toEqual([]);
+    move(host, at(8));
+    fireEvent.pointerLeave(document.documentElement);
+    expect(held()).toEqual([]);
   });
 });
 

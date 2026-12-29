@@ -21,14 +21,19 @@ import {
   type RefObject,
 } from "react";
 import { CLOSED_BOOK } from "@/book/closed-book";
-import { COVER_STARS, type Constellation, FIGURE_MIN, SQUARE } from "@/book/constellation";
+import { COVER_STARS, type Constellation, FIGURE_MAX, FIGURE_MIN, SQUARE } from "@/book/constellation";
 import { titleLines } from "@/book/title";
 import { coverScript } from "./first-paint";
 import { createCover, type Cover, type Joining } from "./joining";
-import { ARROWS, GLYPHS, placeOf, starToward } from "./stars";
+import { ARROWS, GLYPHS, placeOf, RIPPLES, starToward } from "./stars";
 
 const { width: WIDTH, height: HEIGHT, figure: PLACE, title: LETTERING } = CLOSED_BOOK;
 const SQUARE_ON_COVER = `translate(${PLACE.x} ${PLACE.y}) scale(${PLACE.side / SQUARE})`;
+/** Where a star of the figure's square stands on the cover, for what is laid over it. */
+const onCover = ({ x, y }: { x: number; y: number }) => ({
+  left: `${((PLACE.x + (x * PLACE.side) / SQUARE) / WIDTH) * 100}%`,
+  top: `${((PLACE.y + (y * PLACE.side) / SQUARE) / HEIGHT) * 100}%`,
+});
 
 type Set = { title: string; lines: string[]; scale: number };
 
@@ -272,6 +277,21 @@ export function ClosedBook({
           </g>
         </svg>
       </span>
+      {/* A small light on every star that can still be joined, one after another sending out a
+          ring (DESIGN.md, Effects: Stars that wait). Drawn and moved by the styles alone, so it
+          is there with the first paint. */}
+      <span className="cover-waits" aria-hidden="true" data-full={joined.length >= FIGURE_MAX || undefined}>
+        {COVER_STARS.map((star, at) => (
+          <span
+            key={at}
+            className="cover-wait"
+            data-joined={joined.includes(at) || undefined}
+            style={{ ...onCover(star), "--turn": RIPPLES.indexOf(at) } as CSSProperties}
+          >
+            <span className="cover-wait-ring" />
+          </span>
+        ))}
+      </span>
       <span ref={lettering} id={letteringId} className="closed-book-title">
         {lines.map((line, at) => (
           <span key={at} data-line>
@@ -292,10 +312,7 @@ export function ClosedBook({
             ref={(button) => void (buttons.current[at] = button)}
             type="button"
             className="cover-button"
-            style={{
-              left: `${((PLACE.x + (star.x * PLACE.side) / SQUARE) / WIDTH) * 100}%`,
-              top: `${((PLACE.y + (star.y * PLACE.side) / SQUARE) / HEIGHT) * 100}%`,
-            }}
+            style={onCover(star)}
             aria-label={`Star ${at + 1}, ${placeOf(star)}`}
             aria-describedby={joined.includes(at) ? `${id}-joined` : undefined}
             tabIndex={at === stop ? 0 : -1}

@@ -136,6 +136,40 @@ test("takes a step back by the dock, which holds it from the first star to the l
   await expect(count(page)).toHaveText("No star joined.");
 });
 
+// PRD FR-38; DESIGN.md, Effects: Stars that wait.
+test("gives every star that waits its light and its ring with the first paint", async ({ page }) => {
+  // With the built scripts held back only the styles and the script of the first paint are there.
+  await page.route("**/_next/static/**/*.js", (route) => route.abort());
+  await page.goto("/");
+  await expect(page.locator(".cover-wait")).toHaveCount(16);
+  const ring = () => page.locator(".cover-wait-ring").first().evaluate((e) => getComputedStyle(e, "::before").animationName);
+  expect(await ring()).toBe("ripple, ripple-fade");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await ring()).toBe("none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  // Held with the sky, and where there is no moving sky, so no control that could hold them.
+  for (const [name, value] of [
+    ["data-sky-still", ""],
+    ["data-sky", "none"],
+  ]) {
+    await page.evaluate(([n, v]) => document.documentElement.setAttribute(n, v), [name, value]);
+    expect(await ring(), name).toBe("none");
+    await page.evaluate((n) => document.documentElement.removeAttribute(n), name);
+    expect(await ring(), name).toBe("ripple, ripple-fade");
+  }
+});
+
+test("holds the lights at half once the book may be opened, and they go with the gold", async ({ page }) => {
+  await arrive(page);
+  const lights = page.locator(".cover-waits");
+  await expect(lights).toHaveCSS("opacity", "1");
+  for (const n of [1, 5, 8]) await star(page, n).click();
+  await expect(lights).toHaveCSS("opacity", "0.5");
+  await open(page);
+  await close(page);
+  await expect(lights).toBeHidden();
+});
+
 test("leaves nothing holding the lines once they lie", async ({ page }) => {
   await arrive(page);
   for (const n of [1, 5, 8]) await star(page, n).click();
@@ -243,6 +277,7 @@ test("is found in gold after a reload, painted before the application's scripts 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-figure", "gold");
   await expect(gold(page)).toHaveCount(stars);
+  await expect(page.locator(".cover-waits")).toBeHidden();
   await expect(page.getByRole("button", { name: /^Star / })).toHaveCount(0);
   await expect(page.getByText("Join the stars to open it.")).toBeHidden();
 });

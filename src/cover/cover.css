@@ -626,6 +626,192 @@
     height: 100%;
   }
 
+  /* ——— The stars that wait ——— */
+
+  /* On every star that can still be joined a small light that never goes out, and from one
+     after another a ring that widens and fades, like a drop on still water (DESIGN.md, Effects).
+     Only transform and opacity move: the compositor runs them, and nothing is painted anew. */
+  .cover-waits {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    transition:
+      opacity var(--duration-panel-open) var(--ease-panel-open),
+      visibility var(--duration-panel-open) var(--ease-panel-open);
+    /* Every star sends out one ring in this time. */
+    --round: calc(16 * var(--duration-ripple-turn));
+    /* A ring's width as it ends, and as it sets out, 8 px; and where it stands still. */
+    --ripple: min(34px, 12cqw);
+    --ripple-from: 0.235;
+    --ripple-still: 0.6;
+  }
+
+  /* Going out over a movement that begins (joining.ts): laid where the cover stands, and as
+     they were before the figure was taken up. */
+  .cover-waits-out {
+    position: fixed;
+    z-index: 11;
+    container-type: inline-size;
+    pointer-events: none;
+  }
+
+  html[data-figure] .cover-waits-out > .cover-waits {
+    display: block;
+    visibility: visible;
+    opacity: 1;
+    transition: none;
+  }
+
+  .cover-wait {
+    position: absolute;
+    width: var(--ripple);
+    height: var(--ripple);
+    translate: -50% -50%;
+  }
+
+  /* A star joined waits no more. Out of sight, it keeps its turn. */
+  .cover-wait[data-joined] {
+    visibility: hidden;
+  }
+
+  /* The light itself: a core of 3 to 4 px in a glow of 14. It swells as its ring sets out. */
+  .cover-wait::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(14px, 5cqw);
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    border-radius: 50%;
+    background: radial-gradient(
+      closest-side,
+      var(--color-star-white) 0 24%,
+      color-mix(in oklab, var(--color-star-white) 46%, transparent) 38%,
+      transparent
+    );
+    animation: kindle var(--round) ease-out infinite;
+    animation-delay: calc((var(--turn) - 16) * var(--duration-ripple-turn));
+  }
+
+  /* Near the pointer the rings hold back: what is aimed at stands clear. */
+  .cover-wait-ring {
+    position: absolute;
+    inset: 0;
+    transition: opacity var(--duration-feedback) var(--ease-feedback);
+  }
+
+  .cover-wait[data-held] .cover-wait-ring {
+    opacity: 0;
+  }
+
+  .cover-wait-ring::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    /* One clear crest with soft flanks, as on water, its outer edge the ring's width. */
+    background: radial-gradient(closest-side, transparent 68%, var(--color-star-white) 86%, transparent);
+    opacity: 0;
+    animation:
+      ripple var(--round) var(--ease-ripple) infinite,
+      ripple-fade var(--round) linear infinite;
+    animation-delay: calc((var(--turn) - 16) * var(--duration-ripple-turn));
+  }
+
+  /* The ring's own time, as a share of the round (tokens.css). It widens fast and then slow,
+     and fades evenly, so that it is still seen where it is widest. */
+  @keyframes ripple {
+    0% {
+      transform: scale(var(--ripple-from));
+    }
+
+    28.57%,
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes ripple-fade {
+    0% {
+      opacity: 0.6;
+    }
+
+    28.57%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes kindle {
+    6% {
+      transform: scale(1.35);
+    }
+
+    24% {
+      transform: scale(1);
+    }
+  }
+
+  /* Half as strong once the book may be opened, and none once no star more can be joined. */
+  .closed-book[data-openable] .cover-waits {
+    opacity: 0.5;
+  }
+
+  .closed-book .cover-waits[data-full],
+  html[data-figure] .cover-waits {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  html[data-figure="gold"] .cover-waits {
+    display: none;
+  }
+
+  /* A phone, and one lying down: rings to 26 px, so that no two touch. */
+  @media (max-width: 47.999rem), (max-height: 31.249rem) {
+    .cover-waits {
+      --ripple: min(26px, 12cqw);
+      --ripple-from: 0.308;
+      --ripple-still: 0.66;
+    }
+  }
+
+  /* With less motion, while the sky is held still, and where there is no moving sky and so no
+     control that could hold them, each star has its core and one thin ring that stands. */
+  :root:is([data-sky-still], [data-sky="none"]) .cover-wait-ring::before {
+    inset: calc((1 - var(--ripple-still)) * 50%);
+    border: 1px solid var(--color-star-white);
+    background: none;
+    opacity: 0.42;
+    animation: none;
+  }
+
+  :root:is([data-sky-still], [data-sky="none"]) .cover-wait::after {
+    animation: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cover-wait-ring::before {
+      inset: calc((1 - var(--ripple-still)) * 50%);
+      border: 1px solid var(--color-star-white);
+      background: none;
+      opacity: 0.42;
+      animation: none;
+    }
+
+    .cover-wait::after {
+      animation: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .cover-waits {
+      display: none;
+    }
+  }
+
   /* ——— The buttons ——— */
 
   .cover-stars {

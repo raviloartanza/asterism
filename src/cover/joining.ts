@@ -70,6 +70,10 @@ export function createCover(
   const root = document.documentElement;
   const find = <T extends Element = SVGElement>(selector: string) => host.querySelector<T>(selector)!;
   const stars = [...host.querySelectorAll<SVGGElement>(".cover-star")];
+  /** The layer of the lights of the stars that wait (cover.css). */
+  const waitLayer = find<HTMLElement>(".cover-waits");
+  /** Each of them: their rings hold back near the pointer. */
+  const waits = [...host.querySelectorAll<HTMLElement>(".cover-wait")];
   const laid = find("[data-laid]");
   const sparks = find("[data-sparks]");
   const thread = find<SVGLineElement>("[data-thread]");
@@ -156,6 +160,15 @@ export function createCover(
       }
     }
     return best;
+  }
+
+  /** The rings round a place of the square hold back, `within` so far of it; -1 for none. */
+  function hush(x: number, y: number, within: number) {
+    for (let at = 0; at < waits.length; at++) {
+      const dx = COVER_STARS[at].x - x;
+      const dy = COVER_STARS[at].y - y;
+      waits[at].toggleAttribute("data-held", within > 0 && dx * dx + dy * dy <= within * within);
+    }
   }
 
   function answer(star: number) {
@@ -358,6 +371,7 @@ export function createCover(
     if (!pressing && (event.pointerType === "touch" || press.id >= 0)) return;
     if (!pressing && !over) {
       answer(-1);
+      hush(0, 0, -1);
       slacken();
       return;
     }
@@ -381,6 +395,7 @@ export function createCover(
     const sy = squareY(event.clientY);
     const at = nearest(sx, sy, meet.reach * units);
     answer(at);
+    hush(sx, sy, meet.reach * units * 1.5);
     let met = -1;
     if (at >= 0) {
       const dx = COVER_STARS[at].x - sx;
@@ -413,7 +428,10 @@ export function createCover(
     // Nothing is dragged any more: a mouse finds its star again as it next moves.
     slacken();
     // A finger lifted leaves no near star behind it either.
-    if (event.pointerType === "touch" || event.type !== "pointerup") answer(-1);
+    if (event.pointerType === "touch" || event.type !== "pointerup") {
+      answer(-1);
+      hush(0, 0, -1);
+    }
     // The click that goes with this press comes before the next turn of the page.
     setTimeout(() => (byPointer = false));
   }
@@ -436,6 +454,7 @@ export function createCover(
     host.removeAttribute("data-lit");
     if (press.id >= 0) return;
     answer(-1);
+    hush(0, 0, -1);
     slacken();
   }
 
@@ -616,6 +635,18 @@ export function createCover(
       light.style.transform = transform;
       out.append(light);
       seeOut(out, opacity);
+    }
+    // The waiting stars' lights, while they still burn: the leather they lie on goes under the
+    // scene's at once. Each ring of the copy goes on from where it was.
+    const { opacity: burning, visibility } = getComputedStyle(waitLayer);
+    if (visibility !== "hidden" && parseFloat(burning) > 0.01) {
+      const out = document.createElement("div");
+      out.className = "cover-waits-out";
+      const copy = waitLayer.cloneNode(true) as HTMLElement;
+      out.append(copy);
+      seeOut(out, burning);
+      const running = waitLayer.getAnimations?.({ subtree: true }) ?? [];
+      copy.getAnimations?.({ subtree: true }).forEach((each, at) => (each.currentTime = running[at]?.currentTime ?? null));
     }
     const waited = host.dataset.waiting === undefined ? "0" : getComputedStyle(seep).opacity;
     still();

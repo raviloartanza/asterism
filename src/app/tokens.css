@@ -124,6 +124,10 @@
   /* Joining: a star answers, the line reaches a star, a spark runs along it, and the gilding.
      The stars not used sink back. */
   --duration-star: 160ms;
+  /* The stars that wait: a ring widens and fades, and every so long the next one sets out. */
+  --duration-ripple: 1600ms;
+  --duration-ripple-turn: 350ms;
+  --ease-ripple: cubic-bezier(0.22, 0.55, 0.36, 1); /* a drop on still water: fast, then slow */
   --ease-star: cubic-bezier(0, 0, 0.2, 1); /* eases out */
   --duration-line: 140ms;
   --duration-spark: 240ms;
