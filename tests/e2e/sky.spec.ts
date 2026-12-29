@@ -224,6 +224,29 @@ test.describe("the living sky", () => {
     expect(errors).toEqual([]);
   });
 
+  // The processor's sky, as drawn here, compiles only the lightest of the day. A graphics chip
+  // is made believed, so that every program of the day is compiled and linked at least once.
+  test("makes every program of the day where a graphics chip draws it", async ({ page }, info) => {
+    test.skip(info.project.name !== "laptop", "drawn in software, one size is enough");
+    const failed: string[] = [];
+    page.on("console", (message) => message.text().includes("sky:") && failed.push(message.text()));
+    await page.addInitScript(() => {
+      localStorage.setItem("asterism.themeMode", "light");
+      const real = WebGL2RenderingContext.prototype.getParameter;
+      // The renderer's name, masked and unmasked.
+      WebGL2RenderingContext.prototype.getParameter = function (name) {
+        return name === 0x9246 || name === 0x1f01 ? "ANGLE (Made-believe graphics)" : real.call(this, name);
+      };
+    });
+    // A sky that stands: drawn once, which is enough, and soon. It is marked live only when the
+    // day's sky has been made, or given up: then the picture of the clouds stands (data-clouds).
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await living(page);
+    expect(failed).toEqual([]);
+    await expect(page.locator(".sky")).not.toHaveAttribute("data-clouds", "");
+  });
+
   // Where the processor draws, as here, the styles turn a picture of the clouds, and carry the
   // sunrise with it: the canvas lays no sky there.
   test("rises and sets over the picture of the clouds as the sun does", async ({ page }, info) => {

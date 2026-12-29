@@ -330,7 +330,7 @@ void main() {
   vec4 sum = ring(u_near, vec2(${SHEETS.near.width}.0, ${SHEETS.near.height}.0), u_ring[0], u_band[0], u_kind[0]);
   sum.rgb = mix(sum.rgb, u_pale * sum.a, u_kind[0].y);
   // The cloud and all that stands before it: the rays come from behind that.
-  vec4 front = sum;
+  vec4 hiding = sum;
   ${[1, 2, 3]
     .map(
       (i) => `shine = ${i === 1 ? "u_heap.z > 0.5 ? u_burst.w : 0.0" : "0.0"};
@@ -338,7 +338,7 @@ void main() {
     vec4 next = ring(${["u_near", "u_mid", "u_distant", "u_distant"][i]}, vec2(${SHEETS[RINGS[i].sheet].width}.0, ${SHEETS[RINGS[i].sheet].height}.0), u_ring[${i}], u_band[${i}], u_kind[${i}]);
     next.rgb = mix(next.rgb, u_pale * next.a, u_kind[${i}].y);
     sum += next * (1.0 - sum.a);
-  }${i === 1 ? "\n  if (u_heap.z > 0.5) front = sum;" : ""}`,
+  }${i === 1 ? "\n  if (u_heap.z > 0.5) hiding = sum;" : ""}`,
     )
     .join("\n  ")}
   // Behind the open book they stand at half strength, with less contrast.
@@ -374,7 +374,7 @@ void main() {
       float unlit = max(0.0, beside * there - beam * 2.5);
       // Never deeper than the deepest blue of the day, on which black text still reads (4.5:1).
       vec3 shaded = max(sky * (1.0 - unlit * vec3(0.17, 0.12, 0.05)), min(sky, u_deep));
-      sky += (mix(shaded, mix(u_sunlight, u_gilt, 0.2), beam) - sky) * (1.0 - front.a);
+      sky += (mix(shaded, mix(u_sunlight, u_gilt, 0.2), beam) - sky) * (1.0 - hiding.a);
     }
   }
 
