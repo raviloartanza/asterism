@@ -149,4 +149,35 @@ describe("the day's sky through an opening and a closing without a wave", () => 
     last.slice(2).forEach((turn, at) => expect(Math.abs(rest[2 + at] - turn)).toBeLessThan(0.01));
     sky.dispose();
   });
+
+  it.each([
+    ["opening", 0, 1],
+    ["closing", 1, 0],
+  ])("comes to rest from where it stood when the %s is cut short, without a jump", async (_, from, to) => {
+    const sky = await theSky();
+    if (from) {
+      sky.dim(from);
+      for (let at = 0; at < 100; at++) step();
+    }
+    // Cut short a third of the way: the books' movement says at once where it ends.
+    sky.busy(true);
+    for (let at = 1; at <= 18; at++) {
+      sky.dim(from + ((to - from) * at) / 54);
+      step();
+    }
+    let last = state();
+    sky.dim(to);
+    sky.busy(false);
+    let held = 0;
+    for (let at = 0; at < 100 && Math.abs(last[0] - to) > 1e-4; at++) {
+      const before = painted;
+      step();
+      if (painted === before) held++;
+      expect(Math.abs(state()[0] - last[0])).toBeLessThan(0.1);
+      last = state();
+    }
+    expect(held).toBe(0);
+    expect(last[0]).toBeCloseTo(to, 3);
+    sky.dispose();
+  });
 });
