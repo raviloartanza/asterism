@@ -277,7 +277,7 @@ async function paintScrap(canvas: HTMLCanvasElement, id: StyleId) {
   if (sized.finish === "ink") {
     context.fillStyle = pageColour(inkOn(sized.colour, "cream"));
     writeLines(context, sized);
-  } else drawFoil(context, sized, sized.finish);
+  } else drawFoil(context, sized, sized.finish, "cream");
   context.restore();
   context.save();
   over?.(context, random);

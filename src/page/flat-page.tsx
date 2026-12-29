@@ -154,17 +154,17 @@ function Writing({ box, tone, underlinesOnly = false }: { box: TextBox; tone: Pa
  * Writing in foil: the very picture drawPage lays down, at the screen's density, painted anew
  * only when what it shows changes. It lies still.
  */
-function Foil({ box, finish, density }: { box: TextBox; finish: Metal; density: number }) {
+function Foil({ box, finish, density, tone }: { box: TextBox; finish: Metal; density: number; tone: Paper["tone"] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const painted = useRef("");
   const there = shows(box);
   const { x, y, width, height, pixels } = foilFrame(box, density);
   const { lines, typeface, size, weight, italic, underline, align, letterSpacing, lineSpacing } = box;
-  const look = JSON.stringify([lines, typeface, size, weight, italic, underline, align, letterSpacing, lineSpacing, box.width, finish, density, there]);
+  const look = JSON.stringify([lines, typeface, size, weight, italic, underline, align, letterSpacing, lineSpacing, box.width, finish, density, there, tone]);
   useLayoutEffect(() => {
     if (painted.current === look) return;
     painted.current = look;
-    if (there) paintFoil(canvas.current!, box, finish, density);
+    if (there) paintFoil(canvas.current!, box, finish, density, tone);
     else canvas.current!.getContext("2d")?.clearRect(0, 0, pixels.width, pixels.height);
   });
   return (
@@ -704,7 +704,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
                 {/* Foil is shown as the drawn page lays it, under a field whose own letters are clear.
                     A field draws its underline its own way; the page's is drawn here instead. */}
                 {box.finish !== "ink" ? (
-                  <Foil box={box} finish={box.finish} density={density} />
+                  <Foil box={box} finish={box.finish} density={density} tone={page.paper.tone} />
                 ) : (
                   box.underline && <Writing box={box} tone={page.paper.tone} underlinesOnly />
                 )}
@@ -748,7 +748,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
                 />
               </>
             ) : box.finish !== "ink" ? (
-              <Foil box={box} finish={box.finish} density={density} />
+              <Foil box={box} finish={box.finish} density={density} tone={page.paper.tone} />
             ) : (
               <Writing box={box} tone={page.paper.tone} />
             )}

@@ -4,13 +4,17 @@
  * the letters. It is made of the page's own units and the box's own seed, so that the flat
  * page, the sheet, a thumbnail, and an export show the very same foil, and it lies still.
  */
-import type { Finish, TextBox } from "@/book/types";
+import type { Finish, Paper, TextBox } from "@/book/types";
 import { pageColour } from "./colours";
 import { randomFrom } from "./paper";
 import { writeLines } from "./write-lines";
 
 type Context = CanvasRenderingContext2D;
 export type Metal = Exclude<Finish, "ink">;
+type Tone = Paper["tone"];
+
+/** How much of the foil's wear and press a letter of this size can carry: all from 84 units up. */
+const carried = ({ size }: TextBox) => Math.min(1, size / 84);
 
 /** The room round a box for what reaches past it: swashes and the pressed edge, in units. */
 const reach = ({ size }: TextBox) => Math.ceil(size * 0.5);
@@ -138,11 +142,13 @@ function outline(context: Context, box: TextBox, colour: string, alpha: number, 
  */
 function bite(context: Context, box: TextBox) {
   const random = randomFrom(`gaps ${box.id}`);
+  // Never wider than a thin stroke of small writing can lose.
   const size = Math.sqrt(box.size / 56);
+  const depth = 2.8 * size * carried(box);
   // Short nicks and uneven stretches between, so that no rhythm is seen.
   context.setLineDash(Array.from({ length: 24 }, (_, i) => (i % 2 ? 6 + random() ** 2 * 40 : 0.8 + random() * 3) * size));
   context.globalCompositeOperation = "destination-out";
-  outline(context, box, pageColour("black"), 1, 2.8 * size);
+  outline(context, box, pageColour("black"), 1, depth);
   context.setLineDash([]);
 }
 
@@ -150,7 +156,7 @@ function bite(context: Context, box: TextBox) {
  * The leaf in the shape of the letters: its reflections, its crackle, and the press into the
  * paper. Each is laid inside what is there already, so that nothing is copied to cut it.
  */
-function leaf(context: Context, box: TextBox, finish: Metal, scale: number, frame: ReturnType<typeof foilFrame>) {
+function leaf(context: Context, box: TextBox, finish: Metal, scale: number, frame: ReturnType<typeof foilFrame>, tone: Tone) {
   const colours = metal(finish);
   const random = randomFrom(`leaf ${box.id}`);
   inColour(context, box, colours.body, 1);
@@ -171,9 +177,11 @@ function leaf(context: Context, box: TextBox, finish: Metal, scale: number, fram
   context.fillStyle = pattern;
   context.fillRect(frame.x, frame.y, frame.width, frame.height);
   // Pressed in: shade along its upper left, a lit lip along its lower right.
-  const press = Math.max(1, 1.2 * scale) / scale;
+  const press = (Math.max(1, 1.2 * scale) / scale) * carried(box);
   outline(context, box, colours.edge, 0.5, press * 1.6, press);
   outline(context, box, colours.glint, 0.6, press * 1.6, -press);
+  // Small letters are all edge: on a light paper their leaf is laid darker, to be read.
+  if (tone !== "black") inColour(context, box, colours.edge, 0.7 * (1 - carried(box)));
   bite(context, box);
 }
 
@@ -183,7 +191,7 @@ function leaf(context: Context, box: TextBox, finish: Metal, scale: number, fram
  * under it, so that no second canvas is painted and copied onto the first: a key or a drag
  * costs the script almost nothing.
  */
-export function paintFoil(canvas: HTMLCanvasElement, box: TextBox, finish: Metal, scale: number) {
+export function paintFoil(canvas: HTMLCanvasElement, box: TextBox, finish: Metal, scale: number, tone: Tone) {
   const context = canvas.getContext("2d") as Context | null;
   if (!context) return false;
   const frame = foilFrame(box, scale);
@@ -192,7 +200,7 @@ export function paintFoil(canvas: HTMLCanvasElement, box: TextBox, finish: Metal
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.setTransform(scale, 0, 0, scale, -frame.x * scale, -frame.y * scale);
   context.lineJoin = "round";
-  leaf(context, box, finish, scale, frame);
+  leaf(context, box, finish, scale, frame, tone);
   context.globalCompositeOperation = "destination-over";
   // A fine dark edge all round, by which the leaf is read on the lightest paper.
   outline(context, box, metal(finish).edge, 0.85, (2 * Math.max(0.7, 0.75 * scale)) / scale);
@@ -209,14 +217,14 @@ export function paintFoil(canvas: HTMLCanvasElement, box: TextBox, finish: Metal
  * Lays a box's foil on a canvas whose units are the box's own, at the canvas's own density.
  * Where no picture can be made the words are still written, in the metal's colour.
  */
-export function drawFoil(context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, box: TextBox, finish: Metal) {
+export function drawFoil(context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, box: TextBox, finish: Metal, tone: Tone) {
   const { a = 1, b = 0 } = context.getTransform?.() ?? {};
   const scale = Math.hypot(a, b);
   const { x, y, width, height, pixels } = foilFrame(box, scale);
   const picture = document.createElement("canvas");
   picture.width = pixels.width;
   picture.height = pixels.height;
-  if (!paintFoil(picture, box, finish, scale)) {
+  if (!paintFoil(picture, box, finish, scale, tone)) {
     context.fillStyle = pageColour(finish);
     return writeLines(context, box);
   }

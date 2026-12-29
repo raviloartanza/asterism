@@ -21,7 +21,7 @@ function paintText(context: Context, item: TextBox, paper: Paper) {
   if (box.finish === "ink") {
     context.fillStyle = pageColour(inkOn(box.colour, paper.tone));
     writeLines(context, box);
-  } else drawFoil(context, box, box.finish);
+  } else drawFoil(context, box, box.finish, paper.tone);
   context.restore();
 }
 
