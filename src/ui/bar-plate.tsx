@@ -62,15 +62,19 @@ export function BarPlate({
     const bar = piece.current!.closest("[role=toolbar]")!.getBoundingClientRect();
     const at = piece.current!.getBoundingClientRect();
     const item = document.querySelector(`[data-item="${actions.item.id}"]`)?.getBoundingClientRect();
-    const height = window.visualViewport?.height ?? window.innerHeight;
     element.style.maxHeight = "";
     const wanted = Math.min(element.offsetHeight, ENOUGH);
+    const middle = at.left + at.width / 2 - element.offsetWidth / 2;
+    const left = Math.max(GAP, Math.min(middle, window.innerWidth - element.offsetWidth - GAP));
+    // The window's foot, or the dock's head where the plate would lie on it.
+    const dock = document.querySelector(".dock")?.getBoundingClientRect();
+    const onDock = dock && dock.top > bar.top && dock.left < left + element.offsetWidth && dock.right > left;
+    const height = Math.min(window.visualViewport?.height ?? window.innerHeight, onDock ? dock.top : Infinity);
     const { above, edge, room } = placeFor({ bar, item, height, wanted });
     element.style.top = above ? "" : `${edge}px`;
     element.style.bottom = above ? `${window.innerHeight - edge}px` : "";
     element.style.maxHeight = `${room}px`;
-    const middle = at.left + at.width / 2 - element.offsetWidth / 2;
-    element.style.left = `${Math.max(GAP, Math.min(middle, window.innerWidth - element.offsetWidth - GAP))}px`;
+    element.style.left = `${left}px`;
   });
   useLayoutEffect(() => {
     if (!byKey) return;

@@ -400,3 +400,21 @@ test("bold by its keys, and a new box begins in the typeface last used, after a 
   const next = await write(page, "Tide out", 1, 0.6);
   await expect.poll(() => face(next)).toContain("Lora");
 });
+
+test("the plates at the item bar stay in the window and clear of the dock", async ({ page }) => {
+  await takeBook(page);
+  await write(page, "Sea air");
+  const bar = page.getByRole("toolbar", { name: "Writing: Sea air" });
+  const window = page.viewportSize()!;
+  const strip = await box(page.getByRole("toolbar", { name: "Tools" }));
+  for (const [piece, name] of [["Typeface: Caveat", "Typeface"], ["Colour: The paper’s own ink", "Colour"]]) {
+    await bar.getByRole("button", { name: piece }).click();
+    const plate = page.getByRole("dialog", { name });
+    await expect(plate.getByRole("button").first()).toBeVisible();
+    const at = await box(plate);
+    expect(shared(at, strip), `${name} plate on the dock`).toBe(0);
+    expect(at.x >= 0 && at.y >= 0 && at.x + at.width <= window.width + 0.5 && at.y + at.height <= window.height + 0.5).toBe(true);
+    await bar.getByRole("button", { name: piece }).click();
+    await expect(plate).toHaveCount(0);
+  }
+});
