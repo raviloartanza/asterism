@@ -4,36 +4,21 @@
  */
 import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Page, type Paper, type TextBox } from "@/book/types";
 import { pageColour } from "./colours";
-import { layoutLines } from "./geometry";
 import { paintPaper } from "./paper";
 import { shownOn } from "./shown";
-import { fontMetrics, underlineOf } from "./text-metrics";
-import { fontOf, loadTypeface } from "./typefaces";
+import { loadTypeface } from "./typefaces";
+import { writeLines } from "./write-lines";
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-const ALIGN = { start: "left", middle: "center", end: "right" } as const;
-
 function paintText(context: Context, item: TextBox, paper: Paper) {
   const box = shownOn(item, paper);
-  const font = fontOf(box);
   context.save();
   context.translate(box.x, box.y);
   context.rotate((box.tilt * Math.PI) / 180);
   context.translate(-box.width / 2, -box.height / 2);
-  context.font = font;
   context.fillStyle = pageColour(inkOn(box.colour, paper.tone));
-  context.textBaseline = "alphabetic";
-  // Advances as the font gives them, not fitted to this size's pixels: as the page does.
-  Object.assign(context, { textRendering: "geometricPrecision", fontKerning: "normal" });
-  for (const line of layoutLines(box, fontMetrics(font, box.size))) {
-    context.textAlign = ALIGN[line.anchor];
-    context.fillText(line.text, line.x, line.baseline);
-    if (box.underline && line.text) {
-      const under = underlineOf(line, box, font);
-      context.fillRect(under.x, under.y, under.width, under.height);
-    }
-  }
+  writeLines(context, box);
   context.restore();
 }
 

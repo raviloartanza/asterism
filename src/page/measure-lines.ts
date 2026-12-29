@@ -3,14 +3,15 @@
  * text field, neither scaled nor tilted, is laid out and asked where each character went.
  */
 import type { TextBox } from "@/book/types";
+import { graphemes } from "./text-metrics";
 import { fontOf } from "./typefaces";
 
 /** The text field and its copy are laid out by these, so they break at the same places. */
-export function textStyle(box: Pick<TextBox, "typeface" | "size" | "weight" | "italic" | "lineSpacing">) {
+export function textStyle(box: Pick<TextBox, "typeface" | "size" | "weight" | "italic" | "lineSpacing" | "letterSpacing">) {
   return {
     font: fontOf(box),
     lineHeight: `${box.size * box.lineSpacing}px`,
-    letterSpacing: "normal",
+    letterSpacing: box.letterSpacing ? `${box.size * box.letterSpacing}px` : "normal",
     whiteSpace: "pre-wrap",
     overflowWrap: "break-word",
     wordBreak: "normal",
@@ -43,13 +44,7 @@ function copyFor(box: Measured) {
   return copy;
 }
 
-/** Characters as a reader sees them, so that an emoji or an accent is never split. */
-const graphemes = (text: string): string[] =>
-  typeof Intl.Segmenter === "function"
-    ? Array.from(new Intl.Segmenter().segment(text), (part) => part.segment)
-    : Array.from(text);
-
-type Measured = Pick<TextBox, "width" | "typeface" | "size" | "weight" | "italic" | "lineSpacing">;
+type Measured = Pick<TextBox, "width" | "typeface" | "size" | "weight" | "italic" | "lineSpacing" | "letterSpacing">;
 
 /**
  * The words broken into the box's width, and how wide the widest line of them is, its spaces

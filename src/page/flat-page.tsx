@@ -28,7 +28,7 @@ import { textStyle } from "./measure-lines";
 import { paintGutterShade, paintPaper } from "./paper";
 import { paintFrame, SelectionFrame, useTouch } from "./selection-frame";
 import { keptFrom, shownOn } from "./shown";
-import { fontMetrics, underlineOf } from "./text-metrics";
+import { fontMetrics, placed, underlineOf } from "./text-metrics";
 import { fontOf, loadTypeface } from "./typefaces";
 import { nextPlace, type Editing, type Step } from "./use-editing";
 
@@ -126,15 +126,17 @@ function Writing({ box, tone, underlinesOnly = false }: { box: TextBox; tone: Pa
     >
       {lines.map((line, index) => {
         const under = box.underline && line.text ? underlineOf(line, box, font) : null;
+        // Room between letters moves where a centred or a right line begins.
+        const spaced = box.letterSpacing ? placed(line, box, font) : null;
         return (
           <g key={index} fill={colour}>
             {!underlinesOnly && (
               <text
-                x={line.x}
+                x={spaced ? spaced.x : line.x}
                 y={line.baseline}
-                textAnchor={line.anchor}
+                textAnchor={spaced ? "start" : line.anchor}
                 className="page-line"
-                style={{ font, whiteSpace: "pre", fontKerning: "normal" }}
+                style={{ font, whiteSpace: "pre", fontKerning: "normal", letterSpacing: spaced?.spacing }}
               >
                 {line.text}
               </text>

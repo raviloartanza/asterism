@@ -11,7 +11,7 @@ afterEach(() => vi.restoreAllMocks());
 
 /** The words drawItems puts down, where, and in what colour; a colour stands for itself. */
 function written(paper: Paper, box: Partial<TextBox> = {}) {
-  const words: { text: string; baseline: number; colour: string }[] = [];
+  const words: { text: string; x: number; baseline: number; colour: string }[] = [];
   const state: Record<string | symbol, unknown> = { fillStyle: "" };
   let shift = 0;
   const context = new Proxy(
@@ -20,9 +20,11 @@ function written(paper: Paper, box: Partial<TextBox> = {}) {
       get: (_, key) => {
         if (key === "translate") return (_x: number, y: number) => (shift += y);
         if (key === "fillText") {
-          return (text: string, _x: number, y: number) =>
-            words.push({ text, baseline: shift + y, colour: state.fillStyle as string });
+          return (text: string, x: number, y: number) =>
+            words.push({ text, x, baseline: shift + y, colour: state.fillStyle as string });
         }
+        // Every letter is 10 units wide.
+        if (key === "measureText") return (text: string) => ({ width: text.length * 10 });
         return () => {};
       },
       set: (_, key, value) => ((state[key] = value), true),
@@ -46,6 +48,13 @@ describe("writing as a page draws it", () => {
     expect(written({ kind: "plain", tone: "white" })[0].colour).toBe("black");
     expect(written({ kind: "plain", tone: "black" })[0].colour).toBe("white");
     expect(written({ kind: "plain", tone: "black" }, { colour: "rubric" })[0].colour).toBe("rubric");
+  });
+
+  // An engine whose canvas has no letter spacing of its own is given the letters one by one.
+  it("sets letters apart by hand where the canvas cannot", () => {
+    const letters = written({ kind: "plain", tone: "white" }, { letterSpacing: 0.25, text: "ox", lines: ["ox"] });
+    expect(letters.map(({ text }) => text)).toEqual(["o", "x"]);
+    expect(letters[1].x - letters[0].x).toBe(10 + 11);
   });
 
   it("stands above the lines of lined paper, a pace apart, and keeps its own spacing on plain", () => {
