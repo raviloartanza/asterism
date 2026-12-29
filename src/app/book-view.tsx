@@ -100,7 +100,9 @@ export function BookView({
   const [viewport, setViewport] = useState<Viewport | null>(null);
   /** A panel is open, for which the book moves aside or up. */
   const [aside, setAside] = useState(false);
-  const [layout, setLayout] = useGlidingLayout(viewport, aside);
+  /** How far down its page what was selected stood when the panel came: chosen once. */
+  const [stood, setStood] = useState<number | null>(null);
+  const [layout, setLayout] = useGlidingLayout(viewport, aside, stood);
   const flat = useRef<HTMLDivElement>(null);
   const [painted] = useState(() => pictures ?? createPictures(16));
 
@@ -138,7 +140,7 @@ export function BookView({
     held: due !== null,
     quiet: aside,
   });
-  useGlide({ layout, setLayout, aside, prepare: turns.prepare, layers: [host, flat] });
+  useGlide({ layout, setLayout, aside, at: stood, prepare: turns.prepare, layers: [host, flat] });
   // The sky gives way while the book moves: an opening, a closing, a sheet in the air.
   const bookMoves = playing || turns.turning !== null;
   const sky = closed?.sky;
@@ -259,7 +261,11 @@ export function BookView({
   const panels = usePanels(panel !== null, putAway);
   // The book moves aside once the panel is here to take the room.
   const beside = panel === "properties" && panels !== null;
-  if (aside !== beside) setAside(beside);
+  if (aside !== beside) {
+    setAside(beside);
+    // While the panel stands, the choice of another item does not move the book again.
+    if (beside) setStood(item ? item.y : null);
+  }
   const leavingPanel = useLeaving(panel === "properties");
   const place = viewport && panelPlace(viewport);
   const inUse = panel !== null || tools.tool !== null || editing.selection !== null;

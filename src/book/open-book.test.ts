@@ -278,20 +278,43 @@ describe("the lower edge and the panels (DESIGN.md, Layout)", () => {
     expect(layout.right.x - layout.spine).toBeCloseTo(layout.spine - (layout.left!.x + layout.left!.width), 6);
   });
 
-  it("raises it from the bottom of an upright tablet and of a phone, and the page stays whole above it", () => {
+  it("raises it from the bottom of an upright tablet, and the page stays whole above it", () => {
     expect(panelPlace(tablet)).toEqual({ side: "bottom", size: Math.round(1180 * 0.4) });
-    expect(panelPlace(phone)).toEqual({ side: "bottom", size: Math.round(844 * 0.45) });
-    for (const viewport of [tablet, phone, { width: 320, height: 568, dpr: 2 }]) {
-      const layout = openBookLayout(viewport, true);
-      expect(layout.shown).toBe(openBookLayout(viewport).shown);
-      for (const rect of rects(layout)) {
-        expect(rect.x).toBeGreaterThanOrEqual(0);
-        expect(rect.x + rect.width).toBeLessThanOrEqual(viewport.width);
-        expect(rect.y).toBeGreaterThanOrEqual(0);
-        expect(rect.y + rect.height).toBeLessThanOrEqual(viewport.height - panelPlace(viewport).size);
-      }
+    const layout = openBookLayout(tablet, true, 1400);
+    expect(layout.shown).toBe(openBookLayout(tablet).shown);
+    for (const rect of rects(layout)) {
+      expect(rect.y).toBeGreaterThanOrEqual(0);
+      expect(rect.y + rect.height).toBeLessThanOrEqual(tablet.height - panelPlace(tablet).size);
     }
   });
+
+  it.each([phone, { width: 320, height: 568, dpr: 2 }])(
+    "keeps a phone's page its size, and moves it up until what is selected stands in view ($width)",
+    (viewport) => {
+      const { side, size } = panelPlace(viewport);
+      expect(side).toBe("bottom");
+      const was = openBookLayout(viewport).right;
+      const foot = viewport.height - size;
+      /** Where a place so far down the page is seen, with the panel up. */
+      const seenAt = (at: number) => {
+        const layout = openBookLayout(viewport, true, at);
+        expect([layout.right.x, layout.right.width, layout.right.height]).toEqual([was.x, was.width, was.height]);
+        return { top: layout.right.y, at: layout.right.y + at * layout.scale };
+      };
+      for (const at of [40, 400, 720, 1000, 1400]) {
+        const seen = seenAt(at);
+        expect(seen.at).toBeGreaterThanOrEqual(0);
+        expect(seen.at).toBeLessThan(foot);
+        // Never down, and never so far that the page's foot passes above the panel.
+        expect(seen.top).toBeLessThanOrEqual(was.y);
+        expect(seen.top + was.height).toBeGreaterThanOrEqual(Math.min(foot - 9, was.y + was.height - 1));
+      }
+      // Near the head of the page nothing need move; with nothing selected nothing does.
+      expect(seenAt(40).top).toBe(was.y);
+      expect(openBookLayout(viewport, true).right.y).toBe(was.y);
+      expect(seenAt(1400).top).toBeLessThan(was.y);
+    },
+  );
 
   it("stands it at the left of a window too low to give it the bottom", () => {
     expect(panelPlace({ width: 844, height: 390, dpr: 3 })).toEqual({ side: "left", size: 340 });

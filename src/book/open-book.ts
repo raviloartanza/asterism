@@ -68,11 +68,17 @@ export function keptUnder({ width, height }: Viewport, place: PanelPlace | null)
 /** What is kept free above the book: the row with the way back and the title. */
 export const TOP_ROW = 60;
 
-/** `panel`: whether one is open, for which the book moves aside or up and stays whole. */
-export function openBookLayout(viewport: Viewport, panel = false): Layout {
+/**
+ * `panel`: whether one is open. The book moves aside, or up, and stays whole; a phone's page
+ * keeps its size and moves up behind a panel from below, far enough that the place `stands`,
+ * in page units down the page, is in view above it.
+ */
+export function openBookLayout(viewport: Viewport, panel = false, stands: number | null = null): Layout {
   const { dpr } = viewport;
   const shown = pagesShown(viewport);
-  const place = panel ? panelPlace(viewport) : null;
+  const asked = panel ? panelPlace(viewport) : null;
+  const over = asked?.side === "bottom" && viewport.width < 768 ? asked : null;
+  const place = over ? null : asked;
   const beside = place && place.side !== "bottom" ? place.size : 0;
   const from = place?.side === "left" ? beside : 0;
   const width = viewport.width - beside;
@@ -98,7 +104,20 @@ export function openBookLayout(viewport: Viewport, panel = false): Layout {
     shown === 2
       ? Math.round((from + width / 2) * dpr)
       : Math.round((from + (width - bookWidth * scale) / 2 + BINDING.sliver * scale) * dpr);
-  const top = Math.round((TOP_ROW + (room - page.height / dpr) / 2) * dpr);
+  const rest = TOP_ROW + (room - page.height / dpr) / 2;
+  // Up until the place is in the middle of what is left in view: never down, and never so far
+  // that the foot of the page passes above the panel.
+  const lift =
+    over && stands !== null
+      ? Math.max(
+          0,
+          Math.min(
+            rest + stands * scale - (TOP_ROW + height - over.size) / 2,
+            rest + page.height / dpr - (height - over.size - 8),
+          ),
+        )
+      : 0;
+  const top = Math.round((rest - lift) * dpr);
   const at = (x: number): Rect => ({
     x: x / dpr,
     y: top / dpr,

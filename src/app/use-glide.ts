@@ -13,9 +13,9 @@ import { durationOf } from "@/ui/dock";
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 /** The layout in use. A window that changes gets its own at once; a panel's is travelled to. */
-export function useGlidingLayout(viewport: Viewport | null, aside: boolean) {
+export function useGlidingLayout(viewport: Viewport | null, aside: boolean, at: number | null = null) {
   const [layout, setLayout] = useState<Layout | null>(null);
-  if (viewport && layout?.viewport !== viewport) setLayout(openBookLayout(viewport, aside));
+  if (viewport && layout?.viewport !== viewport) setLayout(openBookLayout(viewport, aside, at));
   return [layout, setLayout] as const;
 }
 
@@ -23,12 +23,15 @@ export function useGlide({
   layout,
   setLayout,
   aside,
+  at = null,
   prepare,
   layers,
 }: {
   layout: Layout | null;
   setLayout: (layout: Layout) => void;
   aside: boolean;
+  /** Where on the page the selected item stood when the panel came (open-book.ts). */
+  at?: number | null;
   /** Paints what will be shown in a layout, ahead of it. */
   prepare: (layout: Layout) => Promise<void>;
   /** What travels: the canvas and the flat pages, each as large as the view. */
@@ -43,7 +46,7 @@ export function useGlide({
   useEffect(() => {
     if (!layout || applied.current === aside) return;
     let gone = false;
-    const next = openBookLayout(layout.viewport, aside);
+    const next = openBookLayout(layout.viewport, aside, at);
     void latest.current.prepare(next).then(() => {
       if (gone) return;
       applied.current = aside;
@@ -66,5 +69,5 @@ export function useGlide({
     return () => {
       gone = true;
     };
-  }, [aside, layout]);
+  }, [aside, at, layout]);
 }
