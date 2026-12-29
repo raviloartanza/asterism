@@ -63,7 +63,24 @@ const KEYS: Record<string, Step> = {
 const SIZES: Record<string, 1 | -1> = { "+": 1, "=": 1, "-": -1 };
 
 let fontsSeen = 0;
-/** Redraws the text once a typeface arrives: its measures change. */
+/** The faces that have proved not to be had: their words are shown in the stand-in. */
+const unfetched = new Set<string>();
+const retell = new Set<() => void>();
+/** A box's own face, without the stand-in named after it. */
+const ownFace = (box: TextBox) => fontOf(box).replace(/,.*$/, "");
+
+/** Whether a box's words can be shown as they will stay: in their own typeface, or never. */
+const shows = (box: TextBox) => unfetched.has(ownFace(box)) || (document.fonts?.check(ownFace(box), box.text || "Aa") ?? true);
+
+function ask(box: TextBox) {
+  void loadTypeface(box).then((there) => {
+    if (there !== false) return;
+    unfetched.add(ownFace(box));
+    retell.forEach((told) => told());
+  });
+}
+
+/** Redraws the text once a typeface arrives, or will not: its measures change. */
 function useFonts() {
   return useSyncExternalStore(
     (changed) => {
@@ -71,8 +88,12 @@ function useFonts() {
         fontsSeen++;
         changed();
       };
+      retell.add(told);
       document.fonts?.addEventListener("loadingdone", told);
-      return () => document.fonts?.removeEventListener("loadingdone", told);
+      return () => {
+        retell.delete(told);
+        document.fonts?.removeEventListener("loadingdone", told);
+      };
     },
     () => fontsSeen,
     () => 0,
@@ -94,7 +115,15 @@ function Writing({ box, tone, underlinesOnly = false }: { box: TextBox; tone: Pa
   const colour = pageColour(inkOn(box.colour, tone));
   const lines = layoutLines(box, fontMetrics(font, box.size));
   return (
-    <svg width={box.width} height={box.height} overflow="visible" aria-hidden="true" focusable="false">
+    // A late typeface does not make the words jump: they are not shown in another first.
+    <svg
+      width={box.width}
+      height={box.height}
+      overflow="visible"
+      visibility={shows(box) ? undefined : "hidden"}
+      aria-hidden="true"
+      focusable="false"
+    >
       {lines.map((line, index) => {
         const under = box.underline && line.text ? underlineOf(line, box, font) : null;
         return (
@@ -197,7 +226,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
 
   // A typeface is asked for by whatever shows it.
   useEffect(() => {
-    page.items.forEach((box) => void loadTypeface(box));
+    page.items.forEach(ask);
   }, [page.items]);
 
   const field = useRef<HTMLTextAreaElement>(null);

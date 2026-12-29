@@ -16,6 +16,8 @@ export function textStyle(box: Pick<TextBox, "typeface" | "size" | "weight" | "i
     wordBreak: "normal",
     textRendering: "geometricPrecision",
     fontKerning: "normal",
+    // A face the family does not have is not made up.
+    fontSynthesis: "none",
     tabSize: 4,
   } as const;
 }

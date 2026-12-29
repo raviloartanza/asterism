@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useSyncExternalStore } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { newBook, newTextBox } from "@/book/new";
 import type { TextBox } from "@/book/types";
 import { createBookStore, type BookStore } from "@/store/book-store";
@@ -9,9 +9,11 @@ import { FlatPage } from "./flat-page";
 import { useEditing } from "./use-editing";
 
 // next/font is a step of the build; here a family name is enough.
+/** Whether a typeface can be had, as a test says. */
+const loading = vi.hoisted(() => ({ there: true as boolean }));
 vi.mock("./typefaces", () => ({
   fontOf: (box: { size: number; weight: number }) => `${box.weight} ${box.size}px serif`,
-  loadTypeface: async () => true,
+  loadTypeface: async () => loading.there,
 }));
 
 function Harness({ store, tool = false }: { store: BookStore; tool?: boolean }) {
@@ -378,5 +380,33 @@ describe("guide lines while an item is dragged (DESIGN.md, Effects: Guide line)"
     expect(line("x").hasAttribute("data-on")).toBe(false);
     let_();
     expect(items(store)[0].x).toBe(536);
+  });
+});
+
+describe("words whose typeface is not there yet (DESIGN.md, Typography)", () => {
+  /** The browser's faces, of which none has arrived. */
+  const faces = () => {
+    const there = Object.assign(new EventTarget(), { check: (): boolean => false, load: async () => [] });
+    Object.defineProperty(document, "fonts", { value: there, configurable: true });
+    onTestFinished(() => void Reflect.deleteProperty(document, "fonts"));
+    return there;
+  };
+  const words = () => document.querySelector("[data-item] svg")!;
+
+  it("are not shown in another, and appear once it has arrived", async () => {
+    const browser = faces();
+    open(box("a", 540, 300));
+    expect(words().getAttribute("visibility")).toBe("hidden");
+    browser.check = () => true;
+    await act(async () => void browser.dispatchEvent(new Event("loadingdone")));
+    expect(words().getAttribute("visibility")).toBeNull();
+  });
+
+  it("are shown in the stand-in where the typeface cannot be had at all", async () => {
+    faces();
+    loading.there = false;
+    onTestFinished(() => void (loading.there = true));
+    await act(async () => void open(box("b", 540, 300)));
+    expect(words().getAttribute("visibility")).toBeNull();
   });
 });

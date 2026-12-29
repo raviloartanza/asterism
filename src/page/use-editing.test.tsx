@@ -12,7 +12,12 @@ const font = vi.hoisted(() => {
   const waiting = new Promise<boolean>((resolve) => (state.arrive = () => resolve((state.there = true))));
   return { state, waiting };
 });
-vi.mock("./typefaces", () => ({ fontOf: () => "44px serif", loadTypeface: () => font.waiting }));
+/** Set by a test that says itself when a typeface arrives. */
+const faces = vi.hoisted(() => ({ load: null as null | ((box: { typeface: string }) => Promise<boolean>) }));
+vi.mock("./typefaces", () => ({
+  fontOf: () => "44px serif",
+  loadTypeface: (box: { typeface: string }) => faces.load?.(box) ?? font.waiting,
+}));
 // Every letter is 20 units wide, and words wrap where the next would pass the width. `late`
 // makes a word a line, as letters wider than their stand-in do.
 const measuring = vi.hoisted(() => ({ late: false }));
@@ -186,5 +191,77 @@ describe("a box and its words (DESIGN.md, Typography)", () => {
     const { store, editing, pageId } = open(following({}));
     act(() => editing().resize(pageId, "t", 8));
     expect(store.book()!.pages[0].items[0]).toMatchObject({ follows: true, size: 52, width: 61 });
+  });
+});
+
+describe("another typeface for a box", () => {
+  /** A book with one box, and each typeface asked for waiting until it is let through. */
+  const open = (given: Partial<TextBox> = {}) => {
+    let next = 0;
+    const store = createBookStore();
+    const book = newBook({ title: "", now: 1, makeId: () => `id${next++}` });
+    book.pages[0].items.push(
+      newTextBox({ id: "t", x: 540, y: 300, width: 400, text: "Sea", lines: ["Sea"], ...given }),
+    );
+    store.open(book);
+    const pageId = book.pages[0].id;
+    const asked = new Map<string, (there: boolean) => void>();
+    faces.load = ({ typeface }) =>
+      typeface === (given.typeface ?? "caveat")
+        ? Promise.resolve(true)
+        : new Promise((resolve) => asked.set(typeface, resolve));
+    onTestFinished(() => void (faces.load = null));
+    const { result } = renderHook(() => useEditing(store));
+    const box = () => store.book()!.pages[0].items[0] as TextBox;
+    const arrive = (typeface: string, there = true) => act(async () => asked.get(typeface)!(there));
+    return { store, pageId, editing: () => result.current, box, arrive };
+  };
+
+  it("lets the old one stand until the new one is there, in one step to take back", async () => {
+    const { store, pageId, editing, box, arrive } = open();
+    let done!: Promise<boolean>;
+    act(() => void (done = editing().typeface(pageId, "t", "lora")));
+    expect(box().typeface).toBe("caveat");
+    await arrive("lora");
+    expect(box().typeface).toBe("lora");
+    expect(await done).toBe(true);
+    act(() => void store.undo());
+    expect(box().typeface).toBe("caveat");
+  });
+
+  it("keeps the old one where the new one cannot be had, and says so", async () => {
+    const { pageId, editing, box, arrive } = open();
+    let done!: Promise<boolean>;
+    act(() => void (done = editing().typeface(pageId, "t", "lora")));
+    await arrive("lora", false);
+    expect(await done).toBe(false);
+    expect(box().typeface).toBe("caveat");
+  });
+
+  it("takes the one asked for last, whichever arrives last", async () => {
+    const { pageId, editing, box, arrive } = open();
+    act(() => void editing().typeface(pageId, "t", "lora"));
+    act(() => void editing().typeface(pageId, "t", "rock-salt"));
+    await arrive("rock-salt");
+    await arrive("lora");
+    expect(box().typeface).toBe("rock-salt");
+  });
+
+  it("gives it a face the typeface has", async () => {
+    const { pageId, editing, box, arrive } = open({ typeface: "courier-prime", weight: 700, italic: true });
+    act(() => void editing().typeface(pageId, "t", "rock-salt"));
+    await arrive("rock-salt");
+    expect(box()).toMatchObject({ weight: 400, italic: false });
+  });
+
+  it.each([
+    ["cinzel", 400, 700],
+    ["kalam", 300, 700],
+    ["kalam", 700, 400],
+    ["caveat", 600, 400],
+  ] as const)("thickens and thins %s from %i to %i", (typeface, weight, to) => {
+    const { pageId, editing, box } = open({ typeface, weight });
+    act(() => editing().bold(pageId, "t"));
+    expect(box().weight).toBe(to);
   });
 });

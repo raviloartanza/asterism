@@ -26,11 +26,13 @@ import {
   Special_Elite,
   Young_Serif,
 } from "next/font/google";
-import type { TypefaceId } from "@/book/typefaces";
+import { nearestFace, type TypefaceId } from "@/book/typefaces";
 import type { TextBox } from "@/book/types";
 
+// Each call names what it is asked with where it stands: the build reads them as they are
+// written. A variable family named without a weight brings its whole range.
 const caveat = Caveat({ subsets: ["latin"], preload: false });
-const kalam = Kalam({ weight: "400", subsets: ["latin"], preload: false });
+const kalam = Kalam({ weight: ["300", "400", "700"], subsets: ["latin"], preload: false });
 const reenieBeanie = Reenie_Beanie({ weight: "400", subsets: ["latin"], preload: false });
 const shadowsIntoLight = Shadows_Into_Light({ weight: "400", subsets: ["latin"], preload: false });
 const homemadeApple = Homemade_Apple({ weight: "400", subsets: ["latin"], preload: false });
@@ -38,16 +40,16 @@ const permanentMarker = Permanent_Marker({ weight: "400", subsets: ["latin"], pr
 const rockSalt = Rock_Salt({ weight: "400", subsets: ["latin"], preload: false });
 const coveredByYourGrace = Covered_By_Your_Grace({ weight: "400", subsets: ["latin"], preload: false });
 const youngSerif = Young_Serif({ weight: "400", subsets: ["latin"], preload: false });
-const lora = Lora({ subsets: ["latin"], preload: false });
-const playfairDisplay = Playfair_Display({ subsets: ["latin"], preload: false });
-const imFellEnglish = IM_Fell_English({ weight: "400", subsets: ["latin"], preload: false });
-const imFellDoublePica = IM_Fell_Double_Pica({ weight: "400", subsets: ["latin"], preload: false });
+const lora = Lora({ style: ["normal", "italic"], subsets: ["latin"], preload: false });
+const playfairDisplay = Playfair_Display({ style: ["normal", "italic"], subsets: ["latin"], preload: false });
+const imFellEnglish = IM_Fell_English({ weight: "400", style: ["normal", "italic"], subsets: ["latin"], preload: false });
+const imFellDoublePica = IM_Fell_Double_Pica({ weight: "400", style: ["normal", "italic"], subsets: ["latin"], preload: false });
 const cinzel = Cinzel({ subsets: ["latin"], preload: false });
 const specialElite = Special_Elite({ weight: "400", subsets: ["latin"], preload: false });
-const courierPrime = Courier_Prime({ weight: "400", subsets: ["latin"], preload: false });
+const courierPrime = Courier_Prime({ weight: ["400", "700"], style: ["normal", "italic"], subsets: ["latin"], preload: false });
 const cutiveMono = Cutive_Mono({ weight: "400", subsets: ["latin"], preload: false });
-const instrumentSans = Instrument_Sans({ subsets: ["latin"], preload: false });
-const nunito = Nunito({ subsets: ["latin"], preload: false });
+const instrumentSans = Instrument_Sans({ style: ["normal", "italic"], subsets: ["latin"], preload: false });
+const nunito = Nunito({ style: ["normal", "italic"], subsets: ["latin"], preload: false });
 const bagelFatOne = Bagel_Fat_One({ weight: "400", subsets: ["latin"], preload: false });
 const shrikhand = Shrikhand({ weight: "400", subsets: ["latin"], preload: false });
 const chango = Chango({ weight: "400", subsets: ["latin"], preload: false });
@@ -79,9 +81,14 @@ const FAMILIES: Record<TypefaceId, { style: { fontFamily: string } }> = {
 
 type Styled = Pick<TextBox, "typeface" | "size" | "weight" | "italic">;
 
-/** The CSS `font` of a text box, in page units, for an element and for a canvas alike. */
-export const fontOf = ({ typeface, size, weight, italic }: Styled) =>
-  `${italic ? "italic " : ""}${weight} ${size}px ${FAMILIES[typeface].style.fontFamily}`;
+/**
+ * The CSS `font` of a text box, in page units, for an element and for a canvas alike: of a
+ * face its family has, so that no engine makes one up its own way.
+ */
+export const fontOf = ({ typeface, size, weight, italic }: Styled) => {
+  const face = nearestFace(typeface, weight, italic);
+  return `${face.italic ? "italic " : ""}${face.weight} ${size}px ${FAMILIES[typeface].style.fontFamily}`;
+};
 
 /**
  * Waits until a text box's typeface is there to be measured and drawn. False when it cannot

@@ -633,6 +633,11 @@
     );
   }
 
+  /* A face a family does not have is never made up: the page and a drawing of it would differ. */
+  .flat-page {
+    font-synthesis: none;
+  }
+
   /* A line of writing as the flat page shows it, set where drawPage sets it (PRD NFR-05). */
   .page-line {
     text-rendering: geometricPrecision;
