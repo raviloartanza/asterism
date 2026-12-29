@@ -56,15 +56,17 @@ export function measureLines(
   const range = document.createRange();
   const lines: string[] = [];
 
+  // One text node, written into: a node that comes or goes would have the whole document
+  // restyled, which a width that is being dragged cannot afford.
+  const node = (element.firstChild ?? element.appendChild(document.createTextNode(""))) as Text;
   for (const paragraph of text.split("\n")) {
-    element.textContent = paragraph;
-    const node = element.firstChild;
+    node.data = paragraph;
     let line = "";
     let lineTop: number | null = null;
     let at = 0;
     for (const grapheme of graphemes(paragraph)) {
-      range.setStart(node!, at);
-      range.setEnd(node!, at + grapheme.length);
+      range.setStart(node, at);
+      range.setEnd(node, at + grapheme.length);
       at += grapheme.length;
       // A browser without layout (a test) gives no boxes: the paragraph stays one line.
       const rects = range.getClientRects?.();
@@ -81,6 +83,6 @@ export function measureLines(
     }
     lines.push(line.trimEnd());
   }
-  element.textContent = "";
+  node.data = "";
   return lines;
 }
