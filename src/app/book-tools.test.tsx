@@ -507,6 +507,23 @@ describe("Place, by figures and by steps", () => {
   });
 });
 
+describe("what keys do to a box, said for a screen reader as its size is", () => {
+  const said = () => screen.getByRole("status", { name: "Item" }).textContent;
+
+  it("says where it has been moved, how far it is tilted, and that it can go no further", async () => {
+    open((book) => void book.pages[0].items.push(words("one", 540, 300)));
+    await select("one");
+    const item = screen.getByRole("group", { name: "one" });
+    expect(said()).toBe("");
+    await key("ArrowRight", {}, item);
+    expect(said()).toMatch(/^Moved: 51% across, \d+% down$/);
+    await key("]", {}, item);
+    expect(said()).toBe("Tilt 1°");
+    for (let step = 0; step < 80; step++) await key("ArrowLeft", {}, item);
+    expect(said()).toBe("At the edge of the page");
+  });
+});
+
 describe("undo, while something is chosen", () => {
   it("leaves it chosen, and lets go of what it takes back", async () => {
     const { items } = two();

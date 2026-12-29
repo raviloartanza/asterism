@@ -465,6 +465,10 @@ export function BookView({
           </Button>
         </div>
       )}
+      {/* What keys and buttons do to a box; drawn nowhere. */}
+      <p role="status" aria-label="Item" className="sr-only">
+        {editing.said}
+      </p>
       {/* What the tool in use waits for, one line above the dock. */}
       <p role="status" aria-label="Tool" className="tool-line" style={{ bottom: layout ? keptUnder(layout.viewport, aside ? place : null) : 0 }}>
         {tools.waiting && (

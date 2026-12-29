@@ -54,6 +54,16 @@ export function nextPlace(page: { items: readonly { y: number; height: number }[
   return { x: 144, y: lowest ? lowest + 56 : 200 };
 }
 
+const percent = (of: number, whole: number) => `${Math.round((100 * of) / whole)}%`;
+
+/** What a step did, from the box as it was kept and as it is shown now. */
+function saying(step: Step, before: TextBox, now: TextBox) {
+  if (step.startsWith("tilt")) return `Tilt ${now.tilt}°`;
+  if (step === "narrower" || step === "wider") return `Width ${percent(now.width, PAGE_WIDTH)} of the page`;
+  if (now.x === before.x && now.y === before.y) return "At the edge of the page";
+  return `Moved: ${percent(now.x, PAGE_WIDTH)} across, ${percent(now.y, PAGE_HEIGHT)} down`;
+}
+
 /** What a box's writing looks like, without its words and its place. */
 const styleOf = ({ typeface, size, weight, italic, underline, colour, align, lineSpacing, width, x }: TextBox) => ({
   typeface,
@@ -92,9 +102,12 @@ export function useEditing(store: Changes) {
   const [selection, setSelection] = useState<Selection | null>(null);
   // Handlers ask for the latest selection, also twice in one event (blur, then click).
   const latest = useRef(selection);
+  /** What the last key or button did to a box, for a screen reader: its size is said by the bar. */
+  const [said, setSaid] = useState("");
 
   const actions = useMemo(() => {
     const set = (next: Selection | null) => {
+      if (next?.itemId !== latest.current?.itemId) setSaid("");
       latest.current = next;
       setSelection(next);
     };
@@ -359,6 +372,8 @@ export function useEditing(store: Changes) {
           "tilt-right": () => tilted(box, box.tilt + turn),
         };
         change(pageId, steps[step](), hold);
+        const now = standing(pageId, itemId);
+        if (now) setSaid(saying(step, own, shownOn(now, paperOf(pageId))));
       },
 
       /** A size or a tilt given as a figure. */
@@ -378,5 +393,5 @@ export function useEditing(store: Changes) {
     };
   }, [store]);
 
-  return { selection, ...actions };
+  return { selection, said, ...actions };
 }
