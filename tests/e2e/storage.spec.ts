@@ -90,7 +90,7 @@ test("what is still being typed is written as soon as the page is hidden", engin
   await open(page);
   await expect(saved(page)).toHaveText("Saved");
   const box = (await emptyPage(page).boundingBox())!;
-  await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.2);
+  await page.mouse.dblclick(box.x + box.width * 0.2, box.y + box.height * 0.2);
   await page.keyboard.type("half a line");
   // Read in the same turn: sooner than a write under way could end.
   const kept = await page.evaluate(
@@ -112,7 +112,7 @@ test("what was just typed is kept when the page is left", engines, async ({ page
   await page.goto("/");
   await open(page);
   const box = (await emptyPage(page).boundingBox())!;
-  await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.2);
+  await page.mouse.dblclick(box.x + box.width * 0.2, box.y + box.height * 0.2);
   await page.keyboard.type("half a line");
   // WebKit drops what is asked of the database while the page is being left, so there the last
   // write has to have been asked before. It has: each change is written without a pause.

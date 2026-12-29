@@ -93,7 +93,7 @@ for (const { id, name } of TYPEFACES) {
     await expect(page.locator("[data-ready=true]")).toBeAttached({ timeout: 30_000 });
     // Nothing but the writing: no frame, no handles, no caret.
     await page.addStyleTag({
-      content: ".selection{display:none} textarea{caret-color:transparent} section{outline:none!important}",
+      content: ".item-frame{display:none} textarea{caret-color:transparent} section{outline:none!important}",
     });
     await expect(page.locator(`[data-item]`)).toHaveCount(4);
     const lines: string[][] = JSON.parse((await page.locator("[data-lines]").getAttribute("data-lines"))!);

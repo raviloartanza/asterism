@@ -60,6 +60,8 @@ for (const viewport of SIZES) {
       await open(page);
       await picture(page, info, "open");
 
+      // Writing, by a finger: the tool, then the place.
+      await button(page, "Write").tap();
       const sheet = (await emptyPage(page).boundingBox())!;
       await page.touchscreen.tap(sheet.x + sheet.width * 0.3, sheet.y + sheet.height * 0.25);
       await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();

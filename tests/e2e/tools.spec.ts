@@ -1,8 +1,8 @@
-// The tools of the open book (PRD FR-16, FR-17, FR-20; DESIGN.md, Layout): what only a real
+// The tools of the open book (PRD FR-10, FR-16, FR-17, FR-20; DESIGN.md, Layout): what only a real
 // browser can say of them, where things lie and what a drag does. What they change in the
 // book is tried in src/app/book-tools.test.tsx.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { emptyPage, open, withoutGraphics, write } from "./helpers";
+import { emptyPage, open, openBook, withoutGraphics, write } from "./helpers";
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -100,4 +100,185 @@ test("the page the book lies open at still shows when the keyboard is on it", as
   await page.keyboard.press("Tab");
   await expect(current).not.toBeFocused();
   expect(await rings()).toEqual({ lies: focused.lies, focus: "none" });
+});
+
+const field = (page: Page) => page.getByRole("textbox", { name: "Text" });
+const WAITS = /where you want to write\.|Press Enter to write on this page\./;
+
+test("Write is taken from the dock, waits for the page, and lets go after one box", async ({ page, hasTouch }) => {
+  await takeBook(page);
+  const at = await box(emptyPage(page));
+  const press = (x: number, y: number) => (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+  await (hasTouch ? tool(page, "Write").tap() : tool(page, "Write").click());
+  await expect(tool(page, "Write")).toHaveAttribute("aria-pressed", "true");
+  const line = page.getByText(WAITS);
+  await expect(line).toHaveText(`${hasTouch ? "Tap" : "Click"} where you want to write.`);
+  // The line stands above the dock and over no part of it.
+  expect(shared(await box(line), await box(page.getByRole("toolbar", { name: "Tools" })))).toBe(0);
+
+  await press(at.x + at.width * 0.2, at.y + at.height * 0.2);
+  await expect(field(page)).toBeFocused();
+  await expect(tool(page, "Write")).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.type("Sea air");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("group", { name: "Sea air" })).toBeVisible();
+  // Once used, the line never comes again, after a reload too.
+  await page.reload();
+  await open(page);
+  await tool(page, "Write").click();
+  await expect(tool(page, "Write")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(WAITS)).toHaveCount(0);
+});
+
+test("Write is taken and used by the keyboard alone", async ({ page }) => {
+  await takeBook(page);
+  await tool(page, "Write").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(WAITS)).toHaveText("Press Enter to write on this page.");
+  await expect(emptyPage(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.type("Low water");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("group", { name: "Low water" })).toBeVisible();
+});
+
+test("an empty hand lets go by a click, and writes by a double one", async ({ page, hasTouch }) => {
+  await takeBook(page);
+  const at = await box(emptyPage(page));
+  const [x, y] = [at.x + at.width * 0.25, at.y + at.height * 0.6];
+  const press = () => (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+  await press();
+  await page.waitForTimeout(600);
+  await press();
+  await expect(field(page)).toHaveCount(0);
+  await page.waitForTimeout(600);
+  await press();
+  await press();
+  await expect(field(page)).toBeFocused();
+});
+
+test("a box is chosen, set by its bar and by Place, and the panel is closed again", async ({ page }) => {
+  await takeBook(page);
+  await write(page, "Sea air");
+  await page.keyboard.press("Escape");
+  const item = page.getByRole("group", { name: "Sea air" });
+  await item.click();
+  const bar = page.getByRole("toolbar", { name: "Writing: Sea air" });
+  await expect(bar).toBeVisible();
+  const window = page.viewportSize()!;
+  const inWindow = async (locator: Locator) => {
+    const at = await box(locator);
+    return at.x >= 0 && at.y >= 0 && at.x + at.width <= window.width + 0.5 && at.y + at.height <= window.height + 0.5;
+  };
+  expect(await inWindow(bar)).toBe(true);
+  // The bar is over neither the writing nor a handle.
+  for (const part of [item, ...(await page.locator("[data-grip]").all())])
+    expect(shared(await box(bar), await box(part))).toBe(0);
+  await bar.getByRole("button", { name: "Larger" }).click();
+  await expect(bar.getByRole("status", { name: "Size 52" })).toBeVisible();
+
+  await bar.getByRole("button", { name: "Details" }).click();
+  const panel = page.getByRole("complementary", { name: "Writing" });
+  const size = panel.getByRole("textbox", { name: "Size" });
+  await expect(size).toHaveValue("52");
+  // The book has come to rest: what was chosen is in view, and not under the panel.
+  await expect.poll(async () => (await inWindow(item)) && shared(await box(item), await box(panel)) === 0).toBe(true);
+  await size.fill("40");
+  await size.press("Enter");
+  await expect(size).toHaveValue("40");
+  const was = await box(item);
+  await panel.getByRole("button", { name: "Move right" }).click();
+  await expect.poll(async () => (await box(item)).x).toBeGreaterThan(was.x);
+  for (const control of await panel.getByRole("button").all()) {
+    const at = await box(control);
+    expect(Math.min(at.width, at.height)).toBeGreaterThanOrEqual(44);
+  }
+  // Off the buttons, whose names would take Escape first.
+  await page.mouse.move(1, 1);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(item).toBeVisible();
+});
+
+test("one panel stands at a time", async ({ page }) => {
+  await takeBook(page);
+  await tool(page, "Paper").click();
+  const panel = page.getByRole("complementary", { name: "Paper" });
+  await expect(panel).toBeVisible();
+  // A panel from below holds the page buttons in its head, and the dock is under it.
+  const pages = tool(page, "Pages");
+  if (shared(await box(panel), await box(pages)) > 0) {
+    await panel.getByRole("button", { name: "Close" }).click();
+    await expect(panel).toHaveCount(0);
+  }
+  await pages.click();
+  await expect(page.getByRole("dialog", { name: "Pages" })).toBeVisible();
+  await expect(panel).toHaveCount(0);
+});
+
+test("a step held down is taken back at once", async ({ page }) => {
+  await takeBook(page);
+  await write(page, "Sea air");
+  await page.keyboard.press("Escape");
+  await page.getByRole("group", { name: "Sea air" }).click();
+  const bar = page.getByRole("toolbar", { name: "Writing: Sea air" });
+  const larger = await box(bar.getByRole("button", { name: "Larger" }));
+  await page.mouse.move(larger.x + larger.width / 2, larger.y + larger.height / 2);
+  await page.mouse.down();
+  await expect.poll(async () => Number(await bar.locator("output").textContent())).toBeGreaterThan(60);
+  await page.mouse.up();
+  await tool(page, "Undo").click();
+  await expect(bar.locator("output")).toHaveText("44");
+});
+
+test("a dragged box leans onto the middle of the page, and its corner sizes it", async ({ page, hasTouch }) => {
+  await takeBook(page);
+  await write(page, "Sea air");
+  await page.keyboard.press("Escape");
+  const item = page.getByRole("group", { name: "Sea air" });
+  await item.click();
+  const sheet = await box(openBook(page).locator(".flat-page").filter({ has: item }));
+  const was = await box(item);
+  const from = { x: was.x + was.width / 2, y: was.y + was.height / 2 };
+  // To within a hair of the middle of the page.
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(sheet.x + sheet.width / 2 + 2, from.y + 40, { steps: 8 });
+  await expect(page.locator('[data-guide="x"][data-on]')).toHaveCount(1);
+  await page.mouse.up();
+  await expect(page.locator("[data-guide][data-on]")).toHaveCount(0);
+  await expect
+    .poll(async () => {
+      const at = await box(item);
+      return Math.abs(at.x + at.width / 2 - (sheet.x + sheet.width / 2));
+    })
+    .toBeLessThan(1);
+
+  const size = page.getByRole("status", { name: /^Size/ });
+  const before = hasTouch ? "" : await size.textContent();
+  const corner = await box(page.locator('[data-grip="se"]'));
+  const [x, y] = [corner.x + corner.width / 2, corner.y + corner.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 30, y + 30, { steps: 6 });
+  await page.mouse.up();
+  if (!hasTouch) await expect(size).not.toHaveText(before!);
+});
+
+test("on a phone the page moves up for the panel, and what is chosen stays in view", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "the phone's own layout");
+  await takeBook(page);
+  await write(page, "Low water", 1, 0.85);
+  await page.keyboard.press("Escape");
+  const item = page.getByRole("group", { name: "Low water" });
+  await item.click();
+  const sheet = openBook(page).locator(".flat-page").filter({ has: item });
+  const was = await box(sheet);
+  await page.getByRole("button", { name: "Details" }).click();
+  const panel = page.getByRole("complementary", { name: "Writing" });
+  await expect(panel).toBeVisible();
+  await expect.poll(async () => shared(await box(item), await box(panel)) === 0 && (await box(sheet)).y < was.y).toBe(true);
+  // The page keeps its size.
+  expect((await box(sheet)).width).toBeCloseTo(was.width, 0);
 });

@@ -81,10 +81,10 @@ export async function writeTitle(page: Page, title: string) {
   await close(page);
 }
 
-/** Taps a little below a page's head, writes, and ends. */
+/** Clicks twice a little below a page's head, writes, and ends. */
 export async function write(page: Page, text: string, number = 1, down = 0.2) {
   const box = (await emptyPage(page, number).boundingBox())!;
-  await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * down);
+  await page.mouse.dblclick(box.x + box.width * 0.2, box.y + box.height * down);
   await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
   await page.keyboard.type(text);
   await page.keyboard.press("Escape");
