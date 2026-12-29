@@ -59,6 +59,8 @@ export type TextBox = ItemBase & {
   align: Alignment;
   /** A multiple of the size. */
   lineSpacing: number;
+  /** Its width follows its words, up to the page's margin; else it has the width it was given. */
+  follows: boolean;
 };
 
 /** Stickers, tape, photos, and drawings join this union with their parts. */

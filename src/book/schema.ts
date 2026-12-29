@@ -73,6 +73,12 @@ const optional =
   (value, at) =>
     value === undefined ? undefined : reader(value, at);
 
+/** A field a book written before there was one does not have: it reads as it looked then. */
+const since =
+  <T>(reader: Reader<T>, before: T): Reader<T> =>
+  (value, at) =>
+    value === undefined ? before : reader(value, at);
+
 const join = (at: string, key: string) => (at ? `${at}.${key}` : key);
 
 const id = text(64, 1);
@@ -105,6 +111,7 @@ const textBox = record<TextBox>({
   colour,
   align: oneOf(...ALIGNMENTS),
   lineSpacing: number(0.8, 3),
+  follows: since(flag, false),
 });
 
 const item: Reader<Item> = textBox;

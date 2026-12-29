@@ -61,6 +61,12 @@ describe("sizing by a corner", () => {
     expect(topLeft(next).y).toBeCloseTo(topLeft(start).y, 6);
   });
 
+  // A box as wide as its words can be narrower than any a handle makes.
+  it("lets a box narrower than a handle makes one keep its size until it is dragged", () => {
+    expect(scaled(box({ width: 60 }), "se", { x: 0, y: 0 }).size).toBe(44);
+    expect(scaled(box({ width: 60 }), "se", { x: -500, y: -500 }).width).toBeGreaterThanOrEqual(59);
+  });
+
   it("stops at the smallest and the largest a box may be, in whole sizes", () => {
     expect(scaled(box(), "se", { x: -5000, y: -5000 }).width).toBeGreaterThanOrEqual(120);
     expect(scaled(box(), "se", { x: 5000, y: 5000 }).width).toBeLessThanOrEqual(1080);

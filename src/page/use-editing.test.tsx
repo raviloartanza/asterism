@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { newBook } from "@/book/new";
-import type { TextBox } from "@/book/types";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { newBook, newTextBox } from "@/book/new";
+import { PAGE_WIDTH, type TextBox } from "@/book/types";
 import { createBookStore } from "@/store/book-store";
 import { useEditing } from "./use-editing";
 
@@ -13,8 +13,24 @@ const font = vi.hoisted(() => {
   return { state, waiting };
 });
 vi.mock("./typefaces", () => ({ fontOf: () => "44px serif", loadTypeface: () => font.waiting }));
+// Every letter is 20 units wide, and words wrap where the next would pass the width. `late`
+// makes a word a line, as letters wider than their stand-in do.
+const measuring = vi.hoisted(() => ({ late: false }));
 vi.mock("./measure-lines", () => ({
-  measureLines: (text: string) => (font.state.there ? text.split(" ") : [text]),
+  layOut: (text: string, box: { width: number }) => {
+    const lines = text.split("\n").flatMap((paragraph) => {
+      if (measuring.late) return font.state.there ? paragraph.split(" ") : [paragraph];
+      const made = [""];
+      for (const word of paragraph.split(" ")) {
+        const longer = made.at(-1) ? `${made.at(-1)} ${word}` : word;
+        if (longer.length * 20 <= box.width || !made.at(-1)) made[made.length - 1] = longer;
+        else made.push(word);
+      }
+      return made;
+    });
+    return { lines, widest: Math.max(0, ...lines.map((line) => line.length * 20)) };
+  },
+  measureLines: (text: string) => text.split("\n"),
 }));
 
 afterEach(cleanup);
@@ -27,6 +43,8 @@ describe("text written before its typeface is there", () => {
     const pageId = store.book()!.pages[0].id;
     const { result } = renderHook(() => useEditing(store));
 
+    measuring.late = true;
+    onTestFinished(() => void (measuring.late = false));
     act(() => result.current.write(pageId, { x: 100, y: 100 }));
     act(() => result.current.type("two words"));
     act(() => result.current.finish());
@@ -76,5 +94,97 @@ describe("what writing would change if it ended now", () => {
     expect(editing().pending()).toMatchObject({ type: "change-item", item: { id: box.id, text: "half a line more" } });
     act(() => editing().type("  "));
     expect(editing().pending()).toEqual({ type: "remove-item", pageId, itemId: box.id });
+  });
+});
+
+describe("a box and its words (DESIGN.md, Typography)", () => {
+  const open = (...boxes: TextBox[]) => {
+    let next = 0;
+    const store = createBookStore();
+    const book = newBook({ title: "", now: 1, makeId: () => `id${next++}` });
+    book.pages[0].items.push(...boxes);
+    store.open(book);
+    const pageId = book.pages[0].id;
+    const { result } = renderHook(() => useEditing(store));
+    const editing = () => result.current;
+    const draft = () => editing().current()!.draft!;
+    const type = (text: string) => act(() => editing().type(text));
+    return { store, pageId, editing, draft, type };
+  };
+  const left = (box: TextBox) => box.x - box.width / 2;
+  const right = (box: TextBox) => box.x + box.width / 2;
+
+  it("is as wide as its words where a click began it, from the point that was clicked", () => {
+    const { editing, pageId, draft, type } = open();
+    act(() => editing().write(pageId, { x: 100, y: 100 }));
+    expect(draft()).toMatchObject({ follows: true, width: 44 });
+    expect(left(draft())).toBe(100);
+    type("Sea air");
+    expect(draft().width).toBe(141);
+    expect(left(draft())).toBe(100);
+    type("Sea");
+    expect(draft().width).toBe(61);
+    expect(left(draft())).toBe(100);
+  });
+
+  it("widens up to the margin of the page, and wraps from there on", () => {
+    const { editing, pageId, draft, type } = open();
+    act(() => editing().write(pageId, { x: 100, y: 100 }));
+    type("the tide went out past the last of the boats and left them lying");
+    expect(draft().lines.length).toBeGreaterThan(1);
+    expect(right(draft())).toBeLessThanOrEqual(PAGE_WIDTH - 72);
+    expect(left(draft())).toBe(100);
+  });
+
+  it("leaves a phrase's room to the margin where the click was close to it", () => {
+    const { editing, pageId, draft, type } = open();
+    act(() => editing().write(pageId, { x: 1000, y: 100 }));
+    expect(left(draft())).toBe(PAGE_WIDTH - 72 - 240);
+    type("Sea air at noon");
+    expect(draft().lines).toEqual(["Sea air at", "noon"]);
+  });
+
+  const following = (given: Partial<TextBox>) =>
+    newTextBox({ id: "t", x: 540, y: 300, width: 61, text: "Sea", lines: ["Sea"], follows: true, ...given });
+
+  it.each([
+    ["left", left],
+    ["centre", (box: TextBox) => box.x],
+    ["right", right],
+  ] as const)("holds its %s where its words are set there", (align, held) => {
+    const { editing, pageId, draft, type } = open(following({ align }));
+    act(() => editing().edit(pageId, "t"));
+    const was = held(draft());
+    type("Sea air at noon");
+    expect(held(draft())).toBeCloseTo(was);
+    expect(draft().width).toBe(301);
+  });
+
+  it("holds that point on the tilted box itself", () => {
+    const { editing, pageId, draft, type } = open(following({ tilt: 90 }));
+    act(() => editing().edit(pageId, "t"));
+    // Turned a quarter, its left is at the top.
+    const top = draft().y - draft().width / 2;
+    type("Sea air at noon");
+    expect(draft().y - draft().width / 2).toBeCloseTo(top);
+  });
+
+  it("keeps the width it was dragged to", () => {
+    const { editing, pageId, draft, type } = open();
+    act(() => editing().write(pageId, { x: 100, y: 100 }, false, 500));
+    type("Sea");
+    expect(draft()).toMatchObject({ follows: false, width: 500 });
+  });
+
+  it.each(["narrower", "wider"] as const)("keeps the width a step %s gave it", (step) => {
+    const { store, editing, pageId } = open(following({ width: 300 }));
+    act(() => editing().arrange(pageId, "t", step));
+    expect(store.book()!.pages[0].items[0]).toMatchObject({ follows: false, width: step === "wider" ? 308 : 292 });
+  });
+
+  it("follows its words still at another size", () => {
+    const { store, editing, pageId } = open(following({}));
+    act(() => editing().resize(pageId, "t", 8));
+    expect(store.book()!.pages[0].items[0]).toMatchObject({ follows: true, size: 52, width: 61 });
   });
 });

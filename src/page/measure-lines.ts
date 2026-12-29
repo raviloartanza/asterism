@@ -22,7 +22,7 @@ export function textStyle(box: Pick<TextBox, "typeface" | "size" | "weight" | "i
 
 let copy: HTMLDivElement | undefined;
 
-function copyFor(box: Parameters<typeof measureLines>[1]) {
+function copyFor(box: Measured) {
   if (!copy?.isConnected) {
     copy = document.createElement("div");
     copy.setAttribute("aria-hidden", "true");
@@ -47,14 +47,20 @@ const graphemes = (text: string): string[] =>
     ? Array.from(new Intl.Segmenter().segment(text), (part) => part.segment)
     : Array.from(text);
 
-export function measureLines(
-  text: string,
-  box: Pick<TextBox, "width" | "typeface" | "size" | "weight" | "italic" | "lineSpacing">,
-): string[] {
+type Measured = Pick<TextBox, "width" | "typeface" | "size" | "weight" | "italic" | "lineSpacing">;
+
+/**
+ * The words broken into the box's width, and how wide the widest line of them is, its spaces
+ * with it; no width where the browser lays nothing out.
+ */
+export function layOut(text: string, box: Measured): { lines: string[]; widest: number | undefined } {
   const element = copyFor(box);
   const half = (box.size * box.lineSpacing) / 2;
   const range = document.createRange();
   const lines: string[] = [];
+  const from = element.getBoundingClientRect().left;
+  let widest = 0;
+  let blind = false;
 
   // One text node, written into: a node that comes or goes would have the whole document
   // restyled, which a width that is being dragged cannot afford.
@@ -70,7 +76,10 @@ export function measureLines(
       at += grapheme.length;
       // A browser without layout (a test) gives no boxes: the paragraph stays one line.
       const rects = range.getClientRects?.();
-      const top = rects?.[rects.length - 1]?.top;
+      const rect = rects?.[rects.length - 1];
+      const top = rect?.top;
+      if (rect) widest = Math.max(widest, rect.right - from);
+      else blind = true;
       if (top !== undefined) {
         if (lineTop !== null && top - lineTop > half) {
           lines.push(line.trimEnd());
@@ -84,5 +93,7 @@ export function measureLines(
     lines.push(line.trimEnd());
   }
   node.data = "";
-  return lines;
+  return { lines, widest: blind ? undefined : widest };
 }
+
+export const measureLines = (text: string, box: Measured) => layOut(text, box).lines;

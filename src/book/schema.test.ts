@@ -63,6 +63,7 @@ describe("the schema of a stored or imported book", () => {
     ["pages.0.items.0.colour", "chili"],
     ["pages.0.items.0.align", "justify"],
     ["pages.0.items.0.lineSpacing", Number.POSITIVE_INFINITY],
+    ["pages.0.items.0.follows", 1],
     ["pages.0.items.0.id", undefined],
     ["pages.0.id", ""],
     ["createdAt", "yesterday"],
@@ -71,6 +72,12 @@ describe("the schema of a stored or imported book", () => {
     const read = readBook(changed(path, value));
     expect(read.ok).toBe(false);
     if (!read.ok) expect(read.at).toBe(path.split(".").slice(0, read.at.split(".").length).join("."));
+  });
+
+  // Written before a box could follow its words: it has the width it has.
+  it("reads a box from before widths followed words as one with a width of its own", () => {
+    const read = readBook(changed("pages.0.items.0.follows", undefined));
+    expect(read.ok && read.value).toEqual(make());
   });
 
   it.each(["black", "white", "rubric", "rose", "ochre", "verdigris", "dusk", "midnight"])(

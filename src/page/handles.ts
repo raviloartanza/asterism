@@ -4,7 +4,7 @@
  * that they are tried without a browser and cost nothing while a pointer moves.
  */
 import { PAGE_WIDTH, SIZE, type TextBox } from "@/book/types";
-import { MIN_WIDTH, turned, type Point } from "./geometry";
+import { leastWidth, MIN_WIDTH, turned, type Point } from "./geometry";
 
 /** The handles, and where each sits on the frame's edge: across and down. */
 export const GRIPS = {
@@ -79,7 +79,7 @@ export function reachOf(frame: Frame, touch: boolean) {
 /** The box at `k` times its size, letters and all, about the point `anchor`; in whole sizes. */
 function sized(box: TextBox, k: number, anchor: Point, exact = false): TextBox {
   // Whole sizes, within what a box may be: in letters, and in width.
-  const least = Math.ceil(box.size * Math.max(SIZE.min / box.size, MIN_WIDTH / box.width));
+  const least = Math.ceil(box.size * Math.max(SIZE.min / box.size, Math.min(MIN_WIDTH, box.width) / box.width));
   const most = Math.floor(box.size * Math.min(SIZE.max / box.size, PAGE_WIDTH / box.width));
   const size = Math.min(most, Math.max(least, exact ? box.size * k : Math.round(box.size * k)));
   const by = size / box.size;
@@ -114,7 +114,7 @@ export function widened(
   reflow: (box: TextBox, width: number) => TextBox,
 ): TextBox {
   const across = GRIPS[side][0];
-  const width = Math.min(PAGE_WIDTH, Math.max(MIN_WIDTH, start.width + across * turned(by, -start.tilt).x));
+  const width = Math.min(PAGE_WIDTH, Math.max(leastWidth(start), start.width + across * turned(by, -start.tilt).x));
   const next = reflow(start, width);
   const at = (box: Box) => turned({ x: (-across * box.width) / 2, y: -box.height / 2 }, start.tilt);
   const [was, now] = [at(start), at(next)];

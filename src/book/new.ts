@@ -12,6 +12,7 @@ export const TEXT_DEFAULTS = {
   colour: PAPER_INK,
   align: "left",
   lineSpacing: 1.25,
+  follows: false,
 } as const;
 
 export function textHeight(box: Pick<TextBox, "lines" | "size" | "lineSpacing">): number {

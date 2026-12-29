@@ -659,6 +659,15 @@
     user-select: text;
   }
 
+  /* A few words on a phone are smaller than a finger: they are taken from as far round as one. */
+  @media (pointer: coarse) {
+    .page-box::before {
+      content: "";
+      position: absolute;
+      inset: min(0px, calc(50% - var(--reach) / 2));
+    }
+  }
+
   /* Safari on a phone keeps 3 px inside a text field that no style takes away: the field is
      widened by them, so that it breaks its lines where the page does. */
   @supports (-webkit-touch-callout: none) {

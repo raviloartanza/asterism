@@ -39,17 +39,28 @@ export function bounds(box: Box) {
 
 export const withinBottom = (box: Box) => bounds(box).bottom <= PAGE_HEIGHT + 1e-6;
 
-/** The box with another size, its first corner where it was: text grows away from its start. */
-function sizedFromTop<T extends Box>(box: T, width: number, height: number): T {
-  const start = topLeft(box);
-  const half = turned({ x: width / 2, y: height / 2 }, box.tilt);
-  return { ...box, width, height, x: start.x + half.x, y: start.y + half.y };
+/**
+ * The box with another size, a point of its upper side where it was: at `across` of its width,
+ * its left corner (0), its middle (0.5), or its right corner (1). Text grows away from where
+ * it is held.
+ */
+export function sizedFromTop<T extends Box>(box: T, width: number, height: number, across = 0): T {
+  const held = offset(box, (across - 0.5) * box.width, -box.height / 2);
+  const by = turned({ x: (0.5 - across) * width, y: height / 2 }, box.tilt);
+  return { ...box, width, height, x: held.x + by.x, y: held.y + by.y };
 }
 
 export const grownFromTop = <T extends Box>(box: T, height: number) => sizedFromTop(box, box.width, height);
 
-export const resized = <T extends Box>(box: T, width: number, height: number) =>
-  sizedFromTop(box, Math.min(PAGE_WIDTH, Math.max(MIN_WIDTH, width)), height);
+/**
+ * The least width a box can be given. One that follows a few words is narrower than any that
+ * is made so: it is not widened for that, and goes down to one letter's room.
+ */
+export const leastWidth = ({ width, size }: { width: number; size: number }) =>
+  width < MIN_WIDTH ? Math.min(width, size) : MIN_WIDTH;
+
+export const resized = <T extends Box & { size: number }>(box: T, width: number, height: number) =>
+  sizedFromTop(box, Math.min(PAGE_WIDTH, Math.max(leastWidth(box), width)), height);
 
 /** Shifts the box until it lies on the page; one longer than the page is centred that way. */
 export function keptOnPage<T extends Box>(box: T): T {
@@ -133,7 +144,8 @@ export function offPaper(shown: TextBox, lineSpacing: number, metrics: FontMetri
 }
 
 const ANCHORS = { left: "start", centre: "middle", right: "end" } as const;
-const ACROSS = { left: 0, centre: 0.5, right: 1 } as const;
+/** Where across a box its lines are held, by their alignment. */
+export const ACROSS = { left: 0, centre: 0.5, right: 1 } as const;
 
 /**
  * Where each stored line is drawn, in the box's own units. The baseline is where a browser

@@ -592,7 +592,8 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
       <canvas ref={paper} width={pixels.width} height={pixels.height} className="absolute inset-0 size-full" aria-hidden="true" />
       <div
         className="absolute top-0 left-0 origin-top-left"
-        style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT, transform: `scale(${scale})` }}
+        // `--reach` is a finger's 44 px in the page's units, for a box smaller than that.
+        style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT, transform: `scale(${scale})`, "--reach": `${44 / scale}px` } as CSSProperties}
       >
         {[...shown].sort(readingOrder).map((box) => (
           <div

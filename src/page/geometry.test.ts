@@ -67,6 +67,9 @@ describe("a box on the page", () => {
     expect(rounded(topLeft(wide))).toEqual(rounded(topLeft(box())));
     expect(resized(box(), 10, 35).width).toBe(120);
     expect(resized(box(), 5000, 35).width).toBe(1080);
+    // One that follows a few words is narrower than that already: it goes down to one letter's room.
+    expect(resized(box({ width: 60 }), 68, 55).width).toBe(68);
+    expect(resized(box({ width: 60 }), 10, 55).width).toBe(44);
   });
 
   it("tilts about its centre, snapping straight near level, and stays on the page", () => {

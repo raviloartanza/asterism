@@ -9,8 +9,8 @@ import type { Command } from "@/book/commands";
 import { newTextBox, textHeight, TEXT_DEFAULTS } from "@/book/new";
 import { PAGE_HEIGHT, PAGE_WIDTH, SIZE, type Book, type Paper, type TextBox } from "@/book/types";
 import { longestThatFits } from "./fit";
-import { bounds, grownFromTop, MIN_WIDTH, moved, resized, ruledUnder, tilted, withinBottom, type Point } from "./geometry";
-import { measureLines } from "./measure-lines";
+import { ACROSS, bounds, keptOnPage, MIN_WIDTH, moved, resized, ruledUnder, sizedFromTop, tilted, withinBottom, type Point } from "./geometry";
+import { layOut, measureLines } from "./measure-lines";
 import { keptFrom, shownOn } from "./shown";
 import { loadTypeface } from "./typefaces";
 
@@ -42,9 +42,9 @@ const TILT = { once: 1, held: 5 };
 /** How a step is taken: finely, as one of a button or key held down, and as part of which hold. */
 export type How = { fine?: boolean; held?: boolean; hold?: object };
 
-/** Room a new box leaves to the page's edges, and the narrowest one a tap starts. */
+/** Room a box leaves to the page's edges, and the least a box that follows its words wraps at. */
 const EDGE = 72;
-const NARROWEST_NEW = 360;
+const LEAST_ROOM = 240;
 /** Between a copy and its original, in page units. */
 const APART = 16;
 
@@ -65,7 +65,8 @@ function saying(step: Step, before: TextBox, now: TextBox) {
 }
 
 /** What a box's writing looks like, without its words and its place. */
-const styleOf = ({ typeface, size, weight, italic, underline, colour, align, lineSpacing, width, x }: TextBox) => ({
+const styleOf = ({ typeface, size, weight, italic, underline, colour, align, lineSpacing, follows, width, x }: TextBox) => ({
+  follows,
   typeface,
   size,
   weight,
@@ -85,10 +86,28 @@ function cutAtWord(kept: string, rest: string) {
   return { kept: kept.slice(0, word.index), rest: word[0] + rest };
 }
 
-/** The box with its lines as the browser breaks them now, grown downward to hold them. */
+/** How wide a box that follows its words may grow before they wrap: to the margin of the page. */
+function roomFor({ x, width, align }: TextBox) {
+  const room = {
+    left: PAGE_WIDTH - EDGE - (x - width / 2),
+    centre: 2 * Math.min(x - EDGE, PAGE_WIDTH - EDGE - x),
+    right: x + width / 2 - EDGE,
+  }[align];
+  return Math.max(room, width, LEAST_ROOM);
+}
+
+/**
+ * The box with its lines as the browser breaks them now, grown downward to hold them, and, if
+ * it follows its words, as wide as they are, held where their alignment holds them.
+ */
 function laidOut(box: TextBox, text: string): TextBox {
-  const lines = measureLines(text, box);
-  return grownFromTop({ ...box, text, lines }, textHeight({ ...box, lines }));
+  const room = box.follows ? roomFor(box) : box.width;
+  const { lines, widest } = layOut(text, { ...box, width: room });
+  // Where the browser lays nothing out (a test) the box keeps its width.
+  const width = box.follows && widest !== undefined ? Math.min(room, Math.max(box.size, Math.ceil(widest) + 1)) : box.width;
+  const next = sizedFromTop({ ...box, text, lines }, width, textHeight({ ...box, lines }), ACROSS[box.align]);
+  // Moved against an edge of the page, it grows away from it.
+  return box.follows ? { ...next, x: keptOnPage(next).x } : next;
 }
 
 /** Within the page as its paper shows it, and within what a book may hold (src/book/schema.ts). */
@@ -134,7 +153,9 @@ export function useEditing(store: Changes) {
       const now = boxOf(pageId, itemId);
       if (!now) return;
       const again = laidOut(now, now.text);
-      if (again.lines.join("\n") !== now.lines.join("\n")) store.apply({ type: "change-item", pageId, item: again });
+      if (again.width !== now.width || again.lines.join("\n") !== now.lines.join("\n")) {
+        store.apply({ type: "change-item", pageId, item: again });
+      }
     };
 
     /** The command that ends the writing with `box`; null where it would change nothing. */
@@ -173,10 +194,14 @@ export function useEditing(store: Changes) {
       set(keep && boxOf(pageId, itemId) ? only(pageId, itemId) : null);
     };
 
-    /** The box at another width, or as it was if its text would pass the page's bottom. */
+    /**
+     * The box at another width, which it keeps from then on; as it was where that is no other
+     * width, or its text would pass the page's bottom.
+     */
     const reflowed = (box: TextBox, width: number): TextBox => {
       const lines = measureLines(box.text, resized(box, width, box.height));
-      const next = resized({ ...box, lines }, width, textHeight({ ...box, lines }));
+      const next = resized({ ...box, lines, follows: false }, width, textHeight({ ...box, lines }));
+      if (next.width === box.width) return box;
       return next.width < box.width && !withinBottom(next) ? box : next;
     };
 
@@ -239,22 +264,28 @@ export function useEditing(store: Changes) {
       pending,
 
       /**
-       * Starts a text box whose first line is where the page was tapped: as wide as was
-       * dragged out, or else to the page's right margin.
+       * Starts a text box whose first line is where the page was tapped. A click begins one
+       * that follows its words, held at that point by their alignment; a drag, one of the
+       * width that was dragged out.
        */
       write(pageId: string, at: Point, take = false, dragged?: number) {
         finish();
-        const line = TEXT_DEFAULTS.size * TEXT_DEFAULTS.lineSpacing;
-        const narrowest = dragged === undefined ? NARROWEST_NEW : MIN_WIDTH;
-        const left = Math.min(Math.max(at.x, EDGE / 2), PAGE_WIDTH - EDGE / 2 - narrowest);
+        const { size, lineSpacing, align } = TEXT_DEFAULTS;
+        const line = size * lineSpacing;
         const top = Math.min(Math.max(at.y - line / 2, EDGE / 2), PAGE_HEIGHT - EDGE / 2 - line);
-        const width =
-          dragged === undefined ? PAGE_WIDTH - EDGE - left : Math.min(PAGE_WIDTH - EDGE / 2 - left, Math.max(MIN_WIDTH, dragged));
+        const follows = dragged === undefined;
+        // How much of the box lies before the point it is held at: of a dragged one, none.
+        const across = follows ? ACROSS[align] : 0;
+        const before = across * LEAST_ROOM;
+        const after = follows ? (1 - across) * LEAST_ROOM + EDGE : MIN_WIDTH + EDGE / 2;
+        const held = Math.min(Math.max(at.x, EDGE / 2 + before), PAGE_WIDTH - after);
+        const width = follows ? size : Math.min(PAGE_WIDTH - EDGE / 2 - held, Math.max(MIN_WIDTH, dragged));
         const draft = newTextBox({
           id: crypto.randomUUID(),
-          x: left + width / 2,
+          x: held + (0.5 - across) * width,
           y: top + line / 2,
           width,
+          follows,
           text: "",
           lines: [""],
         });

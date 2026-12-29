@@ -128,16 +128,18 @@ describe("the open book without graphics", () => {
     const [left, top, width] = place();
     await place_("Move right");
     await place_("Move down");
-    await place_("Narrower");
+    // Wider first: here the box is as wide as a browser without layout leaves it, and that is
+    // narrower than a step makes one.
+    await place_("Wider");
     expect(place()[0]).toBe(left + 8);
     expect(place()[1]).toBe(top + 8);
-    expect(place()[2]).toBe(width - 8);
+    expect(place()[2]).toBe(width + 8);
     await place_("Tilt right");
     expect(box().style.transform).toBe("rotate(1deg)");
     await place_("Tilt left");
     await place_("Move left");
     await place_("Move up");
-    await place_("Wider");
+    await place_("Narrower");
     expect(place()[2]).toBe(width);
   });
 

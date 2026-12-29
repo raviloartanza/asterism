@@ -350,3 +350,32 @@ test("on a small phone lying down the panel ends above the dock", async ({ page 
   const dock = page.getByRole("toolbar", { name: "Tools" });
   await expect.poll(async () => shared(await box(panel), await box(dock))).toBe(0);
 });
+
+test("a box begun with a click is as wide as its words, and wraps at the margin of the page", async ({ page }) => {
+  await takeBook(page);
+  const sheet = await box(emptyPage(page));
+  // Page units to CSS pixels.
+  const unit = sheet.width / 1080;
+  await page.mouse.dblclick(sheet.x + 200 * unit, sheet.y + 300 * unit);
+  const field = page.getByRole("textbox", { name: "Text" });
+  await expect(field).toBeFocused();
+  await page.keyboard.type("Sea air");
+  const item = page.locator("[data-item]");
+  const short = await box(item);
+  // Where it was clicked, to the pixel a pointer says.
+  expect(Math.abs(short.x - sheet.x - 200 * unit)).toBeLessThan(1.5);
+  // Two short words at 44 units are far from half the page.
+  expect(short.width).toBeLessThan(220 * unit);
+  await page.keyboard.type(", and the tide went out past the last of the boats and left them lying on the sand");
+  const long = await box(item);
+  expect(long.x).toBeCloseTo(short.x, 1);
+  expect(long.x + long.width).toBeLessThanOrEqual(sheet.x + 1008 * unit + 1);
+  expect(long.height).toBeGreaterThan(short.height * 1.5);
+  await page.keyboard.press("Escape");
+  // Close round them: no line as it is drawn is wider than the box, and one all but fills it.
+  const widths = await item.locator("text").evaluateAll((lines) => lines.map((line) => (line as SVGTextElement).getComputedTextLength()));
+  const wide = await item.evaluate((element) => parseFloat((element as HTMLElement).style.width));
+  expect(widths.length).toBeGreaterThan(1);
+  expect(Math.max(...widths)).toBeLessThanOrEqual(wide + 0.5);
+  expect(Math.max(...widths)).toBeGreaterThan(wide - 30);
+});
