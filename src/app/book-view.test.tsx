@@ -58,7 +58,7 @@ function open({ live = true, ...book }: Partial<Book> & { live?: boolean } = {})
   return { ...view, store, session, onReady, onClose, onGone, ref, hide };
 }
 
-const shown = () => screen.getByRole("status").getAttribute("aria-label");
+const shown = () => screen.getByRole("status", { name: /^Page/ }).getAttribute("aria-label");
 const press = (name: string) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
 const key = (name: string) => act(async () => fireEvent.keyDown(document.body, { key: name }));
 

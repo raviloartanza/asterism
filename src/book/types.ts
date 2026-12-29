@@ -42,6 +42,9 @@ type ItemBase = {
   tilt: number;
 };
 
+/** The sizes letters may have, in page units. */
+export const SIZE = { min: 8, max: 400 } as const;
+
 export type TextBox = ItemBase & {
   kind: "text";
   text: string;

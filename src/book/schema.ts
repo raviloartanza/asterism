@@ -6,23 +6,7 @@
 import { FIGURE_MAX, FIGURE_MIN, SQUARE, type Constellation, type Line, type Point } from "./constellation";
 import type { BookRecord } from "./record";
 import { TYPEFACES } from "./typefaces";
-import {
-  ALIGNMENTS,
-  MAX_PAGES,
-  NAMED_COLOURS,
-  PAGE_HEIGHT,
-  PAGE_WIDTH,
-  PAPER_KINDS,
-  PAPER_TONES,
-  PAPER_INK,
-  SCHEMA_VERSION,
-  type Book,
-  type Colour,
-  type Item,
-  type Page,
-  type Paper,
-  type TextBox,
-} from "./types";
+import { ALIGNMENTS, MAX_PAGES, NAMED_COLOURS, PAGE_HEIGHT, PAGE_WIDTH, PAPER_KINDS, PAPER_TONES, PAPER_INK, SCHEMA_VERSION, type Book, type Colour, type Item, type Page, type Paper, type TextBox, SIZE } from "./types";
 
 export type Read<T> = { ok: true; value: T } | { ok: false; at: string };
 
@@ -114,7 +98,7 @@ const textBox = record<TextBox>({
   text: text(5000),
   lines: list(text(500), 200),
   typeface: oneOf(...TYPEFACES.map((face) => face.id)),
-  size: number(8, 400),
+  size: number(SIZE.min, SIZE.max),
   weight: number(100, 900, true),
   italic: flag,
   underline: flag,

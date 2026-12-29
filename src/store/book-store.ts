@@ -8,6 +8,8 @@ export type BookStore = ReturnType<typeof createBookStore>;
 export function createBookStore() {
   let state: Edited | null = null;
   const listeners = new Set<() => void>();
+  /** The hold whose step was the latest change (a button kept down), if it was one. */
+  let held: object | null = null;
 
   const become = (next: Edited | null) => {
     if (next === state) return false;
@@ -16,15 +18,29 @@ export function createBookStore() {
     return true;
   };
 
-  const step = (take: (from: Edited) => Edited, command: Command | undefined) =>
-    state && command && become(take(state)) ? command : null;
+  const step = (take: (from: Edited) => Edited, command: Command | undefined) => {
+    held = null;
+    return state && command && become(take(state)) ? command : null;
+  };
 
   return {
     book: (): Book | null => state?.book ?? null,
-    open: (book: Book) => void become({ book, history: newHistory() }),
+    open: (book: Book) => {
+      held = null;
+      become({ book, history: newHistory() });
+    },
     close: () => void become(null),
-    /** False when the command does not fit and nothing changed. */
-    apply: (command: Command) => state !== null && become(perform(state, command)),
+    /**
+     * False when the command does not fit and nothing changed. Changes given the same `hold`,
+     * one after another, are one step to take back.
+     */
+    apply(command: Command, hold?: object) {
+      if (state === null) return false;
+      const next = perform(state, command, hold !== undefined && hold === held);
+      if (next === state) return false;
+      held = hold ?? null;
+      return become(next);
+    },
     /** Takes the latest change back; gives the command that did it, or null where there was none. */
     undo: (): Command | null => step(undo, state?.history.undo.at(-1)),
     redo: (): Command | null => step(redo, state?.history.redo.at(-1)),

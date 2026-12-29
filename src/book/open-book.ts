@@ -34,8 +34,6 @@ export type Layout = {
   right: Rect;
 };
 
-/** Room kept above the book for the way back, the title, and what takes a change back. */
-const KEPT_ABOVE = 60;
 /**
  * The rows of the dock under the open book: on a phone held upright the page buttons are its
  * upper row (app/globals.css has the same rule).
@@ -59,6 +57,17 @@ export function panelPlace({ width, height }: Viewport): PanelPlace {
   return { side: "bottom", size: Math.round(height * (width >= 768 ? 0.4 : 0.45)) };
 }
 
+/** What is kept free under the book: for the dock, or for a panel that comes from below. */
+export function keptUnder({ width, height }: Viewport, place: PanelPlace | null): number {
+  if (place?.side === "bottom") return place.size + 8;
+  // The dock takes its second row by the window's width; a plate at the right leaves it room.
+  const beside = place?.side === "left" ? place.size : 0;
+  return dockRows(width - beside, height) === 2 ? 136 : height < 500 ? 76 : 88;
+}
+
+/** What is kept free above the book: the row with the way back and the title. */
+export const TOP_ROW = 60;
+
 /** `panel`: whether one is open, for which the book moves aside or up and stays whole. */
 export function openBookLayout(viewport: Viewport, panel = false): Layout {
   const { dpr } = viewport;
@@ -69,22 +78,14 @@ export function openBookLayout(viewport: Viewport, panel = false): Layout {
   const width = viewport.width - beside;
   // A panel from the bottom holds the page buttons itself.
   const { height } = viewport;
-  const keptUnder =
-    place?.side === "bottom"
-      ? place.size + 8
-      : // The dock takes its second row by the window's width; a plate at the right leaves it room.
-        dockRows(place?.side === "right" ? viewport.width : width, height) === 2
-        ? 136
-        : height < 500
-          ? 76
-          : 88;
+  const under = keptUnder(viewport, place);
   const rim = BINDING.block + BINDING.cover;
   const half = BINDING.gutter + PAGE_WIDTH + rim;
   const bookWidth = shown === 2 ? half * 2 : half + BINDING.sliver;
   // Sky is seen on every side (DESIGN.md, Layout): beside two pages 3% of the width, and beside
   // one page 4% on a tablet and 5% on a phone.
   const margin = shown === 2 ? Math.max(16, width * 0.03) : width * (width < 768 ? 0.05 : 0.04);
-  const room = height - KEPT_ABOVE - keptUnder;
+  const room = height - TOP_ROW - under;
   const fit = Math.min((width - margin * 2) / bookWidth, room / (PAGE_HEIGHT + rim * 2));
 
   // A page is 3k by 4k device pixels, so that both sides are whole and the shape is exact.
@@ -97,7 +98,7 @@ export function openBookLayout(viewport: Viewport, panel = false): Layout {
     shown === 2
       ? Math.round((from + width / 2) * dpr)
       : Math.round((from + (width - bookWidth * scale) / 2 + BINDING.sliver * scale) * dpr);
-  const top = Math.round((KEPT_ABOVE + (room - page.height / dpr) / 2) * dpr);
+  const top = Math.round((TOP_ROW + (room - page.height / dpr) / 2) * dpr);
   const at = (x: number): Rect => ({
     x: x / dpr,
     y: top / dpr,

@@ -1,63 +1,183 @@
 "use client";
 
 /**
- * The small bar of a selected item (DESIGN.md, Selection frame; PRD FR-19): its order among
- * the others, a copy, and its removal. It serves any item.
+ * The item bar (DESIGN.md, The three places of an open book; PRD FR-19): what is used most on
+ * the selected item, by its kind. A toolbar named after the item, reached from it with Tab.
  */
+import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { facesOf } from "@/book/typefaces";
+import { SIZE } from "@/book/types";
 import { Button } from "./button";
+import type { Cut } from "./icons/burin.mts";
 import { Icon } from "./icons/icon";
-import { bringForward, duplicate, paper as details, remove, sendBack } from "./icons/open";
+import { add, bold, details, italic, minus, remove } from "./icons/open";
+import { OFFERS, type BarPiece, type ItemActions } from "./offers";
+import { useHold, type Held } from "./use-hold";
+
+/** A step of the letters, in page units, and the fine one that Alt takes. */
+const STEP = 8;
+
+type Spot = { x: number; y: number };
+
+function Press({
+  name,
+  cut,
+  pressed,
+  off,
+  press,
+  ...more
+}: {
+  name: string;
+  cut: Cut;
+  pressed?: boolean;
+  off?: boolean;
+  press: () => void;
+  "data-details"?: boolean;
+}) {
+  return (
+    <Button
+      aria-label={name}
+      data-tip={name}
+      aria-pressed={pressed}
+      variant="quiet"
+      className="size-11"
+      disabled={off}
+      // The item keeps the focus, and with it its selection.
+      onPointerDown={(event) => event.preventDefault()}
+      onClick={press}
+      {...more}
+    >
+      <Icon cut={cut} />
+    </Button>
+  );
+}
+
+function Stepper({ name, cut, off, step }: { name: string; cut: Cut; off: boolean; step: Held }) {
+  return (
+    <Button aria-label={name} data-tip={name} variant="quiet" className="size-11" disabled={off} {...useHold(step)}>
+      <Icon cut={cut} />
+    </Button>
+  );
+}
+
+/** Whatever stands for the item on the page: its field while it is written. */
+const itemOf = (id: string) => {
+  const item = document.querySelector<HTMLElement>(`[data-item="${id}"]`);
+  return item?.querySelector("textarea") ?? item;
+};
+
+/** One stop for Tab, and the arrows along the pieces (the toolbar pattern). */
+function useToolbar(bar: RefObject<HTMLDivElement | null>, itemId: string) {
+  const at = useRef(0);
+  const pieces = () => [...bar.current!.querySelectorAll<HTMLButtonElement>("button:enabled")];
+  useLayoutEffect(() => {
+    const all = pieces();
+    const stop = Math.min(at.current, all.length - 1);
+    all.forEach((piece, index) => (piece.tabIndex = index === stop ? 0 : -1));
+  });
+  const go = (to: number) => {
+    const all = pieces();
+    const next = all[(to + all.length) % all.length];
+    all.forEach((piece) => (piece.tabIndex = piece === next ? 0 : -1));
+    at.current = all.indexOf(next);
+    next.focus();
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    const here = pieces().indexOf(event.target as HTMLButtonElement);
+    const moves: Record<string, number> = { ArrowLeft: here - 1, ArrowRight: here + 1, Home: 0, End: -1 };
+    if (event.key in moves) {
+      event.preventDefault();
+      return go(moves[event.key]);
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      itemOf(itemId)?.focus();
+    }
+    if (event.key === "Tab") {
+      // Onward from the item, as if the bar were part of it; back, to the item itself.
+      itemOf(itemId)?.focus();
+      if (event.shiftKey) event.preventDefault();
+    }
+  };
+  return onKeyDown;
+}
 
 export function ItemBar({
-  at,
-  first,
-  last,
-  onForward,
-  onBack,
-  onDuplicate,
-  onRemove,
+  actions,
   detailed,
   onDetails,
+  stand,
 }: {
-  /** Where its middle and its top are, in CSS pixels of the view. */
-  at: { x: number; y: number };
-  /** It lies under every other item, or over every other. */
-  first: boolean;
-  last: boolean;
-  onForward: () => void;
-  onBack: () => void;
-  onDuplicate: () => void;
-  onRemove: () => void;
+  actions: ItemActions;
   /** The properties panel is open. */
   detailed: boolean;
   onDetails: () => void;
+  stand: ((size: { width: number; height: number }) => Spot) | null;
 }) {
-  const actions = [
-    { name: "Bring forward", cut: bringForward, press: onForward, off: last },
-    { name: "Send back", cut: sendBack, press: onBack, off: first },
-    { name: "Duplicate", cut: duplicate, press: onDuplicate, off: false },
-    { name: "Remove", cut: remove, press: onRemove, off: false },
-    { name: "Details", cut: details, press: onDetails, off: false, pressed: detailed },
-  ];
+  const { item } = actions;
+  const offer = OFFERS[item.kind];
+  const faces = facesOf(item.typeface);
+  const bar = useRef<HTMLDivElement>(null);
+  const onKeyDown = useToolbar(bar, item.id);
+  // By the item, where `stand` says for the bar's size; or, on a phone, at its one place above
+  // what is at the foot of the window: the dock, or the keyboard.
+  useLayoutEffect(() => {
+    const element = bar.current!;
+    if (stand) {
+      const { x, y } = stand({ width: element.offsetWidth, height: element.offsetHeight });
+      element.style.left = `${x}px`;
+      element.style.top = `${y}px`;
+      element.style.bottom = "";
+      return;
+    }
+    const view = window.visualViewport;
+    const place = () => {
+      const keyboard = view ? window.innerHeight - view.height - view.offsetTop : 0;
+      const dock = document.querySelector(".dock")?.getBoundingClientRect().top ?? window.innerHeight;
+      element.style.left = element.style.top = "";
+      element.style.bottom = `${(keyboard > 80 ? keyboard : window.innerHeight - dock) + 8}px`;
+    };
+    place();
+    view?.addEventListener("resize", place);
+    view?.addEventListener("scroll", place);
+    return () => {
+      view?.removeEventListener("resize", place);
+      view?.removeEventListener("scroll", place);
+    };
+  });
+  const words = item.text.trim().replace(/\s+/g, " ").slice(0, 40);
+
+  const size = (by: 1 | -1) => (hold: object, fine: boolean) => actions.size(by * (fine ? 1 : STEP), hold);
+  const pieces: Record<BarPiece, ReactNode> = {
+    size: (
+      <span key="size" className="bar-size">
+        <Stepper name="Smaller" cut={minus} off={item.size <= SIZE.min} step={size(-1)} />
+        <output className="bar-figure" aria-label={`Size ${Math.round(item.size)}`}>
+          {Math.round(item.size)}
+        </output>
+        <Stepper name="Larger" cut={add} off={item.size >= SIZE.max} step={size(1)} />
+      </span>
+    ),
+    bold: faces.bold && <Press key="bold" name="Bold" cut={bold} pressed={item.weight >= 600} press={actions.bold} />,
+    italic: faces.italic && <Press key="italic" name="Italic" cut={italic} pressed={item.italic} press={actions.italic} />,
+    remove: <Press key="remove" name="Remove" cut={remove} press={actions.remove} />,
+    details: <Press key="details" name="Details" cut={details} pressed={detailed} press={onDetails} data-details />,
+  };
+
   return (
-    <div role="group" aria-label="Selected item" data-chrome data-controls className="item-bar plate" style={{ left: at.x, top: at.y }}>
-      {actions.map(({ name, cut, press, off, pressed }) => (
-        <Button
-          key={name}
-          aria-label={name}
-          data-tip={name}
-          variant="quiet"
-          className="size-11"
-          disabled={off}
-          aria-pressed={pressed}
-          data-details={name === "Details" || undefined}
-          // The item keeps the focus, and with it its selection.
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={press}
-        >
-          <Icon cut={cut} />
-        </Button>
-      ))}
+    <div
+      ref={bar}
+      role="toolbar"
+      aria-label={words ? `${offer.name}: ${words}` : offer.name}
+      data-chrome
+      data-controls
+      data-item-bar
+      data-docked={!stand || undefined}
+      className="item-bar plate"
+      onKeyDown={onKeyDown}
+    >
+      {offer.bar.map((piece) => pieces[piece])}
     </div>
   );
 }

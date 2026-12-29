@@ -64,6 +64,36 @@ describe("the open book", () => {
     expect(store.redo()).toMatchObject({ type: "add-item", pageId });
   });
 
+  it("takes all the steps of one hold back together (FR-20)", () => {
+    const store = createBookStore();
+    store.open(make());
+    const pageId = store.book()!.pages[0].id;
+    store.apply(writeOn(pageId));
+    const tilted = (tilt: number) => ({
+      type: "change-item" as const,
+      pageId,
+      item: { ...(writeOn(pageId).item as ReturnType<typeof newTextBox>), tilt },
+    });
+    const tilt = () => store.book()!.pages[0].items[0].tilt;
+    const hold = {};
+    store.apply(tilted(1), hold);
+    store.apply(tilted(2), hold);
+    store.apply(tilted(3), hold);
+    store.undo();
+    expect(tilt()).toBe(0);
+    store.redo();
+    expect(tilt()).toBe(3);
+    // A hold that was broken into, and another hold, are steps of their own.
+    store.apply(tilted(4), hold);
+    store.apply(tilted(5));
+    store.apply(tilted(6), hold);
+    store.apply(tilted(7), {});
+    for (const before of [6, 5, 4, 3]) {
+      store.undo();
+      expect(tilt()).toBe(before);
+    }
+  });
+
   it("forgets the history when a book is closed", () => {
     const store = createBookStore();
     const book = make();

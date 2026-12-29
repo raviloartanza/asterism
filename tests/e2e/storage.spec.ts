@@ -10,7 +10,7 @@ test.use({ contextOptions: { reducedMotion: "reduce" } });
 const engines = { tag: "@engines" };
 
 const saved = (page: Page) => page.locator(".save-status");
-const counter = (page: Page) => page.getByRole("status");
+const counter = (page: Page) => page.getByRole("status", { name: /^Page \d/ });
 const notice = (page: Page, words: string) => page.getByRole("alert").filter({ hasText: words });
 
 const FULL = "This browser has no room left. Your last change isn't saved.";

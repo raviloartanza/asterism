@@ -1132,9 +1132,42 @@
     position: absolute;
     z-index: 20;
     display: flex;
+    align-items: center;
     gap: 0.125rem;
+    width: max-content;
+    max-width: calc(100% - 1rem);
     padding: 0.25rem;
-    translate: -50% 0;
+    overflow-x: auto;
+    transition: opacity var(--duration-feedback) var(--ease-feedback);
+  }
+
+  @starting-style {
+    .item-bar {
+      opacity: 0;
+    }
+  }
+
+  /* A phone: at its one place (ui/item-bar.tsx says how high), sliding sideways where it is
+     longer than the window. */
+  .item-bar[data-docked] {
+    position: fixed;
+    z-index: 40;
+    right: 0;
+    left: 0;
+    margin-inline: auto;
+    scrollbar-width: none;
+  }
+
+  .bar-size {
+    display: flex;
+    align-items: center;
+  }
+
+  .bar-figure {
+    min-width: 2.25rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    @apply text-label;
   }
 
   /* Out of the way while the item is being dragged, resized, or tilted. */

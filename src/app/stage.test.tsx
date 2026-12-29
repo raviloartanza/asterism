@@ -220,7 +220,7 @@ describe("the closed book", () => {
     await kept("Summer");
     render(<Stage />);
     await open();
-    expect(screen.getByRole("status").getAttribute("aria-label")).toBe("Page 5–6 of 12");
+    expect(screen.getByRole("status", { name: /^Page/ }).getAttribute("aria-label")).toBe("Page 5–6 of 12");
     expect(window.history.state?.asterism).toBe("book");
     expect(document.querySelector("main")!.hasAttribute("inert")).toBe(true);
   });

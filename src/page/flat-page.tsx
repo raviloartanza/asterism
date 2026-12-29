@@ -238,6 +238,13 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     writeNow(() => editing.write(page.id, nextPlace(page)));
   };
 
+  /** The keyboard to the item bar, where there is one. */
+  const toBar = () => {
+    const piece = document.querySelector<HTMLElement>("[data-item-bar] [tabindex='0']");
+    piece?.focus();
+    return Boolean(piece);
+  };
+
   const onBoxKey = (event: KeyboardEvent, box: TextBox) => {
     if (event.target !== event.currentTarget) return;
     const remove = () => {
@@ -253,6 +260,8 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
         editing.finish();
       },
     };
+    // The item bar comes next after its item.
+    if (event.key === "Tab" && !event.shiftKey && toBar()) return event.preventDefault();
     const step = KEYS[event.key];
     const action = step ? () => editing.arrange(page.id, box.id, step, event.altKey) : others[event.key];
     if (!action) return;
@@ -412,6 +421,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
                   onCompositionEnd={(event) => editing.type(event.currentTarget.value)}
                   onKeyDown={(event) => {
                     event.stopPropagation();
+                    if (event.key === "Tab" && !event.shiftKey && toBar()) event.preventDefault();
                     if (event.key === "Escape") {
                       event.preventDefault();
                       close();

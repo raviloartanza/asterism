@@ -8,10 +8,10 @@
  */
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type Ref } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { coverRect, panelPlace, viewOf, type Layout, type Viewport } from "@/book/open-book";
+import { coverRect, keptUnder, panelPlace, TOP_ROW, viewOf, type Layout, type Viewport } from "@/book/open-book";
 import { createPictures, type Pictures } from "@/page/pictures";
 import { cleanTitle } from "@/book/title";
-import { MAX_PAGES } from "@/book/types";
+import { MAX_PAGES, type TextBox } from "@/book/types";
 import { FlatPage } from "@/page/flat-page";
 import { bounds } from "@/page/geometry";
 import { invited } from "@/page/invitation";
@@ -38,6 +38,7 @@ import { useTools } from "./use-tools";
 import { useTurning } from "./use-turning";
 import { useGlide, useGlidingLayout } from "./use-glide";
 import { useLeaving } from "./use-leaving";
+import { barPlace } from "./bar-place";
 import { usePanels } from "./use-panels";
 
 export type BookHandle = {
@@ -239,8 +240,7 @@ export function BookView({
   }, [turns.first, turns.turning, live]);
 
   const count = book.pages.length;
-  // A box that is selected and not being written gets its bar.
-  const chosen = editing.selection && !editing.selection.draft ? editing.selection : null;
+  const chosen = editing.selection;
   /** The selected item as it stands, being written or not. */
   const item =
     editing.selection &&
@@ -280,20 +280,45 @@ export function BookView({
     const box = selection.draft ?? page?.items.find((item) => item.id === selection.itemId);
     if (!rect || !box) return null;
     const around = bounds(shownOn(box, page.paper));
+    const on = (x: number, y: number) => ({ x: rect.x + x * layout.scale, y: rect.y + y * layout.scale });
+    const [from, to] = [on(around.left, around.top), on(around.right, around.bottom)];
     return {
       index,
       rect,
-      middle: rect.x + ((around.left + around.right) / 2) * layout.scale,
-      top: rect.y + around.top * layout.scale,
-      bottom: rect.y + around.bottom * layout.scale,
+      middle: (from.x + to.x) / 2,
+      item: { left: from.x, top: from.y, right: to.x, bottom: to.y },
     };
   };
   const boxAt = onScreen();
   const itemsThere = boxAt ? book.pages[boxAt.index].items : [];
   const order = itemsThere.findIndex((item) => item.id === editing.selection?.itemId);
-  /** A bar of this width, about `x` where it fits the window. */
+  /** A button of this width, about `x` where it fits the window. */
   const within = (x: number, width: number) =>
     Math.min(Math.max(x, width / 2 + 8), (viewport?.width ?? 0) - width / 2 - 8);
+  /** Where the item bar stands by the selected item: in the room the other plates leave. */
+  const byItem = (size: { width: number; height: number }) => {
+    const { item } = boxAt!;
+    const beside = place && aside && place.side !== "bottom" ? place : null;
+    return barPlace(item, { ...item, top: item.top - 32 }, size, {
+      left: beside?.side === "left" ? beside.size : 0,
+      top: TOP_ROW,
+      right: viewport!.width - (beside?.side === "right" ? beside.size : 0),
+      bottom: viewport!.height - keptUnder(viewport!, aside ? place : null),
+    });
+  };
+  const actionsOf = (pageId: string, item: TextBox): ItemActions => ({
+    item,
+    first: order === 0,
+    last: order === itemsThere.length - 1,
+    size: (by, hold) => editing.resize(pageId, item.id, by, hold),
+    bold: () => editing.bold(pageId, item.id),
+    italic: () => editing.italic(pageId, item.id),
+    step: (step) => editing.arrange(pageId, item.id, step),
+    order: (by) => editing.order(pageId, item.id, by),
+    duplicate: () => editing.duplicate(pageId, item.id),
+    remove: () => editing.remove(pageId, item.id),
+  });
+  const actions = boxAt && chosen && item ? actionsOf(chosen.pageId, item) : null;
 
   const turnControls = (compact: boolean) => (
     <TurnControls
@@ -306,14 +331,6 @@ export function BookView({
     />
   );
   const fromBelow = leavingPanel !== null && place?.side === "bottom";
-  const actionsOf = (pageId: string, itemId: string): ItemActions => ({
-    first: order === 0,
-    last: order === itemsThere.length - 1,
-    step: (step) => editing.arrange(pageId, itemId, step),
-    order: (by) => editing.order(pageId, itemId, by),
-    duplicate: () => editing.duplicate(pageId, itemId),
-    remove: () => editing.remove(pageId, itemId),
-  });
   return (
     <div
       ref={root}
@@ -390,21 +407,18 @@ export function BookView({
           </div>
         )}
       </div>
-      {boxAt && chosen && (
+      {/* On a phone a panel from below stands where the bar would. */}
+      {actions && !(narrow && fromBelow) && (
         <ItemBar
-          at={{
-            x: within(boxAt.middle, 200),
-            // Below the box, clear of the tilt handle above it; above where there is no room.
-            y: boxAt.bottom + 72 <= boxAt.rect.y + boxAt.rect.height ? boxAt.bottom + 20 : boxAt.top - 116,
-          }}
-          first={order === 0}
-          last={order === itemsThere.length - 1}
-          onForward={() => editing.order(chosen.pageId, chosen.itemId, 1)}
-          onBack={() => editing.order(chosen.pageId, chosen.itemId, -1)}
-          onDuplicate={() => editing.duplicate(chosen.pageId, chosen.itemId)}
-          onRemove={() => editing.remove(chosen.pageId, chosen.itemId)}
+          key={actions.item.id}
+          actions={actions}
           detailed={panel === "properties"}
-          onDetails={() => (panel === "properties" ? setPanel(null) : setPanel("properties"))}
+          onDetails={() => {
+            if (panel === "properties") return setPanel(null);
+            editing.finish(true);
+            setPanel("properties");
+          }}
+          stand={narrow ? null : byItem}
         />
       )}
       {boxAt && editing.selection?.overflow != null && (boxAt.index < count - 1 || count < MAX_PAGES) && (
@@ -415,7 +429,7 @@ export function BookView({
           style={{
             left: within(boxAt.middle, 260),
             // Under the box; at the foot of a full page, across its edge, clear of the last line.
-            top: Math.min(boxAt.bottom + 8, boxAt.rect.y + boxAt.rect.height - 12),
+            top: Math.min(boxAt.item.bottom + 8, boxAt.rect.y + boxAt.rect.height - 12),
           }}
         >
           <Button
@@ -500,8 +514,8 @@ export function BookView({
           }
           onClose={closePanel}
         >
-          {item && editing.selection ? (
-            <panels.ItemParts kind={item.kind} actions={actionsOf(editing.selection.pageId, item.id)} />
+          {actions ? (
+            <panels.ItemParts kind={actions.item.kind} actions={actions} />
           ) : (
             <panels.PaperPanel
               paper={book.pages[tools.current].paper}

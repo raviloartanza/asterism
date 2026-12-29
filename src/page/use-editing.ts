@@ -7,9 +7,9 @@
 import { useMemo, useRef, useState } from "react";
 import type { Command } from "@/book/commands";
 import { newTextBox, textHeight, TEXT_DEFAULTS } from "@/book/new";
-import { PAGE_HEIGHT, PAGE_WIDTH, type Book, type Paper, type TextBox } from "@/book/types";
+import { PAGE_HEIGHT, PAGE_WIDTH, SIZE, type Book, type Paper, type TextBox } from "@/book/types";
 import { longestThatFits } from "./fit";
-import { grownFromTop, moved, resized, ruledUnder, tilted, withinBottom, type Point } from "./geometry";
+import { bounds, grownFromTop, moved, resized, ruledUnder, tilted, withinBottom, type Point } from "./geometry";
 import { measureLines } from "./measure-lines";
 import { keptFrom, shownOn } from "./shown";
 import { loadTypeface } from "./typefaces";
@@ -31,7 +31,7 @@ export type Selection = {
 export type Editing = ReturnType<typeof useEditing>;
 
 /** What writing needs of the open book: to read it, and to change it by a command. */
-type Changes = { book(): Book | null; apply(command: Command): unknown };
+type Changes = { book(): Book | null; apply(command: Command, hold?: object): unknown };
 
 /** One step of a text box, by a key or a button: no dragging needed. */
 export type Step = "left" | "right" | "up" | "down" | "narrower" | "wider" | "tilt-left" | "tilt-right";
@@ -166,6 +166,39 @@ export function useEditing(store: Changes) {
       return next.width < box.width && !withinBottom(next) ? box : next;
     };
 
+    /** A box as it stands now: as it is being written, or as the book has it. */
+    const standing = (pageId: string, itemId: string) => {
+      const draft = latest.current?.draft;
+      return draft?.id === itemId ? draft : (boxOf(pageId, itemId) as TextBox | undefined);
+    };
+
+    /** What is being written takes the change with it; else the book does. */
+    const put = (pageId: string, box: TextBox, hold?: object) => {
+      const now = latest.current;
+      if (now?.draft?.id === box.id) set({ ...now, draft: box });
+      else store.apply({ type: "change-item", pageId, item: box }, hold);
+    };
+
+    /**
+     * Other letters for a box, its first corner where it was, or further up where they would
+     * pass the page's bottom. Letters the page cannot hold change nothing.
+     */
+    const restyle = (
+      pageId: string,
+      itemId: string,
+      patch: (box: TextBox) => Partial<Pick<TextBox, "size" | "weight" | "italic">>,
+      hold?: object,
+    ) => {
+      const own = standing(pageId, itemId);
+      if (!own) return;
+      const paper = paperOf(pageId);
+      const box = asWritten(pageId, own);
+      let next = laidOut({ ...box, ...patch(box) }, box.text);
+      const over = bounds(shownOn(next, paper, true)).bottom - PAGE_HEIGHT;
+      if (over > 0) next = moved(next, 0, -over);
+      if (holds(next, paper)) put(pageId, next, hold);
+    };
+
     /** A move, a tilt, or a new width of a box that is in the book, given as it is shown. */
     const change = (pageId: string, shown: TextBox) => {
       const before = boxOf(pageId, shown.id);
@@ -286,6 +319,19 @@ export function useEditing(store: Changes) {
 
       change,
       reflowed,
+
+      /** Larger or smaller letters, by so many units. */
+      resize(pageId: string, itemId: string, by: number, hold?: object) {
+        restyle(pageId, itemId, (box) => ({ size: Math.min(SIZE.max, Math.max(SIZE.min, box.size + by)) }), hold);
+      },
+
+      bold(pageId: string, itemId: string) {
+        restyle(pageId, itemId, (box) => ({ weight: box.weight >= 600 ? 400 : 700 }));
+      },
+
+      italic(pageId: string, itemId: string) {
+        restyle(pageId, itemId, (box) => ({ italic: !box.italic }));
+      },
 
       arrange(pageId: string, itemId: string, step: Step, fine = false) {
         const own = boxOf(pageId, itemId);

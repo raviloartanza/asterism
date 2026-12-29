@@ -58,7 +58,7 @@ const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("b
 const press = (name: string | RegExp) => act(async () => fireEvent.click(button(name)));
 const key = (name: string, more: object = {}, on: Element = document.body) =>
   act(async () => void fireEvent.keyDown(on, { key: name, ...more }));
-const turnedTo = () => screen.getByRole("status").getAttribute("aria-label");
+const turnedTo = () => screen.getByRole("status", { name: /^Page/ }).getAttribute("aria-label");
 const page = (number: number) => screen.getByRole("group", { name: `Page ${number}. Press Enter to write.` });
 const INVITATION = "Write, stick, draw. It's yours.";
 
@@ -119,14 +119,12 @@ describe("the Paper panel (PRD FR-16)", () => {
 
 describe("the properties panel (DESIGN.md, Layout: the three places)", () => {
   const panel = (name: string) => screen.queryByRole("complementary", { name });
-  const select = (name: string) => act(async () => screen.getByRole("group", { name }).focus());
   const letGo = () =>
     act(async () => {
       fireEvent.pointerDown(page(1));
       page(1).focus();
       fireEvent.click(page(1));
     });
-  const two = () => open((book) => void book.pages[0].items.push(words("one", 540, 300), words("two", 540, 600)));
   const inDock = () => within(dock).getAllByRole("button").map((one) => one.textContent);
 
   it("stands at the right, and opens with Details, never by itself", async () => {
@@ -236,25 +234,131 @@ describe("undo and redo (PRD FR-20)", () => {
   });
 });
 
-describe("the bar of a selected item (PRD FR-19)", () => {
-  const select = (name: string) => act(async () => screen.getByRole("group", { name }).focus());
+const select = (name: string) => act(async () => screen.getByRole("group", { name }).focus());
+const bar = (name: string) => within(screen.getByRole("toolbar", { name: `Writing: ${name}` }));
+const inPanel = () => within(screen.getByRole("complementary", { name: "Writing" }));
+const inPlace = (name: string) => act(async () => fireEvent.click(inPanel().getByRole("button", { name })));
+const two = () => open((book) => void book.pages[0].items.push(words("one", 540, 300), words("two", 540, 600)));
 
-  it("brings forward, sends back, duplicates, and removes, each a step for undo", async () => {
-    const { store, items } = open((book) => void book.pages[0].items.push(words("one", 540, 300), words("two", 540, 600)));
+describe("the bar of a selected item (PRD FR-19)", () => {
+  const names = (of: string) =>
+    bar(of)
+      .getAllByRole("button")
+      .map((one) => one.getAttribute("aria-label"));
+  const inBar = (name: string, more: object = {}) =>
+    act(async () => fireEvent.click(bar("one").getByRole("button", { name }), more));
+
+  it("is a toolbar named after the item: size, bold, remove, and Details", async () => {
+    two();
+    await select("one");
+    // Caveat, the typeface a box starts with, has no italic.
+    expect(names("one")).toEqual(["Smaller", "Larger", "Bold", "Remove", "Details"]);
+    expect(bar("one").getByRole("status").textContent).toBe("44");
+  });
+
+  it("steps the size by 8 units, by 1 with Alt, each one step to take back", async () => {
+    const { store, items } = two();
+    await select("one");
+    await inBar("Larger");
+    expect(items(0)[0].size).toBe(52);
+    await inBar("Larger", { altKey: true });
+    expect(items(0)[0].size).toBe(53);
+    await inBar("Smaller");
+    expect(items(0)[0].size).toBe(45);
+    act(() => void store.undo());
+    act(() => void store.undo());
+    expect(items(0)[0].size).toBe(52);
+  });
+
+  it("steps again and again while a button is held, and takes all of it back at once", async () => {
+    const { store, items } = two();
+    await select("one");
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const larger = bar("one").getByRole("button", { name: "Larger" });
+    act(() => void fireEvent.pointerDown(larger, { button: 0 }));
+    // The press, one step after 400 ms, and one for each 80 ms after that.
+    act(() => void vi.advanceTimersByTime(400 + 3 * 80));
+    act(() => void fireEvent.pointerUp(larger));
+    act(() => void fireEvent.click(larger, { detail: 1 }));
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(items(0)[0].size).toBe(44 + 5 * 8);
+    act(() => void store.undo());
+    expect(items(0)[0].size).toBe(44);
+  });
+
+  it("keeps the first corner where it was, and moves writing up that would pass the bottom", async () => {
+    const { items } = open((book) => void book.pages[0].items.push(words("one", 540, 300), words("low", 540, 1400)));
+    const corner = (box: TextBox) => [box.x - box.width / 2, box.y - box.height / 2];
+    await select("one");
+    const was = corner(items(0)[0]);
+    await inBar("Larger");
+    expect(corner(items(0)[0])).toEqual(was);
+    await select("low");
+    for (let step = 0; step < 6; step++)
+      await act(async () => fireEvent.click(bar("low").getByRole("button", { name: "Larger" })));
+    const low = items(0)[1];
+    expect(low.y + low.height / 2).toBeLessThanOrEqual(1440);
+    expect(low.size).toBe(92);
+  });
+
+  it("makes writing bold and light again", async () => {
+    const { items } = two();
+    await select("one");
+    await inBar("Bold");
+    expect(items(0)[0].weight).toBe(700);
+    expect(bar("one").getByRole("button", { name: "Bold" }).getAttribute("aria-pressed")).toBe("true");
+    await inBar("Bold");
+    expect(items(0)[0].weight).toBe(400);
+  });
+
+  it("changes what is being written, which goes on being written", async () => {
+    const { items } = open();
+    await press("Write");
+    const field = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Text" });
+    fireEvent.change(field, { target: { value: "Sea air" } });
+    await act(async () => fireEvent.click(bar("Sea air").getByRole("button", { name: "Larger" })));
+    expect(document.activeElement).toBe(field);
+    await key("Escape", {}, field);
+    expect(items(0)[0].size).toBe(52);
+  });
+
+  it("is reached from the item with Tab, gone along with the arrows, and left again", async () => {
+    two();
+    await select("one");
+    const item = screen.getByRole("group", { name: "one" });
+    await key("Tab", {}, item);
+    const first = bar("one").getByRole("button", { name: "Smaller" });
+    expect(document.activeElement).toBe(first);
+    // One stop for Tab; the arrows go along it.
+    expect(bar("one").getAllByRole("button").filter((one) => one.tabIndex === 0)).toEqual([first]);
+    await key("ArrowRight", {}, first);
+    expect(document.activeElement).toBe(bar("one").getByRole("button", { name: "Larger" }));
+    await key("End", {}, document.activeElement!);
+    expect(document.activeElement).toBe(bar("one").getByRole("button", { name: "Details" }));
+    await key("Tab", { shiftKey: true }, document.activeElement!);
+    expect(document.activeElement).toBe(item);
+  });
+});
+
+describe("Place (DESIGN.md, Layout)", () => {
+  it("brings forward, sends back, copies, and removes, each a step for undo", async () => {
+    const { store, items } = two();
     const order = () => items(0).map((item) => item.text);
     await select("one");
-    await press("Bring forward");
+    await press("Details");
+    await inPlace("Bring forward");
     expect(order()).toEqual(["two", "one"]);
-    await press("Send back");
+    await inPlace("Send back");
     expect(order()).toEqual(["one", "two"]);
-    expect(button("Send back").disabled).toBe(true);
-    await press("Duplicate");
+    expect(inPanel().getByRole<HTMLButtonElement>("button", { name: "Send back" }).disabled).toBe(true);
+    await inPlace("Duplicate");
     expect(order()).toEqual(["one", "one", "two"]);
     const [first, copy] = items(0);
     expect(copy.id).not.toBe(first.id);
     // Just under its original, so that the two read as two.
     expect([copy.x - first.x, copy.y - first.y]).toEqual([0, first.height + 16]);
-    await press("Remove");
+    await inPlace("Remove");
     expect(order()).toEqual(["one", "two"]);
     act(() => void store.undo());
     expect(order()).toEqual(["one", "one", "two"]);
@@ -263,8 +367,9 @@ describe("the bar of a selected item (PRD FR-19)", () => {
 
 describe("a copy of a text box", () => {
   const copyOf = async (name: string) => {
-    await act(async () => screen.getByRole("group", { name }).focus());
-    await press("Duplicate");
+    await select(name);
+    await press("Details");
+    await inPlace("Duplicate");
   };
 
   it("goes above its original where there is no room under it", async () => {

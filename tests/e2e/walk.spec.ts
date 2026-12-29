@@ -11,7 +11,7 @@ const SIZES = [
 ];
 const WRITTEN = "Where the walk began";
 
-const counter = (page: Page) => page.getByRole("status");
+const counter = (page: Page) => page.getByRole("status", { name: /^Page \d/ });
 /** A piece of the dock. */
 const button = (page: Page, name: string) => page.getByRole("toolbar", { name: "Tools" }).getByRole("button", { name, exact: true });
 

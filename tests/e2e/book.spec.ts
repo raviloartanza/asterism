@@ -19,7 +19,7 @@ async function takeBook(page: Page, { graphics = false } = {}) {
 const two = (info: TestInfo) => info.project.name === "laptop";
 const view = (info: TestInfo, turn: number) =>
   two(info) ? `Page ${2 * turn + 1}–${2 * turn + 2} of 12` : `Page ${turn + 1} of 12`;
-const counter = (page: Page) => page.getByRole("status");
+const counter = (page: Page) => page.getByRole("status", { name: /^Page \d/ });
 const button = (page: Page, name: string) => page.getByRole("button", { name });
 
 async function bounds(page: Page, number = 1) {

@@ -180,6 +180,27 @@ export const OPEN = {
     { d: "M12 4.2 L12 19.8", weight: 1.12, anew: true },
     { d: "M4.2 12.1 L19.8 12", weight: 1.12 },
   ],
+  /** "Smaller": what is taken away. */
+  minus: [{ d: "M4.2 12.1 L19.8 12", weight: 1.12, anew: true }],
+  bold: [
+    { d: "M7.2 4.2 L7.3 19.8", weight: 1.7 },
+    { d: "M7.3 4.4 L12.4 4.4 C15 4.4 16.4 6 16.4 7.9 C16.4 10 14.8 11.5 12.4 11.5 L7.4 11.6" },
+    { d: "M7.4 11.6 L13.2 11.5 C16.2 11.5 17.9 13.3 17.9 15.5 C17.9 18 16.1 19.6 13.1 19.6 L7.3 19.7", weight: 1.5, anew: true },
+  ],
+  italic: [
+    { d: "M10.8 4.5 L18 4.3" },
+    { d: "M14.6 4.6 L9.6 19.6", weight: 1.35, anew: true },
+    { d: "M6 19.8 L13.2 19.6" },
+  ],
+  /** "Details": three rules with a mark set on each. */
+  details: [
+    { d: "M3.6 5.8 L20.4 5.7" },
+    { d: "M3.6 12.1 L20.4 12", anew: true },
+    { d: "M3.6 18.4 L20.4 18.3" },
+    { star: [15.2, 5.8, 2.8] },
+    { star: [8.6, 12, 2.8] },
+    { star: [13.4, 18.3, 2.8] },
+  ],
   cross: [
     { d: "M5.8 5.8 L18.2 18.2", weight: 1.12, anew: true },
     { d: "M18.2 6 L6 18.2", weight: 1.12 },

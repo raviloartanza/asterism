@@ -12,10 +12,12 @@ export type Edited = { book: Book; history: History };
 
 export const newHistory = (): History => ({ undo: [], redo: [] });
 
-export function perform(state: Edited, command: Command): Edited {
+/** With `join`, the change goes on from the one before: what takes that one back takes it too. */
+export function perform(state: Edited, command: Command, join = false): Edited {
   const { book, undo } = applyCommand(state.book, command);
   if (!undo) return state;
-  return { book, history: { undo: [...state.history.undo, undo], redo: [] } };
+  const taken = join && state.history.undo.length ? state.history.undo : [...state.history.undo, undo];
+  return { book, history: { undo: taken, redo: [] } };
 }
 
 export function undo(state: Edited): Edited {
