@@ -46,7 +46,8 @@ export function lookAura(into: Float32Array, aura: Aura, time: number, woken: nu
   const slow = Math.sin((2 * Math.PI * time) / BREATH);
   const deep = breath >= 0 ? Math.sin(Math.PI * Math.min(1, breath / (DEEP / 1000))) : 0;
   const welled = smooth(0, 1, woken);
-  const kept = 1 - smooth(0, 1, lift);
+  // Lifting off, its light holds while it tears, and goes as it rises away.
+  const kept = 1 - smooth(0.3, 1, lift);
   const reach = (REACH.least + (REACH.most - REACH.least) * grown ** 0.8) * (1 + 0.035 * slow + 0.16 * deep) * (1 + 0.1 * stretch);
   into[LOOK.reach] = Math.min(REACH.ever, reach) * welled;
   into[LOOK.floor] = 1 / (CONTRAST.least + (CONTRAST.most - CONTRAST.least) * grown);
@@ -97,9 +98,17 @@ vec2 aura(vec2 at, vec2 bend) {
   if (u_look.z <= 0.0 || outline(at) < -0.05 - u_flow.y * 0.45) return vec2(0.0);
   vec2 p = at - bend;
   float t = u_flow.x;
-  // Lifting off with the gold of a book that is left, and drawn thin as it rises.
-  p.y += u_flow.y * 0.3;
-  p.x *= 1.0 + u_flow.y * 0.5;
+  // Lifting off with the gold of a book that is left: it frays, rises in strands, and thins out
+  // from below.
+  float up = u_flow.y, thinned = 1.0;
+  if (up > 0.0) {
+    vec4 torn = noise(at * vec2(8.0, 5.0) + vec2(3.1, up * 2.6));
+    float strand = noise(vec2(at.x * 22.0 + (torn.y - 0.5) * 3.0, at.y * 2.2 + up * 3.6)).z;
+    p += (torn.xw - 0.5) * vec2(0.2, 0.14) * smoothstep(0.0, 0.45, up);
+    p.y += up * 0.34;
+    float cut = mix(1.7, -1.0, up) + (torn.z - 0.5) * 0.55;
+    thinned = mix(1.0, smoothstep(0.36, 0.7, strand) * 1.6, smoothstep(0.0, 0.35, up)) * (1.0 - smoothstep(cut - 0.55, cut, at.y));
+  }
   float d = outline(p);
   float reach = u_look.x;
   if (d > reach * 1.75) return vec2(0.0);
@@ -110,7 +119,7 @@ vec2 aura(vec2 at, vec2 bend) {
   // By day, where it is worked out for every pixel, one read serves both widths: the sun's
   // rays are soft, and bend only a little, as a wave does.
   float bent = turn + sin(turn * TAU * 3.0 + out_ * 7.0 - t * 0.06) * (0.004 + 0.035 * out_);
-  vec4 broad = noise(ringed(bent, 3.6) + vec2(7.3, 2.9) + out_ * vec2(0.9, 0.55) - t * vec2(0.03, 0.018));
+  vec4 broad = noise(ringed(bent, 4.4) + vec2(7.3, 2.9) + out_ * vec2(0.3, 0.2) - t * vec2(0.03, 0.018));
   vec4 fine = broad.wzxy;
 #else
   vec4 broad = noise(ringed(turn, 1.45) + vec2(7.3, 2.9) + out_ * vec2(0.9, 0.6) - t * vec2(0.011, 0.007));
@@ -119,8 +128,9 @@ vec2 aura(vec2 at, vec2 bend) {
   vec4 fine = noise(ringed(bent - t / 1500.0, 5.2 / u_flow.z) + vec2(31.7, 17.1) + out_ * vec2(2.1, 1.2) - t * vec2(0.052, 0.03));
 #endif
 
-  // Streamers of two widths, with dark between them, and fine threads of light along them.
-  float streams = smoothstep(0.37, 0.66, fine.x * 0.56 + broad.x * 0.44);
+  // Streamers of two widths, with dark between them down to the book's edge, and fine threads of
+  // light along them.
+  float streams = smoothstep(0.41, 0.61, fine.x * 0.6 + broad.x * 0.4);
   float thread = 1.0 - abs(2.0 * fine.y - 1.0);
   thread *= thread * thread * thread;
   // Each way reaches its own distance, and in the crown a few go far out.
@@ -130,13 +140,14 @@ vec2 aura(vec2 at, vec2 bend) {
   if (u >= 1.0) return vec2(0.0);
   float fall = 1.0 - u * u;
   fall *= fall * (0.3 + 0.7 / (1.0 + 3.5 * u));
-  float light = fall * mix(u_look.y, 1.0, streams) + fall * thread * (1.0 - u_look.y) * 0.9;
-  // A warm breath right along the edges, and never as strong on one side as on another.
+  float light = fall * mix(u_look.y, 1.0, streams) + fall * thread * (1.0 - u_look.y) * 1.1;
+  // A hot breath right along the edges, stronger where a streamer leaves them and never as
+  // strong on one side as on another.
   float here = smoothstep(0.25, 0.75, broad.w * 0.65 + fine.w * 0.35);
-  light += exp(-out_ / (0.006 + 0.022 * here)) * here * 0.65;
-  light *= u_look.z * (0.45 + 0.85 * here);
+  light += exp(-out_ / (0.005 + 0.014 * here)) * (0.2 + 0.8 * streams) * here * 0.6;
+  light *= u_look.z * (0.45 + 0.7 * here);
   // Gone before the bound past which nothing is reckoned, so that nowhere does it end in an edge.
-  light *= 1.0 - smoothstep(1.3, 1.75, d / max(reach, 0.001));
+  light *= (1.0 - smoothstep(1.3, 1.75, d / max(reach, 0.001))) * thinned;
   // What adds up past most of the whole is brought under it softly: nothing is cut flat.
   if (light > 0.55) light = 1.0 - 0.45 * exp((0.55 - light) / 0.45);
   return vec2(light, u);
@@ -173,6 +184,7 @@ vec2 stands(vec2 p, float light) {
     seen. Each life sets out from another place of the outline. Needs TAU and OUTLINE. */
 export const GRAIN_OF_GOLD = `
 float chanced(float n) { return fract(sin(n) * 43758.5453); }
+uniform float u_rise; // how far the aura has lifted off, its grains with it
 vec3 goldGrain(float i, float t, float reach) {
   float a = chanced(i * 12.9898 + 1.0), b = chanced(i * 78.233 + 2.0), c = chanced(i * 39.425 + 3.0);
   float age = t / (4.0 + 3.5 * b) + a;
@@ -182,6 +194,7 @@ vec3 goldGrain(float i, float t, float reach) {
   vec2 way = vec2(cos(TAU * turn), sin(TAU * turn));
   vec2 from = way / max(abs(way.x) / AURA_BOOK.x, abs(way.y) / AURA_BOOK.y);
   vec2 at = from + way * reach * age * (0.55 + 0.6 * b) + vec2(0.014 * sin(age * 9.0 + c * TAU), -0.1 * age * age);
+  at += vec2((c - 0.5) * 0.2, -(0.25 + 0.55 * b) - 0.25 * u_rise) * u_rise;
   return vec3(at, smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(0.6, 1.0, age)));
 }
 `;

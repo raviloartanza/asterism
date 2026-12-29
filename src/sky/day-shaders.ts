@@ -376,7 +376,8 @@ uniform float u_level;       // below 1 while the sky comes up
 uniform float u_sun, u_far;  // how far the day has risen; the pole to the farthest corner, CSS px
 uniform vec3 u_place;        // the book's middle and height, canvas px
 uniform float u_shown;       // how much of the aura is seen
-uniform vec3 u_sunlight, u_gilt, u_gold, u_blue, u_cloud;
+uniform vec3 u_sunlight, u_gilt, u_blue, u_cloud;
+uniform vec2 u_rays;         // how far the rays have gone round, turns; how far the aura has lifted off
 out vec4 color;
 void main() {
   vec4 found = texture(u_soft, gl_FragCoord.xy / u_res);
@@ -391,21 +392,37 @@ void main() {
       float open_ = u_shown * hushed(px);
       vec2 stood = stands(p, found.a);
       float light = min(1.0, stood.x) * open_;
-      // The sun itself, behind the book: it grows with the pages, and takes a gold.
-      float sun = exp(-max(d, 0.0) / (u_look.x * 0.5 + 0.02)) * (1.0 - smoothstep(1.2, 1.75, d / max(u_look.x, 0.001)));
-      // The blue round it is deeper, so that it stands out; the white of the clouds is left be.
-      float round_ = smoothstep(-0.02, 0.05, d) * (1.0 - smoothstep(u_look.x * 0.6, u_look.x * 1.35, d));
-      float blue = 1.0 - smoothstep(0.55, 0.85, sky.r);
-      sky = mix(sky, u_blue, round_ * blue * min(1.0, u_look.z) * open_ * (0.3 + 0.4 * u_look.w) * (1.0 - light) * (1.0 - sun));
-      // Sunlight by the edge, gold farther out.
-      vec3 own = mix(u_sunlight, u_gilt, smoothstep(0.02, 0.02 + u_look.x * 0.75, d));
-      // A fuller book's is deeper gold, and hides more of what is behind it.
-      own = mix(own, u_gold, smoothstep(u_look.x * 0.3, u_look.x * 0.9, d) * (0.6 + 0.4 * u_look.w) * smoothstep(0.1, 0.5, light));
-      sky = mix(sky, mix(u_sunlight, u_gilt, 0.6 * u_look.w), sun * min(1.0, u_look.z) * open_ * (0.45 + 0.4 * u_look.w));
-      // The blue passes into the cream of the sun and only then into gold, which mixed
-      // thin with the blue would be olive.
-      float lit = min(1.0, light * (1.0 + 0.3 * u_look.w));
-      sky = mix(mix(sky, u_sunlight, lit), own, smoothstep(0.3, 1.0, lit) * 0.85);
+      // The sun itself, behind the book, and its rays: warm light with a direction, the sky
+      // between them the eye's own blue a little deeper.
+      float sun = exp(-max(d, 0.0) / (u_look.x * 0.35 + 0.015)) * (1.0 - smoothstep(1.2, 1.75, d / max(u_look.x, 0.001)))
+        * (1.0 - smoothstep(0.0, 0.6, u_rays.y));
+      // Straight rays from behind the book, of two widths, each with a length of its own, going
+      // round with the sky; the folds of the soft buffer breathe in them.
+      float a = fract(atan(p.y * 0.78, p.x) / 6.28318531 - u_rays.x) * 6.28318531;
+      float beams = sin(a * 9.0 + 2.4 * sin(a * 2.0 + 1.0)) * 0.5 + sin(a * 17.0 + 2.0 * sin(a * 3.0 + 4.0)) * 0.32
+        + sin(a * 37.0 + 1.5 * sin(a * 5.0 + 2.0)) * 0.18;
+      // Soft at their sides, the finer ones riding on the broad.
+      beams = smoothstep(-0.45, 0.75, beams);
+      float own = u_look.x * (1.0 + 0.45 * sin(a * 7.0 + 2.0 * sin(a * 2.0 + 0.5)));
+      float fall = 1.0 - smoothstep(0.0, own * 1.45, max(d, 0.0));
+      float lit = min(1.0, fall * mix(u_look.y * 0.6, 1.0, beams) * (0.55 + 0.75 * light) * u_look.z * 1.25)
+        * step(0.001, u_look.z) * open_;
+      // Lifting off, the rays go with the torn light.
+      lit *= mix(1.0, smoothstep(0.03, 0.4, light), smoothstep(0.0, 0.3, u_rays.y));
+      float round_ = smoothstep(-0.02, 0.04, d) * (1.0 - smoothstep(u_look.x * 0.7, u_look.x * 1.5, d));
+      // The eye's blue and its cream, and never a cloud.
+      float eye = max(1.0 - smoothstep(0.55, 0.85, sky.r), smoothstep(0.01, 0.1, sky.r - sky.b));
+      float gap = (1.0 - smoothstep(0.05, 0.6, lit)) * (1.0 - sun);
+      sky = mix(sky, u_blue, round_ * eye * gap * min(1.0, u_look.z) * open_ * (0.4 + 0.4 * u_look.w) * (1.0 - 0.6 * beams));
+      // Sunlight by the edge, gold farther out, and never darker than what it falls on.
+      vec3 ray = mix(u_sunlight, u_gilt, 0.4 + 0.45 * smoothstep(0.0, 0.02 + u_look.x * 0.8, d));
+      float much = min(1.0, lit * 0.95 + sun * open_ * min(1.0, u_look.z) * (0.3 + 0.3 * u_look.w));
+      vec3 lighted = mix(sky, ray, much);
+      sky = lighted + max(0.0, dot(sky - lighted, vec3(0.2126, 0.7152, 0.0722)));
+      // Hottest at the book's edge.
+      // Gold-white there, warmer than the eye's cream behind it.
+      sky = mix(sky, mix(u_sunlight, u_gilt, 0.3), (1.0 - smoothstep(0.0, 0.04, d)) * min(1.0, lit * 1.6));
+      sky = mix(sky, u_cloud, (1.0 - smoothstep(0.0, 0.012, d)) * min(1.0, lit));
       // The light of its deep breath, white.
       sky = mix(sky, u_cloud, min(1.0, stood.y * open_));
     }

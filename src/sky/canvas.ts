@@ -544,6 +544,7 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     // The processor's sky draws no aura, and so none of its grains.
     const golden = hazy ? aura[LOOK.grains] * seenAt(frame.dim) * (1 - frame.day) : 0;
     gl.uniform1f(speck.at.u_grains, golden);
+    gl.uniform1f(speck.at.u_rise, aura[LOOK.lift]);
     gl.bindVertexArray(arrays.dust);
     gl.drawArrays(gl.POINTS, 0, Math.round(grainsMade * share) + (golden > 0 ? GOLD_GRAINS : 0));
 

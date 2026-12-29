@@ -421,9 +421,10 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     gl.uniform4fv(of.at.u_hush, hushAt);
     gl.uniform2f(of.at.u_gone, drawnAt(frame.dim), aura[LOOK.breath]);
     gl.uniform1f(of.at.u_shown, aura[LOOK.bright] > 0 ? seenAt(frame.dim) : 0);
+    // Once round in three minutes, as the streamers by night.
+    gl.uniform2f(of.at.u_rays, frac(aura[LOOK.time] / 180), aura[LOOK.lift]);
     tone(of.at.u_sunlight, "sunlight");
     tone(of.at.u_gilt, "gilt");
-    tone(of.at.u_gold, "gold");
     tone(of.at.u_cloud, "cloud");
     tone(of.at.u_blue, "day-blue");
     gl.bindVertexArray(nothing);
@@ -471,6 +472,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     tone(of.at.u_gold, "gilt");
     gl.uniform1i(of.at.u_flocked, count);
     gl.uniform1f(of.at.u_grains, gold);
+    gl.uniform1f(of.at.u_rise, aura[LOOK.lift]);
     gl.uniform1f(of.at.u_time, time);
     gl.uniform1f(of.at.u_tall, 1000 * view.scale);
     gl.uniform1f(of.at.u_ratio, 1);

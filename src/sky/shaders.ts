@@ -701,12 +701,15 @@ void main() {
     float open_ = u_shown * hushed(px);
     vec2 stood = stands((px - u_place.xy) / u_place.z, found.b);
     float light = min(1.0, stood.x) * open_;
-    // A crown passes from gold through pale white to blue; a small aura stays gold.
+    // It is hottest at the book's edge, near white with gold in it, and falls through gold into
+    // the streamers. A crown goes on through pale white to blue; a small aura stays gold.
     float out_ = found.a * (0.25 + 0.75 * u_look.w);
-    vec4 own = mix(mix(u_warm, u_pale, smoothstep(0.1, 0.4, out_)), u_cool, smoothstep(0.36, 0.72, out_));
-    // Light on the sky: it covers less than it lights, and at its ends least, so that the sky's
-    // own blue stays in it.
-    float covers = light * mix(0.92, 0.3, smoothstep(0.15, 0.7, out_));
+    float near = outline((px - u_place.xy) / u_place.z);
+    vec4 own = mix(mix(u_warm, u_pale, smoothstep(0.2, 0.55, out_)), u_cool, smoothstep(0.48, 0.85, out_));
+    own = mix(own, mix(u_pale, u_warm, 0.2), (1.0 - smoothstep(0.0, 0.07, near)) * min(1.0, light * 1.3));
+    // Light on the sky: it covers much less than it lights, so that the sky's own blue and its
+    // trails shimmer through it.
+    float covers = light * mix(0.62, 0.22, smoothstep(0.1, 0.6, out_));
     color = vec4(own.rgb * light, covers) + color * (1.0 - covers);
     // The light of its deep breath, near white, over everything it runs past.
     color += mix(u_pale, vec4(1.0), 0.6) * stood.y * open_ * (1.0 - color * 0.5);

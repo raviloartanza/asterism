@@ -77,6 +77,11 @@ describe("what the aura looks like", () => {
     expect(look(12, { woken: 0.5 }).reach).toBeLessThan(look(12).reach);
   });
 
+  it("keeps its light while it tears, and gives it up as it rises away", () => {
+    expect(look(60, { lift: 0.25 }).bright).toBeGreaterThan(look(60).bright * 0.95);
+    expect(look(60, { lift: 0.25 }).grains).toBeGreaterThan(look(60).grains * 0.95);
+  });
+
   it("goes as it lifts off, and is gone", () => {
     expect(look(60, { lift: 0.5 }).bright).toBeLessThan(look(60).bright);
     expect(look(60, { lift: 0.5 }).lift).toBe(0.5);
