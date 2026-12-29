@@ -4,27 +4,16 @@
 // sides of it close on themselves. Its three numbers to a pixel are the cloud's edge as a ramp
 // over its distance (red: 0.5 is the edge; less is vapour), how brightly it is lit (green), and
 // how deep in shade it lies (blue).
+import { layTowers, type Towers } from "../../src/sky/heaps.ts";
 import { heap, raster } from "./heap.mts";
-import { blur, light, type Painted } from "./light.mts";
+import { blur, light } from "./light.mts";
 import { chance, clamp, noise, wrap } from "./noise.mts";
 
 export type Spec = {
   width: number;
   height: number;
   seed: number;
-  towers: {
-    /** How many stand round the pole and outward, on a grid of their own. */
-    columns: number;
-    rows: number;
-    /** Their breadth as a share of the picture's, and their height as a share of that. */
-    width: [number, number];
-    tall: [number, number];
-    /** The share of the grid left open. */
-    skip: number;
-    lean: number;
-    /** So many columns each row stands behind the one before: the pitch of the arms. */
-    back: number;
-  };
+  towers: Towers;
   wisps: number;
 };
 
@@ -44,22 +33,10 @@ export function paint(spec: Spec): Sheet {
   const soft = new Float32Array(n);
 
   // ——— The towers.
-  const { columns, rows, skip, lean, back } = spec.towers;
-  const towers: { x: number; y: number; painted: Painted }[] = [];
-  const between = ([from, to]: [number, number], at: number) => from + (to - from) * at;
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < columns; c++) {
-      if (next() < skip) continue;
-      const w = between(spec.towers.width, next() ** 1.4) * W;
-      const h = between(spec.towers.tall, next()) * w;
-      const x = wrap(((c - r * back + (next() - 0.5) * 0.55) / columns) * W, W);
-      const y = ((r + (next() - 0.5) * 0.8) / rows) * H;
-      const own = lean + (next() - 0.5) * 0.3;
-      const seed = Math.floor(next() * 1e9);
-      const surface = raster(heap(w, h, own, chance(seed)), h * 0.3, w, seed % 100000);
-      towers.push({ x, y, painted: light(surface, w, h) });
-    }
-  }
+  const towers = layTowers(spec.towers, next, W, H).map(({ x, y, w, h, lean, seed }) => {
+    const surface = raster(heap(w, h, lean, chance(seed)), h * 0.3, w, seed % 100000);
+    return { x, y, painted: light(surface, w, h) };
+  });
   // The farther out they stand, the nearer the beholder: over three periods, for no seam.
   const order = towers.flatMap((tower) => [-H, 0, H].map((by) => ({ ...tower, y: tower.y + by }))).sort((a, b) => a.y - b.y);
   for (const { x, y, painted: p } of order) {
