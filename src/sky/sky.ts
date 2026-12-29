@@ -43,6 +43,8 @@ export type Frame = {
   stretch: number;
   /** The book is moving: the haze holds its frame. */
   busy: boolean;
+  /** The closed book lies still before the sky: what it covers need not be painted. */
+  covered: boolean;
   /** The races and comets that are running. */
   laps: Laps;
   /** The flashes where races set off: x, y, and strength, twice. */
@@ -194,6 +196,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
     surged: 0,
     stretch: 0,
     busy: false,
+    covered: false,
     laps: aLaps(),
     flash: new Float32Array(6),
     wave: -1,
@@ -424,6 +427,7 @@ export function createSky(host: HTMLElement, make: MakeCanvas = load, tell?: (sa
 
   const draw = (now: number) => {
     stirring = hand.read(now, state.dim, state.hand, state.day > 0.5);
+    state.covered = !state.busy && dimTo === 0 && state.dim === 0 && state.stretch === 0;
     for (let at = 0; at < 2; at++) {
       const left = Math.max(0, 1 - (now - lit[at]) / FLASH);
       state.flash[at * 3 + 2] = left * left;

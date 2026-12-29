@@ -37,6 +37,8 @@ const FEATHERS = 300;
 const LEAPS = 0.022;
 /** No ray reaches farther from its cloud than this much of the window's height. */
 const RAY_REACH = 0.6;
+/** How much of the closed book's half size hides the sky for certain, as it tilts and rises. */
+const BEHIND_BOOK = 0.8;
 
 const frac = (x: number) => x - Math.floor(x);
 
@@ -185,6 +187,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
   let eye = 0;
   let far = 0;
   let stale = true;
+  let was = false;
   let tick = 0;
   /** When the whirl and the birds were first drawn. */
   let shown = 0;
@@ -433,6 +436,11 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     gl.uniform1f(of.at.u_front, front(frame));
     gl.uniform2f(of.at.u_waved, ...gilding(frame));
 
+    // Behind the closed book, well inside its edges, only the plain blue (day-shaders.ts).
+    const wide = frame.covered ? BOOK.half * view.scale * BEHIND_BOOK : 0;
+    const tall = frame.covered ? BOOK.tall * view.scale * BEHIND_BOOK : 0;
+    if (frame.covered) gl.uniform4f(of.at.u_behind, view.x - wide, view.y - tall, view.x + wide, view.y + tall);
+    else gl.uniform4f(of.at.u_behind, 0, 0, 0, 0);
     gl.uniform4f(of.at.u_burst, lit.x, lit.y, frac(lit.middle), lit.level);
     gl.uniform4f(of.at.u_heap, spot.wide, spot.tall, burst.ring, view.height * RAY_REACH);
     gl.uniform4fv(of.at.u_rays, shining);
@@ -489,7 +497,10 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     const urgent =
       running || open || awake || frame.wave >= 0 || (frame.day > 0 && frame.day < 1) || frame.woken < 1 || frame.stretch > 0 ||
       frame.dim !== dimmed;
-    if (stale || urgent || (!frame.busy && tick++ % every === 0)) {
+    // What the book covered is painted again the moment it gives way.
+    const uncovered = frame.covered !== was;
+    was = frame.covered;
+    if (stale || urgent || uncovered || (!frame.busy && tick++ % every === 0)) {
       paint(frame);
       stale = false;
       dimmed = frame.dim;

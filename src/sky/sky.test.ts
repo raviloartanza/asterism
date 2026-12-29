@@ -446,6 +446,21 @@ describe("behind the open book", () => {
     expect(all.canvas.draw.mock.calls.length - from).toBeLessThan(35);
   });
 
+  it("says the book covers the sky only while it lies closed and still", async () => {
+    const { made: sky, last } = await kept();
+    seconds(3);
+    expect(last().covered).toBe(true);
+    sky.busy(true);
+    run(2);
+    expect(last().covered).toBe(false);
+    sky.busy(false);
+    run(2);
+    expect(last().covered).toBe(true);
+    sky.dim(0.01);
+    run(2);
+    expect(last().covered).toBe(false);
+  });
+
   it("holds the mist's frame while the book moves, and draws less often", async () => {
     const { made: sky, last, canvas } = await kept();
     seconds(3);

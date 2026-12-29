@@ -73,6 +73,7 @@ const aFrame = (change: Partial<Frame> = {}) =>
     wave: -1,
     calm: false,
     busy: false,
+    covered: false,
     keeps: [],
     hush: new Float32Array(16),
     hand: aStirred(),
@@ -213,6 +214,29 @@ describe("the whirl turns", () => {
     draw(day, aFrame({ busy: true }));
     expect(busy({ wave: 0.5 }).filter(Boolean)).toHaveLength(6);
     expect(busy({ wave: -1 }).filter(Boolean)).toHaveLength(0);
+  });
+});
+
+describe("behind the closed book", () => {
+  // What cannot be seen is not painted: the book is 370 by 500 chart units about the pole.
+  it("paints only the plain blue where the book covers it", async () => {
+    const day = await aStandingDay();
+    for (let i = 0; i < 2; i++) draw(day, aFrame({ covered: true }));
+    const [left, top, right, bottom] = told["whirl.u_behind"];
+    const half = 370 * PLACE.view.scale;
+    const tall = 500 * PLACE.view.scale;
+    // Well inside its edges, so that a book that tilts toward the pointer shows none of it.
+    for (const [from, edge] of [[left, 720 - half], [top, 450 - tall]]) expect(from - edge).toBeGreaterThan(16);
+    for (const [to, edge] of [[right, 720 + half], [bottom, 450 + tall]]) expect(edge - to).toBeGreaterThan(16);
+    expect(right - left).toBeGreaterThan(half);
+    expect(bottom - top).toBeGreaterThan(tall);
+  });
+
+  it("paints it all again at once when the book gives way, though the book is moving", async () => {
+    const day = await aStandingDay();
+    for (let i = 0; i < 2; i++) draw(day, aFrame({ covered: true }));
+    expect(draw(day, aFrame({ busy: true }))).toContain("whirl");
+    expect(told["whirl.u_behind"]).toEqual([0, 0, 0, 0]);
   });
 });
 

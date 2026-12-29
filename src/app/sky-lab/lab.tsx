@@ -30,6 +30,7 @@ const frame = (): Frame => ({
   surged: 0,
   stretch: 0,
   busy: false,
+  covered: false,
   laps: aLaps(),
   flash: new Float32Array(6),
   wave: -1,

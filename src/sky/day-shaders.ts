@@ -81,14 +81,19 @@ vec3 layered(vec3 c, vec2 pull) {
     light += laid * band.w;
     dry += laid * smoothstep(0.0, 0.8, q);
   }
-  float bristle = textureLod(u_fine, vec2((angle - u_feather.x) * 6.0, v * 3.0), 0.0).b;
-  light *= 1.0 - 0.5 * min(dry, 1.0) * smoothstep(0.3, 0.75, bristle);
+  // The bristles are looked up only where a band's drier edge lies.
+  if (dry > 0.0 && light != 0.0) {
+    float bristle = textureLod(u_fine, vec2((angle - u_feather.x) * 6.0, v * 3.0), 0.0).b;
+    light *= 1.0 - 0.5 * min(dry, 1.0) * smoothstep(0.3, 0.75, bristle);
+  }
   c = mix(c, u_pale, clamp(light, 0.0, 1.0) * 0.36) * (1.0 + clamp(light, -1.0, 0.0) * 0.1);
   // The cirrus: it bends a little after the hand, and dissolves in the light of the eye.
+  float seen = u_feather.z * coming * smoothstep(-0.2, 0.15, v);
+  if (seen <= 0.0) return c;
   float turn = angle - u_feather.x - dot(across, pull) / (r * TAU);
   float lod = max(0.0, log2(float(textureSize(u_cirrus, 0).x)) - base);
   float strand = textureLod(u_cirrus, vec2(turn, v / ${number(CIRRUS_PERIOD)} + u_feather.y), lod).r;
-  return mix(c, u_cloud, strand * ${number(CIRRUS_SEEN)} * u_feather.z * coming * smoothstep(-0.2, 0.15, v));
+  return mix(c, u_cloud, strand * ${number(CIRRUS_SEEN)} * seen);
 }`;
 
 /** A gap: a tear drawn out along the stream and twisted round its middle, its outline torn out
@@ -152,6 +157,8 @@ uniform vec4 u_gap[${GAPS}];
 // how far the rays reach, px; and each ray: its way from the middle and half its width, turns,
 // its length, px, and how strong.
 uniform vec4 u_burst, u_heap;
+// The left, top, right, and bottom of what the closed book hides.
+uniform vec4 u_behind;
 // How much of a ray the clouds before its own hide.
 uniform float u_veil;
 uniform vec4 u_rays[${MOST_RAYS}];
@@ -258,6 +265,11 @@ vec4 ring(sampler2D sheet, vec2 size, vec4 place, vec4 band, vec4 kind) {
 void main() {
   px = vec2(gl_FragCoord.x, u_buf.y - gl_FragCoord.y) / u_zoom;
   from = px - u_pole;
+  // What the closed book covers is the plain blue, without a read of any picture.
+  if (all(greaterThan(px, u_behind.xy)) && all(lessThan(px, u_behind.zw))) {
+    color = vec4(behind(from), 0.0);
+    return;
+  }
   r = max(length(from), 1.0);
   way = from / r;
   across = vec2(-way.y, way.x);
