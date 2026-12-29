@@ -19,6 +19,7 @@ import { useTouch } from "@/page/selection-frame";
 import { invited } from "@/page/invitation";
 import { shownOn } from "@/page/shown";
 import { useEditing } from "@/page/use-editing";
+import { visitOf } from "@/page/visit";
 import type { Session } from "@/store/visitor-book";
 import { Button } from "@/ui/button";
 import { Piece } from "@/ui/dock";
@@ -95,6 +96,8 @@ export function BookView({
   const saved = useSyncExternalStore(saver.subscribe, saver.state, saver.state);
   const [start] = useState(book.lastPage);
   const editing = useEditing(store);
+  // A new box begins in the ink and the typeface of the last visit too.
+  useEffect(() => visitOf(store).from(session.writing, session.keepWriting), [session, store]);
   const [tool, setTool] = useState<Tool>(null);
   const touch = useTouch();
   const root = useRef<HTMLDivElement>(null);

@@ -24,6 +24,9 @@ export type Refusal = "elsewhere" | "damaged" | "failed";
 export type Session = {
   store: BookStore;
   saver: Pick<Saver, "state" | "subscribe">;
+  /** The ink and the typeface last used, as an earlier visit kept them. */
+  writing: unknown;
+  keepWriting(writing: unknown): void;
   /** It is opened: now is the last time it was. */
   opened(): void;
   /** The page it lies open at. */
@@ -126,7 +129,7 @@ export function createVisitorBook({
     letGo();
   };
 
-  function take(book: Book, stored: Book | null, release: Release, into: Storage) {
+  function take(book: Book, stored: Book | null, release: Release, into: Storage, writing?: unknown) {
     const store = createBookStore();
     store.open(book);
     const saver = createSaver({ storage: into, book, stored, ended });
@@ -159,6 +162,10 @@ export function createVisitorBook({
       session: {
         store,
         saver,
+        writing,
+        keepWriting(next: unknown) {
+          void into.saveWriting(next).then((result) => void (result.ok || fail(result.failure)));
+        },
         opened: () => store.open({ ...store.book()!, openedAt: now() }),
         see(page: number) {
           seen = page;
@@ -194,17 +201,18 @@ export function createVisitorBook({
       return "elsewhere";
     }
     dismiss("elsewhere");
-    const result = await storage.loadBook();
+    const [result, writing] = await Promise.all([storage.loadBook(), storage.loadWriting()]);
     if (result.ok) {
       readable(result.value);
-      return take(result.value ?? fresh(), result.value, release, storage);
+      // Where they cannot be read, writing begins as it did the first time.
+      return take(result.value ?? fresh(), result.value, release, storage, writing.ok ? writing.value : undefined);
     }
     if (result.failure === "refused" && !answered) {
       // A browser that never let itself be read: the book lasts as long as the tab, and is never
       // written, since there may be a book there that was not seen.
       fail("refused");
       const nowhere = async () => failed("refused");
-      return take(known ?? fresh(), null, release, { ...storage, saveBook: nowhere, savePage: nowhere });
+      return take(known ?? fresh(), null, release, { ...storage, saveBook: nowhere, savePage: nowhere, saveWriting: nowhere });
     }
     release();
     if (result.failure === "damaged") {

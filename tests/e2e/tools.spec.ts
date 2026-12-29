@@ -379,3 +379,24 @@ test("a box begun with a click is as wide as its words, and wraps at the margin 
   expect(Math.max(...widths)).toBeLessThanOrEqual(wide + 0.5);
   expect(Math.max(...widths)).toBeGreaterThan(wide - 30);
 });
+
+test("bold by its keys, and a new box begins in the typeface last used, after a reload too", async ({ page }) => {
+  await takeBook(page);
+  await write(page, "Sea air");
+  const first = page.getByRole("group", { name: "Sea air" });
+  /** The face a box's words are set in. */
+  const face = (item: Locator) =>
+    item.locator("text").first().evaluate((line) => `${getComputedStyle(line).fontFamily} ${getComputedStyle(line).fontWeight}`);
+  // Written and let go of, the box is selected and has the keyboard.
+  await expect(first).toBeFocused();
+  await page.keyboard.press("Control+b");
+  await expect.poll(() => face(first)).toContain("700");
+  await page.getByRole("toolbar", { name: "Writing: Sea air" }).getByRole("button", { name: "Typeface: Caveat" }).click();
+  await page.getByRole("dialog", { name: "Typeface" }).getByRole("button", { name: "Lora", exact: true }).click();
+  await expect.poll(() => face(first)).toContain("Lora");
+  await expect(page.locator(".save-status")).toHaveText("Saved");
+  await page.reload();
+  await open(page);
+  const next = await write(page, "Tide out", 1, 0.6);
+  await expect.poll(() => face(next)).toContain("Lora");
+});

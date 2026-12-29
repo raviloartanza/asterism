@@ -55,6 +55,8 @@ function open(change: (book: Book) => void = () => {}) {
     store,
     saver: { state: () => "saved" as const, subscribe: () => () => {} },
     opened: vi.fn(),
+    writing: undefined,
+    keepWriting: vi.fn<Session["keepWriting"]>(),
     see: vi.fn<Session["see"]>(),
     sketch: vi.fn<Session["sketch"]>(),
     close: vi.fn(async () => {}),

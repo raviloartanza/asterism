@@ -6,7 +6,7 @@
  */
 import { recordOf } from "@/book/record";
 import type { Page } from "@/book/types";
-import { done, failed, loaded, NAMED, namedBook, type Failure, type Result, type Storage } from "./storage";
+import { done, failed, loaded, NAMED, namedBook, WRITING, type Failure, type Result, type Setting, type Storage } from "./storage";
 
 const NAME = "asterism";
 const VERSION = 1;
@@ -143,6 +143,14 @@ export function createIndexedStorage(): Storage {
       }),
 
     savePage: (page) => write(["pages"], (stores) => void stores("pages").put(page)),
+
+    loadWriting: () =>
+      run(["settings"], "readonly", (stores) => {
+        const setting = stores("settings").get(WRITING);
+        return () => (setting.result as Setting | undefined)?.value;
+      }),
+
+    saveWriting: (value) => write(["settings"], (stores) => void stores("settings").put({ name: WRITING, value })),
 
     replaceBook: (book) =>
       write(

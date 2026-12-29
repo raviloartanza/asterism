@@ -1,10 +1,7 @@
-// @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { TEXT_DEFAULTS } from "@/book/new";
 import type { Look } from "@/book/types";
 import { createVisit } from "./visit";
-
-afterEach(() => localStorage.clear());
 
 const look: Look = { ...TEXT_DEFAULTS, typeface: "lora", size: 72, colour: "dusk", finish: "gold", weight: 700 };
 
@@ -18,17 +15,28 @@ describe("what was last used (PRD FR-12; docs/ARCHITECTURE.md, Data Model)", () 
     expect(visit.recent()).toEqual(["nunito", "lora", "kalam"]);
   });
 
-  it("keeps the ink and the typeface for the next visit, and nothing else", () => {
-    createVisit().use(look);
-    const next = createVisit();
-    expect(next.look()).toEqual({ typeface: "lora", colour: "dusk", finish: "gold" });
-    expect(next.recent()).toEqual(["lora"]);
+  it("hands on the ink and the typeface for the next visit, each time they change", () => {
+    const keep = vi.fn();
+    const visit = createVisit();
+    visit.from(undefined, keep);
+    visit.use(look);
+    visit.use({ ...look, size: 40 });
+    expect(keep.mock.calls).toEqual([[{ typeface: "lora", colour: "dusk", finish: "gold" }]]);
+  });
+
+  it("begins from what an earlier visit kept, told once", () => {
+    const visit = createVisit();
+    visit.from({ typeface: "lora", colour: "dusk", finish: "gold" }, () => {});
+    visit.from({ typeface: "kalam" }, () => {});
+    expect(visit.look()).toEqual({ typeface: "lora", colour: "dusk", finish: "gold" });
+    expect(visit.recent()).toEqual(["lora"]);
   });
 
   it("reads nothing back that no book could hold", () => {
-    for (const kept of ["{", "null", '{"typeface":"comic","colour":"url(x)","finish":"wax"}']) {
-      localStorage.setItem("asterism.writing", kept);
-      expect(createVisit().look()).toEqual({});
+    for (const kept of [undefined, null, 3, "{", { typeface: "comic", colour: "url(x)", finish: "wax" }]) {
+      const visit = createVisit();
+      visit.from(kept, () => {});
+      expect(visit.look()).toEqual({});
     }
   });
 });

@@ -20,6 +20,9 @@ export type Storage = {
   /** The visitor's record, any of its pages with it, and its name in the settings: all or none. */
   saveBook(record: BookRecord, pages?: readonly Page[]): Promise<Result>;
   savePage(page: Page): Promise<Result>;
+  /** The ink and the typeface last used, as they were kept: whoever asks reads them strictly. */
+  loadWriting(): Promise<Result<unknown>>;
+  saveWriting(writing: unknown): Promise<Result>;
   /**
    * The book in the place of the visitor's: its record, its pages, and its name written, and
    * the old record and its pages deleted, all or none.
@@ -31,6 +34,8 @@ export type Storage = {
 
 /** The setting that names the visitor's book. */
 export const NAMED = "book";
+/** The setting that holds the ink and the typeface last used. */
+export const WRITING = "writing";
 export type Setting = { name: string; value: unknown };
 
 /** The id the setting gives; null where nothing is named. */

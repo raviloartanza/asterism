@@ -474,3 +474,26 @@ describe("a book that cannot be read", () => {
     expect(storage.stores.books.size).toBe(2);
   });
 });
+
+describe("the last ink and typeface (docs/ARCHITECTURE.md, Data Model)", () => {
+  it("are kept with the settings for the next visit", async () => {
+    const { tab } = await browser();
+    const first = await hold(await tab());
+    expect(first.writing).toBeUndefined();
+    first.keepWriting({ typeface: "lora" });
+    await settle();
+    await first.close();
+    expect((await hold(await tab())).writing).toEqual({ typeface: "lora" });
+  });
+
+  it("that cannot be kept are said, as a book that cannot", async () => {
+    const { storage, tab } = await browser();
+    const visitor = await tab();
+    const session = await hold(visitor);
+    await settle();
+    storage.fail("full");
+    session.keepWriting({ typeface: "lora" });
+    await settle();
+    expect(visitor.notices()).toEqual(["full"]);
+  });
+});
