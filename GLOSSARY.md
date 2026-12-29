@@ -13,13 +13,13 @@
 | Race | The lap that the stars round a click run, each at its own pace | Ripple, wave, burst |
 | Comet | A star of the sky that runs one lap brighter and faster than its own pace | Falling star, meteor, shooting star |
 | Pole | The point the sky turns round, behind the middle of the book | Centre, origin |
-| Aura | The moving light round the closed book, stronger the more pages were filled | Halo (the rainbow ring of the day's sky), glow, progress, level |
-| Page bird | A bird of the day's flock that stands for one filled page | Reward, progress, level |
 | Whirl | The clouds of the day's sky, turning round the pole and drawn into the eye | Vortex, storm, tornado, tunnel |
 | Eye | The bright opening in the middle of the whirl, behind the book, where the sun stands | Hole, centre, sun |
+| Cirrus | The thin, combed ice cloud high above the whirl | Wisps, streaks, feathers |
+| Rays | The fan of light that bursts from behind one cloud | Shafts, beams, god rays |
 | Run | What a click does by day: the whole whirl turns faster for a few seconds | Race (the night's), gust, boost |
 | Gap | The place where a click tears the clouds open to the light | Hole, bubble |
-| Moment | What comes by itself in the day's sky now and then: shafts of sun, a sunshower, strange birds, the halo | Event, effect |
+| Moment | What comes by itself in the day's sky now and then: birds, or rays from behind a cloud | Event, effect |
 | Gilding | The movement in which the finished figure becomes foil and light runs over it | Stamping animation, morph |
 | Book | The one thing a visitor has: a constellation, a title, and an ordered list of pages | Project, scrapbook, document, album |
 | Cover | The front of the closed book: its stars or its constellation, and its title | Front page, landing, hero |

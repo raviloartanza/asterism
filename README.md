@@ -18,7 +18,7 @@ Production address: https://asterism.piloo.site, from the first release on.
 
 1. Join the stars on the cover. The book opens.
 2. Write, add stickers, tape, and photos, cut a photo into a sticker of your own, draw, and change the paper. Everything is saved in your browser by itself.
-3. Give the book a title whenever you like; it is stamped in gold on the cover.
+3. Give the open book a title whenever you like; it is stamped in gold on the cover.
 4. Share a page as a picture, or the whole book as a PDF, a video, or a book file.
 5. To let a friend leaf through your book, send its file (`.asterism`) any way you like. Your friend opens it at the same address with "Open a book file".
 6. Save a book file now and then for yourself too: clearing the browser's data removes your book, and the file brings it back, on another device as well.
