@@ -108,12 +108,12 @@ beforeEach(() => {
 });
 
 describe("what the day is made of", () => {
-  it("fetches the painted rings, at half size on a phone", async () => {
+  it("fetches the painted rings and the cirrus, at half size on a phone", async () => {
     await aDay();
     await aDay(PLACE, true);
     expect(wanted).toEqual([
-      { names: ["near", "mid", "far", "detail"], small: false },
-      { names: ["near", "mid", "far", "detail"], small: true },
+      { names: ["near", "mid", "far", "cirrus", "detail"], small: false },
+      { names: ["near", "mid", "far", "cirrus", "detail"], small: true },
     ]);
     expect(asked).toEqual(["whirl", "spread", "birds", "drops"]);
   });
@@ -204,6 +204,61 @@ describe("the whirl turns", () => {
     draw(day, aFrame({ busy: true }));
     expect(busy({ wave: 0.5 }).filter(Boolean)).toHaveLength(6);
     expect(busy({ wave: -1 }).filter(Boolean)).toHaveLength(0);
+  });
+});
+
+describe("the blue behind the clouds", () => {
+  /** The bands of the blue: where each lies, how wide, how far round it is, and how light. */
+  const bands = () =>
+    Array.from({ length: told["whirl.u_bands"].length / 4 }, (_, at) => told["whirl.u_bands"].slice(at * 4, at * 4 + 4)).filter(
+      ([, width]) => width > 0,
+    );
+  const painted = async (mist: number, place = PLACE, small = false) => {
+    const day = await aDay(place, small);
+    draw(day, aFrame({ mist }));
+    return bands();
+  };
+
+  it("has five to seven bands from the eye to the edge, no two of one width, lighter and darker by turns", async () => {
+    const laid = await painted(0);
+    expect(laid).toHaveLength(7);
+    const far = Math.log(Math.hypot(720, 450) / eyeOf(PLACE.view.scale, 1440, 900));
+    expect(Math.min(...laid.map(([v, width]) => v - width))).toBeLessThan(0.1);
+    expect(Math.max(...laid.map(([v, width]) => v + width))).toBeGreaterThan(far - 0.05);
+    expect(new Set(laid.map(([, width]) => width.toFixed(3))).size).toBe(7);
+    laid.slice(1).forEach(([, , , light], at) => expect(Math.sign(light)).toBe(-Math.sign(laid[at][3])));
+  });
+
+  it("has five on a phone", async () => {
+    expect(await painted(0, PLACE, true)).toHaveLength(5);
+  });
+
+  it("turns each band once in 3 to 6 minutes, each at a pace of its own", async () => {
+    const [before, after] = [await painted(100), await painted(130)];
+    const turns = before.map(([, , turn], at) => 30 / ((((after[at][2] - turn) % 1) + 1) % 1));
+    for (const seconds of turns) {
+      expect(seconds).toBeGreaterThanOrEqual(180 - 1e-6);
+      expect(seconds).toBeLessThanOrEqual(360 + 1e-6);
+    }
+    expect(new Set(turns.map((seconds) => Math.round(seconds))).size).toBe(turns.length);
+  });
+
+  it("turns the cirrus about once in five minutes, drawn inward as the clouds are", async () => {
+    const day = await aStandingDay();
+    draw(day, aFrame({ mist: 100, stretch: 0.1 }));
+    const [turn, drawn] = told["whirl.u_feather"];
+    draw(day, aFrame({ mist: 130, stretch: 0.1 }));
+    const [later, deeper] = told["whirl.u_feather"];
+    expect(30 / ((((later - turn) % 1) + 1) % 1)).toBeCloseTo(300, 0);
+    expect((((deeper - drawn) % 1) + 1) % 1).toBeGreaterThan(0);
+  });
+
+  it("is told where the texts stand, near which it is never deeper than black words can be read on", async () => {
+    const day = await aDay();
+    const hush = new Float32Array(16);
+    hush.set([10, 20, 110, 50]);
+    draw(day, aFrame({ hush }));
+    expect(told["whirl.u_hush"]).toEqual(Array.from(hush));
   });
 });
 

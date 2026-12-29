@@ -10,7 +10,7 @@ import { BEATS } from "./flock";
 import { WAKE } from "./hand";
 import { GAPS, RUN_LASTS, RUNS, SPREADS } from "./run";
 import { MOST_SHAFTS } from "./weather";
-import { DETAIL, DETAIL_ROUND, GROUND, RINGS, SHEETS } from "./whirl";
+import { BANDS, CIRRUS_PERIOD, CIRRUS_SEEN, DEEPENS, DETAIL, DETAIL_ROUND, GROUND, RINGS, SHEETS } from "./whirl";
 
 const HEAD = `#version 300 es
 precision highp float;
@@ -35,15 +35,65 @@ vec3 bow(float t) {
     : mix(vec3(0.62, 0.95, 0.72), vec3(0.58, 0.72, 1.0), t - 3.0);
 }`;
 
-/** The sky between the clouds, by the distance from the pole in chart units. */
+/** The sky between the clouds. Round the book, by the distance from the pole in chart units,
+    the sunlight gives way to the pale of the eye and that to the blue; toward the window's
+    edges, whatever its shape, the blue deepens to cobalt. sky.css lays the first paint with the
+    same. */
 const BEHIND = `
-uniform vec3 u_sunlight, u_pale, u_blue, u_deep;
-uniform float u_scale, u_far;
-vec3 behind(float r) {
-  float units = r / u_scale;
+uniform vec3 u_sunlight, u_pale, u_blue, u_deep, u_cobalt;
+uniform float u_scale;
+uniform vec2 u_half;         // the pole to the farther side of the window, each way, CSS px
+vec3 behind(vec2 from) {
+  float units = length(from) / u_scale;
   vec3 c = mix(u_sunlight, u_pale, smoothstep(${number(GROUND.sunlight)}, ${number(GROUND.pale)}, units));
   c = mix(c, u_blue, smoothstep(${number(GROUND.pale)}, ${number(GROUND.blue)}, units));
-  return mix(c, u_deep, smoothstep(${number(GROUND.blue)}, max(u_far / u_scale, ${number(GROUND.blue + 200)}), units));
+  float out_ = length(from / u_half); // 1 at the window's sides
+  c = mix(c, u_deep, clamp((out_ - ${number(DEEPENS.from)}) / ${number(DEEPENS.deep - DEEPENS.from)}, 0.0, 1.0));
+  return mix(c, u_cobalt, clamp((out_ - ${number(DEEPENS.deep)}) / ${number(DEEPENS.cobalt - DEEPENS.deep)}, 0.0, 1.0));
+}`;
+
+/** The blue's own depth (DESIGN.md, Effects: Blue in layers, High cirrus): broad bands of other
+    blues laid beside each other round the pole, and feathers of ice cloud far above the great
+    clouds. Near a text the blue is never deeper than one that black words can be read on. Needs
+    what the whirl has of its place: angle, v, r, across, base, coming. */
+const LAYERS = `
+uniform vec4 u_bands[${BANDS}];     // its middle (v) and half width, turns gone round, lighter or darker
+uniform sampler2D u_cirrus;
+uniform vec4 u_feather;      // turns gone round, periods drawn in, how strong
+uniform vec4 u_hush[4];      // the texts: left, top, right, bottom, CSS px
+float quiet(vec2 p) {
+  float open_ = 1.0;
+  for (int i = 0; i < 4; i++) {
+    if (u_hush[i].z <= u_hush[i].x) continue;
+    vec2 d = max(max(u_hush[i].xy - p, p - u_hush[i].zw), 0.0);
+    open_ *= smoothstep(0.0, 72.0, length(d));
+  }
+  return open_;
+}
+vec3 layered(vec3 c, vec2 pull) {
+  // Each band wavers as a hand does, swells where the brush was pressed, and ends and begins
+  // again, tapered; one of its edges is soft and the other drier, where the bristles part.
+  float light = 0.0, dry = 0.0;
+  for (int i = 0; i < ${BANDS}; i++) {
+    vec4 band = u_bands[i];
+    if (band.y <= 0.0) continue;
+    float a = angle - band.z, n = float(i);
+    float off = v - band.x - band.y * (0.4 * sin(TAU * a * 2.0 + n * 1.7) + 0.18 * sin(TAU * a * 5.0 + n * 4.1));
+    float q = off / (band.y * (0.85 + 0.3 * sin(TAU * a * 3.0 + n * 2.3)));
+    if (abs(q) >= 1.5) continue;
+    float run = smoothstep(-0.65, 0.2, sin(TAU * a * (2.0 + mod(n, 2.0)) + n * 5.3));
+    float laid = run * (1.0 - smoothstep(0.35, 1.45, -q)) * (1.0 - smoothstep(0.75, 1.15, q));
+    light += laid * band.w;
+    dry += laid * smoothstep(0.0, 0.8, q);
+  }
+  float bristle = textureLod(u_fine, vec2((angle - u_feather.x) * 6.0, v * 3.0), 0.0).b;
+  light *= 1.0 - 0.5 * min(dry, 1.0) * smoothstep(0.3, 0.75, bristle);
+  c = mix(c, u_pale, clamp(light, 0.0, 1.0) * 0.36) * (1.0 + clamp(light, -1.0, 0.0) * 0.1);
+  // The cirrus: it bends a little after the hand, and dissolves in the light of the eye.
+  float turn = angle - u_feather.x - dot(across, pull) / (r * TAU);
+  float lod = max(0.0, log2(float(textureSize(u_cirrus, 0).x)) - base);
+  float strand = textureLod(u_cirrus, vec2(turn, v / ${number(CIRRUS_PERIOD)} + u_feather.y), lod).r;
+  return mix(c, u_cloud, strand * ${number(CIRRUS_SEEN)} * u_feather.z * coming * smoothstep(-0.2, 0.15, v));
 }`;
 
 /** A gap: a tear drawn out along the stream and twisted round its middle, its outline torn out
@@ -97,6 +147,7 @@ uniform float u_done, u_running;
 uniform vec4 u_stir[${WAKE}];
 uniform float u_glow[${WAKE}];
 uniform float u_reach, u_awake;
+uniform float u_far;
 uniform vec3 u_cloud, u_body, u_shade, u_core, u_gilt, u_haze;
 // xy where it is now, z how open, w how long along the stream, px.
 uniform vec4 u_gap[${GAPS}];
@@ -110,6 +161,7 @@ out vec4 color;
 
 vec2 px, from, way, across, pull;
 float r, v, angle, base, carried, warm, front, gilded, coming, unrisen;
+${LAYERS}
 
 float runWay(float t) {
   return t * t * t * (35.0 + t * (-105.0 + t * (126.0 + t * (-70.0 + t * 15.0))));
@@ -312,8 +364,11 @@ void main() {
   // Behind the open book they stand at half strength, with less contrast.
   sum *= 1.0 - 0.3 * u_dim;
 
-  vec3 sky = behind(r);
+  vec3 sky = behind(from);
   float cover = sum.a;
+  // What no cloud hides of the blue has depth: its bands and the cirrus.
+  if (cover < 0.985) sky = layered(sky, pull * 0.57);
+  sky = mix(max(sky, u_deep), sky, quiet(px));
   sky = sum.rgb + sky * (1.0 - cover);
 
   // ——— The sun straight overhead, behind the book: its bloom lies over everything.
@@ -467,7 +522,7 @@ void main() {
   vec2 twist = vec2(0.0);
   float glow = 0.0;
   vec3 found = gap(u_fine, v_px, u_hole, 0.0, twist, glow);
-  vec3 sky = mix(behind(length(v_px - u_pole)), u_sunlight, glow * 0.75);
+  vec3 sky = mix(behind(v_px - u_pole), u_sunlight, glow * 0.75);
   color = vec4(sky, 1.0) * found.x * 0.92;
   color += vec4(u_cloud, 1.0) * max(found.z, found.y * 0.35) * (1.0 - color.a);
   color *= u_faint;

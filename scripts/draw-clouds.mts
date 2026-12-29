@@ -10,10 +10,11 @@ import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import { cirrus } from "./clouds/cirrus.mts";
 import { fine } from "./clouds/fine.mts";
 import { half, paint, type Sheet } from "./clouds/sheet.mts";
 import { SPECS } from "./clouds/specs.mts";
-import { DETAIL } from "../src/sky/whirl.ts";
+import { CIRRUS, DETAIL } from "../src/sky/whirl.ts";
 
 type Raw = { raw: { width: number; height: number; channels: 3 } };
 type Sharp = (input: Buffer | Uint8Array, options?: Raw) => {
@@ -39,6 +40,9 @@ const save = (name: string, { width, height, data }: Sheet) =>
   write(name, sharp(data, { raw: { width, height, channels: 3 } }), PAINTED);
 
 await save("detail", fine(DETAIL));
+const feathers = cirrus(CIRRUS.width, CIRRUS.height, 41);
+await save("cirrus", feathers);
+await save("cirrus-s", half(feathers));
 for (const [name, spec] of Object.entries(SPECS)) {
   const sheet = paint(spec);
   await save(name, sheet);

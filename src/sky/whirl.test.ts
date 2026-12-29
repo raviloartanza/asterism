@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DRIFT, eyeOf, GROUND, periodOf, RINGS, runAt, turnAt } from "./whirl";
+import { DEEPENS, DRIFT, eyeOf, GROUND, periodOf, RINGS, runAt, turnAt } from "./whirl";
 
 /** ln of the distance over the eye's, at the eye's rim and far out toward the window's edge. */
 const BY_THE_BOOK = -0.2;
@@ -51,4 +51,13 @@ it("lays its blues where the styles lay them before the canvas comes, so nothing
     ["day-pale", GROUND.pale],
     ["day-blue", GROUND.blue],
   ]);
+});
+
+it("deepens them toward the window's edges as the styles do", () => {
+  const styles = readFileSync("src/sky/sky.css", "utf8").replace(/\s+/g, " ");
+  const percent = (share: number) => `${Math.round(share * 100)}%`;
+  expect(styles).toContain(
+    `ellipse farthest-side at 50% var(--book-y) in srgb, transparent ${percent(DEEPENS.from)}, ` +
+      `var(--sky-day-deep) ${percent(DEEPENS.deep)}, var(--sky-day-cobalt) ${percent(DEEPENS.cobalt)}`,
+  );
 });

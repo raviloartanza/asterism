@@ -20,7 +20,7 @@ import type { Frame } from "./sky";
 import { drawBirds } from "./sprites";
 import { frontShare, RING_LASTS, RING_STRENGTH, smooth as between, WAVE_BY_DAY, WAVE_CROSSES } from "./sun";
 import { DROP, layShafts, MOST_DROPS, MOST_SHAFTS, placeMotes, placeShower, sweepShafts } from "./weather";
-import { BOOK, DETAIL_ROUND, DRIFT, eyeOf, periodOf, RINGS, runAt, turnAt } from "./whirl";
+import { BANDS, BOOK, CIRRUS_PERIOD, DETAIL_ROUND, DRIFT, eyeOf, periodOf, RINGS, runAt, turnAt } from "./whirl";
 
 /** The clouds, and with them the birds, come up over this long, ms: nothing of the day is
     there all at once. */
@@ -28,6 +28,14 @@ const FORMS = 700;
 /** The shafts of sun fall from the eye to past the window's corner in this long, s. */
 const FALLS = 3;
 const TAU = 2 * Math.PI;
+/** The bands of the blue, from the eye to the window's farthest corner: how broad each is
+    beside the others, no two alike, and lighter or darker by turns; fewer on a phone. */
+const WIDTHS = { many: [1, 1.55, 0.75, 1.8, 1.25, 0.6, 1.4], few: [1, 1.6, 0.75, 1.4, 1.15] };
+const LIGHT = [0.85, -1, 0.6, -0.8, 1, -0.65, 0.75];
+/** One turn of each, s, and of the cirrus; and how far a surge carries them on, turns. */
+const TURNS = [200, 265, 182, 330, 228, 356, 292];
+const FEATHERS = 300;
+const LEAPS = 0.022;
 
 const frac = (x: number) => x - Math.floor(x);
 /** 0 to 1, eased at both ends. */
@@ -68,18 +76,19 @@ type Read = (name: string, into: Float32Array, at: number) => void;
 
 /** The colours of the styles the day is drawn in (sky.css). */
 const TONES = [
-  "sunlight", "day-pale", "day-blue", "day-deep", "cloud", "cloud-mid", "cloud-shade", "cloud-deep", "gilt", "gold", "haze-day", "bird",
+  "sunlight", "day-pale", "day-blue", "day-deep", "day-cobalt",
+  "cloud", "cloud-mid", "cloud-shade", "cloud-deep", "gilt", "gold", "haze-day", "bird",
 ] as const;
 type Tone = (typeof TONES)[number];
 /** Which of them each uniform of the sky's colours takes. */
 const UNIFORMS = {
-  u_sunlight: "sunlight", u_pale: "day-pale", u_blue: "day-blue", u_deep: "day-deep",
+  u_sunlight: "sunlight", u_pale: "day-pale", u_blue: "day-blue", u_deep: "day-deep", u_cobalt: "day-cobalt",
   u_cloud: "cloud", u_body: "cloud-mid", u_shade: "cloud-shade", u_core: "cloud-deep",
   u_gilt: "gilt", u_haze: "haze-day",
 } as const satisfies Record<string, Tone>;
 
 /** Those of them a torn place over the still picture takes. */
-const TORN_TONES = ["u_sunlight", "u_pale", "u_blue", "u_deep", "u_cloud"] as const;
+const TORN_TONES = ["u_sunlight", "u_pale", "u_blue", "u_deep", "u_cobalt", "u_cloud"] as const;
 
 /**
  * `small` takes the pictures at half size, as a phone does. `level` is the lowest step the sky
@@ -90,7 +99,8 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
   const whole = DAY[level].sharp > 0;
   const made = await programs<Name>(gl, (whole ? SOURCES : SOFTWARE) as Record<Name, typeof WHIRL>);
   if (!made) return null;
-  const pictures = await loadPictures(whole ? ["near", "mid", "far", "detail"] : ["detail"], small && whole);
+  const names = whole ? ["near", "mid", "far", "cirrus", "detail"] : ["detail"];
+  const pictures = await loadPictures(names, small && whole);
   if (!pictures) return null;
 
   // ——— Pictures ———
@@ -108,12 +118,14 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     return one;
   };
 
-  // Units 2 to 7: 0 and 1 are the night's. The detail is the last of the pictures.
-  const UNIT = { near: 2, mid: 3, distant: 4, fine: 5, soft: 6, birds: 7 };
-  const units = whole ? [UNIT.near, UNIT.mid, UNIT.distant, UNIT.fine] : [UNIT.fine];
+  // Units 2 to 8: 0 and 1 are the night's. The detail is the last of the pictures.
+  const UNIT = { near: 2, mid: 3, distant: 4, fine: 5, soft: 6, birds: 7, cirrus: 8 };
+  const units = whole ? [UNIT.near, UNIT.mid, UNIT.distant, UNIT.cirrus, UNIT.fine] : [UNIT.fine];
   const painted = pictures.map((picture, at) => {
     const one = texture(units[at], gl.REPEAT, gl.LINEAR_MIPMAP_NEAREST);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, picture);
+    // The cirrus is one number to a pixel.
+    const one_ = names[at] === "cirrus";
+    gl.texImage2D(gl.TEXTURE_2D, 0, one_ ? gl.R8 : gl.RGB8, one_ ? gl.RED : gl.RGB, gl.UNSIGNED_BYTE, picture);
     gl.generateMipmap(gl.TEXTURE_2D);
     picture.close?.();
     return one;
@@ -212,6 +224,16 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
         gl.activeTexture(gl.TEXTURE0);
       }
     }
+    // The bands lie side by side from the eye's rim to past the window's farthest corner.
+    const widths = small ? WIDTHS.few : WIDTHS.many;
+    const whole_ = widths.reduce((sum, width) => sum + width, 0);
+    const reach = Math.log(far / eye) + 0.05;
+    blues.fill(0);
+    widths.reduce((from, width, at) => {
+      const half = ((width / whole_) * reach) / 2;
+      blues.set([from + half, half, 0, LIGHT[at]], at * 4);
+      return from + 2 * half;
+    }, 0);
     stale = true;
     laidFor = -1;
   };
@@ -222,6 +244,8 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
   const bands = new Float32Array(RINGS.flatMap((ring) => ring.band));
   const kinds = new Float32Array(RINGS.flatMap((ring) => [periodOf(ring.sheet), ring.pale, ring.run / 360, 0]));
   const stirred = new Float32Array(WAKE * 4);
+  /** Where each band of the blue lies (v), how wide, how far round it is, and how light. */
+  const blues = new Float32Array(BANDS * 4);
   const gaps = new Float32Array(GAPS * 4);
   const hole = new Float32Array(4);
   /** Whether a gap is open, a run goes, and the hand is on the sky. */
@@ -332,6 +356,19 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     gl.uniform1i(of.at.u_mid, UNIT.mid);
     gl.uniform1i(of.at.u_distant, UNIT.distant);
     gl.uniform1i(of.at.u_fine, UNIT.fine);
+    gl.uniform1i(of.at.u_cirrus, UNIT.cirrus);
+    for (let at = 0; at < BANDS; at++) blues[at * 4 + 2] = frac(frame.mist / TURNS[at] + LEAPS * frame.surged + at * 0.137);
+    gl.uniform4fv(of.at.u_bands, blues);
+    gl.uniform4f(
+      of.at.u_feather,
+      frac(frame.mist / FEATHERS + LEAPS * frame.surged),
+      frac((DRIFT * frame.mist) / CIRRUS_PERIOD + 0.37),
+      // Thinner behind the open book.
+      1 - 0.45 * frame.dim,
+      0,
+    );
+    gl.uniform4fv(of.at.u_hush, frame.hush);
+    gl.uniform2f(of.at.u_half, Math.max(view.x, view.width - view.x), Math.max(view.y, view.height - view.y));
     gl.uniform2f(of.at.u_css, view.width, view.height);
     gl.uniform2f(of.at.u_buf, soft.width, soft.height);
     gl.uniform1f(of.at.u_zoom, soft.width / view.width);
@@ -461,7 +498,7 @@ export async function makeDay(gl: WebGL2RenderingContext, read: Read, small: boo
     gl.uniform2f(of.at.u_css, view.width, view.height);
     gl.uniform2f(of.at.u_pole, view.x, view.y);
     gl.uniform1f(of.at.u_scale, view.scale);
-    gl.uniform1f(of.at.u_far, far);
+    gl.uniform2f(of.at.u_half, Math.max(view.x, view.width - view.x), Math.max(view.y, view.height - view.y));
     gl.uniform1i(of.at.u_fine, UNIT.fine);
     gl.uniform1f(of.at.u_faint, frame.day);
     for (const uniform of TORN_TONES) tone(of.at[uniform], UNIFORMS[uniform]);

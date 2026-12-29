@@ -89,9 +89,23 @@ export const turnAt = (v: number) => between(v, "turn");
 export const runAt = (v: number) => between(v, "run");
 
 /** The sky between the clouds: where, in chart units from the pole, the sunlight round the book
-    has given way to the pale of the eye, and that to the blue; the deepest stands at the
-    window's farthest corner. sky.css lays the first paint with the same. */
+    has given way to the pale of the eye, and that to the blue. sky.css lays the first paint with
+    the same. */
 export const GROUND = { sunlight: 330, pale: 620, blue: 960 } as const;
+
+/** Toward the window's edges the blue deepens to cobalt: from where, and where it is the deep
+    blue and the cobalt, as shares of the way from the pole to the window's sides, each way. */
+export const DEEPENS = { from: 0.55, deep: 0.86, cobalt: 1.14 } as const;
+
+/** The most bands of other blues there are in it. */
+export const BANDS = 7;
+
+/** The picture of the high cirrus, px: round the pole, and outward, as a ring's is unrolled. A
+    phone takes it at half the size each way. */
+export const CIRRUS = { width: 1024, height: 384 } as const;
+export const CIRRUS_PERIOD = (2 * Math.PI * CIRRUS.height) / CIRRUS.width;
+/** How much of its strongest strand is seen, at most. */
+export const CIRRUS_SEEN = 0.45;
 
 /** The closed book's half size, chart units, and how far beyond its corners the halo stands. */
 export const BOOK = { half: 370, tall: 500, clear: 44 } as const;

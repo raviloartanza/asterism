@@ -37,6 +37,7 @@
     --sky-day-pale: var(--color-day-pale);
     --sky-day-blue: var(--color-day-blue);
     --sky-day-deep: var(--color-day-deep);
+    --sky-day-cobalt: var(--color-day-cobalt);
     --sky-cloud: var(--color-cloud);
     --sky-cloud-mid: var(--color-cloud-mid);
     --sky-cloud-shade: var(--color-cloud-shade);
@@ -60,8 +61,11 @@
     );
   }
 
-  /* By day the blue of noon, as the whirl lays it between its clouds (whirl.ts, GROUND), so
-     that nothing shifts when it comes. While the sun rises the night is kept under the canvas. */
+  /* By day the blue of noon, as the whirl lays it between its clouds (whirl.ts, GROUND and
+     DEEPENS), so that nothing shifts when it comes: the pale of the eye and the blue round the
+     book, the deep blue and cobalt toward the window's edges, and the name's corner never
+     deeper than black words can be read on. While the sun rises the night is kept under the
+     canvas. */
   :root[data-theme="light"] .sky:not([data-sun]) {
     --sky-light: transparent;
     --sky-rim: transparent;
@@ -69,13 +73,20 @@
 
   :root[data-theme="light"] .sky:not([data-sun]),
   .sky[data-clouds][data-sun]::before {
-    background: radial-gradient(
-      circle farthest-corner at 50% var(--book-y) in srgb,
-      var(--sky-sunlight) calc(var(--book-h) * 0.33),
-      var(--sky-day-pale) calc(var(--book-h) * 0.62),
-      var(--sky-day-blue) calc(var(--book-h) * 0.96),
-      var(--sky-day-deep) 100%
-    );
+    background:
+      radial-gradient(ellipse 22rem 9rem at 0 0 in srgb, var(--sky-day-deep) 55%, transparent 100%),
+      radial-gradient(
+        ellipse farthest-side at 50% var(--book-y) in srgb,
+        transparent 55%,
+        var(--sky-day-deep) 86%,
+        var(--sky-day-cobalt) 114%
+      ),
+      radial-gradient(
+        circle farthest-corner at 50% var(--book-y) in srgb,
+        var(--sky-sunlight) calc(var(--book-h) * 0.33),
+        var(--sky-day-pale) calc(var(--book-h) * 0.62),
+        var(--sky-day-blue) calc(var(--book-h) * 0.96)
+      );
   }
 
   /* Where the canvas draws no clouds it lays no sky either: while the sun moves, the styles

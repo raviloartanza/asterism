@@ -34,7 +34,9 @@ const frame = (): Frame => ({
   flash: new Float32Array(6),
   wave: -1,
   small: false,
-  hush: new Float32Array(16),
+  // Words may stand anywhere on the picture, which turns: it is nowhere deeper than the blue
+  // that black ones can be read on.
+  hush: Float32Array.of(0, 0, SIDE, SIDE, ...new Array<number>(12).fill(0)),
   hand: aStirred(),
   day: 1,
   calm: true,
