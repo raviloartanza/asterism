@@ -111,10 +111,13 @@ Star star() {
       s.flare = smoothstep(0.0, 0.07, since) * (1.0 - smoothstep(0.07, 0.8, since)) * kept;
       s.burn = clamp((since - a_lap.y + ${float(BURNS)}) / ${float(BURNS)}, 0.0, 1.0);
       s.lapping = since < 0.0 ? 0.75 * s.swell
-        : mix(0.75, 1.0, smoothstep(0.0, 0.08, run)) * (1.0 - smoothstep(0.86, 1.0, run)) * kept;
+        // Its head burns on while the tail burns down, and only then is it a star again.
+        : mix(0.75, 1.0, smoothstep(0.0, 0.08, run)) * (1.0 - smoothstep(0.93, 1.0, run)) * kept;
       s.comet = s.lapping * smoothstep(0.0, 0.15, run);
       sweep *= 1.0 - 0.8 * s.swell;
-      sweep = mix(sweep, a_lap.z, smoothstep(0.0, 0.3, run) * (1.0 - smoothstep(0.0, 1.0, s.burn)) * kept);
+      // The tail burns down to the head, and only then does the star's own trail grow back.
+      float tail = mix(mix(sweep, a_lap.z, smoothstep(0.0, 0.3, run)), 0.12, smoothstep(0.0, 0.7, s.burn));
+      sweep = mix(sweep, tail, (1.0 - smoothstep(0.7, 1.0, s.burn)) * kept);
     } else {
       // It flares as it is set off, and is itself again as it comes back into its place.
       s.lapping = mix(0.75, 1.0, smoothstep(0.0, 0.08, run)) * (1.0 - smoothstep(0.7, 1.0, run)) * kept;
@@ -574,7 +577,7 @@ void main() {
   float angle = comet.y + comet.z * born + TAU * lapWay(share);
   // Burning down, most are thrown from the far end of the tail, as far back as it still reaches.
   float burn = clamp((born - run.x - run.y + ${float(BURNS)}) / ${float(BURNS)}, 0.0, 1.0);
-  if (burn > 0.0 && chance(seed + 5.3) < 0.7) angle -= run.w * (1.0 - smoothstep(0.0, 1.0, burn));
+  if (burn > 0.0 && chance(seed + 5.3) < 0.7) angle -= run.w * (1.0 - smoothstep(0.0, 0.7, burn));
   // Thrown off to both sides, the further the longer it has been loose.
   float radius = comet.x + (seed - 0.5) * (5.0 + 52.0 * age) * u_ratio;
   float ahead = (chance(seed + 1.7) - 0.5) * age * 0.06;
