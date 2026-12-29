@@ -98,12 +98,19 @@ export function useTools({
   /** Takes the latest change back, or does it again, and goes where it can be seen. */
   const travel = useCallback(
     (back: boolean) => {
-      flushSync(() => latest.current.editing.finish());
+      // What is being written is put into the book first; what is chosen stays chosen.
+      flushSync(() => latest.current.editing.finish(true));
       const before = store.book()!;
       const command = taken(() => (back ? store.undo() : store.redo()));
       if (!command) return;
       const touched = pagesTouched(command, before, store.book()!);
-      if (touched.length && !touched.some((index) => latest.current.inView.includes(index))) latest.current.show(touched[0]);
+      const away = touched.length > 0 && !touched.some((index) => latest.current.inView.includes(index));
+      const chosen = latest.current.editing.current();
+      const left =
+        chosen && store.book()!.pages.find((page) => page.id === chosen.pageId)?.items.some((item) => item.id === chosen.itemId);
+      // Unless it was taken away, or the book turns to where the change is.
+      if (chosen && (away || !left)) latest.current.editing.finish();
+      if (away) latest.current.show(touched[0]);
     },
     [store],
   );

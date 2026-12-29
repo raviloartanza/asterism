@@ -495,6 +495,27 @@ describe("Place, by figures and by steps", () => {
   });
 });
 
+describe("undo, while something is chosen", () => {
+  it("leaves it chosen, and lets go of what it takes back", async () => {
+    const { items } = two();
+    await select("one");
+    await act(async () => fireEvent.click(bar("one").getByRole("button", { name: "Larger" })));
+    await press("Undo");
+    expect(items(0)[0].size).toBe(44);
+    expect(bar("one").getByRole("status", { name: "Size 44" })).toBeTruthy();
+    await press("Redo");
+    expect(bar("one").getByRole("status", { name: "Size 52" })).toBeTruthy();
+    // A copy is chosen as it is made; taken back, there is nothing left to be chosen.
+    await press("Details");
+    await act(async () => fireEvent.click(inPanel().getByRole("button", { name: "Duplicate" })));
+    expect(items(0)).toHaveLength(3);
+    await press("Undo");
+    expect(items(0)).toHaveLength(2);
+    expect(screen.queryByRole("toolbar", { name: /^Writing/ })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Paper" })).not.toBeNull();
+  });
+});
+
 describe("a copy of a text box", () => {
   const copyOf = async (name: string) => {
     await select(name);
