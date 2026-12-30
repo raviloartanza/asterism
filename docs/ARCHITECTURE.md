@@ -52,7 +52,7 @@ On the unopened cover touch moves are cancelled as well as `touch-action` set to
 
 **The two forms of a page.** While a page rests it is a *flat page*: real elements, laid exactly over the 3D book: one layout (`src/book/open-book.ts`) places the flat pages, and the camera is derived from the same layout. When it turns it is a *sheet*: a bending mesh whose front and back are textures drawn by `drawPage`. The hand-over goes: draw both pages, upload the textures once, show the sheet with its exact colours, hide the flat page in the same frame, then bring the light in while it bends; and the reverse when it lands. Neighbouring pages are drawn while the browser is idle, so a turn starts without a pause. Only the cover moves: the open book lies under it, taken apart into parts that ride with it, and no leaf lifts; where two pages lie open, the first page rests on the cover's inside and goes over with it. While the book waits closed, the pages that will lie open are painted (`paintAhead` in `src/app/use-turning.ts`) and the scene is built and sent (`useWarmUp` in `src/app/use-movement.ts`): after the first pointer move, tap, or key, or after six quiet seconds, and at once when the closed book stands there again after an opening or a new book; a click that comes sooner does it then.
 
-**One drawing for everything.** `drawPage(context, page, size)` is the only code that draws a page on a canvas. The sheet, the thumbnails, the pictures, the PDF, and the video all call it, which is what makes an export equal to the page (NFR-05). Foil is a picture laid through the letters or the stroke, the same one in CSS and on the canvas.
+**One drawing for everything.** `drawPage(context, page, size)` is the only code that draws a page on a canvas. The sheet, the thumbnails, the pictures, the PDF, and the video all call it, which is what makes an export equal to the page (NFR-05). Foil is a picture laid through the letters or the stroke by one function (`src/page/foil.ts`), on a canvas of the flat page and on the canvas of `drawPage`.
 
 **Text.** A text box is laid out in page units and the page is scaled as a whole, so its line breaks do not depend on the window. When editing ends, the lines are read from the browser and stored with the text; from then on the flat page and `drawPage` both use the stored lines. Typefaces are awaited before a page is drawn, and a typeface is loaded when a page or a style first needs it.
 
@@ -87,7 +87,7 @@ Terms follow [GLOSSARY.md](../GLOSSARY.md). IndexedDB database `asterism`, with 
 | `pages` | `id` | Book id, paper (kind and colour), items in drawing order; an ink is a colour or "the paper's own", which follows the paper |
 | `photos` | `id` | The re-encoded picture as a Blob, its width and height |
 | `cutouts` | `id` | Photo id, the closed cutting line in the photo's own measure, a name, whether "My stickers" lists it |
-| `settings` | name | The id of the visitor's book, theme mode, the Asterism mark, last ink and typeface, when the reminder was put away |
+| `settings` | name | The id of the visitor's book, theme mode, the Asterism mark, last ink, finish, and typeface, when the reminder was put away |
 
 A **constellation** is 3 to 12 stars, each a point in a square of 1000 by 1000, and the lines between them as pairs in the order they were drawn. The square stands in the upper part of the cover, clear of its edges and of the place of the title, and `src/book/closed-book.ts` says where. The stars an unopened cover offers are one fixed, hand-placed set in `src/book`, the same for everybody.
 

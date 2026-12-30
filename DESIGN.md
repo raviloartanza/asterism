@@ -123,6 +123,8 @@ A new text box starts in the style Handwriting: Caveat, 44 units high on a page 
 
 A text box begun with a click is as wide as its words: it widens as they come, up to the margin of the page, and wraps from there on, and its frame stands close round them. Its left edge, its middle, or its right edge stays where it is, by its alignment. A box begun with a drag, or once set to a width by a handle or a step, keeps that width.
 
+Letters that stand apart are set without kerning, ligatures, or alternate shapes, so that page and export agree in every browser.
+
 ### Ready Styles
 
 | Style | Typeface and size | Spacing | Colour and finish | For |
@@ -136,9 +138,9 @@ A text box begun with a click is as wide as its words: it widens as they come, u
 | Marker | Permanent Marker, 56 units | Lines 1.15 | `midnight` ink | Loud words |
 | Plain | Instrument Sans 500, 34 units | Lines 1.45 | `black` ink | Long text |
 
-The properties panel shows each as the words "Clear skies" set in that style on a scrap of paper, not as a name in a list.
+The properties panel shows each as the words "Clear skies" set in that style on a scrap of paper, not as a name in a list. `black` ink in a style is the paper's own: `white` on black paper.
 
-**Foil** is a picture of real foil, pressed a little into the paper: broad soft reflections, a fine crackle, small gaps at the edges of the letters. It lies still on the page, so that it looks the same in every export.
+**Foil** is a picture of real foil, pressed a little into the paper: broad soft reflections, a fine crackle, small gaps at the edges of the letters. It lies still on the page, so that it looks the same in every export. Small writing in foil is worn and pressed less, and on white, cream, and grey paper its leaf is laid darker, so that it can be read.
 
 ## Layout and Spacing
 
@@ -191,7 +193,7 @@ A tool stands in the dock only once it works. In a window lower than 500 px the 
 | Nothing | No bar | *Paper*: the page it is for where two lie open, five papers, four colours, "Use for all pages" |
 | Draw, while in use | Over the dock and not at an item: pen, marker, gold, eraser, width, colour, "Done" | *Line* |
 
-*Place* is the same part for every item: size and tilt as figures with - and +, four arrows that move it (and two that make writing narrower and wider), forward, back, copy, remove. So nothing needs a drag (WCAG 2.5.7), and nothing that the bar leaves out is lost. A piece that the typeface in use cannot serve, such as italic with Caveat, is not in the bar.
+*Place* is the same part for every item: size (for writing it stands in *Letters* instead) and tilt as figures with - and +, four arrows that move it (and two that make writing narrower and wider), forward, back, copy, remove. So nothing needs a drag (WCAG 2.5.7), and nothing that the bar leaves out is lost. A piece that the typeface in use cannot serve, such as italic with Caveat, is not in the bar.
 
 **Panels in odd windows.** A window wider than it is high and lower than 500 px has the panel at the left, 45% of its width and at most 340 px. Where such a window is narrower than 768 px, the panel ends above the dock. A panel from the bottom holds the page buttons in its head, beside its name.
 
@@ -216,7 +218,7 @@ No feature is left out on any device.
 | Star | Waiting, near, joined, last joined | Waiting it has its light (Effects, Stars that wait); it brightens and opens its rays toward a near pointer; joined it is gold; focus shows the ring; its name for a screen reader is its number and its place, "Star 3, upper left" |
 | Dock | A book never opened, a closed book, an open book, Theme | Changing from one to the next: what was there fades, the plate's width eases, what comes fades in, together 280 ms. The piece in use is gold |
 | Panel | Left (catalogues), right (properties), bottom | Opening, open, closing; one at a time. When the selection changes, the properties panel stands still and what it holds changes in 160 ms; it keeps to the part the visitor scrolled to where the new item has it too |
-| Item bar | By the kind of the item | Fades in 120 ms after the selection; away while the item moves, also while the book glides beside a panel; a value that opens a choice (typeface, colour, mount) opens it as a small plate at the bar, never as the panel. For a screen reader it is a toolbar named after the item, reached from the item with Tab |
+| Item bar | By the kind of the item | Fades in 120 ms after the selection; away while the item moves, also while the book glides beside a panel; a value that opens a choice (typeface, colour, mount) opens it as a small plate at the bar, never as the panel. The colour plate holds the inks and the finishes; the free picker is in the panel. For a screen reader it is a toolbar named after the item, reached from the item with Tab |
 | Paper, in the properties panel | Papers, then colours, then "Use for all pages" | It acts on one page: where two pages lie open its head offers them by number, and it starts at the page last written on. Both rows begin and end at the same two edges. In the plate at the right the papers are upright pieces in the shape of a page, three in a row, large enough to see their grain, and the four colours stand in one row below them. In a window 768 px or wider and up to 896 px high, a panel from the bottom shows papers and colours in one row |
 | Selection frame | Text, sticker, photo, drawing | It lies on the item's own edge, and only the item bar stands near it. It stands 3 px clear of the item and is never smaller than 44 px, or 60 px on touch screens, so that the handles cover neither each other nor the writing. Writing, whole photos, tape, and drawings have four engraved corners of gold and no full box; a sticker and a cut-out have a thin gold line round their own shape. The handles sit on that edge: four at the corners change the size, a small star on the upper side tilts, and on writing one on the left and one on the right set the width. On touch screens two fingers do the same. While the item is dragged only the corners stay. Every line and handle has a thin dark edge, so that it is seen on each of the papers. A copy lies just under its original, by whole lines on lined and squared paper, or above it where there is no room below |
 | Place, in the properties panel | Size, tilt, move, narrower and wider, order | Each step is 8 units, 1 with Alt, or 1°, 5° when held; a figure can also be typed |
