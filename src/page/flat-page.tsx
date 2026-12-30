@@ -115,6 +115,7 @@ function Writing({ box, tone, underlinesOnly = false }: { box: TextBox; tone: Pa
   const font = fontOf(box);
   const colour = pageColour(inkOn(box.colour, tone));
   const lines = layoutLines(box, fontMetrics(font, box.size));
+  const { fontKerning, fontVariantLigatures } = textStyle(box);
   return (
     // A late typeface does not make the words jump: they are not shown in another first.
     <svg
@@ -137,7 +138,7 @@ function Writing({ box, tone, underlinesOnly = false }: { box: TextBox; tone: Pa
                 y={line.baseline}
                 textAnchor={spaced ? "start" : line.anchor}
                 className="page-line"
-                style={{ font, whiteSpace: "pre", fontKerning: "normal", letterSpacing: spaced?.spacing }}
+                style={{ font, whiteSpace: "pre", fontKerning, fontVariantLigatures, letterSpacing: spaced?.spacing }}
               >
                 {line.text}
               </text>

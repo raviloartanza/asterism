@@ -25,7 +25,9 @@ let wide: CanvasRenderingContext2D | null | undefined;
 /**
  * How wide the browser sets a line, its letters' room with it. The ruler is set as the page and
  * the field are, with advances as the font gives them: left alone, a canvas fits them to this
- * size's pixels, and a line measured so stands off by some units.
+ * size's pixels, and a line measured so stands off by some units. With room between them the
+ * letters are set one by one, each from its own width and leaning into no other: Safari's engine
+ * does so on the page whatever it is told, so every engine does.
  */
 function widthOf(font: string, text: string, spacing: number): number {
   wide ??= document.createElement("canvas").getContext("2d");
@@ -33,11 +35,8 @@ function widthOf(font: string, text: string, spacing: number): number {
   Object.assign(wide, { textRendering: "geometricPrecision", fontKerning: "normal" });
   wide.font = font;
   if (!spacing) return wide.measureText(text).width;
-  // Where the canvas sets letters apart itself it also leaves off the ligatures, as layout does.
-  if (!Reflect.has(wide, "letterSpacing")) return wide.measureText(text).width + graphemes(text).length * spacing;
-  wide.letterSpacing = `${spacing}px`;
-  const { width } = wide.measureText(text);
-  wide.letterSpacing = "0px";
+  let width = 0;
+  for (const letter of graphemes(text)) width += wide.measureText(letter).width + spacing;
   return width;
 }
 

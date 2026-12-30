@@ -1,10 +1,20 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { newTextBox } from "@/book/new";
-import { measureLines } from "./measure-lines";
+import { measureLines, textStyle } from "./measure-lines";
 
 // next/font is a step of the build; here a family name is enough.
 vi.mock("./typefaces", () => ({ fontOf: () => "44px serif" }));
+
+describe("how the field and its copy set letters", () => {
+  const box = newTextBox({ id: "a", x: 540, y: 720, width: 400, text: "one", lines: ["one"] });
+
+  // As the page and a drawing set them: one by one, no letter leaning into the next.
+  it("leans no letter into another once there is room between them", () => {
+    expect(textStyle({ ...box, letterSpacing: 0.1 })).toMatchObject({ fontKerning: "none", fontVariantLigatures: "none" });
+    expect(textStyle(box)).toMatchObject({ fontKerning: "normal", fontVariantLigatures: "normal" });
+  });
+});
 
 describe("measuring where the lines break", () => {
   const box = newTextBox({ id: "a", x: 540, y: 720, width: 400, text: "one\ntwo", lines: ["one", "two"] });

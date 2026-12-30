@@ -23,19 +23,21 @@ export function writeLines(context: Context, box: TextBox, how: "fill" | "stroke
       context.textAlign = ALIGN[line.anchor];
       context[`${how}Text`](line.text, line.x, line.baseline);
     } else {
-      const { x, spacing } = placed(line, box, font);
+      const { x: from, width, spacing } = placed(line, box, font);
       context.textAlign = "left";
+      // The whole line at once where this canvas then sets it as wide as the page does, which
+      // a key in foil can afford; else letter by letter, each after the one before and its room.
+      let whole = false;
       if ("letterSpacing" in context) {
-        context.letterSpacing = `${spacing}px`;
-        context[`${how}Text`](line.text, x, line.baseline);
-        context.letterSpacing = "0px";
-      } else {
-        // Each where the ones before it end.
-        let before = "";
-        for (const [index, letter] of graphemes(line.text).entries()) {
-          (context as Context)[`${how}Text`](letter, x + (context as Context).measureText(before).width + index * spacing, line.baseline);
-          before += letter;
-        }
+        Object.assign(context, { letterSpacing: `${spacing}px`, fontKerning: "none" });
+        whole = Math.abs(context.measureText(line.text).width - width) < 0.5;
+        if (whole) context[`${how}Text`](line.text, from, line.baseline);
+        Object.assign(context, { letterSpacing: "0px", fontKerning: "normal" });
+      }
+      let x = from;
+      for (const letter of whole ? [] : graphemes(line.text)) {
+        context[`${how}Text`](letter, x, line.baseline);
+        x += context.measureText(letter).width + spacing;
       }
     }
     if (box.underline && line.text) {

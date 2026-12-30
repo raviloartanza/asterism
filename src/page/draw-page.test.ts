@@ -23,8 +23,8 @@ function written(paper: Paper, box: Partial<TextBox> = {}) {
           return (text: string, x: number, y: number) =>
             words.push({ text, x, baseline: shift + y, colour: state.fillStyle as string });
         }
-        // Every letter is 10 units wide.
-        if (key === "measureText") return (text: string) => ({ width: text.length * 10 });
+        // Every letter is 10 units wide, and an x leans 3 units into the o before it.
+        if (key === "measureText") return (text: string) => ({ width: text.length * 10 - (text.includes("ox") ? 3 : 0) });
         return () => {};
       },
       set: (_, key, value) => ((state[key] = value), true),
@@ -54,11 +54,11 @@ describe("writing as a page draws it", () => {
     expect(written({ kind: "plain", tone: "black" }, { finish: "gold" })[0].colour).toBe("gold");
   });
 
-  // An engine whose canvas has no letter spacing of its own is given the letters one by one.
-  it("sets letters apart by hand where the canvas cannot", () => {
-    const letters = written({ kind: "plain", tone: "white" }, { letterSpacing: 0.25, text: "ox", lines: ["ox"] });
-    expect(letters.map(({ text }) => text)).toEqual(["o", "x"]);
-    expect(letters[1].x - letters[0].x).toBe(10 + 11);
+  // Letter by letter, each from its own width: every engine places them alike (PRD NFR-05).
+  it("sets letters apart one by one, without the lean of one into the next", () => {
+    const letters = written({ kind: "plain", tone: "white" }, { letterSpacing: 0.25, text: "oxo", lines: ["oxo"] });
+    expect(letters.map(({ text }) => text)).toEqual(["o", "x", "o"]);
+    expect(letters.map(({ x }) => x - letters[0].x)).toEqual([0, 10 + 11, 20 + 22]);
   });
 
   it("stands above the lines of lined paper, a pace apart, and keeps its own spacing on plain", () => {
