@@ -11,8 +11,8 @@ describe("how the field and its copy set letters", () => {
 
   // As the page and a drawing set them: one by one, no letter leaning into the next.
   it("leans no letter into another once there is room between them", () => {
-    expect(textStyle({ ...box, letterSpacing: 0.1 })).toMatchObject({ fontKerning: "none", fontVariantLigatures: "none" });
-    expect(textStyle(box)).toMatchObject({ fontKerning: "normal", fontVariantLigatures: "normal" });
+    expect(textStyle({ ...box, letterSpacing: 0.1 })).toMatchObject({ fontKerning: "none", fontVariantLigatures: "none", fontFeatureSettings: '"calt" 0' });
+    expect(textStyle(box)).toMatchObject({ fontKerning: "normal", fontVariantLigatures: "normal", fontFeatureSettings: "normal" });
   });
 });
 

@@ -23,19 +23,12 @@ export function writeLines(context: Context, box: TextBox, how: "fill" | "stroke
       context.textAlign = ALIGN[line.anchor];
       context[`${how}Text`](line.text, line.x, line.baseline);
     } else {
-      const { x: from, width, spacing } = placed(line, box, font);
-      context.textAlign = "left";
-      // The whole line at once where this canvas then sets it as wide as the page does, which
-      // a key in foil can afford; else letter by letter, each after the one before and its room.
-      let whole = false;
-      if ("letterSpacing" in context) {
-        Object.assign(context, { letterSpacing: `${spacing}px`, fontKerning: "none" });
-        whole = Math.abs(context.measureText(line.text).width - width) < 0.5;
-        if (whole) context[`${how}Text`](line.text, from, line.baseline);
-        Object.assign(context, { letterSpacing: "0px", fontKerning: "normal" });
-      }
+      // Letter by letter, each after the one before and its room. A canvas asked for the whole
+      // line shapes it in ways the page does not, and differently in each engine.
+      const { x: from, spacing } = placed(line, box, font);
       let x = from;
-      for (const letter of whole ? [] : graphemes(line.text)) {
+      context.textAlign = "left";
+      for (const letter of graphemes(line.text)) {
         context[`${how}Text`](letter, x, line.baseline);
         x += context.measureText(letter).width + spacing;
       }

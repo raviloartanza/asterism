@@ -19,6 +19,8 @@ export function textStyle(box: Pick<TextBox, "typeface" | "size" | "weight" | "i
     // Letters that stand apart lean into none, on the page as in a drawing (text-metrics.ts).
     fontKerning: box.letterSpacing ? "none" : "normal",
     fontVariantLigatures: box.letterSpacing ? "none" : "normal",
+    // Nor takes another shape for its neighbour, as a hand's letters do (Caveat).
+    fontFeatureSettings: box.letterSpacing ? '"calt" 0' : "normal",
     // A face the family does not have is not made up.
     fontSynthesis: "none",
     tabSize: 4,

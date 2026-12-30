@@ -157,6 +157,8 @@ test("keeps its one line in the middle of the room between the book and the dock
 
 test("nothing lies over anything at any size, unopened or with its stars joined", async ({ page }, info) => {
   test.skip(info.project.name !== "laptop", "the sizes are set here");
+  // Five rounds of every size: some 28 s on CI's machine, too near the usual 30.
+  test.setTimeout(90_000);
   await page.addInitScript(withoutGraphics);
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-sky", "none");
