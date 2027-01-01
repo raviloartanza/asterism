@@ -3,6 +3,8 @@
  * water, and fine detail, the same at every making, so that two drawings of them can be
  * compared and a mount seen round something like a photo.
  */
+import { newPhoto } from "@/book/photo";
+import { MOUNTS, type Photo } from "@/book/types";
 import { servePhotos, type PhotoSource } from "@/page/photos";
 
 const seeded = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -91,3 +93,21 @@ export function serveLabPictures(given: readonly Blob[] = []) {
     return source;
   });
 }
+
+/** Where each mount's photo lies on a lab page, and how wide it is. */
+const PLACES = [
+  { x: 310, y: 250, width: 460, tilt: -4 },
+  { x: 770, y: 390, width: 380, tilt: 3 },
+  { x: 330, y: 720, width: 430, tilt: 2 },
+  { x: 750, y: 900, width: 500, tilt: -3 },
+  { x: 430, y: 1180, width: 560, tilt: 1.5 },
+] as const;
+
+/** The five pictures, each in one of the five mounts. */
+export const labPhotos = (seeds: number): Photo[] =>
+  MOUNTS.map((mount, index) => {
+    const [width, height] = SHAPES[index];
+    const { x, y, tilt, width: wide } = PLACES[index];
+    const photo = newPhoto({ id: `m${index}`, photo: `lab-${index}`, natural: { width, height }, x, y, mount, seed: seeds + index * 977 });
+    return { ...photo, width: wide, height: (wide * height) / width, tilt };
+  });

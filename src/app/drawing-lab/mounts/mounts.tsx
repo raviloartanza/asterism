@@ -1,31 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { newPhoto } from "@/book/photo";
-import { MOUNTS, PAPER_KINDS, PAPER_TONES, type Page, type Paper } from "@/book/types";
+import { PAPER_KINDS, PAPER_TONES, type Page, type Paper } from "@/book/types";
 import { drawPage, loadPage } from "@/page/draw-page";
-import { serveLabPictures, SHAPES } from "../pictures";
+import { labPhotos, serveLabPictures } from "../pictures";
 
-/** Where each mount's photo lies on the page, and how wide it is. */
-const PLACES = [
-  { x: 310, y: 250, width: 460, tilt: -4 },
-  { x: 770, y: 390, width: 380, tilt: 3 },
-  { x: 330, y: 720, width: 430, tilt: 2 },
-  { x: 750, y: 900, width: 500, tilt: -3 },
-  { x: 430, y: 1180, width: 560, tilt: 1.5 },
-] as const;
-
-const pageOf = (paper: Paper, seeds: number): Page => ({
-  id: "lab-mounts",
-  bookId: "lab",
-  paper,
-  items: MOUNTS.map((mount, index) => {
-    const [width, height] = SHAPES[index];
-    const { x, y, tilt, width: wide } = PLACES[index];
-    const photo = newPhoto({ id: `m${index}`, photo: `lab-${index}`, natural: { width, height }, x, y, mount, seed: seeds + index * 977 });
-    return { ...photo, width: wide, height: (wide * height) / width, tilt };
-  }),
-});
+const pageOf = (paper: Paper, seeds: number): Page => ({ id: "lab-mounts", bookId: "lab", paper, items: labPhotos(seeds) });
 
 function Drawn({ paper, wide, seed }: { paper: Paper; wide: number; seed: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
