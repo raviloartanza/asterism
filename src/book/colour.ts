@@ -47,6 +47,9 @@ export function hexOf(hue: number, depth: number): string {
   return `#${rgb.map(two).join("")}`;
 }
 
+/** Round the hues as the picker gives them at its middle depth: the stops of a gradient. */
+export const HUES = Array.from({ length: 13 }, (_, step) => hexOf((step * 30) % 360, 55)).join(", ");
+
 /** The hue and the depth of a code, where the picker's sliders then stand. */
 export function figuresOf(code: string): { hue: number; depth: number } {
   const [r, g, b] = [1, 3, 5].map((at) => linear(parseInt(code.slice(at, at + 2), 16) / 255));

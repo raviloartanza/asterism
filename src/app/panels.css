@@ -684,11 +684,7 @@
   .swatch-any::before {
     background:
       radial-gradient(circle, var(--ink, transparent) 0 36%, transparent 40%),
-      conic-gradient(
-        in oklch longer hue,
-        oklch(0.65 0.15 0),
-        oklch(0.65 0.15 360)
-      );
+      conic-gradient(var(--hues));
   }
 
   .chosen-mark {
@@ -781,7 +777,7 @@
   }
 
   .picker-hue {
-    --groove: linear-gradient(90deg in oklch longer hue, oklch(0.65 0.14 0), oklch(0.65 0.14 359));
+    --groove: linear-gradient(90deg, var(--hues));
   }
 
   .picker-depth {

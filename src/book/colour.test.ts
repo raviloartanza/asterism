@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codeOf, figuresOf, hexOf, TONES } from "./colour";
+import { codeOf, figuresOf, hexOf, HUES, TONES } from "./colour";
 import { NAMED_COLOURS } from "./types";
 
 describe("the free colour picker's two figures and its code (DESIGN.md, Color)", () => {
@@ -13,6 +13,14 @@ describe("the free colour picker's two figures and its code (DESIGN.md, Color)",
         expect(Math.min(Math.abs(found.hue - hue), 360 - Math.abs(found.hue - hue))).toBeLessThanOrEqual(3);
       }
     }
+  });
+
+  it("shows its hues as it would give them, round to where they began", () => {
+    const hues = HUES.split(", ");
+    expect(hues).toHaveLength(13);
+    expect(hues[0]).toBe(hexOf(0, 55));
+    expect(hues[4]).toBe(hexOf(120, 55));
+    expect(hues[12]).toBe(hues[0]);
   });
 
   it("goes from light to dark as the depth grows", () => {

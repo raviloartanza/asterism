@@ -1,6 +1,7 @@
 "use client";
 
 /** *Colour*: the inks, any colour, and the finishes (DESIGN.md, Color and Foil). */
+import { HUES } from "@/book/colour";
 import { useState } from "react";
 import { ColourPicker } from "./colour-picker";
 import type { ItemActions } from "./offers";
@@ -24,7 +25,7 @@ export function ColourPart({ actions }: { actions: ItemActions }) {
             aria-expanded={picking !== null}
             aria-pressed={item.finish === "ink" && any}
             className="swatch swatch-any"
-            style={any ? ({ "--ink": item.colour } as React.CSSProperties) : undefined}
+            style={{ "--hues": HUES, ...(any && { "--ink": item.colour }) } as React.CSSProperties}
             onPointerDown={(event) => event.preventDefault()}
             onClick={(event) => setPicking(picking ? null : event.detail === 0 ? "key" : "pointer")}
           />

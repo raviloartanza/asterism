@@ -2,7 +2,7 @@
 
 /** Any colour: found by its hue and its depth, or given as its code (DESIGN.md, Color). */
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { codeOf, figuresOf, hexOf } from "@/book/colour";
+import { codeOf, figuresOf, hexOf, HUES } from "@/book/colour";
 import { Slider } from "./slider";
 
 /** Where the sliders stand for writing that is in a named colour: a red of middle depth. */
@@ -45,7 +45,7 @@ export function ColourPicker({
     onPick(code, {});
   };
   return (
-    <div ref={picker} className="picker" style={{ "--hue": figures.hue, "--shown": shown, "--pale": hexOf(figures.hue, 0), "--full": hexOf(figures.hue, 55), "--deep": hexOf(figures.hue, 100) } as CSSProperties}>
+    <div ref={picker} className="picker" style={{ "--hues": HUES, "--hue": figures.hue, "--shown": shown, "--pale": hexOf(figures.hue, 0), "--full": hexOf(figures.hue, 55), "--deep": hexOf(figures.hue, 100) } as CSSProperties}>
       <Slider
         name="Hue"
         className="picker-hue"
