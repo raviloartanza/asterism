@@ -7,10 +7,13 @@
 import { useMemo, useRef, useState } from "react";
 import type { Command } from "@/book/commands";
 import { newTextBox, textHeight, TEXT_DEFAULTS } from "@/book/new";
+import { newPhoto, replaced, type Measure } from "@/book/photo";
 import { nearestFace } from "@/book/typefaces";
-import { PAGE_HEIGHT, PAGE_WIDTH, SIZE, type Book, type Look, type Paper, type TextBox } from "@/book/types";
+import { DESCRIPTION, PAGE_HEIGHT, PAGE_WIDTH, SIZE, type Book, type Item, type Look, type Mount, type Paper, type Photo, type TextBox } from "@/book/types";
 import { longestThatFits } from "./fit";
 import { ACROSS, bounds, keptOnPage, MIN_WIDTH, moved, resized, ruledUnder, sizedFromTop, tilted, withinBottom, type Point } from "./geometry";
+import { sized } from "./handles";
+import { keptWithin, movedWithin, outerOf } from "./item-box";
 import { layOut, measureLines } from "./measure-lines";
 import { RULES } from "./rules";
 import { keptFrom, passesLastLine, shownOn, stands } from "./shown";
@@ -29,7 +32,16 @@ export type Selection = {
   overflow: string | null;
   /** The field takes the keyboard as it appears: writing begun from outside the page. */
   take?: boolean;
+  /** The photo as it is being cropped, and the size of its picture; the book changes at Done. */
+  crop?: { item: Photo; natural: Measure };
 };
+
+/** A kept photo, as much of it as putting it on a page needs. */
+export type Pictured = { id: string } & Measure;
+/** Several photos dropped at once lie this far from one another, across and down. */
+const FAN = 32;
+
+const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
 export type Editing = ReturnType<typeof useEditing>;
 
@@ -59,8 +71,8 @@ export function nextPlace(page: { items: readonly { y: number; height: number }[
 
 const percent = (of: number, whole: number) => `${Math.round((100 * of) / whole)}%`;
 
-/** What a step did, from the box as it was kept and as it is shown now. */
-function saying(step: Step, before: TextBox, now: TextBox) {
+/** What a step did, from the item as it was kept and as it is shown now. */
+function saying(step: Step, before: Item, now: Item) {
   if (step.startsWith("tilt")) return `Tilt ${now.tilt}°`;
   if (step === "narrower" || step === "wider") return `Width ${percent(now.width, PAGE_WIDTH)} of the page`;
   if (now.x === before.x && now.y === before.y) return "At the edge of the page";
@@ -141,6 +153,14 @@ export function useEditing(store: Changes) {
         ?.pages.find((page) => page.id === pageId)
         ?.items.find((item) => item.id === itemId);
     const paperOf = (pageId: string): Paper => store.book()!.pages.find((page) => page.id === pageId)!.paper;
+    const textOf = (pageId: string, itemId: string) => {
+      const item = boxOf(pageId, itemId);
+      return item?.kind === "text" ? item : undefined;
+    };
+    const photoOf = (pageId: string, itemId: string) => {
+      const item = boxOf(pageId, itemId);
+      return item?.kind === "photo" ? item : undefined;
+    };
     /** A box as writing takes it up: kept where its paper shows it. */
     const asWritten = (pageId: string, box: TextBox) => keptFrom(shownOn(box, paperOf(pageId)), box);
     const only = (pageId: string, itemId: string): Selection => ({
@@ -155,7 +175,7 @@ export function useEditing(store: Changes) {
     /** Breaks the lines again once the typeface is there, should it have been late. */
     const settle = async (pageId: string, itemId: string, draft: TextBox) => {
       await loadTypeface(draft);
-      const now = boxOf(pageId, itemId);
+      const now = textOf(pageId, itemId);
       if (!now) return;
       const again = laidOut(now, now.text);
       if (again.width !== now.width || again.lines.join("\n") !== now.lines.join("\n")) {
@@ -167,7 +187,7 @@ export function useEditing(store: Changes) {
     const ending = ({ pageId, itemId, fresh }: Selection, box: TextBox | null): Command | null => {
       if (!box) return fresh ? null : { type: "remove-item", pageId, itemId };
       if (fresh) return { type: "add-item", pageId, item: box };
-      const before = boxOf(pageId, itemId);
+      const before = textOf(pageId, itemId);
       // Taking writing up where its paper shows it is no change to it.
       const same = before && [before, asWritten(pageId, before)].some((as) => JSON.stringify(box) === JSON.stringify(as));
       return same ? null : { type: "change-item", pageId, item: box };
@@ -184,11 +204,15 @@ export function useEditing(store: Changes) {
       return ending(now, box);
     };
 
-    /** Puts what was written into the book. With `keep`, the box stays selected. */
+    /** Puts what was written or cropped into the book. With `keep`, the item stays selected. */
     const finish = (keep = false) => {
       const now = latest.current;
       if (!now) return;
-      const { pageId, itemId, draft } = now;
+      const { pageId, itemId, draft, crop } = now;
+      if (crop && JSON.stringify(crop.item) !== JSON.stringify(boxOf(pageId, itemId))) {
+        // A picture pulled over the edge of its page is set back on it.
+        store.apply({ type: "change-item", pageId, item: keptWithin(crop.item) });
+      }
       if (draft) {
         const text = trimmed(draft);
         const box = text ? laidOut(draft, text) : null;
@@ -210,16 +234,16 @@ export function useEditing(store: Changes) {
       return next.width < box.width && !withinBottom(next) ? box : next;
     };
 
-    /** A box as it stands now: as it is being written, or as the book has it. */
-    const standing = (pageId: string, itemId: string) => {
+    /** An item as it stands now: as it is being written, or as the book has it. */
+    const standing = (pageId: string, itemId: string): Item | undefined => {
       const draft = latest.current?.draft;
-      return draft?.id === itemId ? draft : (boxOf(pageId, itemId) as TextBox | undefined);
+      return draft?.id === itemId ? draft : boxOf(pageId, itemId);
     };
 
     /** What is being written takes the change with it; else the book does. */
-    const put = (pageId: string, box: TextBox, hold?: object) => {
+    const put = (pageId: string, box: Item, hold?: object) => {
       const now = latest.current;
-      if (now?.draft?.id === box.id) set({ ...now, draft: box });
+      if (now?.draft?.id === box.id) set({ ...now, draft: box as TextBox });
       else store.apply({ type: "change-item", pageId, item: box }, hold);
     };
 
@@ -229,7 +253,7 @@ export function useEditing(store: Changes) {
      */
     const restyle = (pageId: string, itemId: string, patch: (box: TextBox) => Partial<Look>, hold?: object) => {
       const own = standing(pageId, itemId);
-      if (!own) return;
+      if (own?.kind !== "text") return;
       const paper = paperOf(pageId);
       const box = asWritten(pageId, own);
       let next = laidOut({ ...box, ...patch(box) }, box.text);
@@ -242,10 +266,11 @@ export function useEditing(store: Changes) {
       visit.use(lookOf(next));
     };
 
-    /** A move, a tilt, a new width or size of a box, given as it is shown. */
-    const change = (pageId: string, shown: TextBox, hold?: object) => {
+    /** A move, a tilt, a new width or size of an item, given as it is shown. */
+    const change = (pageId: string, shown: Item, hold?: object) => {
       const before = standing(pageId, shown.id);
       if (!before) return;
+      if (shown.kind !== "text" || before.kind !== "text") return put(pageId, keptWithin(shown), hold);
       let item = keptFrom(shown, before);
       // Other letters break their lines anew, and stay on the page.
       const resized = item.size !== before.size;
@@ -268,7 +293,7 @@ export function useEditing(store: Changes) {
      */
     const wear = async (pageId: string, itemId: string, look: Partial<Look>): Promise<boolean> => {
       const own = standing(pageId, itemId);
-      if (!own) return false;
+      if (own?.kind !== "text") return false;
       const asked = ++latestFace;
       const worn = (box: TextBox) => {
         const typeface = look.typeface ?? box.typeface;
@@ -324,7 +349,7 @@ export function useEditing(store: Changes) {
         const now = latest.current;
         if (now?.itemId === itemId && now.draft) return;
         finish();
-        const box = boxOf(pageId, itemId);
+        const box = textOf(pageId, itemId);
         if (box) startWriting(pageId, asWritten(pageId, box), false);
       },
 
@@ -379,16 +404,81 @@ export function useEditing(store: Changes) {
         const shown = shownOn(box, page.paper);
         // Just under its original, so that the two read as two: by whole lines where it stands
         // on lines, above it where there is no room under it, and aslant of it where neither is.
-        const pace = ruledUnder(box, page.paper) ? shown.size * shown.lineSpacing : 0;
-        const step = pace ? pace * Math.ceil(shown.height / pace) : shown.height + APART;
-        const fits = (down: number) =>
-          shown.y + down - shown.height / 2 >= 0 &&
-          withinBottom({ ...shown, y: shown.y + down }) &&
-          !passesLastLine(keptFrom(moved(shown, 0, down), box), page.paper);
+        const pace = box.kind === "text" && shown.kind === "text" && ruledUnder(box, page.paper) ? shown.size * shown.lineSpacing : 0;
+        const high = outerOf(shown).height;
+        const step = pace ? pace * Math.ceil(high / pace) : high + APART;
+        const fits = (down: number) => {
+          const there = outerOf({ ...shown, y: shown.y + down });
+          return (
+            there.y - there.height / 2 >= 0 &&
+            withinBottom(there) &&
+            (box.kind !== "text" || !passesLastLine(keptFrom(movedWithin(shown, 0, down), box) as TextBox, page.paper))
+          );
+        };
         const [across, down] = fits(step) ? [0, step] : fits(-step) ? [0, -step] : [APART * 2, APART * 2];
-        const copy = keptFrom(moved({ ...shown, id: crypto.randomUUID() }, across, down), box);
+        // Each print is torn and taped in its own way (DESIGN.md, Photos and Mounts).
+        const other = shown.kind === "photo" ? { ...shown, id: crypto.randomUUID(), seed: newSeed() } : { ...shown, id: crypto.randomUUID() };
+        const copy = keptFrom(movedWithin(other, across, down), box);
         store.apply({ type: "add-item", pageId, item: copy, index: index + 1 });
         set(only(pageId, copy.id));
+      },
+
+      /**
+       * Puts kept photos on a page, where they were let go or in its middle, as one step to
+       * take back, and selects the last.
+       */
+      addPhotos(pageId: string, pictures: readonly Pictured[], at: Point = { x: PAGE_WIDTH / 2, y: PAGE_HEIGHT / 2 }) {
+        finish();
+        const mount = visit.mount();
+        const items = pictures.map((picture, index) => {
+          const place = { x: at.x + FAN * index, y: at.y + FAN * index };
+          return keptWithin(newPhoto({ id: crypto.randomUUID(), photo: picture.id, natural: picture, mount, seed: newSeed(), ...place }));
+        });
+        const commands: Command[] = items.map((item) => ({ type: "add-item", pageId, item }));
+        const last = items.at(-1);
+        if (!last || !store.apply(commands.length === 1 ? commands[0] : { type: "batch", commands })) return [];
+        set(only(pageId, last.id));
+        return items.map((item) => item.id);
+      },
+
+      /** Another mount, which new photos take from now on. */
+      mount(pageId: string, itemId: string, mount: Mount) {
+        finish(true);
+        const item = photoOf(pageId, itemId);
+        if (!item) return;
+        if (item.mount !== mount) store.apply({ type: "change-item", pageId, item: { ...item, mount } });
+        visit.useMount(mount);
+      },
+
+      /** What the picture shows, for someone who cannot see it. */
+      describe(pageId: string, itemId: string, description: string, hold?: object) {
+        const item = photoOf(pageId, itemId);
+        if (item) store.apply({ type: "change-item", pageId, item: { ...item, description: description.slice(0, DESCRIPTION) } }, hold);
+      },
+
+      /** Another picture in the same print. */
+      replacePhoto(pageId: string, itemId: string, picture: Pictured) {
+        finish(true);
+        const item = photoOf(pageId, itemId);
+        if (item) store.apply({ type: "change-item", pageId, item: replaced(item, picture.id, picture) });
+      },
+
+      startCrop(pageId: string, itemId: string, natural: Measure) {
+        if (latest.current?.crop && latest.current.itemId === itemId) return;
+        finish();
+        const item = photoOf(pageId, itemId);
+        if (item) set({ ...only(pageId, itemId), crop: { item, natural: { width: natural.width, height: natural.height } } });
+      },
+
+      /** The crop as it now stands. */
+      cropTo(item: Photo) {
+        const now = latest.current;
+        if (now?.crop && now.itemId === item.id) set({ ...now, crop: { ...now.crop, item } });
+      },
+
+      cancelCrop() {
+        const now = latest.current;
+        if (now?.crop) set(only(now.pageId, now.itemId));
       },
 
       /** One place forward in the drawing order, or back. */
@@ -402,8 +492,13 @@ export function useEditing(store: Changes) {
       change,
       reflowed,
 
-      /** Larger or smaller letters, by so many units. */
+      /** Larger or smaller, by so many units: writing in its letters, a photo on its longer side. */
       resize(pageId: string, itemId: string, by: number, hold?: object) {
+        const photo = photoOf(pageId, itemId);
+        if (photo) {
+          const long = Math.max(photo.width, photo.height);
+          return change(pageId, sized(photo, (long + by) / long, photo), hold);
+        }
         restyle(pageId, itemId, (box) => ({ size: Math.min(SIZE.max, Math.max(SIZE.min, box.size + by)) }), hold);
       },
 
@@ -429,14 +524,14 @@ export function useEditing(store: Changes) {
         const by = fine ? 1 : MOVE;
         const turn = held ? TILT.held : TILT.once;
         // On lines, up and down go a line at a time: anything less would settle back.
-        const down = ruledUnder(own, paperOf(pageId)) ? box.size * box.lineSpacing : by;
-        const steps: Record<Step, () => TextBox> = {
-          left: () => moved(box, -by, 0),
-          right: () => moved(box, by, 0),
-          up: () => moved(box, 0, -down),
-          down: () => moved(box, 0, down),
-          narrower: () => reflowed(box, box.width - by),
-          wider: () => reflowed(box, box.width + by),
+        const down = own.kind === "text" && box.kind === "text" && ruledUnder(own, paperOf(pageId)) ? box.size * box.lineSpacing : by;
+        const steps: Record<Step, () => Item> = {
+          left: () => movedWithin(box, -by, 0),
+          right: () => movedWithin(box, by, 0),
+          up: () => movedWithin(box, 0, -down),
+          down: () => movedWithin(box, 0, down),
+          narrower: () => (box.kind === "text" ? reflowed(box, box.width - by) : box),
+          wider: () => (box.kind === "text" ? reflowed(box, box.width + by) : box),
           "tilt-left": () => tilted(box, box.tilt - turn),
           "tilt-right": () => tilted(box, box.tilt + turn),
         };
@@ -445,9 +540,11 @@ export function useEditing(store: Changes) {
         if (now) setSaid(saying(step, own, shownOn(now, paperOf(pageId))));
       },
 
-      /** A size or a tilt given as a figure. */
+      /** A size or a tilt given as a figure; a photo's size is its width in hundredths of the page. */
       set(pageId: string, itemId: string, { size, tilt }: { size?: number; tilt?: number }) {
-        if (size !== undefined) {
+        const photo = photoOf(pageId, itemId);
+        if (size !== undefined && photo) change(pageId, sized(photo, (size / 100) * PAGE_WIDTH / photo.width, photo));
+        else if (size !== undefined) {
           const within = Math.min(SIZE.max, Math.max(SIZE.min, Math.round(size)));
           restyle(pageId, itemId, () => ({ size: within }));
         }

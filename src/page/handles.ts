@@ -3,7 +3,7 @@
  * each handle takes to be touched, and what a drag of each makes of the item. Plain sums, so
  * that they are tried without a browser and cost nothing while a pointer moves.
  */
-import { PAGE_WIDTH, SIZE, type TextBox } from "@/book/types";
+import { PAGE_HEIGHT, PAGE_WIDTH, SIZE, type Item, type TextBox } from "@/book/types";
 import { leastWidth, MIN_WIDTH, turned, type Point } from "./geometry";
 
 /** The handles, and where each sits on the frame's edge: across and down. */
@@ -76,25 +76,36 @@ export function reachOf(frame: Frame, touch: boolean) {
   };
 }
 
-/** The box at `k` times its size, letters and all, about the point `anchor`; in whole sizes. */
-function sized(box: TextBox, k: number, anchor: Point, exact = false): TextBox {
+/** The least a photo's longer side is made: smaller, there is nothing left to take hold of. */
+export const PHOTO_LEAST = 80;
+
+/** An item at `by` times its size about the point `anchor`, its shape kept. */
+const about = <T extends Item>(item: T, by: number, anchor: Point): T => ({
+  ...item,
+  width: item.width * by,
+  height: item.height * by,
+  x: anchor.x + (item.x - anchor.x) * by,
+  y: anchor.y + (item.y - anchor.y) * by,
+});
+
+/** The item at `k` times its size about the point `anchor`: writing with its letters, in whole sizes. */
+export function sized<T extends Item>(item: T, k: number, anchor: Point, exact = false): T {
+  if (item.kind === "text") return lettersSized(item, k, anchor, exact) as T;
+  const long = Math.max(item.width, item.height);
+  const most = Math.min((PAGE_WIDTH * 2) / item.width, (PAGE_HEIGHT * 2) / item.height);
+  return about(item, Math.min(most, Math.max(Math.min(1, PHOTO_LEAST / long), k)), anchor);
+}
+
+function lettersSized(box: TextBox, k: number, anchor: Point, exact: boolean): TextBox {
   // Whole sizes, within what a box may be: in letters, and in width.
   const least = Math.ceil(box.size * Math.max(SIZE.min / box.size, Math.min(MIN_WIDTH, box.width) / box.width));
   const most = Math.floor(box.size * Math.min(SIZE.max / box.size, PAGE_WIDTH / box.width));
   const size = Math.min(most, Math.max(least, exact ? box.size * k : Math.round(box.size * k)));
-  const by = size / box.size;
-  return {
-    ...box,
-    size,
-    width: box.width * by,
-    height: box.height * by,
-    x: anchor.x + (box.x - anchor.x) * by,
-    y: anchor.y + (box.y - anchor.y) * by,
-  };
+  return { ...about(box, size / box.size, anchor), size };
 }
 
 /** Larger or smaller by a corner dragged `by`, the corner across from it standing still. */
-export function scaled(start: TextBox, grip: Grip, by: Point, exact = false): TextBox {
+export function scaled<T extends Item>(start: T, grip: Grip, by: Point, exact = false): T {
   const [across, down] = GRIPS[grip];
   const half = turned({ x: (across * start.width) / 2, y: (down * start.height) / 2 }, start.tilt);
   const anchor = { x: start.x - half.x, y: start.y - half.y };
@@ -129,7 +140,7 @@ const angleOf = (from: Point, to: Point) => (Math.atan2(to.y - from.y, to.x - fr
 export const turnedToward = (box: Point, to: Point) => degrees(angleOf(box, to) + 90);
 
 /** Sized and tilted by two fingers, from where they lay to where they lie, and carried along. */
-export function pinched(start: TextBox, from: [Point, Point], to: [Point, Point]): TextBox {
+export function pinched<T extends Item>(start: T, from: [Point, Point], to: [Point, Point]): T {
   const apart = ([a, b]: [Point, Point]) => Math.hypot(b.x - a.x, b.y - a.y) || 1;
   const middle = ([a, b]: [Point, Point]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
   const next = sized(start, apart(to) / apart(from), start);

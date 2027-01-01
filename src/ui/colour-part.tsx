@@ -4,11 +4,11 @@
 import { HUES } from "@/book/colour";
 import { useState } from "react";
 import { ColourPicker } from "./colour-picker";
-import type { ItemActions } from "./offers";
+import type { TextActions } from "./offers";
 import { Part } from "./panel-row";
 import { Finishes, Inks } from "./swatches";
 
-export function ColourPart({ actions }: { actions: ItemActions }) {
+export function ColourPart({ actions }: { actions: TextActions }) {
   // Opened by a key, the picker takes the keyboard: the swatches stand between them.
   const [picking, setPicking] = useState<"key" | "pointer" | null>(null);
   const { item, paper, look } = actions;

@@ -7,10 +7,10 @@
 import { useState, type CSSProperties } from "react";
 import { READY_STYLES } from "@/book/styles";
 import { TYPEFACES } from "@/book/typefaces";
-import type { ItemActions } from "./offers";
+import type { TextActions } from "./offers";
 import { Part } from "./panel-row";
 
-export function StylePart({ actions }: { actions: ItemActions }) {
+export function StylePart({ actions }: { actions: TextActions }) {
   const [missing, setMissing] = useState<string | null>(null);
   const { item } = actions;
   return (

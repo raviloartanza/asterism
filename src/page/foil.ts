@@ -5,7 +5,7 @@
  * page, the sheet, a thumbnail, and an export show the very same foil, and it lies still.
  */
 import type { Finish, Paper, TextBox } from "@/book/types";
-import { pageColour } from "./colours";
+import { between, pageColour } from "./colours";
 import { randomFrom } from "./paper";
 import { setting, writeLines } from "./write-lines";
 
@@ -24,13 +24,6 @@ export function foilFrame(box: TextBox, scale: number) {
   const pad = reach(box);
   const pixels = { width: Math.ceil((box.width + pad * 2) * scale), height: Math.ceil((box.height + pad * 2) * scale) };
   return { x: -pad, y: -pad, width: pixels.width / scale, height: pixels.height / scale, pixels };
-}
-
-/** A colour part way to another, both as pageColour gives them. */
-function between(a: string, b: string, t: number) {
-  const parts = (colour: string) => colour.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0];
-  const [from, to] = [parts(a), parts(b)];
-  return `rgb(${[0, 1, 2].map((i) => Math.round(from[i] + (to[i] - from[i]) * t)).join(" ")})`;
 }
 
 /** The colours of a leaf: its shaded and its lit side, the glint, and the edge it is read by. */

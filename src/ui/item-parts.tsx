@@ -4,16 +4,21 @@
 import { ColourPart } from "./colour-part";
 import { LettersPart } from "./letters-part";
 import { LinesPart } from "./lines-part";
+import { MountPart } from "./mount-part";
 import { OFFERS, type ItemActions, type PanelPart } from "./offers";
+import { PhotoPart } from "./photo-part";
 import { PlacePart } from "./place-part";
 import { StylePart } from "./style-part";
 import type { Item } from "@/book/types";
 
-const PARTS: Record<PanelPart, (props: { actions: ItemActions }) => React.ReactNode> = {
+/** Each part takes the actions of the kind that offers it (offers.ts). */
+const PARTS: Record<PanelPart, (props: { actions: never }) => React.ReactNode> = {
   style: StylePart,
   letters: LettersPart,
   colour: ColourPart,
   lines: LinesPart,
+  mount: MountPart,
+  photo: PhotoPart,
   place: PlacePart,
 };
 
@@ -21,6 +26,6 @@ export function ItemParts({ kind, actions }: { kind: Item["kind"]; actions: Item
   return OFFERS[kind].parts.map((part) => {
     const Part = PARTS[part];
     // Another item's parts are its own: what was opened for one does not stand open for the next.
-    return <Part key={`${actions.item.id} ${part}`} actions={actions} />;
+    return <Part key={`${actions.item.id} ${part}`} actions={actions as never} />;
   });
 }

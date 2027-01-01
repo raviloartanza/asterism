@@ -53,11 +53,12 @@ type Held = {
   onPointerCancel: () => void;
 };
 
-export function SelectionFrame({ frame, touch, held }: { frame: Frame; touch: boolean; held: Held }) {
+/** A photo keeps its shape: it has no handle at a side. */
+export function SelectionFrame({ frame, touch, held, photo = false }: { frame: Frame; touch: boolean; held: Held; photo?: boolean }) {
   const { target, out } = REACH[touch ? "finger" : "mouse"];
   return (
     <div data-chrome aria-hidden="true" className="item-frame" style={{ transform: lie(frame) }}>
-      {(Object.keys(GRIPS) as Grip[]).map((grip) => {
+      {(Object.keys(GRIPS) as Grip[]).filter((grip) => !photo || (grip !== "west" && grip !== "east")).map((grip) => {
         const [across, down] = GRIPS[grip];
         return (
           <span

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { newBook, newTextBox } from "@/book/new";
+import { newPhoto } from "@/book/photo";
 import { recordOf } from "@/book/record";
 import type { Book } from "@/book/types";
 import { createMemoryStorage } from "@/storage/memory";
@@ -46,7 +47,7 @@ function write(session: Session, value: string, page = 0) {
 /** What the database holds on the pages of the visitor's book, by page. */
 async function onPages(storage: ReturnType<typeof createMemoryStorage>) {
   const loaded = await storage.loadBook();
-  return loaded.ok ? loaded.value!.pages.map((page) => page.items.map((item) => item.text).join()) : [];
+  return loaded.ok ? loaded.value!.pages.map((page) => page.items.map((item) => (item.kind === "text" ? item.text : item.kind)).join()) : [];
 }
 
 const settle = () => vi.advanceTimersByTimeAsync(1100);
@@ -509,6 +510,82 @@ describe("the last ink and typeface (docs/ARCHITECTURE.md, Data Model)", () => {
     storage.fail("full");
     session.keepWriting({ typeface: "lora" });
     await settle();
+    expect(visitor.notices()).toEqual(["full"]);
+  });
+});
+
+const picture = { blob: new Blob(["whole"]), small: new Blob(["small"]), width: 800, height: 600 };
+
+/** Puts a kept photo on a page, as the catalogue does. */
+async function place(session: Session, page = 0) {
+  const kept = await session.photos.add(picture);
+  if (!kept.ok) throw new Error(kept.failure);
+  const item = newPhoto({ id: `item-${kept.value.id}`, photo: kept.value.id, natural: picture, x: 540, y: 720, mount: "border", seed: 1 });
+  expect(session.store.apply({ type: "add-item", pageId: session.store.book()!.pages[page].id, item })).toBe(true);
+  return item;
+}
+
+describe("the photos of the book (docs/ARCHITECTURE.md, Data Model)", () => {
+  const ids = (storage: ReturnType<typeof createMemoryStorage>) => [...storage.stores.photos.keys()];
+  const closed = async (session: Session) => {
+    await session.close();
+    await vi.runAllTimersAsync();
+  };
+
+  it("are kept for this book, the newest first, with those no page holds", async () => {
+    const { tab } = await browser(stored("Tides"));
+    const session = await hold(await tab());
+    const first = await session.photos.add(picture);
+    const second = await session.photos.add(picture);
+    const listed = await session.photos.list();
+    expect(listed.map((photo) => photo.id)).toEqual([second.ok && second.value.id, first.ok && first.value.id]);
+    expect(listed[0]).toMatchObject({ bookId: "Tides-0", width: 800, height: 600 });
+    expect(await session.photos.get(listed[0].id)).toMatchObject({ id: listed[0].id });
+    expect(await session.photos.get("none")).toBeNull();
+  });
+
+  it("stay while the book is open, so that undo can bring one back, and go once it is closed and no page uses them", async () => {
+    const { storage, tab } = await browser(stored("Tides"));
+    const session = await hold(await tab());
+    const stays = await place(session);
+    const goes = await place(session, 1);
+    const unused = await session.photos.add(picture);
+    session.store.apply({ type: "remove-item", pageId: "Tides-2", itemId: goes.id });
+    expect(ids(storage)).toHaveLength(3);
+    await closed(session);
+    expect(ids(storage)).toEqual([stays.photo]);
+    expect(unused.ok).toBe(true);
+  });
+
+  it("that a tab which died left behind go at the next opening", async () => {
+    const { storage, tab } = await browser(stored("Tides"));
+    await storage.putPhoto({ ...picture, id: "left", bookId: "Tides-0", added: 1 });
+    await storage.putPhoto({ ...picture, id: "not mine", bookId: "a damaged book", added: 1 });
+    await hold(await tab());
+    await vi.runAllTimersAsync();
+    expect(ids(storage)).toEqual(["not mine"]);
+  });
+
+  it("are not deleted while what uses them is not yet written", async () => {
+    const { storage, tab } = await browser(stored("Tides"));
+    const session = await hold(await tab());
+    const item = await place(session);
+    await vi.runAllTimersAsync();
+    storage.fail("full");
+    session.store.apply({ type: "remove-item", pageId: "Tides-1", itemId: item.id });
+    await closed(session);
+    expect(ids(storage)).toEqual([item.photo]);
+  });
+
+  it("that could not be kept are said to the visitor, each time", async () => {
+    const { storage, tab } = await browser(stored("Tides"));
+    const visitor = await tab();
+    const session = await hold(visitor);
+    storage.fail("full");
+    expect(await session.photos.add(picture)).toEqual({ ok: false, failure: "full" });
+    expect(visitor.notices()).toEqual(["full"]);
+    visitor.dismiss("full");
+    await session.photos.add(picture);
     expect(visitor.notices()).toEqual(["full"]);
   });
 });

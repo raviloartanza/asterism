@@ -21,8 +21,9 @@ import { BarPlate, type Plate } from "./bar-plate";
 import { Button } from "./button";
 import type { Cut } from "./icons/burin.mts";
 import { Icon } from "./icons/icon";
-import { add, bold, details, italic, minus, remove } from "./icons/open";
-import { OFFERS, type BarPiece, type ItemActions } from "./offers";
+import { add, bold, crop, details, duplicate, italic, minus, mount as mountCut, remove } from "./icons/open";
+import { MOUNT_NAMES } from "./mount-choice";
+import { OFFERS, type BarPiece, type ItemActions, type PhotoActions, type TextActions } from "./offers";
 import { swatchName } from "./swatches";
 import { useHold, type Held } from "./use-hold";
 
@@ -174,13 +175,13 @@ export function ItemBar({
   const close = useCallback(() => setOpen(null), []);
   const typeface = useRef<HTMLButtonElement>(null);
   const colour = useRef<HTMLButtonElement>(null);
+  const mount = useRef<HTMLButtonElement>(null);
   /** A press of a piece that has a plate: it is asked for, or put away again. */
   const press = (kind: Plate) => (byKey: boolean) => {
     onPlate?.();
     setOpen(open?.kind === kind ? null : { kind, byKey });
   };
   const offer = OFFERS[item.kind];
-  const faces = facesOf(item.typeface);
   const bar = useRef<HTMLDivElement>(null);
   const onKeyDown = useToolbar(bar, item.id);
   // By the item, where `stand` says for the bar's size; or, on a phone, at its one place above
@@ -209,22 +210,38 @@ export function ItemBar({
       view?.removeEventListener("scroll", place);
     };
   });
-  const words = item.text.trim().replace(/\s+/g, " ").slice(0, 40);
+  const words = (item.kind === "text" ? item.text : item.description).trim().replace(/\s+/g, " ").slice(0, 40);
+  const common: Partial<Record<BarPiece, ReactNode>> = {
+    remove: <Press key="remove" name="Remove" cut={remove} press={actions.remove} />,
+    details: <Press key="details" name="Details" cut={details} pressed={detailed} press={onDetails} data-details />,
+  };
 
-  const size = (by: 1 | -1) => (hold: object, fine: boolean) => actions.size(by * (fine ? 1 : STEP), hold);
-  const face = TYPEFACES.find((typeface) => typeface.id === item.typeface)!.name;
-  const ink = item.finish === "ink";
-  const pieces: Record<BarPiece, ReactNode> = {
+  const pieces: Partial<Record<BarPiece, ReactNode>> = { ...common };
+  if (item.kind === "photo") {
+    const photo = actions as PhotoActions;
+    pieces.crop = <Press key="crop" name="Crop" cut={crop} press={photo.crop} />;
+    pieces.mount = (
+      <Opener key="mount" ref={mount} kind="mount" label={`Mount: ${MOUNT_NAMES[item.mount]}`} open={open?.kind === "mount"} press={press("mount")}>
+        <Icon cut={mountCut} />
+      </Opener>
+    );
+    pieces.copy = <Press key="copy" name="Duplicate" cut={duplicate} press={actions.duplicate} />;
+  } else {
+    const text = actions as TextActions;
+    const faces = facesOf(item.typeface);
+    const size = (by: 1 | -1) => (hold: object, fine: boolean) => actions.size(by * (fine ? 1 : STEP), hold);
+    const face = TYPEFACES.find((typeface) => typeface.id === item.typeface)!.name;
+    const ink = item.finish === "ink";
     // Its name in itself: the box is set in it, so nothing more is fetched.
-    typeface: (
+    pieces.typeface = (
       <Opener key="typeface" ref={typeface} kind="typeface" label={`Typeface: ${face}`} open={open?.kind === "typeface"} press={press("typeface")}>
         {/* On a phone's bar there is room for a taste of it only. */}
         <span className="bar-face" style={{ font: fontOf({ ...item, size: 16 }) }}>
           {stand ? face : "Aa"}
         </span>
       </Opener>
-    ),
-    colour: (
+    );
+    pieces.colour = (
       <Opener
         key="colour"
         ref={colour}
@@ -239,8 +256,8 @@ export function ItemBar({
           style={ink ? { background: item.colour.startsWith("#") ? item.colour : `var(--color-${inkOn(item.colour, paper.tone)})` } : undefined}
         />
       </Opener>
-    ),
-    size: (
+    );
+    pieces.size = (
       <span key="size" className="bar-size">
         <Stepper name="Smaller" cut={minus} off={item.size <= SIZE.min} step={size(-1)} />
         <output className="bar-figure" aria-label={`Size ${Math.round(item.size)}`}>
@@ -248,12 +265,11 @@ export function ItemBar({
         </output>
         <Stepper name="Larger" cut={add} off={item.size >= SIZE.max} step={size(1)} />
       </span>
-    ),
-    bold: faces.bold && <Press key="bold" name="Bold" cut={bold} pressed={item.weight >= 600} press={actions.bold} />,
-    italic: faces.italic && <Press key="italic" name="Italic" cut={italic} pressed={item.italic} press={actions.italic} />,
-    remove: <Press key="remove" name="Remove" cut={remove} press={actions.remove} />,
-    details: <Press key="details" name="Details" cut={details} pressed={detailed} press={onDetails} data-details />,
-  };
+    );
+    pieces.bold = faces.bold && <Press key="bold" name="Bold" cut={bold} pressed={item.weight >= 600} press={text.bold} />;
+    pieces.italic = faces.italic && <Press key="italic" name="Italic" cut={italic} pressed={item.italic} press={text.italic} />;
+  }
+  const openers = { typeface, colour, mount };
 
   return (
     <>
@@ -275,7 +291,7 @@ export function ItemBar({
           kind={open.kind}
           byKey={open.byKey}
           item={item.id}
-          piece={open.kind === "typeface" ? typeface : colour}
+          piece={openers[open.kind]}
           onClose={close}
         >
           {unreached || (Content && <Content kind={open.kind} actions={actions} />)}

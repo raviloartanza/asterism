@@ -8,3 +8,4 @@ export { PlateContent } from "@/ui/plate-content";
 export { ItemParts } from "@/ui/item-parts";
 export { PageOverview } from "@/ui/page-overview";
 export { PaperPanel } from "@/ui/paper-panel";
+export { PhotoCatalogue } from "@/ui/photo-catalogue";

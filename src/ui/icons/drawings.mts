@@ -176,6 +176,32 @@ export const OPEN = {
     { d: "M10 10.2 L10.4 17.2", weight: 0.8 },
     { d: "M14 10.2 L13.6 17.2", weight: 0.8 },
   ],
+  /** "Photos": a print of a far hill, a star over it. */
+  photos: [
+    { d: "M3.6 5.2 L20.4 5 L20.5 18.8 L3.7 19 Z" },
+    { d: "M5.8 17.2 L10 11.6 L13 15.2 L14.8 13.4 L18.4 17", anew: true },
+    { star: [15.8, 8.9, 2.4] },
+  ],
+  /** "Crop": two set squares that cross. */
+  crop: [
+    { d: "M7 2.6 L7.1 16.9 L21.4 17", anew: true },
+    { d: "M2.6 7 L16.9 7.1 L17 21.4" },
+  ],
+  /** "Mount": a print held in its four corners. */
+  mount: [
+    { d: "M5 6 L19 5.9 L19.1 18 L5.1 18.1 Z", weight: 0.8 },
+    { solid: "M2.8 3.6 L9.6 3.6 L2.8 10.4 Z", anew: true },
+    { solid: "M21.2 3.6 L21.2 10.4 L14.4 3.6 Z" },
+    { solid: "M2.8 20.4 L2.8 13.6 L9.6 20.4 Z" },
+    { solid: "M21.2 20.4 L14.4 20.4 L21.2 13.6 Z" },
+  ],
+  /** "Replace": one comes where another was. */
+  replace: [
+    { d: "M4.8 9.6 C6 6.2 8.9 4.2 12.2 4.3 C14.9 4.4 17.1 5.7 18.6 8", anew: true },
+    { d: "M19.2 3.4 L18.9 8.4 L13.9 8.3" },
+    { d: "M19.2 14.4 C18 17.8 15.1 19.8 11.8 19.7 C9.1 19.6 6.9 18.3 5.4 16" },
+    { d: "M4.8 20.6 L5.1 15.6 L10.1 15.7" },
+  ],
   add: [
     { d: "M12 4.2 L12 19.8", weight: 1.12, anew: true },
     { d: "M4.2 12.1 L19.8 12", weight: 1.12 },

@@ -8,8 +8,8 @@
  */
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 
-export type Plate = "typeface" | "colour";
-const NAMES: Record<Plate, string> = { typeface: "Typeface", colour: "Colour" };
+export type Plate = "typeface" | "colour" | "mount";
+const NAMES: Record<Plate, string> = { typeface: "Typeface", colour: "Colour", mount: "Mount" };
 /** Between the plate and the bar, and the window's edge. */
 const GAP = 8;
 /** As high as a plate needs to be to be of use; what does not fit in it scrolls. */

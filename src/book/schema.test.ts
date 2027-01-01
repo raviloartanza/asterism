@@ -133,6 +133,55 @@ describe("the schema of a stored or imported book", () => {
   });
 });
 
+describe("the schema of a photo on a page (docs/SECURITY.md, Input Validation)", () => {
+  const photo = () => ({
+    id: "p",
+    kind: "photo",
+    x: 540,
+    y: 720,
+    width: 560,
+    height: 420,
+    tilt: -3,
+    photo: "f1",
+    crop: { x: 0, y: 12, width: 2048, height: 1536 },
+    mount: "torn",
+    seed: 4294967295,
+    description: "A lake under a grey sky",
+  });
+
+  it("reads one it wrote, and drops a field it does not know", () => {
+    expect(readItem({ ...photo(), src: "https://example.com/x.svg" })).toEqual({ ok: true, value: photo() });
+  });
+
+  it("reads it among writing in a book", () => {
+    const book = make();
+    book.pages[0].items.push(photo() as never);
+    expect(readBook(JSON.parse(JSON.stringify(book)))).toEqual({ ok: true, value: book });
+  });
+
+  it.each<[string, object]>([
+    ["photo", { photo: "" }],
+    ["photo", { photo: "x".repeat(65) }],
+    ["width", { width: 0 }],
+    ["height", { height: 1e9 }],
+    ["crop", { crop: undefined }],
+    ["crop.x", { crop: { x: -1, y: 0, width: 10, height: 10 } }],
+    ["crop.width", { crop: { x: 0, y: 0, width: 0, height: 10 } }],
+    ["crop.height", { crop: { x: 0, y: 0, width: 10, height: 2049 } }],
+    ["crop.y", { crop: { x: 0, y: 0.5, width: 10, height: 10 } }],
+    ["crop", { crop: { x: 100, y: 0, width: 2048, height: 10 } }],
+    ["crop", { crop: { x: 0, y: 1000, width: 10, height: 1100 } }],
+    ["mount", { mount: "frame" }],
+    ["seed", { seed: 1.5 }],
+    ["seed", { seed: -1 }],
+    ["seed", { seed: 4294967296 }],
+    ["description", { description: "x".repeat(501) }],
+    ["description", { description: 3 }],
+  ])("refuses a wrong %s", (at, wrong) => {
+    expect(readItem({ ...photo(), ...wrong })).toEqual({ ok: false, at });
+  });
+});
+
 describe("the schema of a constellation (docs/SECURITY.md, Input Validation)", () => {
   const figure = () => ({
     stars: [

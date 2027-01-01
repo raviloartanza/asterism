@@ -171,7 +171,7 @@ function Compared({ typeface }: { typeface: Shown }) {
         const item: TextBox = { ...box, lines, height: textHeight({ ...box, lines }) };
         store.apply({ type: "add-item", pageId: store.book()!.pages[0].id, item });
       }
-      await loadPage(store.book()!.pages[0]);
+      (await loadPage(store.book()!.pages[0], SIZE)).release();
       if (!gone) setReady(true);
     })();
     return () => {
@@ -181,13 +181,22 @@ function Compared({ typeface }: { typeface: Shown }) {
 
   useEffect(() => {
     if (!ready) return;
-    drawPage(canvas.current!.getContext("2d")!, page, SIZE);
-    // Says which paper it now shows.
-    canvas.current!.dataset.paper = page.paper.kind;
+    let gone = false;
+    void loadPage(page, SIZE).then((photos) => {
+      if (!gone) {
+        drawPage(canvas.current!.getContext("2d")!, page, SIZE, photos);
+        // Says which paper it now shows.
+        canvas.current!.dataset.paper = page.paper.kind;
+      }
+      photos.release();
+    });
+    return () => {
+      gone = true;
+    };
   }, [ready, page]);
 
   return (
-    <div data-ready={ready} data-lines={JSON.stringify(page.items.map((box) => box.lines))} className="relative h-360 w-540 bg-surface">
+    <div data-ready={ready} data-lines={JSON.stringify(page.items.map((box) => box.kind === "text" && box.lines))} className="relative h-360 w-540 bg-surface">
       <FlatPage
         page={page}
         number={1}
@@ -216,7 +225,9 @@ function Compared({ typeface }: { typeface: Shown }) {
         </Button>
         <Button
           className="px-3"
-          onClick={() => page.items.forEach((item) => store.apply({ type: "change-item", pageId: page.id, item: { ...item, finish: "gold" } }))}
+          onClick={() =>
+            page.items.forEach((item) => item.kind === "text" && store.apply({ type: "change-item", pageId: page.id, item: { ...item, finish: "gold" } }))
+          }
         >
           All in gold
         </Button>

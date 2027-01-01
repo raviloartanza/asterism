@@ -1,20 +1,23 @@
 "use client";
 
-/** What the item bar's small plate holds: the typefaces, or the inks and finishes. */
+/** What the item bar's small plate holds: the typefaces, the inks and finishes, or the mounts. */
 import type { Plate } from "./bar-plate";
-import type { ItemActions } from "./offers";
+import { MountChoice } from "./mount-choice";
+import type { ItemActions, PhotoActions, TextActions } from "./offers";
 import { Finishes, Inks } from "./swatches";
 import { TypefaceList } from "./typeface-list";
 
 export function PlateContent({ kind, actions }: { kind: Plate; actions: ItemActions }) {
-  const { item, paper } = actions;
+  if (actions.item.kind === "photo") return <MountChoice actions={actions as PhotoActions} />;
+  const text = actions as TextActions;
+  const { item, paper } = text;
   if (kind === "typeface") {
-    return <TypefaceList chosen={item.typeface} recent={actions.recent} onChoose={(typeface) => void actions.wear({ typeface })} />;
+    return <TypefaceList chosen={item.typeface} recent={text.recent} onChoose={(typeface) => void text.wear({ typeface })} />;
   }
   return (
     <>
-      <Inks item={item} paper={paper} onPick={(colour) => actions.look({ colour, finish: "ink" })} />
-      <Finishes item={item} paper={paper} onPick={(finish) => actions.look({ finish })} />
+      <Inks item={item} paper={paper} onPick={(colour) => text.look({ colour, finish: "ink" })} />
+      <Finishes item={item} paper={paper} onPick={(finish) => text.look({ finish })} />
     </>
   );
 }

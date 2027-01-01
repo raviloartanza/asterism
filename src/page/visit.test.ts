@@ -40,3 +40,21 @@ describe("what was last used (PRD FR-12; docs/ARCHITECTURE.md, Data Model)", () 
     }
   });
 });
+
+describe("the mount that was picked last (DESIGN.md, Photos and Mounts)", () => {
+  it("is at first the white border, then what was picked, and is kept for the next visit", () => {
+    const keep = vi.fn();
+    const visit = createVisit();
+    visit.from({ typeface: "lora" }, keep);
+    expect(visit.mount()).toBe("border");
+    visit.useMount("torn");
+    expect(visit.mount()).toBe("torn");
+    expect(keep).toHaveBeenLastCalledWith({ typeface: "lora", mount: "torn" });
+    const next = createVisit();
+    next.from(keep.mock.lastCall![0], () => {});
+    expect(next.mount()).toBe("torn");
+    const odd = createVisit();
+    odd.from({ mount: "frame" }, () => {});
+    expect(odd.mount()).toBe("border");
+  });
+});

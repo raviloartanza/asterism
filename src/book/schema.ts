@@ -6,7 +6,7 @@
 import { FIGURE_MAX, FIGURE_MIN, SQUARE, type Constellation, type Line, type Point } from "./constellation";
 import type { BookRecord } from "./record";
 import { TYPEFACES } from "./typefaces";
-import { ALIGNMENTS, FINISHES, LETTER_SPACING, LINE_SPACING, MAX_PAGES, NAMED_COLOURS, PAGE_HEIGHT, PAGE_WIDTH, PAPER_KINDS, PAPER_TONES, PAPER_INK, SCHEMA_VERSION, type Book, type Colour, type Item, type Page, type Paper, type TextBox, SIZE } from "./types";
+import { ALIGNMENTS, DESCRIPTION, FINISHES, LETTER_SPACING, LINE_SPACING, MAX_PAGES, MOUNTS, NAMED_COLOURS, PAGE_HEIGHT, PAGE_WIDTH, PAPER_KINDS, PAPER_TONES, PAPER_INK, PHOTO_EDGE, SCHEMA_VERSION, type Book, type Colour, type Crop, type Item, type Page, type Paper, type Photo, type TextBox, SIZE } from "./types";
 
 export type Read<T> = { ok: true; value: T } | { ok: false; at: string };
 
@@ -93,14 +93,19 @@ const colour: Reader<Colour> = (value, at) => {
   return value as Colour;
 };
 
-const textBox = record<TextBox>({
+/** What every item has: where it is, how large, and how it is turned. */
+const placed = {
   id,
-  kind: oneOf("text"),
   x: number(0, PAGE_WIDTH),
   y: number(0, PAGE_HEIGHT),
   width: number(1, PAGE_WIDTH * 2),
   height: number(0, PAGE_HEIGHT * 2),
   tilt: number(-180, 180),
+};
+
+const textBox = record<TextBox>({
+  ...placed,
+  kind: oneOf("text"),
   text: text(5000),
   lines: list(text(500), 200),
   typeface: oneOf(...TYPEFACES.map((face) => face.id)),
@@ -116,7 +121,31 @@ const textBox = record<TextBox>({
   follows: since(flag, false),
 });
 
-const item: Reader<Item> = textBox;
+/** A piece of a stored photo: whole pixels, none of them beyond the longest side one can have. */
+const crop: Reader<Crop> = (value, at) => {
+  const read = record<Crop>({
+    x: number(0, PHOTO_EDGE, true),
+    y: number(0, PHOTO_EDGE, true),
+    width: number(1, PHOTO_EDGE, true),
+    height: number(1, PHOTO_EDGE, true),
+  })(value, at);
+  refuseUnless(read.x + read.width <= PHOTO_EDGE && read.y + read.height <= PHOTO_EDGE, at);
+  return read;
+};
+
+const photo = record<Photo>({
+  ...placed,
+  kind: oneOf("photo"),
+  height: number(1, PAGE_HEIGHT * 2),
+  photo: id,
+  crop,
+  mount: oneOf(...MOUNTS),
+  seed: number(0, 0xffffffff, true),
+  description: text(DESCRIPTION),
+});
+
+const item: Reader<Item> = (value, at) =>
+  (value as { kind?: unknown } | null | undefined)?.kind === "photo" ? photo(value, at) : textBox(value, at);
 
 const star = record<Point>({ x: number(0, SQUARE), y: number(0, SQUARE) });
 const starNumber = number(0, FIGURE_MAX - 1, true);

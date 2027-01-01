@@ -5,7 +5,7 @@
  */
 import type { BookRecord } from "@/book/record";
 import { readBook, readRecord } from "@/book/schema";
-import type { Book, Page } from "@/book/types";
+import { PHOTO_EDGE, type Book, type Page } from "@/book/types";
 
 /** No room left; the browser will not have it; or what is stored does not fit a book. */
 export type Failure = "full" | "refused" | "damaged";
@@ -13,6 +13,20 @@ export type Result<T = void> = { ok: true; value: T } | { ok: false; failure: Fa
 
 export const done: Result = { ok: true, value: undefined };
 export const failed = (failure: Failure) => ({ ok: false, failure }) as const;
+
+/** A photo as it is kept: written anew on import, without the metadata it came with. */
+export type StoredPhoto = {
+  id: string;
+  /** The book it was added to: its photos go with it when it is replaced. */
+  bookId: string;
+  blob: Blob;
+  /** A small copy, for the catalogue and the page overview. */
+  small: Blob;
+  width: number;
+  height: number;
+  /** When it was added; the catalogue shows the newest first. */
+  added: number;
+};
 
 export type Storage = {
   /** The visitor's book, which the settings name, with its pages; null where there is none yet. */
@@ -25,9 +39,15 @@ export type Storage = {
   saveWriting(writing: unknown): Promise<Result>;
   /**
    * The book in the place of the visitor's: its record, its pages, and its name written, and
-   * the old record and its pages deleted, all or none.
+   * the old record, its pages, and its photos deleted, all or none.
    */
   replaceBook(book: Book): Promise<Result>;
+  putPhoto(photo: StoredPhoto): Promise<Result>;
+  /** Null where there is none, or where what is stored is no photo. */
+  getPhoto(id: string): Promise<Result<StoredPhoto | null>>;
+  /** The photos added to this book, the newest first. */
+  listPhotos(bookId: string): Promise<Result<StoredPhoto[]>>;
+  deletePhotos(ids: readonly string[]): Promise<Result>;
   /** Asks the browser not to clear what is kept; some ask the visitor first. */
   keep(): void;
 };
@@ -54,3 +74,20 @@ export function loaded(record: unknown, pages: ReadonlyMap<string, unknown>): Re
   const book = readBook({ ...cover, pages: pageIds.map((id) => pages.get(id)) });
   return book.ok ? { ok: true, value: book.value } : failed("damaged");
 }
+
+const side = (value: unknown) => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= PHOTO_EDGE;
+
+/** A stored record as a photo; null where it does not fit one. */
+export function readPhoto(value: unknown): StoredPhoto | null {
+  const record = value as Partial<StoredPhoto> | undefined;
+  if (!record || typeof record.id !== "string" || typeof record.bookId !== "string") return null;
+  if (!(record.blob instanceof Blob) || !(record.small instanceof Blob)) return null;
+  if (!side(record.width) || !side(record.height) || typeof record.added !== "number") return null;
+  return record as StoredPhoto;
+}
+
+export const newestFirst = (records: unknown[], bookId: string) =>
+  records
+    .map(readPhoto)
+    .filter((photo): photo is StoredPhoto => photo?.bookId === bookId)
+    .sort((a, b) => b.added - a.added);

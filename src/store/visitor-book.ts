@@ -6,10 +6,11 @@
 import { applyCommand, type Command } from "@/book/commands";
 import type { Constellation } from "@/book/constellation";
 import { newBook } from "@/book/new";
+import { usedPhotos } from "@/book/photo";
 import { recordOf } from "@/book/record";
 import { cleanTitle } from "@/book/title";
 import type { Book } from "@/book/types";
-import { done, failed, type Failure, type Storage } from "@/storage/storage";
+import { done, failed, type Failure, type Result, type Storage, type StoredPhoto } from "@/storage/storage";
 import { createBookStore, type BookStore } from "./book-store";
 import type { Locks, Release } from "./locks";
 import { createSaver, type Saver } from "./saver";
@@ -20,8 +21,20 @@ export type Notice = "full" | "refused";
 /** Why the book is not given: another tab has it, or it could not be read. */
 export type Refusal = "elsewhere" | "damaged" | "failed";
 
+/** A picture written anew and ready to be kept. */
+export type Picture = Pick<StoredPhoto, "blob" | "small" | "width" | "height">;
+
+/** The photos added to the book: kept until it is closed and no page holds them. */
+export type Photos = {
+  add(picture: Picture): Promise<Result<StoredPhoto>>;
+  /** The newest first, those no page holds among them. */
+  list(): Promise<StoredPhoto[]>;
+  get(id: string): Promise<StoredPhoto | null>;
+};
+
 /** The book as this tab holds it, to be changed. */
 export type Session = {
+  photos: Photos;
   store: BookStore;
   saver: Pick<Saver, "state" | "subscribe">;
   /** The ink and the typeface last used, as an earlier visit kept them. */
@@ -154,6 +167,18 @@ export function createVisitorBook({
     storage.keep();
   };
 
+  /**
+   * Deletes the book's photos that no page of it holds. Only where the book as it is has been
+   * written: an older page in storage may still hold one.
+   */
+  async function tidy(book: Book) {
+    const listed = await storage.listPhotos(book.id);
+    if (!listed.ok) return;
+    const used = usedPhotos(book);
+    const unused = listed.value.filter((photo) => !used.has(photo.id)).map((photo) => photo.id);
+    if (unused.length) await storage.deletePhotos(unused);
+  }
+
   /** A closed book is given up once nothing of it is left to write. */
   const letGo = () => {
     if (replacing || !mine?.closed || mine.saver.pending()) return;
@@ -195,11 +220,41 @@ export function createVisitorBook({
       tell();
     });
 
+    /**
+     * The photos no page holds are deleted as a stored book is taken, which clears what a tab
+     * that died left behind, and as it is closed. What is asked of the photos waits for it.
+     */
+    let tidying: Promise<void> = stored ? tidy(stored) : Promise.resolve();
+
+    const photos: Photos = {
+      async add(picture) {
+        await tidying;
+        const { blob, small, width, height } = picture;
+        const photo = { id: makeId(), bookId: store.book()!.id, blob, small, width, height, added: now() };
+        const result = await into.putPhoto(photo);
+        if (result.ok) return { ok: true, value: photo };
+        // Said each time: a picture was asked for, and is not there.
+        failing.add(result.failure);
+        if (result.failure !== "damaged") raise(result.failure);
+        return result;
+      },
+      async list() {
+        await tidying;
+        const result = await into.listPhotos(store.book()!.id);
+        return result.ok ? result.value : [];
+      },
+      async get(id) {
+        const result = await into.getPhoto(id);
+        return result.ok ? result.value : null;
+      },
+    };
+
     const held = {
       release,
       saver,
       closed: false,
       session: {
+        photos,
         store,
         saver,
         writing,
@@ -220,7 +275,10 @@ export function createVisitorBook({
           held.closed = true;
           sketched = null;
           compose();
-          await saver.flush();
+          // Nothing can bring a removed photo back once the book is closed: undo ends here.
+          if (await saver.flush()) {
+            if (held.closed) await (tidying = tidy(store.book()!));
+          }
           letGo();
         },
       } satisfies Session,
@@ -252,7 +310,8 @@ export function createVisitorBook({
       // written, since there may be a book there that was not seen.
       fail("refused");
       const nowhere = async () => failed("refused");
-      return take(known ?? fresh(), null, release, { ...storage, saveBook: nowhere, savePage: nowhere, saveWriting: nowhere });
+      const unkept = { saveBook: nowhere, savePage: nowhere, saveWriting: nowhere, putPhoto: nowhere, deletePhotos: nowhere };
+      return take(known ?? fresh(), null, release, { ...storage, ...unkept });
     }
     release();
     if (result.failure === "damaged") {

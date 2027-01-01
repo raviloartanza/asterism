@@ -23,3 +23,14 @@ export function pageColour(colour: Colour | (string & {})): string {
   resolved.set(colour, value);
   return value;
 }
+
+const parts = (colour: string) => colour.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0];
+
+/** A colour part way to another, both as pageColour gives them. */
+export function between(a: string, b: string, t: number) {
+  const [from, to] = [parts(a), parts(b)];
+  return `rgb(${[0, 1, 2].map((i) => Math.round(from[i] + (to[i] - from[i]) * t)).join(" ")})`;
+}
+
+/** The same colour, seen through: `alpha` from 0 to 1. */
+export const faded = (colour: string, alpha: number) => `rgb(${parts(colour).slice(0, 3).join(" ")} / ${alpha})`;

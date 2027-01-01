@@ -5,6 +5,7 @@
  * tilt as figures, its movements, its order, a copy, and its removal, every one by a press,
  * so that nothing needs a drag (WCAG 2.2, 2.5.7).
  */
+import { PAGE_WIDTH } from "@/book/types";
 import { Button } from "./button";
 import { FigureField } from "./figure-field";
 import { Icon } from "./icons/icon";
@@ -33,16 +34,18 @@ const STEP = 8;
 
 export function PlacePart({ actions }: { actions: ItemActions }) {
   const { item, step, order, size, set } = actions;
+  /** A photo's size is said as its width on the page; writing's stands among its letters. */
+  const photo = item.kind === "photo" ? item : null;
   const move = (way: "left" | "right" | "up" | "down" | "narrower" | "wider"): Held => (hold, fine) =>
     step(way, { fine, hold });
   const tilt = (way: "tilt-left" | "tilt-right"): Held => (hold, fine, held) => step(way, { fine, held, hold });
   return (
     <Part id="place" name="Place">
       {/* Writing has its size among its letters: a setting stands in one place only. */}
-      {item.kind !== "text" && (
+      {photo && (
         <Row name="Size">
           <Stepper name="Smaller" cut={minus} step={(hold, fine) => size(fine ? -1 : -STEP, hold)} />
-          <FigureField name="Size" value={item.size} take={(figure) => set({ size: figure })} />
+          <FigureField name="Size" value={Math.round((photo.width / PAGE_WIDTH) * 100)} unit="%" take={(figure) => set({ size: figure })} />
           <Stepper name="Larger" cut={add} step={(hold, fine) => size(fine ? 1 : STEP, hold)} />
         </Row>
       )}
@@ -57,10 +60,12 @@ export function PlacePart({ actions }: { actions: ItemActions }) {
         <Stepper name="Move down" cut={moveDown} step={move("down")} />
         <Stepper name="Move right" cut={moveRight} step={move("right")} />
       </Row>
-      <Row name="Width">
-        <Stepper name="Narrower" cut={narrower} step={move("narrower")} />
-        <Stepper name="Wider" cut={wider} step={move("wider")} />
-      </Row>
+      {!photo && (
+        <Row name="Width">
+          <Stepper name="Narrower" cut={narrower} step={move("narrower")} />
+          <Stepper name="Wider" cut={wider} step={move("wider")} />
+        </Row>
+      )}
       <Row name="Order">
         <Act name="Bring forward" cut={bringForward} off={actions.last} press={() => order(1)} />
         <Act name="Send back" cut={sendBack} off={actions.first} press={() => order(-1)} />

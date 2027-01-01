@@ -39,20 +39,21 @@ export function createPictures(most = 10) {
     let number = numbers.get(page);
     if (number === undefined) numbers.set(page, (number = next++));
     const key = `${number} ${face} ${spine} ${size.width}${invite ? " invite" : ""}`;
-    if (face !== "blank") await loadPage(page);
-    if (invite) await loadInvitation();
-    let canvas = made.get(key);
-    if (canvas) {
+    // A picture that is kept needs nothing of the page any more.
+    const ready = made.get(key);
+    if (ready) {
       made.delete(key);
-      made.set(key, canvas);
-      return canvas;
+      made.set(key, ready);
+      return ready;
     }
-    canvas = canvasOf(size);
+    const photos = face !== "blank" ? await loadPage(page, size) : undefined;
+    if (invite) await loadInvitation();
+    const canvas = canvasOf(size);
     const context = canvas.getContext("2d")!;
-    drawPage(context, face === "page" ? page : { ...page, items: [] }, size);
+    drawPage(context, face === "page" ? page : { ...page, items: [] }, size, photos);
     if (face === "through") {
       const writing = canvasOf(size);
-      drawItems(writing.getContext("2d")!, page, size);
+      drawItems(writing.getContext("2d")!, page, size, photos);
       context.save();
       context.globalAlpha = THROUGH;
       context.translate(size.width, 0);
@@ -67,7 +68,9 @@ export function createPictures(most = 10) {
       context.restore();
     }
     paintGutterShade(context, spine, size);
-    made.set(key, canvas);
+    photos?.release();
+    // One drawn with a photo missing is not kept: it may be there the next time.
+    if (!photos?.missing) made.set(key, canvas);
     if (made.size > most) made.delete(made.keys().next().value!);
     return canvas;
   };

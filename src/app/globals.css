@@ -715,7 +715,8 @@
   }
 
   /* Writing in foil is a picture laid over its box, a little past it on every side. */
-  .page-foil {
+  .page-foil,
+  .page-print {
     position: absolute;
     max-width: none;
     pointer-events: none;

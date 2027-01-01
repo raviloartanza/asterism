@@ -248,7 +248,7 @@ describe("the closed book", () => {
     await faded();
     await waitFor(async () => {
       const loaded = await storage.loadBook();
-      expect(loaded.ok && loaded.value?.pages[0].items.map((item) => item.text)).toEqual(["Sea air"]);
+      expect(loaded.ok && loaded.value?.pages[0].items.map((item) => item.kind === "text" && item.text)).toEqual(["Sea air"]);
     });
   });
 

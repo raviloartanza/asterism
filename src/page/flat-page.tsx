@@ -18,15 +18,19 @@ import {
 import { flushSync } from "react-dom";
 import type { Rect } from "@/book/open-book";
 import { TEXT_DEFAULTS } from "@/book/new";
-import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Page, type Paper, type TextBox } from "@/book/types";
+import { mountMargin } from "@/book/photo";
+import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Item, type Page, type Paper, type Photo, type TextBox } from "@/book/types";
 import { pageColour } from "./colours";
 import { foilFrame, paintFoil, type Metal } from "./foil";
-import { layoutLines, moved, ruledUnder, tilted, topLeft, turned, type Point } from "./geometry";
+import { layoutLines, ruledUnder, tilted, topLeft, turned, type Point } from "./geometry";
 import { FREE, guideMove, guidesOf, guideTilt, lean, PULL, type Held } from "./guides";
 import { frameOf, GRIPS, pinched, scaled, turnedToward, widened, type Grip } from "./handles";
 import { INVITATION, loadInvitation, paintInvitation } from "./invitation";
+import { keptWithin, marginOf, movedWithin, outerOf } from "./item-box";
 import { textStyle } from "./measure-lines";
 import { paintGutterShade, paintPaper } from "./paper";
+import { naturalSize } from "./photos";
+import { Print } from "./print";
 import { paintFrame, SelectionFrame, useTouch } from "./selection-frame";
 import { keptFrom, shownOn } from "./shown";
 import { fontMetrics, placed, underlineOf } from "./text-metrics";
@@ -101,14 +105,17 @@ function useFonts() {
   );
 }
 
-const at = (box: TextBox): CSSProperties => ({
-  position: "absolute",
-  left: box.x - box.width / 2,
-  top: box.y - box.height / 2,
-  width: box.width,
-  height: box.height,
-  transform: `rotate(${box.tilt}deg)`,
-});
+const at = (item: Item): CSSProperties => {
+  const box = outerOf(item);
+  return {
+    position: "absolute",
+    left: box.x - box.width / 2,
+    top: box.y - box.height / 2,
+    width: box.width,
+    height: box.height,
+    transform: `rotate(${box.tilt}deg)`,
+  };
+};
 
 /** The words as the drawn page sets them; with `underlinesOnly`, what lies under the text field. */
 function Writing({ box, tone, underlinesOnly = false }: { box: TextBox; tone: Paper["tone"]; underlinesOnly?: boolean }) {
@@ -180,9 +187,12 @@ function Foil({ box, finish, density, tone }: { box: TextBox; finish: Metal; den
   );
 }
 
+/** How large an item is against what it was: writing by its letters, a photo by its width. */
+const grown = (now: Item, start: Item) => (now.kind === "text" && start.kind === "text" ? now.size / start.size : now.width / start.width);
+
 /** By reading order: from the top, and from the left within one line. */
-const readingOrder = (a: TextBox, b: TextBox) => {
-  const [first, second] = [topLeft(a), topLeft(b)];
+const readingOrder = (a: Item, b: Item) => {
+  const [first, second] = [topLeft(outerOf(a)), topLeft(outerOf(b))];
   return Math.abs(first.y - second.y) > 20 ? first.y - second.y : first.x - second.x;
 };
 
@@ -191,9 +201,9 @@ type Gesture = {
   kind: "move" | "pinch" | Grip;
   pointer: number;
   from: Point;
-  /** The box as it lay when it was taken, and as the drag has it now. */
-  start: TextBox;
-  now: TextBox;
+  /** The item as it lay when it was taken, and as the drag has it now. */
+  start: Item;
+  now: Item;
   moved: boolean;
   wasSelected: boolean;
   /** What holds it: the guide lines it meets, and the level it leans to. */
@@ -215,7 +225,9 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
   const reach = useRef<{ pointer: number; from: Point; to: number; moved: boolean } | null>(null);
   const reachLine = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
-  const [dragged, setDragged] = useState<TextBox | null>(null);
+  const [dragged, setDragged] = useState<Item | null>(null);
+  /** The last tap on a selected photo, for a double one, which crops it. */
+  const tappedItem = useRef<{ at: number; id: string } | null>(null);
   const scale = rect.width / PAGE_WIDTH;
   /** Pixels of the screen to a page unit. */
   const density = pixels.width / PAGE_WIDTH;
@@ -223,7 +235,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
   const selection = editing.selection?.pageId === page.id ? editing.selection : null;
   const draft = selection?.draft ?? null;
 
-  const boxes = [...page.items];
+  const boxes: Item[] = [...page.items];
   if (draft) {
     const index = boxes.findIndex((box) => box.id === draft.id);
     if (index < 0) boxes.push(draft);
@@ -261,7 +273,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
 
   // A typeface is asked for by whatever shows it.
   useEffect(() => {
-    page.items.forEach(ask);
+    page.items.forEach((item) => item.kind === "text" && ask(item));
   }, [page.items]);
 
   const field = useRef<HTMLTextAreaElement>(null);
@@ -395,8 +407,10 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     return true;
   };
 
-  const onBoxKey = (event: KeyboardEvent, box: TextBox) => {
-    if (event.target !== event.currentTarget || faceKey(event, box)) return;
+  const crop = (item: Photo) => void naturalSize(item.photo).then((natural) => natural && editing.startCrop(page.id, item.id, natural));
+
+  const onBoxKey = (event: KeyboardEvent, box: Item) => {
+    if (event.target !== event.currentTarget || (box.kind === "text" && faceKey(event, box))) return;
     const remove = () => {
       section.current?.focus();
       editing.remove(page.id, box.id);
@@ -404,7 +418,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     const others: Record<string, () => void> = {
       Delete: remove,
       Backspace: remove,
-      Enter: () => writeNow(() => editing.edit(page.id, box.id)),
+      Enter: () => (box.kind === "photo" ? crop(box) : writeNow(() => editing.edit(page.id, box.id))),
       Escape: () => {
         section.current?.focus();
         editing.finish();
@@ -427,7 +441,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     action();
   };
 
-  const begin = (kind: Gesture["kind"], event: PointerEvent, box: TextBox) => {
+  const begin = (kind: Gesture["kind"], event: PointerEvent, box: Item) => {
     if (event.button !== 0) return;
     gesture.current = {
       kind,
@@ -460,9 +474,9 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     if (kind === "west" || kind === "east") return setDragged(now);
     const item = elementOf(now.id);
     if (!item) return;
-    item.style.transform = `translate(${now.x - start.x}px, ${now.y - start.y}px) rotate(${now.tilt}deg) scale(${now.size / start.size})`;
+    item.style.transform = `translate(${now.x - start.x}px, ${now.y - start.y}px) rotate(${now.tilt}deg) scale(${grown(now, start)})`;
     const frame = section.current!.querySelector<HTMLElement>(".item-frame");
-    if (frame) paintFrame(frame, frameOf(now, scale, touch), touch);
+    if (frame) paintFrame(frame, frameOf(outerOf(now), scale, touch), touch);
   };
 
   /** Puts what was painted over back as the page was drawn, before the page is drawn anew. */
@@ -473,7 +487,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     const item = elementOf(start.id);
     if (item) item.style.transform = `rotate(${start.tilt}deg)`;
     const frame = section.current!.querySelector<HTMLElement>(".item-frame");
-    if (frame) paintFrame(frame, frameOf(start, scale, touch), touch);
+    if (frame) paintFrame(frame, frameOf(outerOf(start), scale, touch), touch);
     setDragged(null);
   };
 
@@ -483,32 +497,34 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     section.current!.dataset.gesture = held.kind;
     // Tilted text goes free of its paper's lines: drawn so at once, to be turned from there.
     const own = boxes.find((box) => box.id === held.start.id)!;
-    if (held.kind === "tilt" && ruledUnder(own, page.paper)) {
+    if (held.kind === "tilt" && own.kind === "text" && ruledUnder(own, page.paper)) {
       held.start = keptFrom(held.start, own);
       flushSync(() => setDragged(held.start));
     }
   };
 
   /** The box as the drag to `to` makes it, leaning onto what it meets unless `free`. */
-  const dragTo = ({ kind, start, from, held }: Gesture, to: Point, free: boolean): { box: TextBox; held: Held } => {
+  const dragTo = ({ kind, start, from, held }: Gesture, to: Point, free: boolean): { box: Item; held: Held } => {
     let by = { x: to.x - from.x, y: to.y - from.y };
-    const around = { others: shown.filter((box) => box.id !== start.id), paper: page.paper };
+    const around = { others: shown.filter((box) => box.id !== start.id).map(outerOf), paper: page.paper };
     const pull = PULL[touch ? "finger" : "mouse"];
     if (kind === "move") {
-      const raw = moved(start, by.x, by.y);
+      const raw = movedWithin(start, by.x, by.y);
       return free ? { box: raw, held: FREE } : guideMove(raw, around, held, pull);
     }
     if (kind === "tilt") {
       const angle = turnedToward(start, to);
       const level = free ? angle : guideTilt(angle, held.tilt);
-      return { box: tilted(start, level), held: { ...FREE, tilt: level % 45 ? null : level } };
+      return { box: keptWithin(tilted(start, level)), held: { ...FREE, tilt: level % 45 ? null : level } };
     }
     // A side or a corner that is dragged leans onto the lines too, while the box stands level.
     const [across, down] = GRIPS[kind as Grip];
     const level = !free && start.tilt === 0;
     const lines = level ? guidesOf(around) : null;
-    const corner = { x: start.x + (across * start.width) / 2, y: start.y + (down * start.height) / 2 };
-    if (kind === "west" || kind === "east") {
+    // The outer edge is what meets the lines: a white border reaches past the print.
+    const margin = marginOf(start);
+    const corner = { x: start.x + across * (start.width / 2 + margin), y: start.y + down * (start.height / 2 + margin) };
+    if ((kind === "west" || kind === "east") && start.kind === "text") {
       const width = (box: TextBox, wide: number) => editing.reflowed(box, wide);
       const near = lines && lean([corner.x + by.x], lines.x, held.x, pull);
       if (near) by = { ...by, x: by.x + near.by };
@@ -518,10 +534,19 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     const nearY = lines && lean([corner.y + by.y], lines.y, held.y, pull);
     const near = nearX && (!nearY || Math.abs(nearX.by) <= Math.abs(nearY.by)) ? "x" : nearY ? "y" : null;
     if (!near) return { box: scaled(start, kind as Grip, by), held: FREE };
-    // How large the box is when that edge of it lies on the line, from the corner across.
+    // How large the item is when that edge of it lies on the line, from the corner across.
     const at = (near === "x" ? nearX : nearY)!.at;
+    const way = near === "x" ? across : down;
     const side = near === "x" ? across * start.width : down * start.height;
-    const k = (at - (corner[near] - side)) / side;
+    const anchor = corner[near] - way * margin - side;
+    let k = (at - anchor - way * margin) / side;
+    // A mount grows with its print: what it adds is taken again at the size found.
+    if (start.kind === "photo") {
+      for (let round = 0; round < 2; round++) {
+        const then = mountMargin({ mount: start.mount, width: start.width * k, height: start.height * k });
+        k = (at - anchor - way * then) / side;
+      }
+    }
     const exact = { x: (k - 1) * across * start.width, y: (k - 1) * down * start.height };
     return { box: scaled(start, kind as Grip, exact, true), held: { ...FREE, [near]: at } };
   };
@@ -547,12 +572,17 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     editing.change(page.id, held.now);
   };
 
-  /** A tap, after any drag: the first selects, the next one writes. */
-  const tapBox = (box: TextBox) => {
+  /** A tap, after any drag: the first selects, the next one writes, and two on a photo crop it. */
+  const tapBox = (box: Item, time: number) => {
     const held = gesture.current;
     gesture.current = null;
     if (held?.moved) return;
-    if (held?.wasSelected) writeNow(() => editing.edit(page.id, box.id));
+    if (box.kind === "photo") {
+      const last = tappedItem.current;
+      tappedItem.current = { at: time, id: box.id };
+      if (last?.id === box.id && time - last.at < TWICE.within) return crop(box);
+    }
+    if (held?.wasSelected && box.kind === "text") writeNow(() => editing.edit(page.id, box.id));
     else elementOf(box.id)?.focus();
   };
 
@@ -680,9 +710,9 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
             key={box.id}
             data-item={box.id}
             role="group"
-            aria-roledescription="text box"
-            aria-label={box.text || "New text box"}
-            aria-describedby={`keys-${page.id}`}
+            aria-roledescription={box.kind === "photo" ? "photo" : "text box"}
+            aria-label={box.kind === "photo" ? box.description || "Photo" : box.text || "New text box"}
+            aria-describedby={box.kind === "photo" ? `keys-photo-${page.id}` : `keys-${page.id}`}
             tabIndex={0}
             className="page-box cursor-move touch-none outline-none"
             style={{ ...at(box), zIndex: boxes.findIndex((other) => other.id === box.id) + 1 }}
@@ -696,11 +726,13 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
             onPointerMove={follow}
             onPointerUp={release}
             onPointerCancel={cancel}
-            onClick={() => {
-              if (draft?.id !== box.id) tapBox(box);
+            onClick={(event) => {
+              if (draft?.id !== box.id) tapBox(box, event.timeStamp);
             }}
           >
-            {draft?.id === box.id ? (
+            {box.kind === "photo" ? (
+              <Print item={box} tone={page.paper.tone} density={density} />
+            ) : draft?.id === box.id ? (
               <>
                 {/* Foil is shown as the drawn page lays it, under a field whose own letters are clear.
                     A field draws its underline its own way; the page's is drawn here instead. */}
@@ -761,6 +793,10 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
         Arrow keys move it, plus and minus change its size, square brackets tilt it, Enter writes in it, Tab
         reaches its bar, and Delete removes it.
       </p>
+      <p id={`keys-photo-${page.id}`} hidden>
+        Arrow keys move it, plus and minus change its size, square brackets tilt it, Enter crops it, Tab
+        reaches its bar, and Delete removes it.
+      </p>
       <canvas
         ref={shade}
         width={pixels.width}
@@ -775,7 +811,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
           <div aria-hidden="true" data-guide="y" className="guide" />
         </>
       )}
-      {chosen && <SelectionFrame frame={frameOf(chosen, scale, touch)} touch={touch} held={grips} />}
+      {chosen && <SelectionFrame frame={frameOf(outerOf(chosen), scale, touch)} touch={touch} held={grips} photo={chosen.kind === "photo"} />}
     </section>
   );
 }

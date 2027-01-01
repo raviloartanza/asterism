@@ -3,7 +3,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { newBook, newTextBox } from "@/book/new";
 import { READY_STYLES } from "@/book/styles";
-import { PAGE_WIDTH, type TextBox } from "@/book/types";
+import { PAGE_WIDTH, type Photo, type TextBox } from "@/book/types";
 import { createBookStore } from "@/store/book-store";
 import { LAST_RULE } from "./rules";
 import { shownOn } from "./shown";
@@ -372,5 +372,116 @@ describe("the last line of lined paper (DESIGN.md, Typography)", () => {
     act(() => editing().resize(pageId, box().id, 16));
     expect(box().size).toBe(60);
     expect(lastRule(box())).toBeLessThanOrEqual(before);
+  });
+});
+
+describe("photos on a page (DESIGN.md, Photos and Mounts)", () => {
+  const picture = (id: string, width = 2048, height = 1536) => ({ id, width, height });
+  function setup() {
+    let next = 0;
+    const store = createBookStore();
+    store.open(newBook({ title: "", now: 1, makeId: () => `id${next++}` }));
+    const pageId = store.book()!.pages[0].id;
+    const { result } = renderHook(() => useEditing(store));
+    const items = () => store.book()!.pages[0].items as Photo[];
+    const add = (photos = [picture("f")], at?: { x: number; y: number }) => act(() => void result.current.addPhotos(pageId, photos, at));
+    return { store, pageId, result, items, add };
+  }
+
+  it("lands in the middle of the page at 560 units, in a white border, selected", () => {
+    const { result, items, add, pageId } = setup();
+    add();
+    expect(items()).toMatchObject([{ kind: "photo", photo: "f", x: 540, y: 720, width: 560, height: 420, mount: "border", tilt: 0 }]);
+    expect(result.current.selection).toMatchObject({ pageId, itemId: items()[0].id, draft: null });
+  });
+
+  it("lies where it was let go, several fanned by 32 units, as one step to take back", () => {
+    const { store, items, add } = setup();
+    add([picture("f"), picture("g")], { x: 400, y: 400 });
+    expect(items().map(({ x, y }) => [x, y])).toEqual([
+      [400, 400],
+      [432, 432],
+    ]);
+    act(() => void store.undo());
+    expect(items()).toEqual([]);
+  });
+
+  it("stays on the page, however near its edge it is let go", () => {
+    const { items, add } = setup();
+    add([picture("f")], { x: 4, y: 1439 });
+    // By its outer edge: the white border is on the page too.
+    expect(items()[0].x).toBeCloseTo(280 + 25.2);
+    expect(items()[0].y).toBeCloseTo(1440 - 210 - 25.2);
+  });
+
+  it("takes the mount that was picked last", () => {
+    const { result, items, add, pageId } = setup();
+    add();
+    act(() => result.current.mount(pageId, items()[0].id, "taped"));
+    add([picture("g")]);
+    expect(items().map((item) => item.mount)).toEqual(["taped", "taped"]);
+  });
+
+  it("moves, tilts, and changes size by keys, its shape kept", () => {
+    const { result, items, add, pageId } = setup();
+    add();
+    const id = () => items()[0].id;
+    act(() => result.current.arrange(pageId, id(), "right"));
+    act(() => result.current.arrange(pageId, id(), "tilt-right"));
+    expect(items()[0]).toMatchObject({ x: 548, tilt: 1 });
+    act(() => result.current.resize(pageId, id(), 8));
+    expect(items()[0]).toMatchObject({ width: 568, height: 426 });
+    act(() => result.current.set(pageId, id(), { size: 50 }));
+    expect(items()[0]).toMatchObject({ width: 540, height: 405 });
+    // A photo has no lines to break: narrower and wider say nothing to it.
+    act(() => result.current.arrange(pageId, id(), "wider"));
+    expect(items()[0].width).toBe(540);
+  });
+
+  it("is copied with the same picture and another tear, just under itself", () => {
+    const { result, items, add, pageId } = setup();
+    add([picture("f", 300, 200)]);
+    act(() => result.current.duplicate(pageId, items()[0].id));
+    const [one, two] = items();
+    expect(two).toMatchObject({ photo: "f", width: 300, height: 200, x: 540 });
+    // Below its white border, 16 units clear.
+    expect(two.y - one.y).toBeCloseTo(200 + 2 * 16 + 16);
+    expect(two.seed).not.toBe(one.seed);
+    expect(result.current.selection?.itemId).toBe(two.id);
+  });
+
+  it("takes another picture in its place, and a description", () => {
+    const { result, items, add, pageId } = setup();
+    add();
+    const id = items()[0].id;
+    act(() => result.current.describe(pageId, id, "A lake"));
+    expect(items()[0].description).toBe("A lake");
+    act(() => result.current.replacePhoto(pageId, id, picture("g", 900, 1800)));
+    expect(items()[0]).toMatchObject({ photo: "g", width: 560, height: 420, description: "" });
+  });
+
+  it("is cropped as a draft, which one step takes into the book or nothing does", () => {
+    const { store, result, items, add, pageId } = setup();
+    add();
+    const id = items()[0].id;
+    const whole = items()[0].crop;
+    act(() => result.current.startCrop(pageId, id, picture("f")));
+    const draft = () => result.current.selection!.crop!.item;
+    expect(draft()).toEqual(items()[0]);
+    act(() => result.current.cropTo({ ...draft(), crop: { x: 0, y: 0, width: 1000, height: 750 } }));
+    act(() => result.current.cropTo({ ...draft(), crop: { x: 10, y: 0, width: 1000, height: 750 } }));
+    expect(items()[0].crop).toEqual(whole);
+    act(() => result.current.finish(true));
+    expect(items()[0].crop).toEqual({ x: 10, y: 0, width: 1000, height: 750 });
+    expect(result.current.selection).toMatchObject({ itemId: id });
+    expect(result.current.selection!.crop).toBeUndefined();
+    act(() => void store.undo());
+    expect(items()[0].crop).toEqual(whole);
+
+    act(() => result.current.startCrop(pageId, id, picture("f")));
+    act(() => result.current.cropTo({ ...draft(), crop: { x: 5, y: 5, width: 100, height: 75 } }));
+    act(() => result.current.cancelCrop());
+    expect(items()[0].crop).toEqual(whole);
+    expect(result.current.selection!.crop).toBeUndefined();
   });
 });

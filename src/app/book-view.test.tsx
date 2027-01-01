@@ -43,6 +43,7 @@ function open({ live = true, ...book }: Partial<Book> & { live?: boolean } = {})
   store.open({ ...made, ...book });
   const session = {
     store,
+    photos: { add: vi.fn<Session["photos"]["add"]>(), list: vi.fn(async () => []), get: vi.fn(async () => null) },
     saver: { state: () => "saved" as const, subscribe: () => () => {} },
     opened: vi.fn(),
     writing: undefined,

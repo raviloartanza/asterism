@@ -2,8 +2,9 @@
  * The guide lines (DESIGN.md, Effects: Guide line): what a dragged item meets, and how it
  * leans onto it for a moment. Plain sums in page units.
  */
-import { PAGE_HEIGHT, PAGE_WIDTH, type Paper, type TextBox } from "@/book/types";
+import { PAGE_HEIGHT, PAGE_WIDTH, type Item, type Paper } from "@/book/types";
 import { bounds } from "./geometry";
+import { outerOf } from "./item-box";
 import { RULES } from "./rules";
 import { shownOn } from "./shown";
 
@@ -55,12 +56,12 @@ export function lean(places: number[], lines: number[], held: number | null, { h
   return best;
 }
 
-/** A box as it is moved, leaning onto what it meets. On ruled paper its lines come first. */
-export function guideMove(box: TextBox, around: Around, held: Held, pull: Pull) {
-  const { left, top, right, bottom } = bounds(box);
+/** An item as it is moved, leaning onto what it meets. On ruled paper writing's lines come first. */
+export function guideMove<T extends Item>(box: T, around: Around, held: Held, pull: Pull) {
+  const { left, top, right, bottom } = bounds(outerOf(box));
   const lines = guidesOf(around);
   const across = lean([(left + right) / 2, left, right], lines.x, held.x, pull);
-  const ruled = box.tilt === 0 && (around.paper.kind === "lined" || around.paper.kind === "squared");
+  const ruled = box.kind === "text" && box.tilt === 0 && (around.paper.kind === "lined" || around.paper.kind === "squared");
   let down: { by: number; at: number | null } | null;
   if (ruled) {
     // Where the paper would set it, were it let go here: the paper's line shows itself.

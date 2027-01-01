@@ -4,7 +4,7 @@
 import { TEXT_DEFAULTS } from "@/book/new";
 import { LETTER_SPACING, LINE_SPACING, type TextBox } from "@/book/types";
 import { alignCentre, alignLeft, alignRight } from "./icons/open";
-import type { ItemActions } from "./offers";
+import type { TextActions } from "./offers";
 import { Act, Part } from "./panel-row";
 import { Slider } from "./slider";
 
@@ -14,7 +14,7 @@ const ALIGNS: [TextBox["align"], string, typeof alignLeft][] = [
   ["right", "Align right", alignRight],
 ];
 
-export function LinesPart({ actions }: { actions: ItemActions }) {
+export function LinesPart({ actions }: { actions: TextActions }) {
   const { item, paper, look } = actions;
   return (
     <Part id="lines" name="Lines">

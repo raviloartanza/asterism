@@ -141,16 +141,17 @@ export function PageThumbnail({ page, painter, thumbnails }: { page: Page; paint
     const element = holder.current!;
     let gone = false;
     const done = painter.ask(element, async () => {
-      await loadPage(page);
-      if (gone) return;
       const across = (element.clientWidth || WIDEST / 2) * (window.devicePixelRatio || 1);
       const width = Math.ceil(Math.min(WIDEST, across) / 3) * 3;
+      const size = { width, height: (width / 3) * 4 };
+      const photos = await loadPage(page, size);
+      if (gone) return photos.release();
       const { canvas } = drawn;
-      canvas.width = width;
-      canvas.height = (width / 3) * 4;
+      Object.assign(canvas, size);
       const context = canvas.getContext("2d");
-      if (context) drawPage(context, page, canvas);
-      drawn.page = page;
+      if (context) drawPage(context, page, size, photos);
+      photos.release();
+      drawn.page = photos.missing ? null : page;
       canvas.dataset.drawn = "";
     });
     return () => {

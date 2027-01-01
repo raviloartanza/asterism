@@ -7,7 +7,7 @@ import { SIZE } from "@/book/types";
 import { Button } from "./button";
 import { FigureField } from "./figure-field";
 import { add, bold, italic, minus, underline } from "./icons/open";
-import type { ItemActions } from "./offers";
+import type { TextActions } from "./offers";
 import { Act, Part, Row, Stepper } from "./panel-row";
 import { Slider } from "./slider";
 import { TypeName } from "./type-name";
@@ -27,7 +27,7 @@ const WEIGHTS: Record<number, string> = {
   900: "Black",
 };
 
-export function LettersPart({ actions }: { actions: ItemActions }) {
+export function LettersPart({ actions }: { actions: TextActions }) {
   const [listed, setListed] = useState(false);
   const [missing, setMissing] = useState<string | null>(null);
   const { item, size, set, look } = actions;

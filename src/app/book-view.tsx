@@ -22,12 +22,15 @@ import {
 } from "@/book/open-book";
 import { createPictures, type Pictures } from "@/page/pictures";
 import { cleanTitle } from "@/book/title";
-import { MAX_PAGES, type TextBox } from "@/book/types";
+import { usedPhotos } from "@/book/photo";
+import { MAX_PAGES, type Item, type Photo } from "@/book/types";
 import { FlatPage } from "@/page/flat-page";
 import { bounds } from "@/page/geometry";
 import { frameOf, reachOf } from "@/page/handles";
 import { useTouch } from "@/page/selection-frame";
 import { invited } from "@/page/invitation";
+import { outerOf } from "@/page/item-box";
+import { naturalSize, servePhotos } from "@/page/photos";
 import { shownOn } from "@/page/shown";
 import { useEditing } from "@/page/use-editing";
 import { visitOf } from "@/page/visit";
@@ -37,9 +40,9 @@ import { Piece } from "@/ui/dock";
 import { FlatBookFrame } from "@/ui/flat-book-frame";
 import { HistoryControls } from "@/ui/history-controls";
 import { Icon } from "@/ui/icons/icon";
-import { closeBook, pages as pagesCut, paper, write } from "@/ui/icons/open";
+import { closeBook, pages as pagesCut, paper, photos as photosCut, write } from "@/ui/icons/open";
 import { ItemBar } from "@/ui/item-bar";
-import { OFFERS, type ItemActions } from "@/ui/offers";
+import { OFFERS, type ItemActions, type TextActions } from "@/ui/offers";
 import { SkyHoldControl } from "@/ui/sky-hold-control";
 import { SaveStatus } from "@/ui/save-status";
 import { SidePanel } from "@/ui/side-panel";
@@ -48,6 +51,7 @@ import { TitleField } from "@/ui/title-field";
 import { TurnControls } from "@/ui/turn-controls";
 import type { Scene, Way } from "@/scene";
 import { useMovement, type ClosedSide } from "./use-movement";
+import { pointOn, refusalOf, useArrivals, usePhotos } from "./use-photos";
 import type { Graphics } from "./use-scene";
 import { useTurnInput } from "./use-turn-input";
 import { kindOf, useTools, type Tool } from "./use-tools";
@@ -107,6 +111,8 @@ export function BookView({
   const { store, saver } = session;
   const book = useSyncExternalStore(store.subscribe, store.book, store.book)!;
   const saved = useSyncExternalStore(saver.subscribe, saver.state, saver.state);
+  // Before anything of the book is painted, where its photos come from is told.
+  useState(() => servePhotos(session.photos.get));
   const [start] = useState(book.lastPage);
   const editing = useEditing(store);
   // A new box begins in the ink and the typeface of the last visit too.
@@ -285,6 +291,21 @@ export function BookView({
     setTool,
   });
   const { panel, setPanel } = tools;
+  const pageNow = () => store.book()!.pages[tools.current].id;
+  const photos = usePhotos({
+    session,
+    editing,
+    stage: root,
+    wanted: panel === "photos",
+    pixels: () => (layout?.scale ?? 1) * (viewport?.dpr ?? 1),
+    pageNow,
+  });
+  /** Dropped or pasted: what could not be read is said in the catalogue, which comes for it. */
+  const lay = (files: readonly File[], pageId: string, at?: { x: number; y: number }) => {
+    editing.finish();
+    void photos.lay(files, pageId, at).then((all) => all || setPanel("photos"));
+  };
+  useArrivals({ live, stage: root, lay, pageNow });
   // The bar's small plates come with the panels' code, once one is asked for.
   const [plates, setPlates] = useState(false);
   const { panels, failed, retry } = usePanels(panel !== null || plates);
@@ -300,7 +321,11 @@ export function BookView({
     setStood(kind === "properties" && item ? item.y : null);
   }
   const propertiesLeaving = useLeaving(panel === "properties");
-  const pagesLeaving = useLeaving(panel === "pages");
+  /** The catalogue that is open, or that is on its way out. */
+  const catalogueOpen = panel === "pages" || panel === "photos";
+  const [catalogue, setCatalogue] = useState<"pages" | "photos">("pages");
+  if (catalogueOpen && panel !== catalogue) setCatalogue(panel);
+  const catalogueLeaving = useLeaving(catalogueOpen);
   /** Where the panel that is open stands. */
   const place = viewport && aside ? placeOf(viewport, aside) : null;
   const inUse = panel !== null || tools.tool !== null || editing.selection !== null;
@@ -312,7 +337,7 @@ export function BookView({
     const was = panel;
     setPanel(null);
     // To the piece that opens it again.
-    const opener = was === "pages" ? '[data-tool="pages"]' : chosen ? "[data-details]" : '[data-tool="paper"]';
+    const opener = was !== "properties" ? `[data-tool="${was}"]` : chosen ? "[data-details]" : '[data-tool="paper"]';
     document.querySelector<HTMLElement>(opener)?.focus();
   };
 
@@ -325,7 +350,8 @@ export function BookView({
     const page = book.pages[index];
     const box = selection.draft ?? page?.items.find((item) => item.id === selection.itemId);
     if (!rect || !box) return null;
-    const shown = shownOn(box, page.paper);
+    // Of a photo, what its mount adds is part of it.
+    const shown = outerOf(shownOn(box, page.paper));
     const around = bounds(shown);
     const reach = reachOf(frameOf(shown, layout.scale, touch), touch);
     const on = (x: number, y: number) => ({ x: rect.x + x * layout.scale, y: rect.y + y * layout.scale });
@@ -361,23 +387,45 @@ export function BookView({
       bottom: viewport!.height - keptUnder(viewport!, place?.side === "bottom" ? place : null),
     });
   };
-  const actionsOf = (pageId: string, item: TextBox): ItemActions => ({
-    item,
-    recent: editing.recent(),
-    paper: book.pages.find((page) => page.id === pageId)!.paper,
-    look: (patch, hold) => editing.look(pageId, item.id, patch, hold),
-    wear: (look) => editing.wear(pageId, item.id, look),
-    first: order === 0,
-    last: order === itemsThere.length - 1,
-    size: (by, hold) => editing.resize(pageId, item.id, by, hold),
-    bold: () => editing.bold(pageId, item.id),
-    italic: () => editing.italic(pageId, item.id),
-    step: (step, how) => editing.arrange(pageId, item.id, step, how),
-    set: (figures) => editing.set(pageId, item.id, figures),
-    order: (by) => editing.order(pageId, item.id, by),
-    duplicate: () => editing.duplicate(pageId, item.id),
-    remove: () => editing.remove(pageId, item.id),
-  });
+  /** The crop needs the picture's own size, which storage knows. */
+  const cropPhoto = (pageId: string, item: Photo) =>
+    void naturalSize(item.photo).then((natural) => natural && editing.startCrop(pageId, item.id, natural));
+  const actionsOf = (pageId: string, item: Item): ItemActions => {
+    const common = {
+      paper: book.pages.find((page) => page.id === pageId)!.paper,
+      first: order === 0,
+      last: order === itemsThere.length - 1,
+      size: (by: number, hold?: object) => editing.resize(pageId, item.id, by, hold),
+      step: (step: Parameters<TextActions["step"]>[0], how?: Parameters<TextActions["step"]>[1]) =>
+        editing.arrange(pageId, item.id, step, how),
+      set: (figures: Parameters<TextActions["set"]>[0]) => editing.set(pageId, item.id, figures),
+      order: (by: 1 | -1) => editing.order(pageId, item.id, by),
+      duplicate: () => editing.duplicate(pageId, item.id),
+      remove: () => editing.remove(pageId, item.id),
+    };
+    if (item.kind === "photo") {
+      const trouble = photos.unreplaced?.itemId === item.id ? refusalOf(photos.unreplaced) : null;
+      return {
+        ...common,
+        item,
+        crop: () => cropPhoto(pageId, item),
+        mount: (mount) => editing.mount(pageId, item.id, mount),
+        replace: (file) => void photos.replace(pageId, item.id, file),
+        replacing: photos.replacing,
+        trouble,
+        describe: (description, hold) => editing.describe(pageId, item.id, description, hold),
+      };
+    }
+    return {
+      ...common,
+      item,
+      recent: editing.recent(),
+      look: (patch, hold) => editing.look(pageId, item.id, patch, hold),
+      wear: (look) => editing.wear(pageId, item.id, look),
+      bold: () => editing.bold(pageId, item.id),
+      italic: () => editing.italic(pageId, item.id),
+    };
+  };
   const actions = boxAt && chosen && item ? actionsOf(chosen.pageId, item) : null;
 
   const turnControls = (compact: boolean) => (
@@ -391,10 +439,10 @@ export function BookView({
     />
   );
   const propertiesPlace = viewport && panelPlace(viewport);
-  const pagesPlace = viewport && cataloguePlace(viewport);
+  const cataloguePlaced = viewport && cataloguePlace(viewport);
   const fromBelow =
     (propertiesLeaving !== null && propertiesPlace?.side === "bottom") ||
-    (pagesLeaving !== null && pagesPlace?.side === "bottom");
+    (catalogueLeaving !== null && cataloguePlaced?.side === "bottom");
   return (
     <div
       ref={root}
@@ -539,6 +587,20 @@ export function BookView({
               // A press with no pointer is the keyboard's, or a screen reader's.
               onClick={(event) => tools.write(event.detail === 0)}
             />
+            <Piece
+              id="photos"
+              data-tool="photos"
+              cut={photosCut}
+              name="Photos"
+              aria-pressed={panel === "photos"}
+              onClick={() => {
+                if (panel === "photos") return setPanel(null);
+                turns.finish();
+                editing.finish();
+                tools.putDown();
+                setPanel("photos");
+              }}
+            />
             {/* A panel from below holds the page buttons in its head. */}
             <span className="groove dock-groove-nav" data-piece="groove-write" aria-hidden="true" />
             {!(aside && fromBelow) && (
@@ -624,19 +686,19 @@ export function BookView({
             ))}
         </SidePanel>
       )}
-      {layout && pagesLeaving !== null && pagesPlace && (
+      {layout && catalogueLeaving !== null && cataloguePlaced && (
         <SidePanel
-          title="Pages"
-          holds="pages"
-          side={pagesPlace.side}
-          size={pagesPlace.size}
-          leaving={pagesLeaving}
-          waiting={!panels && !failed}
+          title={catalogue === "pages" ? "Pages" : "Photos"}
+          holds={catalogue}
+          side={cataloguePlaced.side}
+          size={cataloguePlaced.size}
+          leaving={catalogueLeaving}
+          waiting={!failed && (!panels || (catalogue === "photos" && photos.photos === null))}
           above={fromBelow && turnControls(true)}
           onClose={closePanel}
         >
           {unreached}
-          {panels && (
+          {panels && catalogue === "pages" && (
             <panels.PageOverview
               book={store}
               pages={book.pages}
@@ -652,6 +714,24 @@ export function BookView({
             >
               {narrow && <SkyHoldControl inMenu />}
             </panels.PageOverview>
+          )}
+          {panels && catalogue === "photos" && (
+            <panels.PhotoCatalogue
+              photos={photos.photos}
+              reading={photos.reading}
+              used={usedPhotos(book)}
+              trouble={photos.refused && refusalOf(photos.refused)}
+              touch={touch}
+              onChoose={(files) => void photos.choose(files)}
+              onPut={(photo) => void photos.put([photo], pageNow(), undefined, photos.tile(photo.id))}
+              onLetGo={(photo, point, from) => {
+                const at = document.elementFromPoint(point.x, point.y);
+                const page = at?.closest("[data-chrome]") ? null : at?.closest<HTMLElement>("[data-page]");
+                if (!page) return false;
+                const where = pointOn(page, { clientX: point.x, clientY: point.y });
+                return photos.put([photo], page.dataset.page!, where, () => from);
+              }}
+            />
           )}
         </SidePanel>
       )}

@@ -53,6 +53,7 @@ function open(change: (book: Book) => void = () => {}) {
   store.open(book);
   const session = {
     store,
+    photos: { add: vi.fn<Session["photos"]["add"]>(), list: vi.fn(async () => []), get: vi.fn(async () => null) },
     saver: { state: () => "saved" as const, subscribe: () => () => {} },
     opened: vi.fn(),
     writing: undefined,
@@ -87,7 +88,7 @@ describe("the tools in the dock (DESIGN.md, Layout)", () => {
     const names = within(dock)
       .getAllByRole("button")
       .map((tool) => tool.getAttribute("aria-label") ?? tool.textContent);
-    expect(names).toEqual(["Write", "Previous page", "Next page", "Paper", "Pages"]);
+    expect(names).toEqual(["Write", "Photos", "Previous page", "Next page", "Paper", "Pages"]);
   });
 });
 

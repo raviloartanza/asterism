@@ -140,6 +140,25 @@ describe("a command that does not fit changes nothing", () => {
   });
 });
 
+describe("several changes as one", () => {
+  const add = (pageId: string, id: string): Command => ({ type: "add-item", pageId, item: box(id) });
+
+  it("are made in order and taken back as one", () => {
+    const start = book();
+    const [one, two] = start.pages;
+    const done = roundTrip(start, { type: "batch", commands: [add(one.id, "a"), add(one.id, "b"), add(two.id, "c")] });
+    expect(done.pages[0].items.map((item) => item.id)).toEqual(["a", "b"]);
+    expect(pagesTouched({ type: "batch", commands: [add(two.id, "c"), add(one.id, "a")] }, start, done)).toEqual([1, 0]);
+  });
+
+  it("change nothing where any of them does not fit", () => {
+    const start = book();
+    const commands = [add(start.pages[0].id, "a"), add("no page", "b")];
+    expect(applyCommand(start, { type: "batch", commands })).toEqual({ book: start, undo: null });
+    expect(applyCommand(start, { type: "batch", commands: [] })).toEqual({ book: start, undo: null });
+  });
+});
+
 describe("filled pages", () => {
   it("counts the pages that hold at least one item", () => {
     let made = book();

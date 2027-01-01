@@ -3,6 +3,7 @@ import { newBook, newTextBox } from "@/book/new";
 import { recordOf } from "@/book/record";
 import type { Book } from "@/book/types";
 import { createMemoryStorage } from "./memory";
+import type { StoredPhoto } from "./storage";
 
 function book(id = "b", title = "Diary"): Book {
   let next = 0;
@@ -110,5 +111,75 @@ describe("storage", () => {
     const refused = { ok: false, failure: "refused" };
     expect(await storage.loadBook()).toEqual(refused);
     expect(await storage.savePage(book().pages[0])).toEqual(refused);
+  });
+});
+
+const picture = (id: string, bookId: string, added = 1): StoredPhoto => ({
+  id,
+  bookId,
+  blob: new Blob([id], { type: "image/jpeg" }),
+  small: new Blob([`${id} small`], { type: "image/jpeg" }),
+  width: 2048,
+  height: 1536,
+  added,
+});
+
+describe("storage of photos (docs/ARCHITECTURE.md, Data Model)", () => {
+  it("gives back a photo by its id, and nothing for one it does not have", async () => {
+    const storage = createMemoryStorage();
+    expect(await storage.putPhoto(picture("p", "b"))).toEqual({ ok: true, value: undefined });
+    const found = value(await storage.getPhoto("p"))!;
+    expect(found).toMatchObject({ id: "p", bookId: "b", width: 2048, height: 1536 });
+    expect(await found.blob.text()).toBe("p");
+    expect(await storage.getPhoto("q")).toEqual({ ok: true, value: null });
+  });
+
+  it("does not give a record that is no photo", async () => {
+    const storage = createMemoryStorage();
+    for (const wrong of [{ blob: "x" }, { width: 0 }, { height: 4096 }, { added: "now" }, { small: undefined }]) {
+      storage.stores.photos.set("p", { ...picture("p", "b"), ...wrong });
+      expect(await storage.getPhoto("p")).toEqual({ ok: true, value: null });
+    }
+  });
+
+  it("lists the photos of one book, the newest first", async () => {
+    const storage = createMemoryStorage();
+    await storage.putPhoto(picture("old", "b", 1));
+    await storage.putPhoto(picture("other", "c", 2));
+    await storage.putPhoto(picture("new", "b", 3));
+    expect(value(await storage.listPhotos("b"))!.map((photo) => photo.id)).toEqual(["new", "old"]);
+  });
+
+  it("deletes the photos it is told to", async () => {
+    const storage = createMemoryStorage();
+    await storage.putPhoto(picture("p", "b"));
+    await storage.putPhoto(picture("q", "b"));
+    await storage.deletePhotos(["p"]);
+    expect(value(await storage.listPhotos("b"))!.map((photo) => photo.id)).toEqual(["q"]);
+  });
+
+  it("keeps none of a photo where there is no room, and says why", async () => {
+    const storage = createMemoryStorage();
+    storage.fail("full");
+    expect(await storage.putPhoto(picture("p", "b"))).toEqual({ ok: false, failure: "full" });
+    expect(storage.stores.photos.size).toBe(0);
+  });
+
+  it("deletes the old book's photos with the book it replaces, and only those", async () => {
+    const [one, two] = [book("a"), book("b", "Second")];
+    const storage = await filled(one);
+    await storage.putPhoto(picture("mine", one.id));
+    await storage.putPhoto(picture("set aside", "a damaged book"));
+    await storage.replaceBook(two);
+    expect([...storage.stores.photos.keys()]).toEqual(["set aside"]);
+  });
+
+  it("deletes no photo where the new book cannot be written", async () => {
+    const one = book("a");
+    const storage = await filled(one);
+    await storage.putPhoto(picture("mine", one.id));
+    storage.fail("full");
+    await storage.replaceBook(book("b"));
+    expect([...storage.stores.photos.keys()]).toEqual(["mine"]);
   });
 });

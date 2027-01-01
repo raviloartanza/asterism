@@ -103,8 +103,33 @@ export type TextBox = ItemBase & {
   follows: boolean;
 };
 
-/** Stickers, tape, photos, and drawings join this union with their parts. */
-export type Item = TextBox;
+/** How a photo is held on the page (GLOSSARY.md, Mount; DESIGN.md, Photos and Mounts). */
+export const MOUNTS = ["none", "border", "corners", "taped", "torn"] as const;
+export type Mount = (typeof MOUNTS)[number];
+
+/** A stored photo's longer side, at most (docs/SECURITY.md, Input Validation). */
+export const PHOTO_EDGE = 2048;
+/** How long a photo's description for screen readers may be. */
+export const DESCRIPTION = 500;
+
+/** A rectangle in a photo's own measure, its pixels. */
+export type Crop = { x: number; y: number; width: number; height: number };
+
+/** A print on the page: its place and size are the print's, without what its mount adds round it. */
+export type Photo = ItemBase & {
+  kind: "photo";
+  /** The stored photo. */
+  photo: string;
+  /** The piece of it the print shows; it has the print's shape. */
+  crop: Crop;
+  mount: Mount;
+  /** What is irregular about its torn edge and its tape comes from this. */
+  seed: number;
+  description: string;
+};
+
+/** Stickers, tape, and drawings join this union with their parts. */
+export type Item = TextBox | Photo;
 
 export type Page = {
   id: string;

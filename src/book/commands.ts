@@ -20,6 +20,8 @@ export type Command =
   /** The paper of several pages at once, "Use for all pages": one step for undo. */
   | { type: "set-papers"; papers: { pageId: string; paper: Paper }[] }
   | { type: "add-page"; page: Page; index: number }
+  /** Several changes made as one and taken back as one: all of them, or none. */
+  | { type: "batch"; commands: Command[] }
   | { type: "remove-page"; pageId: string }
   | { type: "move-page"; pageId: string; to: number };
 
@@ -28,10 +30,23 @@ export type Applied = { book: Book; undo: Command | null };
 type Made = { pages?: Page[]; title?: string; constellation?: Constellation; undo: Command } | null;
 
 export function applyCommand(book: Book, command: Command): Applied {
+  if (command.type === "batch") return applyAll(book, command.commands);
   const made = change(book, command);
   if (!made) return { book, undo: null };
   const { undo, ...changed } = made;
   return { book: { ...book, ...changed }, undo };
+}
+
+function applyAll(book: Book, commands: Command[]): Applied {
+  let next = book;
+  const undone: Command[] = [];
+  for (const command of commands) {
+    const { book: changed, undo } = applyCommand(next, command);
+    if (!undo) return { book, undo: null };
+    next = changed;
+    undone.unshift(undo);
+  }
+  return undone.length ? { book: next, undo: { type: "batch", commands: undone } } : { book, undo: null };
 }
 
 /**
@@ -39,6 +54,7 @@ export function applyCommand(book: Book, command: Command): Applied {
  * the place it had. An undo goes to one of them when none of them is in view.
  */
 export function pagesTouched(command: Command, before: Book, after: Book): number[] {
+  if (command.type === "batch") return [...new Set(command.commands.flatMap((one) => pagesTouched(one, before, after)))];
   if (command.type === "set-title" || command.type === "set-constellation") return [];
   const ids =
     command.type === "set-papers"
@@ -54,7 +70,7 @@ export function pagesTouched(command: Command, before: Book, after: Book): numbe
 
 const inRange = (index: number, last: number) => Number.isInteger(index) && index >= 0 && index <= last;
 
-function change(book: Book, command: Command): Made {
+function change(book: Book, command: Exclude<Command, { type: "batch" }>): Made {
   const { pages } = book;
 
   if (command.type === "set-title") {

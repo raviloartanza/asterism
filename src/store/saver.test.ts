@@ -35,7 +35,7 @@ async function saving(book = fresh()) {
 }
 
 const textIn = async (storage: ReturnType<typeof createMemoryStorage>, book: Book, page = 0) =>
-  (storage.stores.pages.get(book.pages[page].id) as Book["pages"][number]).items.map((item) => item.text);
+  (storage.stores.pages.get(book.pages[page].id) as Book["pages"][number]).items.map((item) => item.kind === "text" && item.text);
 
 /** Writes that are held until let through, one at a time, in the order they were asked. */
 function held(storage: ReturnType<typeof createMemoryStorage>) {

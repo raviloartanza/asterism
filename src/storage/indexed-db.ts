@@ -6,12 +6,12 @@
  */
 import { recordOf } from "@/book/record";
 import type { Page } from "@/book/types";
-import { done, failed, loaded, NAMED, namedBook, WRITING, type Failure, type Result, type Setting, type Storage } from "./storage";
+import { done, failed, loaded, NAMED, namedBook, newestFirst, readPhoto, WRITING, type Failure, type Result, type Setting, type Storage } from "./storage";
 
 const NAME = "asterism";
 const VERSION = 1;
 
-type Name = "books" | "pages" | "settings";
+type Name = "books" | "pages" | "photos" | "settings";
 type Stores = (name: Name) => IDBObjectStore;
 
 /** All five stores are made in the first version, those of later parts among them. */
@@ -154,7 +154,7 @@ export function createIndexedStorage(): Storage {
 
     replaceBook: (book) =>
       write(
-        ["books", "pages", "settings"],
+        ["books", "pages", "photos", "settings"],
         (stores) => {
           // Asked before the new name is written, so that it answers with the old one.
           const setting = stores("settings").get(NAMED);
@@ -164,6 +164,9 @@ export function createIndexedStorage(): Storage {
             stores("books").delete(old.value);
             const theirs = stores("pages").index("bookId").getAllKeys(old.value);
             theirs.onsuccess = () => theirs.result.forEach((key) => stores("pages").delete(key));
+            const photos = stores("photos").getAll();
+            photos.onsuccess = () =>
+              newestFirst(photos.result, old.value!).forEach((photo) => stores("photos").delete(photo.id));
           };
           for (const page of book.pages) stores("pages").put(page);
           stores("books").put(recordOf(book));
@@ -171,6 +174,22 @@ export function createIndexedStorage(): Storage {
         },
         false,
       ),
+
+    putPhoto: (photo) => write(["photos"], (stores) => void stores("photos").put(photo)),
+
+    getPhoto: (id) =>
+      run(["photos"], "readonly", (stores) => {
+        const request = stores("photos").get(id);
+        return () => readPhoto(request.result);
+      }),
+
+    listPhotos: (bookId) =>
+      run(["photos"], "readonly", (stores) => {
+        const request = stores("photos").getAll();
+        return () => newestFirst(request.result, bookId);
+      }),
+
+    deletePhotos: (ids) => write(["photos"], (stores) => ids.forEach((id) => stores("photos").delete(id))),
 
     keep() {
       void navigator.storage?.persist?.().catch(() => {});

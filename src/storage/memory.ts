@@ -1,12 +1,13 @@
 /** The in-memory twin of the database, for tests: it can be told to be full, or to refuse. */
 import { recordOf } from "@/book/record";
 import type { Page } from "@/book/types";
-import { done, failed, loaded, NAMED, namedBook, WRITING, type Failure, type Setting, type Storage } from "./storage";
+import { done, failed, loaded, NAMED, namedBook, newestFirst, readPhoto, WRITING, type Failure, type Setting, type Storage } from "./storage";
 
 export function createMemoryStorage() {
   const books = new Map<string, unknown>();
   const pages = new Map<string, unknown>();
   const settings = new Map<string, unknown>();
+  const photos = new Map<string, unknown>();
   let failing: Exclude<Failure, "damaged"> | null = null;
   /** What each write that went through held, the latest last. */
   const written: string[][] = [];
@@ -24,7 +25,7 @@ export function createMemoryStorage() {
   };
 
   return {
-    stores: { books, pages, settings },
+    stores: { books, pages, settings, photos },
     written,
     /** How often the browser was asked to keep what is kept. */
     kept: () => kept,
@@ -57,10 +58,25 @@ export function createMemoryStorage() {
         if (old.ok && old.value !== null) {
           books.delete(old.value);
           for (const [id, page] of pages) if ((page as Page).bookId === old.value) pages.delete(id);
+          for (const photo of newestFirst([...photos.values()], old.value)) photos.delete(photo.id);
         }
         books.set(book.id, structuredClone(recordOf(book)));
         settings.set(NAMED, { name: NAMED, value: book.id });
         return [`book ${book.id}`, ...book.pages.map(put)];
+      }),
+    putPhoto: async (photo) =>
+      writing(() => {
+        photos.set(photo.id, { ...photo });
+        return [`photo ${photo.id}`];
+      }),
+    getPhoto: async (id) =>
+      failing === "refused" ? failed("refused") : { ok: true as const, value: readPhoto(photos.get(id)) },
+    listPhotos: async (bookId) =>
+      failing === "refused" ? failed("refused") : { ok: true as const, value: newestFirst([...photos.values()], bookId) },
+    deletePhotos: async (ids) =>
+      writing(() => {
+        ids.forEach((id) => photos.delete(id));
+        return ids.map((id) => `no photo ${id}`);
       }),
     keep: () => void (kept += 1),
   } satisfies Storage & Record<string, unknown>;
