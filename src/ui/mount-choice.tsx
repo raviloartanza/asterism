@@ -20,7 +20,7 @@ export const MOUNT_NAMES: Record<Mount, string> = {
 };
 
 /** A tile's side, and how long the print's longer side is in it, in CSS pixels. */
-const TILE = { side: 72, print: 50 };
+const TILE = { side: 72, print: 56 };
 /** The print each is painted as, in page units, so that its mount is to scale with it. */
 const AS = 420;
 
@@ -74,6 +74,8 @@ export function MountChoice({ actions }: { actions: PhotoActions }) {
           data-tip={MOUNT_NAMES[one]}
           aria-pressed={item.mount === one}
           className="mount-tile"
+          // The page it lies on, so that the mount is seen as it will be.
+          style={{ background: `var(--color-paper-${paper.tone})` }}
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => mount(one)}
         >
