@@ -186,7 +186,7 @@ A tool stands in the dock only once it works. In a window lower than 500 px the 
 | Selected | In the item bar | In the properties panel |
 | --- | --- | --- |
 | Writing | Typeface, size with - and +, colour, bold, italic, remove, Details | *Style*: the eight ready styles. *Letters*: typeface, weight, size, bold, italic, underline. *Colour*: ink colours, finish. *Lines*: alignment, letter spacing, line spacing. *Place* |
-| Sticker, cut-out | Forward, back, copy, remove, Details | *Place*; for a cut-out also "Keep in My stickers" |
+| Sticker, cut-out | Forward, back, copy, remove, Details | *Place*; for a cut-out also *Sticker*: its name and "Keep in My stickers" |
 | Tape | Forward, back, copy, remove, Details | *Roll*: the eight patterns. *Place* |
 | Photo | Crop, mount, cut out, copy, remove, Details | *Mount*. *Photo*: crop, cut out, replace, its description for screen readers. *Place* |
 | Drawing | Colour, width, copy, remove, Details | *Line*: colour, width, finish. *Place* |
@@ -223,6 +223,10 @@ No feature is left out on any device.
 | Selection frame | Text, sticker, photo, drawing | It lies on the item's own edge, and only the item bar stands near it. It stands 3 px clear of the item and is never smaller than 44 px, or 60 px on touch screens, so that the handles cover neither each other nor the writing. Writing, whole photos, tape, and drawings have four engraved corners of gold and no full box; a sticker and a cut-out have a thin gold line round their own shape. The handles sit on that edge: four at the corners change the size, a small star on the upper side tilts, and on writing one on the left and one on the right set the width. On touch screens two fingers do the same. While the item is dragged only the corners stay. Every line and handle has a thin dark edge, so that it is seen on each of the papers. A copy lies just under its original, by whole lines on lined and squared paper, or above it where there is no room below |
 | Place, in the properties panel | Size, tilt, move, narrower and wider, order | Each step is 8 units, 1 with Alt, or 1°, 5° when held; a figure can also be typed |
 | Sticker sheet | Groups, "My stickers", tape rolls, search result | Empty search: one line and a way to clear it; a peeled sticker leaves its outline behind; an empty "My stickers" shows how to cut one out |
+| Photo catalogue | No photo yet, photos of this book, photos being read | A photo being read stands there at once in its place, with a light running round its edge; one that lies on no page is marked with a small empty star until it does; a photo goes from the catalogue when the book is closed and no page uses it |
+| Mount, in the properties panel and as a plate at the bar | The five mounts | Each is a small picture of this very photo in that mount, never a name alone; selected: a ring and a tick |
+| Crop | Shapes, slider, "Cancel", "Done" | The same plate as the item bar, in its place; on the phone above the dock |
+| Cutting table | Drawing, the line waiting, closed | One plate under the photo with the actions of the moment; the focus stays inside; Escape is "Cancel" and asks nothing |
 | Swatch row | Ink, paper, marker, finish | Selected: a ring and a tick |
 | Slider | Size, width, letter spacing, line spacing | Shows its value while dragged; a double click sets it back |
 | Page overview | Thumbnails, each with its number; add, move, and remove | Current page marked; dragged page lifts, and two buttons move it without a drag; an empty page shows its paper; a removed page leaves a notice with "Undo". It opens with the keyboard on the page the book lies open at, and an added page goes after the page in use and takes its paper |
@@ -262,6 +266,26 @@ The title stands below the figure, never touching it even with three lines, and 
 Five, and no more: *plain* (smooth, with the faintest tooth), *textured* (heavy handmade cotton paper: a grain that catches the light, a few fibres, soft hollows), *lined*, *squared*, and *dotted*. The last three share the pace of 55 units. Lines, squares, and dots are printed, thin and a little uneven in their ink, never drawn like a grid on a screen.
 
 Each comes in four neutral colours, and no other can be picked: white (`white`), cream `oklch(0.88 0.04 85)`, grey `oklch(0.78 0.006 85)`, and black `oklch(0.23 0.008 50)`. The starting ink is `black` on the three light ones and `white` on black, with a contrast of at least 4.5:1; writing left in the starting ink follows when the paper's colour changes, and any other colour stays as it was picked. The page is shown as a small piece of the real paper in the panel, not as a name. "Use for all pages" stands below the choice.
+
+### Photos and Mounts
+
+A photo lies on the page as a print, not as a picture on a screen: it has the thickness of photo paper, a hair of light along its upper left edge, and one soft shadow where it touches the page. Its colours are left as they were taken; nothing tints, fades, or ages them.
+
+| Mount | What it looks like |
+| --- | --- |
+| None | The print, cut clean, with nothing round it |
+| White border | An even margin of `white` photo paper, 6% of the photo's shorter side and at least 16 units; smoother than any page, so that on white paper its edge and shadow alone part it from the page |
+| Photo corners | Four folded corners of `midnight` paper with a fine line of `gold` hold the bare print; the fold and the slit the print is tucked into can be seen. 14% of the shorter side, 40 to 96 units. On black paper they are `ivory` |
+| Taped | Two pieces of plain paper tape in a pale `ochre`, slightly see-through, lie aslant over the upper left and the lower right corner; their ends are torn, and no two photos have the same two pieces |
+| Torn edge | Torn out of a larger print on all four sides: the picture ends in an uneven line, and under it the white core of the paper shows as a rim 6 to 18 units wide, with single fibres. Each photo is torn in its own way and keeps it for good |
+
+Each mount is an asset and is made as one (Craft of Every Asset). It belongs to the item and grows with it. The handles and the guide lines take its outer edge; with tape and corners, the edge of the print. A new photo takes the mount that was last picked, at first the white border.
+
+**Getting a photo onto the page.** "Photos" in the dock opens the catalogue: "Choose photos" at its top, with the line "They stay on this device." under it, then the photos of this book, the newest first, each in its own shape, in two columns. One photo chosen from the device lies on the page at once; several wait in the catalogue, from where each is pressed or dragged onto the page. On the laptop a picture can also be dropped on a page, and lies where it was let go, several of them fanned by 32 units; a picture pasted from the clipboard lies in the middle of the page last used. A photo lands with its longer side at 560 units, never larger than its own pixels allow and never under 160, and is selected. From the catalogue it travels to its place in 280 ms and is pressed flat as a sticker is.
+
+**Cropping** happens on the page. It starts with "Crop" in the item bar or the panel, or with a double click on the photo. The frame stays where the photo is, and the rest of the picture shows round it at 35%, while the page steps back. The visitor moves the picture under the frame, enlarges it with the wheel, two fingers, or a slider, and pulls the frame by its corners and sides; fine lines at the thirds stand in the frame while something moves. In the place of the item bar stand the shapes (Free, As taken, Square, Upright 3:4, Wide 4:3), the slider, "Cancel", and "Done". There is never a gap between picture and frame. Enter or a press beside the photo is "Done", Escape is "Cancel", and all of it is one step to undo. The mount is away meanwhile and comes back in 160 ms. By keyboard the arrow keys move the picture by 8 units and `+` and `-` enlarge it.
+
+**Cutting out** needs room, so "Cut out" lifts the photo off the page and holds it up large over the dimmed book, as the crop shows it. The visitor draws round the subject, in one line or in several: where the hand lifts, the line waits and is taken up again at its end, and "Close it" joins both ends straight. The line is smoothed a little as it is drawn, dashed in `gold` with a dark edge, so that it is seen on every photo. Once it is closed, all outside it fades and the piece stands there with its pale edge; then "Use it", "Again", or "Cancel". The piece takes the place of the photo on the page, with its subject exactly where it was, and joins "My stickers"; undo brings the photo back. Where a line crosses itself the largest shape it encloses is cut. A piece smaller than 40 units across is not cut, and one sentence says so.
 
 ### Stickers
 
@@ -351,7 +375,7 @@ The name in Antonio 700, upper case, in `black` or `white`, whichever the backgr
 | Sunrise and sunset | To Light: light rises behind the book, the eye opens from the middle outward, the stars pale before it, and the whirl of star dust thickens into the whirl of clouds and goes on turning as it was. To Dark: the light sinks behind the book, the blue deepens to `midnight` from the edges inward, the clouds thin out into dust, and the stars come through, the bright ones first | Changing the theme mode in the sky | 2,000 ms, during which every control works and a second change turns it round from where it stands; in an open book the interface changes in 200 ms and the sky behind it in the same 2,000 ms | The same |
 | Guide line | While an item is dragged, a hair-thin line of gold stands where it meets something: the middle of the page, both ways, its margins, or the edge or the middle of another item. The item leans onto it for a moment and slides off again with a little more pull | Moving, sizing, and widening an item | Holds within 8 units, lets go past 12; Alt sets it aside; tilt leans in the same way at 0°, 45°, and 90°. On lined and squared paper the lines of the paper come first. The line is there in 80 ms and gone at once | The same, holding within 12 units |
 | Sticker peel + press | A corner lifts, the sticker curls off its sheet and follows the pointer with a shadow; let go, it lies flat | Sticker catalogue to page | Peel 260 ms; tilt follows the speed of the drag up to 8°; press 160 ms with a 3% squash. An object sticker lifts whole instead of curling | The same under the finger, held 40 px above it so it stays visible |
-| Cut-out | A dashed line follows the finger around the subject; when it closes, the piece lifts out of the photo, its pale edge appears, and it falls onto the page | Cutting a photo into a sticker | The line snaps shut within 40 units of its start; lift 320 ms, landing 160 ms | The same; a loupe beside the finger shows the line under it |
+| Cut-out | A dashed line follows the finger around the subject; when it closes, the piece lifts out of the photo, its pale edge appears, and with "Use it" it falls onto the page where the photo was, as the rest of the photo fades | Cutting a photo into a sticker | The line snaps shut within 40 units of its start; lift 320 ms, landing 160 ms | The same; a loupe beside the finger shows the line under it |
 | Tape pull | The tape unrolls from its roll to the pointer, tight and straight; let go, it tears and lies flat | Tape from the sticker catalogue to page | Tear 180 ms with a jagged end that differs each time; angles snap lightly at 0° and 90° | The same |
 | Ink stroke | The line swells and thins with speed and pressure; marker overlaps darken; gold ink shows the same foil as writing | Drawing | Pen 4 to 24 units, marker 16 to 80 units at 55% opacity, gold 6 to 30 units; one stroke never darkens itself | The same; a stylus gives real pressure |
 
@@ -392,6 +416,12 @@ Short, calm, and concrete. A little wonder is welcome in the sky and never appea
 | The page stopped working | "This page stopped working. Nothing was deleted." with the button "Reload" | "Application error" |
 | An address with no page | "There's no page here." with the button "Back to your book" | "404 Not Found" |
 | A part that did not load | "This didn't load. Check your connection." with the button "Try again" | "ChunkLoadError" |
+| No photo in the book yet | "Your photos will be here." under the button "Choose photos" | "No media uploaded" |
+| Several photos chosen | "Click a photo, or drag it onto the page.", on touch "Tap a photo to put it on the page." | "Upload complete" |
+| A picture that cannot be read | "This picture can't be read. Try a JPEG, PNG, or WebP."; of several: "2 of 9 pictures can't be read." | "Unsupported MIME type" |
+| A picture that is too large | "This picture is too large. It can have up to 40 MB and 50 megapixels." | "Payload too large" |
+| A photo's description | "What does it show? For someone who can't see it." | "Alt text" |
+| A piece too small to cut | "Draw round something larger." | "Invalid path" |
 | A file that is not a book | "This file isn't an Asterism book." | "Parse error" |
 | Storage full | "This browser has no room left. Your last change isn't saved. Save the book as a file now." | "Oops! Something went wrong" |
 | Storage refused | "This browser won't keep your book. It's gone when this tab closes." | "IndexedDB unavailable" |
