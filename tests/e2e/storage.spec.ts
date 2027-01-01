@@ -2,7 +2,7 @@
 // Most of it needs no graphics and no movement. All of it runs on the laptop; its heart, tagged,
 // also on the phone and in the other engines, which keeps CI short.
 import { expect, test, type Page } from "@playwright/test";
-import { close, coverTitle, emptyPage, open, openBook, openButton, withoutGraphics, write, writeTitle } from "./helpers";
+import { close, cover, coverTitle, emptyPage, open, openBook, openButton, openPiece, withoutGraphics, write, writeTitle } from "./helpers";
 
 test.describe.configure({ timeout: 120_000 });
 test.use({ contextOptions: { reducedMotion: "reduce" } });
@@ -146,14 +146,25 @@ test("a book open in one tab is not opened in another until it is closed there",
   await openButton(other).click();
   await expect(notice(other, ELSEWHERE)).toBeVisible();
   await expect(openBook(other)).toHaveCount(0);
+  // The view stands in place of the book: nothing is offered that would be refused.
+  await expect(cover(other)).toHaveAttribute("inert", "");
+  await expect(openPiece(other)).toHaveCount(0);
+
+  // A tab that arrives now says so at once.
+  const third = await context.newPage();
+  await third.addInitScript(withoutGraphics);
+  await third.goto("/");
+  await expect(notice(third, ELSEWHERE)).toBeVisible();
+  await third.close();
 
   await write(page, "Only here");
   await expect(saved(page)).toHaveText("Saved");
   await close(page);
+  // The second tab notices by itself.
+  await expect(notice(other, ELSEWHERE)).toHaveCount(0);
   await open(other);
   // Read again as it is taken: what the first tab wrote is there.
   await expect(other.getByRole("group", { name: "Only here" })).toBeVisible();
-  await expect(notice(other, ELSEWHERE)).toHaveCount(0);
 });
 
 test("a tab with an old copy never writes over what another tab saved", async ({ page, context }) => {
@@ -267,8 +278,8 @@ test("a book that cannot be read is said, left as it is, and gives way to a new 
   await page.reload();
   await expect(notice(page, DAMAGED)).toBeVisible();
   await expect(newBookControl(page)).toHaveCount(0);
-  await openButton(page).click();
-  await expect(openBook(page)).toHaveCount(0);
+  await expect(openPiece(page)).toHaveCount(0);
+  await expect(cover(page)).toHaveAttribute("inert", "");
 
   await page.getByRole("button", { name: "Start a new one" }).click();
   await expect(notice(page, DAMAGED)).toHaveCount(0);

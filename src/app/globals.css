@@ -171,8 +171,14 @@
   }
 
   /* Which of the two is there is known before the first paint (src/cover/first-paint.ts). */
-  html[data-figure="gold"] .closed-stage > .joining {
+  html[data-figure="gold"] .closed-stage > .joining:not([data-away]) {
     display: none;
+  }
+
+  /* Why the book cannot be had is a longer sentence than the line of joining. */
+  .joining[data-away] .joining-line {
+    font-size: var(--line-least);
+    text-wrap: balance;
   }
 
   /* A phone, and one lying down: a smaller line. */

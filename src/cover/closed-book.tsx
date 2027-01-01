@@ -82,6 +82,7 @@ export function ClosedBook({
   title,
   gold,
   busy = false,
+  away = false,
   nonce,
   onOpen,
   onStar,
@@ -95,6 +96,8 @@ export function ClosedBook({
   gold: boolean | null;
   /** The open book is on its way. */
   busy?: boolean;
+  /** The book cannot be had here: it is there to be seen, and nothing on it can be pressed. */
+  away?: boolean;
   /** The nonce of this response, for the script of the first paint. */
   nonce?: string;
   onOpen: () => void;
@@ -188,6 +191,7 @@ export function ClosedBook({
     <div
       ref={host}
       className="closed-book"
+      inert={away}
       // Its figure is made or nearly: the waiting light is fetched before it is asked for.
       data-openable={gold === true || joined.length >= FIGURE_MIN || undefined}
       style={

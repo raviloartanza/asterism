@@ -15,8 +15,6 @@ const NONE: readonly Said[] = [];
 const WORDS: Record<Said, string> = {
   full: "This browser has no room left. Your last change isn't saved.",
   refused: "This browser won't keep your book. It's gone when this tab closes.",
-  elsewhere: "Your book is open in another tab. Fill it there.",
-  damaged: "Your book can't be read. Nothing was deleted.",
 };
 
 /** A bar or a plate takes a moment to come to its place: it is looked at again then. */
@@ -82,12 +80,7 @@ export function Notices({
   return createPortal(
     <div ref={stack} className="notices">
       {notices.map((notice) => (
-        <Notice
-          key={notice}
-          tone={notice === "elsewhere" ? "warning" : "error"}
-          action={notice === "damaged" ? { label: "Start a new one", onPress: () => void visitor.startNew() } : undefined}
-          onDismiss={() => visitor.dismiss(notice)}
-        >
+        <Notice key={notice} tone="error" onDismiss={() => visitor.dismiss(notice)}>
           {WORDS[notice]}
         </Notice>
       ))}

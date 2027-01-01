@@ -16,16 +16,24 @@ const LINES = ["Join the stars to open it.", "Two more stars.", "One more star."
 export function JoiningLine({
   joining,
   hidden,
+  away,
 }: {
   joining: Joining;
   /** The cover has its gold: there is nothing left to join. */
   hidden: boolean;
+  /** Why the book cannot be had here, said where the line stands. */
+  away?: string;
 }) {
   const count = joining.joined.length;
   return (
-    <div className="joining" hidden={hidden} data-keep-clear>
+    <div className="joining" hidden={!away && hidden} data-away={away ? true : undefined} data-keep-clear>
+      {away && (
+        <p className="joining-line" role="alert">
+          {away}
+        </p>
+      )}
       {/* From the third star the dock offers what is to be done; the line's place stays. */}
-      {count < FIGURE_MIN && <p className="joining-line">{LINES[count]}</p>}
+      {!away && count < FIGURE_MIN && <p className="joining-line">{LINES[count]}</p>}
       <p className="sr-only" role="status">
         {joining === UNJOINED ? "" : `${count || "No"} ${count > 1 ? "stars" : "star"} joined.`}
       </p>

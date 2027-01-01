@@ -12,10 +12,8 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type CSSProperties,
   type KeyboardEvent,
 } from "react";
-import { CLOSED_BOOK } from "@/book/closed-book";
 import type { Constellation } from "@/book/constellation";
 import { filledPages } from "@/book/filled";
 import { ClosedBook, type ClosedBookHandle } from "@/cover/closed-book";
@@ -24,15 +22,13 @@ import { UNJOINED, type Joining } from "@/cover/joining";
 import { FIELD_STYLE } from "@/sky/fields";
 import { SkyPlate } from "@/sky/plate";
 import { createSky, type Sky } from "@/sky/sky";
-import { WORDMARK } from "@/sky/wordmark";
 import { newBook } from "@/book/new";
 import { createIndexedStorage } from "@/storage/indexed-db";
 import { createLocks } from "@/store/locks";
 import { createVisitorBook } from "@/store/visitor-book";
 import { Dock, durationOf, Piece } from "@/ui/dock";
-import { newBook as newBookCut, report } from "@/ui/icons/closed";
+import { newBook as newBookCut } from "@/ui/icons/closed";
 import { Tooltip } from "@/ui/tooltip";
-import { Icon } from "@/ui/icons/icon";
 import { SkyHoldControl } from "@/ui/sky-hold-control";
 import { keepFocus } from "@/ui/keep-focus";
 import { ThemeModeControl } from "@/ui/theme-mode-control";
@@ -40,6 +36,7 @@ import { Groove, JoiningLine, JoiningPieces, OpenPiece } from "./joining-control
 import { lazyPictures } from "./lazy-pictures";
 import { NewBookDialog } from "./new-book-dialog";
 import { Notices } from "./notices";
+import { MEASURE, ReportPiece, SkyName } from "./stand";
 import { readout } from "./staging-readout";
 import { holdStill, useBookPath } from "./use-book-path";
 import { useClosedScene } from "./use-closed-scene";
@@ -47,22 +44,10 @@ import { useNewBook } from "./use-new-book";
 import { useWarmUp } from "./use-movement";
 import { useScene } from "./use-scene";
 
-/** The contact section of the main application, where a problem is reported. */
-const CONTACT = "https://piloo.site/#contacts";
-
 /** What the sky once kept for a light round the book, since taken out: removed where found. */
 const RETIRED_KEY = "asterism.stars";
 
 const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-
-/** The closed book's measure, for the styles: the book and the sky are both placed by it. */
-const MEASURE = {
-  "--cover-ratio": CLOSED_BOOK.width / CLOSED_BOOK.height,
-  "--laptop-share": CLOSED_BOOK.heightShare,
-  "--tablet-share": CLOSED_BOOK.tabletShare,
-  "--width-share": CLOSED_BOOK.widthShare,
-  "--tail-share": CLOSED_BOOK.tail / CLOSED_BOOK.width,
-} as CSSProperties;
 
 /** The pages of a book that has none yet: what is made ready from it serves any book. */
 function blankBook() {
@@ -73,10 +58,18 @@ function blankBook() {
 /** The open book is asked for while the figure is still being joined, so that it is there. */
 const fetchAhead = () => void import("./book-view").catch(() => {});
 
+const AWAY = {
+  damaged: "Your book can't be read. Nothing was deleted.",
+  elsewhere: "Your book is open in another tab. Fill it there.",
+};
+
 export function Stage({ nonce }: { nonce?: string }) {
   const [visitor] = useState(() => createVisitorBook({ storage: createIndexedStorage(), locks: createLocks() }));
   const keptTitle = useSyncExternalStore(visitor.subscribe, () => visitor.book()?.title ?? "", () => "");
   const damaged = useSyncExternalStore(visitor.subscribe, visitor.damaged, () => false);
+  const elsewhere = useSyncExternalStore(visitor.subscribe, visitor.elsewhere, () => false);
+  /** Why the book cannot be had here: the sky and the closed book stay, and it is said under them. */
+  const away = damaged ? "damaged" : elsewhere ? "elsewhere" : null;
   const { at, opened, stalled, unstall, openBook, open, close, ready, gone } = useBookPath(visitor);
   const keptFigure = useSyncExternalStore(visitor.subscribe, () => visitor.book()?.constellation, () => undefined);
   /** There is a book to show, or it is known that there is none. */
@@ -279,27 +272,13 @@ export function Stage({ nonce }: { nonce?: string }) {
         <div ref={skyHost} className="sky" style={FIELD_STYLE} aria-hidden="true">
           <SkyPlate />
         </div>
-        <h1 className="sky-name" data-keep-clear>
-          <span className="sky-mark" aria-hidden="true">
-            <span className="sky-logo" />
-            <span className="sky-logo" />
-          </span>
-          <svg
-            className="sky-word"
-            viewBox={WORDMARK.viewBox}
-            style={{ width: `${WORDMARK.width}em`, height: `${WORDMARK.height}em` }}
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path d={WORDMARK.d} />
-          </svg>
-          <span className="sr-only">Asterism</span>
-        </h1>
+        <SkyName />
         <ClosedBook
           ref={cover}
           title={title}
           gold={gold}
           busy={at === "opening"}
+          away={away !== null}
           nonce={nonce}
           titleId={titleId}
           onOpen={openClosed}
@@ -307,7 +286,7 @@ export function Stage({ nonce }: { nonce?: string }) {
           onFinish={onFinish}
           inScene={inScene}
         />
-        <JoiningLine joining={joining} hidden={gold === true} />
+        <JoiningLine joining={joining} hidden={gold === true} away={away ? AWAY[away] : undefined} />
       </main>
       {opened && (
         <opened.View
@@ -327,12 +306,25 @@ export function Stage({ nonce }: { nonce?: string }) {
       )}
       <Dock state={before} aside={before === "open" ? aside : undefined} onKeyDown={takeBack}>
         {/* Until the book is read both are there: the styles show the one the first paint does. */}
-        {(before === "unopened" || before === "unknown") && (
+        {/* The way on, where the book cannot be had. "Open a book file" will stand here too. */}
+        {away === "damaged" && (
+          <Piece
+            id="start-new"
+            cut={newBookCut}
+            name="Start a new one"
+            variant="primary"
+            onClick={() => {
+              // The keyboard goes to the stars of the new book, once they can be reached.
+              void visitor.startNew().then(() => requestAnimationFrame(() => cover.current?.focusStar()));
+            }}
+          />
+        )}
+        {!away && (before === "unopened" || before === "unknown") && (
           <div className="dock-when" data-when="unopened" inert={at !== "closed"}>
             <JoiningPieces joining={joining} openRef={openFigure} onOpen={() => cover.current?.finish()} onTake={stepBack} />
           </div>
         )}
-        {(before === "gold" || before === "unknown") && !damaged && (
+        {!away && (before === "gold" || before === "unknown") && (
           <div className="dock-when" data-when="gold" inert={at !== "closed"}>
             <OpenPiece describedBy={title ? titleId : undefined} onClick={openClosed} />
             <Groove />
@@ -355,10 +347,7 @@ export function Stage({ nonce }: { nonce?: string }) {
         {before !== "open" && (
           <>
             <ThemeModeControl onShow={() => cover.current?.readyOther()} />
-            <a href={CONTACT} className="piece" data-piece="report" data-tip="Report a problem" aria-label="Report a problem">
-              <Icon cut={report} size={22} />
-              <span className="piece-name">Report</span>
-            </a>
+            <ReportPiece />
           </>
         )}
       </Dock>

@@ -15,7 +15,7 @@ import type { Locks, Release } from "./locks";
 import { createSaver, type Saver } from "./saver";
 
 /** What the visitor is to be told (DESIGN.md, Voice and Tone). */
-export type Notice = "full" | "refused" | "damaged" | "elsewhere";
+export type Notice = "full" | "refused";
 
 /** Why the book is not given: another tab has it, or it could not be read. */
 export type Refusal = "elsewhere" | "damaged" | "failed";
@@ -93,16 +93,56 @@ export function createVisitorBook({
   const unreadable = () => {
     if (damaged) return;
     damaged = true;
-    raise("damaged");
     tell();
   };
+
+  /** Another tab has the book. */
+  let away = false;
+  /** This tab is waiting for it to be given up. */
+  let waiting = false;
+
+  const here = () => {
+    if (!away) return;
+    away = false;
+    tell();
+  };
+
+  /** Said until the book is free, when it is read again (PRD FR-37). */
+  function elsewhere() {
+    if (!away) {
+      away = true;
+      tell();
+    }
+    if (waiting) return;
+    waiting = true;
+    void locks.freed(LOCK).then(async () => {
+      waiting = false;
+      away = false;
+      await read();
+      tell();
+    });
+  }
+
+  /** Reads the closed book again, without taking it. */
+  async function read() {
+    if (mine) return;
+    // Asked before reading: a tab that gives it up meanwhile has written it by then.
+    const taken = !taking && !replacing && (await locks.held(LOCK));
+    const result = await storage.loadBook();
+    // Taken meanwhile: what is held is newer than what was read.
+    if (mine) return;
+    if (result.ok) readable(result.value);
+    else if (result.failure === "damaged") unreadable();
+    else fail(result.failure);
+    // Not where it is this tab that has it by now.
+    if (taken && !taking && !replacing) elsewhere();
+  }
 
   /** The database answered with the book it holds. */
   const readable = (book: Book | null) => {
     answered = true;
     known = book;
     damaged = false;
-    dismiss("damaged");
     tell();
   };
 
@@ -197,10 +237,10 @@ export function createVisitorBook({
   async function claim(): Promise<Session | Refusal> {
     const release = await locks.take(LOCK);
     if (!release) {
-      raise("elsewhere");
+      elsewhere();
       return "elsewhere";
     }
-    dismiss("elsewhere");
+    here();
     const [result, writing] = await Promise.all([storage.loadBook(), storage.loadWriting()]);
     if (result.ok) {
       readable(result.value);
@@ -217,8 +257,6 @@ export function createVisitorBook({
     release();
     if (result.failure === "damaged") {
       unreadable();
-      // Said again each time it is asked for, dismissed or not.
-      raise("damaged");
       return "damaged";
     }
     fail(result.failure);
@@ -244,6 +282,8 @@ export function createVisitorBook({
     /** Whether that answer is the database's: before it has spoken, nothing is known. */
     answered: () => answered,
     damaged: () => damaged,
+    /** Whether another tab has the book, so that it cannot be filled here. */
+    elsewhere: () => away,
     notices: () => notices,
     dismiss,
     subscribe: (listener: () => void) => {
@@ -252,16 +292,7 @@ export function createVisitorBook({
     },
     hold,
 
-    /** Reads the closed book again, without taking it. */
-    async read() {
-      if (mine) return;
-      const result = await storage.loadBook();
-      // Taken meanwhile: what is held is newer than what was read.
-      if (mine) return;
-      if (result.ok) readable(result.value);
-      else if (result.failure === "damaged") unreadable();
-      else fail(result.failure);
-    },
+    read,
 
     /** The figure finished on the cover becomes part of the book, which is taken to be opened. */
     async join(constellation: Constellation) {
@@ -286,7 +317,7 @@ export function createVisitorBook({
     /** In place of a book that cannot be read, which stays where it is. */
     async startNew() {
       const release = await locks.take(LOCK);
-      if (!release) return raise("elsewhere");
+      if (!release) return elsewhere();
       let result = await storage.loadBook();
       // Another tab may have started one already.
       if (!result.ok && result.failure === "damaged") {
@@ -311,10 +342,10 @@ export function createVisitorBook({
         const held = mine;
         const release = held?.release ?? (await locks.take(LOCK));
         if (!release) {
-          raise("elsewhere");
+          elsewhere();
           return false;
         }
-        dismiss("elsewhere");
+        here();
         // Nothing of the old book is to be written after the new one: what has gathered stays
         // here, and what is under way lands first.
         held?.saver.stop();
@@ -327,7 +358,8 @@ export function createVisitorBook({
           if (!held) release();
           failing.add(result.failure);
           // Said each time it is asked for, dismissed or not.
-          raise(result.failure);
+          if (result.failure === "damaged") unreadable();
+          else raise(result.failure);
           return false;
         }
         mine = null;
@@ -338,7 +370,6 @@ export function createVisitorBook({
           failing.clear();
           dismiss("full");
           dismiss("refused");
-          dismiss("damaged");
         }
         tell();
         return true;

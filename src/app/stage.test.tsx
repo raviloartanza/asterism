@@ -198,10 +198,10 @@ describe("joining the stars", () => {
     document.documentElement.style.removeProperty("--duration-gilding");
   });
 
-  it("leaves the figure as thread when the book is in another tab", async () => {
-    await locks.take("asterism.book");
+  it("leaves the figure as thread when another tab takes the book in between", async () => {
     render(<Stage />);
     await read();
+    const release = await locks.take("asterism.book");
     join(1, 5, 8);
     fireEvent.click(openButton());
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Your book is open in another tab. Fill it there."));
@@ -209,9 +209,12 @@ describe("joining the stars", () => {
     // The wave ends, and the gold goes with it: the thread is as it was.
     await waitFor(() => expect(document.documentElement.dataset.figure).toBeUndefined());
     expect(count()).toBe("3 stars joined.");
-    await waitFor(() => expect(document.activeElement).toBe(openButton()));
     expect(localStorage.getItem("asterism.figure")).toBeNull();
     await waitFor(() => expect(window.history.state?.asterism).not.toBe("book"));
+    // The other tab closes: the view goes by itself, and the figure can be taken up again.
+    await act(async () => release!());
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(openButton()).toBeDefined();
   });
 });
 
@@ -255,16 +258,23 @@ describe("the closed book", () => {
     await waitFor(() => expect(window.history.state?.asterism).not.toBe("book"));
     expect(openBook()).toBeNull();
   });
+});
 
-  it("stays closed, and says so, when another tab has the book", async () => {
-    await kept("");
-    await locks.take("asterism.book");
+describe("a book open in another tab", () => {
+  it("is said under the closed book, with nothing to press on it, and gives way by itself", async () => {
+    await kept("Summer");
+    const release = await locks.take("asterism.book");
     render(<Stage />);
-    await waitFor(() => expect(openButton()).toBeDefined());
-    fireEvent.click(openButton());
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Your book is open in another tab. Fill it there."));
-    expect(openBook()).toBeNull();
-    await waitFor(() => expect(window.history.state?.asterism).not.toBe("book"));
+    // The book stays in view, out of reach, and the dock offers nothing that would be refused.
+    expect(onCover()).toBe("Summer");
+    expect(document.querySelector(".closed-book")!.hasAttribute("inert")).toBe(true);
+    expect(inDock("Open the book")).toBeNull();
+    expect(inDock("Start a new book")).toBeNull();
+    await act(async () => release!());
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(document.querySelector(".closed-book")!.hasAttribute("inert")).toBe(false);
+    await open();
   });
 });
 
@@ -297,9 +307,15 @@ describe("a book that cannot be read", () => {
     render(<Stage />);
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Your book can't be read. Nothing was deleted."));
     expect(inDock("Open the book")).toBeNull();
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Start a new one" })));
+    expect(document.querySelector(".closed-book")!.hasAttribute("inert")).toBe(true);
+    // Said in the view, which cannot be put away and leave the visitor with nothing to do.
+    expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
+    expect(storage.stores.books.size).toBe(1);
+    await act(async () => fireEvent.click(inDock("Start a new one")!));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
-    // An unopened book: it has its stars.
+    // An unopened book: it has its stars, and the keyboard is on them. The old record stays.
     expect(screen.getAllByRole("button", { name: /^Star / })).toHaveLength(16);
+    await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Star /));
+    expect(storage.stores.books.get("id0")).toEqual({ id: "id0", title: 7 });
   });
 });

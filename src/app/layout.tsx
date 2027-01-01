@@ -1,23 +1,10 @@
 import type { Metadata } from "next";
-import { IM_Fell_Double_Pica, IM_Fell_English, Instrument_Sans } from "next/font/google";
 import { headers } from "next/headers";
 import { skyStillScript } from "@/ui/sky-still";
 import { themeModeScript } from "@/ui/theme-mode";
+import { fontClasses } from "./fonts";
 import "./globals.css";
 import themeColor from "./theme-color.json";
-
-const instrument = Instrument_Sans({ subsets: ["latin"], variable: "--font-instrument" });
-// Titles. Not preloaded: a first visit shows none, and the face would hold up the picture of the
-// closed book. Where a book is kept, the first paint's script asks for it (first-paint.ts).
-const fellTitle = IM_Fell_Double_Pica({ weight: "400", subsets: ["latin"], variable: "--font-fell-title", preload: false });
-// The title's field comes only with the gold, so its face is not fetched ahead of the picture.
-const fellField = IM_Fell_English({
-  weight: "400",
-  style: "italic",
-  subsets: ["latin"],
-  variable: "--font-fell-field",
-  preload: false,
-});
 
 const title = "Asterism | Digital Scrapbook";
 const description =
@@ -58,7 +45,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       data-theme="dark"
-      className={`${instrument.variable} ${fellTitle.variable} ${fellField.variable}`}
+      className={fontClasses}
       suppressHydrationWarning
     >
       <head>

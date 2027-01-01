@@ -34,6 +34,9 @@ function startThemeMode(apply: typeof applyThemeMode, key: string) {
   );
 }
 
+/** The mode as it was chosen, taken where the script of the first paint did not run. */
+export const applySavedTheme = () => applyThemeMode(THEME_MODE_KEY);
+
 /** The inline script that runs before the first paint. */
 export function themeModeScript(): string {
   return `(${startThemeMode})(${applyThemeMode}, ${JSON.stringify(THEME_MODE_KEY)})`;

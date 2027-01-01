@@ -208,16 +208,38 @@ describe("its title", () => {
 });
 
 describe("two tabs", () => {
+  it("has the second say so from the start, and take the book back by itself when it is free", async () => {
+    const { tab } = await browser(stored("one"));
+    const first = await tab();
+    const session = await hold(first);
+    const second = await tab();
+    expect(second.elsewhere()).toBe(true);
+    await first.rename("two");
+    await session.close();
+    await settle();
+    expect(second.elsewhere()).toBe(false);
+    expect(second.book()!.title).toBe("two");
+  });
+
+  it("does not say it of the tab that holds the book", async () => {
+    const { tab } = await browser(stored("one"));
+    const visitor = await tab();
+    const holding = visitor.hold();
+    await visitor.read();
+    await holding;
+    await visitor.read();
+    expect(visitor.elsewhere()).toBe(false);
+  });
+
   it("do not both hold the book, and the second says so", async () => {
     const { tab } = await browser(stored("one"));
     const [first, second] = [await tab(), await tab()];
     const session = await hold(first);
     expect(await second.hold()).toBe("elsewhere");
-    expect(second.notices()).toEqual(["elsewhere"]);
-    second.dismiss("elsewhere");
-    expect(second.notices()).toEqual([]);
+    expect(second.elsewhere()).toBe(true);
     await session.close();
     await hold(second);
+    expect(second.elsewhere()).toBe(false);
   });
 
   it("never write an old copy over what the other saved", async () => {
@@ -352,7 +374,7 @@ describe("starting a new book", () => {
     await settle();
     storage.written.length = 0;
     await expect(second.replace()).resolves.toBe(false);
-    expect(second.notices()).toEqual(["elsewhere"]);
+    expect(second.elsewhere()).toBe(true);
     expect(second.book()!.title).toBe("Summer in Bandung");
     expect(storage.written).toEqual([]);
   });
@@ -438,20 +460,13 @@ describe("a book that cannot be read", () => {
   it("is said, is not opened, and is left as it is", async () => {
     const { storage, tab } = await spoiled();
     const visitor = await tab();
-    expect(visitor.notices()).toEqual(["damaged"]);
     expect(visitor.damaged()).toBe(true);
+    // The view says it, not a notice that could be put away.
+    expect(visitor.notices()).toEqual([]);
     expect(await visitor.hold()).toBe("damaged");
     await visitor.rename("two");
     await settle();
     expect(storage.written).toEqual([]);
-  });
-
-  it("is said again when the visitor tries to open it again", async () => {
-    const { tab } = await spoiled();
-    const visitor = await tab();
-    visitor.dismiss("damaged");
-    expect(await visitor.hold()).toBe("damaged");
-    expect(visitor.notices()).toEqual(["damaged"]);
   });
 
   it("gives way to a new one when the visitor asks, and stays in storage beside it", async () => {
