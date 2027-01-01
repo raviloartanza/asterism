@@ -584,6 +584,18 @@ describe("the page overview (PRD FR-17)", () => {
   const overview = () => within(screen.getByRole("complementary", { name: "Pages" }));
   const hit = (name: string) => act(async () => void (button(name).focus(), fireEvent.click(button(name))));
 
+  it("takes the pointer as a mouse presses, so that a quick drag cannot leave the page behind", async () => {
+    open();
+    await press("Pages");
+    const capture = vi.fn();
+    const pressed = button("Go to page 2");
+    pressed.setPointerCapture = capture;
+    // Before it has gone anywhere: the next move may already be over another page.
+    act(() => void fireEvent.pointerDown(pressed, { button: 0, pointerType: "mouse", pointerId: 7 }));
+    expect(capture).toHaveBeenCalledWith(7);
+    act(() => void fireEvent.pointerUp(pressed, { button: 0, pointerType: "mouse", pointerId: 7 }));
+  });
+
   it("stands as a catalogue beside the book, with the keyboard on the page in use", async () => {
     open((book) => {
       book.lastPage = 4;

@@ -16,6 +16,9 @@ async function takeBook(page: Page) {
 const tool = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
+/** A plate slides to its place: measured or pressed once it stands. */
+const standing = (plate: Locator) => expect.poll(() => plate.evaluate((element) => element.getAnimations().length)).toBe(0);
+
 /** How many pixels two boxes share, in each direction at least nought. */
 const shared = (a: Awaited<ReturnType<typeof box>>, b: Awaited<ReturnType<typeof box>>) =>
   Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
@@ -86,6 +89,7 @@ test("the pages stand in a catalogue beside the book, which turns to the one pre
   const sheet = emptyPage(page);
   await tool(page, "Pages").click();
   const overview = page.getByRole("complementary", { name: "Pages" });
+  await standing(overview);
   // The book has made way for it: nothing of the page is under the plate, and the dock is not either.
   await expect.poll(async () => shared(await box(sheet), await box(overview))).toBe(0);
   expect(shared(await box(overview), await box(page.getByRole("toolbar", { name: "Tools" })))).toBe(0);
@@ -110,6 +114,7 @@ test("pages are put in order by dragging, a removed one comes back, and undo tak
   await tool(page, "Pages").click();
   const overview = page.getByRole("complementary", { name: "Pages" });
   const slot = (index: number) => overview.locator(`[data-slot="${index}"]`);
+  await standing(overview);
   const written = await slot(0).getAttribute("data-page-id");
 
   const from = await box(overview.getByRole("button", { name: "Go to page 1", exact: true }));

@@ -231,8 +231,7 @@ export function PageOverview({
     dragged.frame = requestAnimationFrame(scroll);
   };
 
-  const lift = (press: Held, element: Element, pointer: number) => {
-    element.setPointerCapture?.(pointer);
+  const lift = (press: Held) => {
     const here = list.current!;
     drag.current = {
       ...press,
@@ -273,7 +272,14 @@ export function PageOverview({
     const element = event.currentTarget;
     const pointer = event.pointerId;
     const press = { id, from, x: event.clientX, y: event.clientY, timer: 0 };
-    if (event.pointerType !== "mouse") press.timer = window.setTimeout(() => lift(press, element, pointer), HELD);
+    // A mouse is taken at once: its moves come bunched on a busy machine, and the first to arrive
+    // may already be over another page. A finger stays with what it touched.
+    if (event.pointerType === "mouse") element.setPointerCapture?.(pointer);
+    else
+      press.timer = window.setTimeout(() => {
+        element.setPointerCapture?.(pointer);
+        lift(press);
+      }, HELD);
     held.current = press;
   };
 
@@ -284,7 +290,7 @@ export function PageOverview({
       if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < FAR) return;
       // A finger that moves before it has held is scrolling.
       if (event.pointerType !== "mouse") return letGo();
-      lift(press, event.currentTarget, event.pointerId);
+      lift(press);
     }
     drag.current!.at = { x: event.clientX, y: event.clientY };
     follow(drag.current!);
