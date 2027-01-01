@@ -43,6 +43,7 @@ import { OFFERS, type ItemActions } from "@/ui/offers";
 import { SkyHoldControl } from "@/ui/sky-hold-control";
 import { SaveStatus } from "@/ui/save-status";
 import { SidePanel } from "@/ui/side-panel";
+import { ErrorState } from "@/ui/states";
 import { TitleField } from "@/ui/title-field";
 import { TurnControls } from "@/ui/turn-controls";
 import type { Scene, Way } from "@/scene";
@@ -286,12 +287,11 @@ export function BookView({
   const { panel, setPanel } = tools;
   // The bar's small plates come with the panels' code, once one is asked for.
   const [plates, setPlates] = useState(false);
-  // Where that code cannot be had, what asked for it is put away.
-  const unreached = useCallback(() => {
-    setPanel(null);
-    setPlates(false);
-  }, [setPanel, setPlates]);
-  const panels = usePanels(panel !== null || plates, unreached);
+  const { panels, failed, retry } = usePanels(panel !== null || plates);
+  /** Said in the plate that asked, where that code cannot be had. */
+  const unreached = failed && (
+    <ErrorState action={{ label: "Try again", onPress: retry }}>This didn&apos;t load. Check your connection.</ErrorState>
+  );
   // The panel's plate stands at once, and the book makes way for it at once.
   const kind = kindOf(panel);
   if (aside !== kind) {
@@ -486,6 +486,7 @@ export function BookView({
           }}
           stand={narrow ? null : byItem}
           Content={panels?.PlateContent}
+          unreached={unreached}
           onPlate={() => setPlates(true)}
         />
       )}
@@ -583,7 +584,7 @@ export function BookView({
           side={propertiesPlace.side}
           size={propertiesPlace.size}
           leaving={propertiesLeaving}
-          waiting={!panels}
+          waiting={!panels && !failed}
           above={
             <>
               {!item &&
@@ -609,6 +610,7 @@ export function BookView({
           }
           onClose={closePanel}
         >
+          {unreached}
           {panels &&
             (actions ? (
               <panels.ItemParts kind={actions.item.kind} actions={actions} />
@@ -629,10 +631,11 @@ export function BookView({
           side={pagesPlace.side}
           size={pagesPlace.size}
           leaving={pagesLeaving}
-          waiting={!panels}
+          waiting={!panels && !failed}
           above={fromBelow && turnControls(true)}
           onClose={closePanel}
         >
+          {unreached}
           {panels && (
             <panels.PageOverview
               book={store}

@@ -155,6 +155,7 @@ export function ItemBar({
   onDetails,
   stand,
   Content,
+  unreached,
   onPlate,
 }: {
   actions: ItemActions;
@@ -164,6 +165,8 @@ export function ItemBar({
   stand: ((size: { width: number; height: number }) => Spot) | null;
   /** What the bar's small plates hold, once its code is here: `onPlate` asks for it. */
   Content?: ComponentType<{ kind: Plate; actions: ItemActions }>;
+  /** Said in the plate instead, where that code could not be had. */
+  unreached?: ReactNode;
   onPlate?: () => void;
 }) {
   const { item, paper } = actions;
@@ -275,7 +278,7 @@ export function ItemBar({
           piece={open.kind === "typeface" ? typeface : colour}
           onClose={close}
         >
-          {Content && <Content kind={open.kind} actions={actions} />}
+          {unreached || (Content && <Content kind={open.kind} actions={actions} />)}
         </BarPlate>
       )}
     </>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Notice } from "@/ui/notice";
 import { SidePanel } from "@/ui/side-panel";
 import { StarLine } from "@/ui/star-line";
+import { EmptyState, ErrorState } from "@/ui/states";
 import "../../editor.css";
 import "../../panels.css";
 
@@ -43,6 +44,16 @@ export function States() {
         ))}
         <div className="plate p-4">
           <Working />
+        </div>
+      </Part>
+      <Part name="Error">
+        <div className="plate">
+          <ErrorState action={{ label: "Try again", onPress: () => {} }}>This didn&apos;t load. Check your connection.</ErrorState>
+        </div>
+      </Part>
+      <Part name="Empty">
+        <div className="plate">
+          <EmptyState>Your stickers will be here. Cut one from a photo.</EmptyState>
         </div>
       </Part>
       <Part name="Notices">
