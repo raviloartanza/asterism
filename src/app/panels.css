@@ -417,7 +417,6 @@
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
-    scrollbar-width: thin;
   }
 
   .side-panel[data-side="bottom"] .scrap {
@@ -574,6 +573,43 @@
     box-shadow: var(--shadow-1);
   }
 
+  /* The system's colours take the gradients and shadows away: what is left is drawn in them.
+     A colour to be chosen stays what it is. */
+  @media (forced-colors: active) {
+    .swatch,
+    .finish-dab,
+    .picker-drop,
+    .paper-piece {
+      forced-color-adjust: none;
+    }
+
+    .figure-field {
+      border: 1px solid FieldText;
+    }
+
+    .slider input::-webkit-slider-runnable-track {
+      background: var(--groove, CanvasText);
+      forced-color-adjust: none;
+    }
+
+    .slider input::-moz-range-track {
+      background: var(--groove, CanvasText);
+      forced-color-adjust: none;
+    }
+
+    .slider input::-webkit-slider-thumb {
+      border: 2px solid CanvasText;
+      background: Highlight;
+      forced-color-adjust: none;
+    }
+
+    .slider input::-moz-range-thumb {
+      border: 2px solid CanvasText;
+      background: Highlight;
+      forced-color-adjust: none;
+    }
+  }
+
   /* ——— Inks: dabs on the plate ——— */
 
   .inks {
@@ -720,6 +756,19 @@
 
   .finish[data-finish="silver"] .finish-dab {
     background: linear-gradient(135deg, var(--color-text-muted), var(--color-white) 38%, var(--color-silver) 55%, var(--color-text-muted) 78%, var(--color-silver));
+  }
+
+  @media (forced-colors: active) {
+    .finish {
+      border: 1px solid CanvasText;
+      border-image-source: none;
+    }
+
+    .finish[aria-pressed="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+      color: inherit;
+    }
   }
 
   /* ——— Any colour ——— */

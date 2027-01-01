@@ -243,6 +243,12 @@
       0 0 0 1px var(--color-brass);
   }
 
+  @media (forced-colors: active) {
+    .bar-dab {
+      forced-color-adjust: none;
+    }
+  }
+
   .bar-dab[data-finish="gold"] {
     background: linear-gradient(135deg, var(--color-brass), var(--color-gold-day) 38%, var(--color-gold) 55%, var(--color-brass) 78%, var(--color-gold));
   }
