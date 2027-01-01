@@ -7,7 +7,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { Command } from "@/book/commands";
 import { newTextBox, textHeight, TEXT_DEFAULTS } from "@/book/new";
-import { newPhoto, replaced, type Measure } from "@/book/photo";
+import { newPhoto, replaced, type Measure, ratioOf, shaped, type Shape } from "@/book/photo";
 import { nearestFace } from "@/book/typefaces";
 import { DESCRIPTION, PAGE_HEIGHT, PAGE_WIDTH, SIZE, type Book, type Item, type Look, type Mount, type Paper, type Photo, type TextBox } from "@/book/types";
 import { longestThatFits } from "./fit";
@@ -32,8 +32,9 @@ export type Selection = {
   overflow: string | null;
   /** The field takes the keyboard as it appears: writing begun from outside the page. */
   take?: boolean;
-  /** The photo as it is being cropped, and the size of its picture; the book changes at Done. */
-  crop?: { item: Photo; natural: Measure };
+  /** The photo as it is being cropped, the size of its picture, and the frame's shape; the
+      book changes at Done. */
+  crop?: { item: Photo; natural: Measure; shape: Shape };
 };
 
 /** A kept photo, as much of it as putting it on a page needs. */
@@ -467,13 +468,24 @@ export function useEditing(store: Changes) {
         if (latest.current?.crop && latest.current.itemId === itemId) return;
         finish();
         const item = photoOf(pageId, itemId);
-        if (item) set({ ...only(pageId, itemId), crop: { item, natural: { width: natural.width, height: natural.height } } });
+        if (item) {
+          set({ ...only(pageId, itemId), crop: { item, natural: { width: natural.width, height: natural.height }, shape: "free" } });
+        }
       },
 
       /** The crop as it now stands. */
       cropTo(item: Photo) {
         const now = latest.current;
         if (now?.crop && now.itemId === item.id) set({ ...now, crop: { ...now.crop, item } });
+      },
+
+      /** A shape for the frame, over about the same of the picture; free leaves it as it is. */
+      shapeCrop(shape: Shape) {
+        const now = latest.current;
+        if (!now?.crop) return;
+        const ratio = ratioOf(shape, now.crop.natural);
+        const item = ratio ? shaped(now.crop.item, now.crop.natural, ratio) : now.crop.item;
+        set({ ...now, crop: { ...now.crop, shape, item } });
       },
 
       cancelCrop() {

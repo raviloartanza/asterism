@@ -197,6 +197,14 @@ export function shaped(item: Photo, natural: Measure, shape: number): Photo {
   return cut(item, next);
 }
 
+/** The shapes a crop may take (DESIGN.md, Photos and Mounts, Cropping). */
+export const SHAPES = ["free", "taken", "square", "upright", "wide"] as const;
+export type Shape = (typeof SHAPES)[number];
+
+/** Width by height; null where the frame may have any. "taken" is the picture's own. */
+export const ratioOf = (shape: Shape, natural: Measure) =>
+  ({ free: null, taken: natural.width / natural.height, square: 1, upright: 3 / 4, wide: 4 / 3 })[shape];
+
 /** The stored photos the book's pages show. */
 export const usedPhotos = (book: Book) =>
   new Set(book.pages.flatMap((page) => page.items.flatMap((item) => (item.kind === "photo" ? [item.photo] : []))));

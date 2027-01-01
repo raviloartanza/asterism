@@ -484,4 +484,19 @@ describe("photos on a page (DESIGN.md, Photos and Mounts)", () => {
     expect(items()[0].crop).toEqual(whole);
     expect(result.current.selection!.crop).toBeUndefined();
   });
+
+  it("gives the frame a shape as it is cropped, over about the same of the picture", () => {
+    const { result, add, items, pageId } = setup();
+    add();
+    const id = items()[0].id;
+    act(() => result.current.startCrop(pageId, id, picture("f")));
+    expect(result.current.selection!.crop!.shape).toBe("free");
+    act(() => result.current.shapeCrop("square"));
+    const draft = result.current.selection!.crop!;
+    expect(draft.shape).toBe("square");
+    expect(draft.item.crop.width).toBe(draft.item.crop.height);
+    // Free again leaves the frame as it is.
+    act(() => result.current.shapeCrop("free"));
+    expect(result.current.selection!.crop!.item).toEqual(draft.item);
+  });
 });

@@ -11,7 +11,18 @@ import { marginOf } from "./item-box";
 import { bleedOf, paintPhoto } from "./mounts";
 import { holdPhotos, peekPhotos, type Held } from "./photos";
 
-export function Print({ item, tone, density }: { item: Photo; tone: Paper["tone"]; density: number }) {
+export function Print({
+  item,
+  tone,
+  density,
+  onReturned,
+}: {
+  item: Photo;
+  tone: Paper["tone"];
+  density: number;
+  /** Given while its mount is coming back after a crop: it fades in, and then says so. */
+  onReturned?: () => void;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const painted = useRef("");
   const bleed = bleedOf(item);
@@ -50,6 +61,8 @@ export function Print({ item, tone, density }: { item: Photo; tone: Paper["tone"
       height={size.height}
       aria-hidden="true"
       className="page-print"
+      data-returning={onReturned ? true : undefined}
+      onAnimationEnd={onReturned}
       // Its middle is the item's, whatever a pixel more or less the canvas has.
       style={
         {

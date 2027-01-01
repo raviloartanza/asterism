@@ -9,3 +9,5 @@ export { ItemParts } from "@/ui/item-parts";
 export { PageOverview } from "@/ui/page-overview";
 export { PaperPanel } from "@/ui/paper-panel";
 export { PhotoCatalogue } from "@/ui/photo-catalogue";
+export { Cropper } from "@/page/cropper";
+export { CropPlate } from "@/ui/crop-plate";

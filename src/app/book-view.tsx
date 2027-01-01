@@ -22,7 +22,7 @@ import {
 } from "@/book/open-book";
 import { createPictures, type Pictures } from "@/page/pictures";
 import { cleanTitle } from "@/book/title";
-import { usedPhotos } from "@/book/photo";
+import { usedPhotos, zoomedTo, zoomOf, zoomRange } from "@/book/photo";
 import { MAX_PAGES, type Item, type Photo } from "@/book/types";
 import { FlatPage } from "@/page/flat-page";
 import { bounds } from "@/page/geometry";
@@ -308,7 +308,7 @@ export function BookView({
   useArrivals({ live, stage: root, lay, pageNow });
   // The bar's small plates come with the panels' code, once one is asked for.
   const [plates, setPlates] = useState(false);
-  const { panels, failed, retry } = usePanels(panel !== null || plates);
+  const { panels, failed, retry } = usePanels(panel !== null || plates || editing.selection?.crop !== undefined);
   /** Said in the plate that asked, where that code cannot be had. */
   const unreached = failed && (
     <ErrorState action={{ label: "Try again", onPress: retry }}>This didn&apos;t load. Check your connection.</ErrorState>
@@ -348,10 +348,10 @@ export function BookView({
     const index = book.pages.findIndex((page) => page.id === selection.pageId);
     const rect = index === seen.left ? layout.left : index === seen.right ? layout.right : null;
     const page = book.pages[index];
-    const box = selection.draft ?? page?.items.find((item) => item.id === selection.itemId);
+    const box = selection.crop?.item ?? selection.draft ?? page?.items.find((item) => item.id === selection.itemId);
     if (!rect || !box) return null;
-    // Of a photo, what its mount adds is part of it.
-    const shown = outerOf(shownOn(box, page.paper));
+    // Of a photo, what its mount adds is part of it; the mount is away while it is cropped.
+    const shown = selection.crop ? box : outerOf(shownOn(box, page.paper));
     const around = bounds(shown);
     const reach = reachOf(frameOf(shown, layout.scale, touch), touch);
     const on = (x: number, y: number) => ({ x: rect.x + x * layout.scale, y: rect.y + y * layout.scale });
@@ -387,9 +387,11 @@ export function BookView({
       bottom: viewport!.height - keptUnder(viewport!, place?.side === "bottom" ? place : null),
     });
   };
-  /** The crop needs the picture's own size, which storage knows. */
-  const cropPhoto = (pageId: string, item: Photo) =>
+  /** The crop needs the picture's own size, which storage knows. A panel from below gives it room. */
+  const cropPhoto = (pageId: string, item: Photo) => {
+    if (place?.side === "bottom") setPanel(null);
     void naturalSize(item.photo).then((natural) => natural && editing.startCrop(pageId, item.id, natural));
+  };
   const actionsOf = (pageId: string, item: Item): ItemActions => {
     const common = {
       paper: book.pages.find((page) => page.id === pageId)!.paper,
@@ -513,6 +515,7 @@ export function BookView({
                         editing={editing}
                         invite={!inUse && invited(book, index)}
                         tool={tools.tool === "write"}
+                        Cropper={panels?.Cropper}
                       />
                     </div>
                   ),
@@ -522,7 +525,23 @@ export function BookView({
         )}
       </div>
       {/* On a phone a panel from below stands where the bar would. */}
-      {actions && !(narrow && fromBelow) && (
+      {/* While a photo is cropped, the crop's plate stands where the bar would. */}
+      {boxAt && editing.selection?.crop && panels && (
+        <panels.CropPlate
+          shape={editing.selection.crop.shape}
+          zoom={zoomOf(editing.selection.crop.item, editing.selection.crop.natural)}
+          most={zoomRange(editing.selection.crop.item, editing.selection.crop.natural).max}
+          stand={narrow ? null : byItem}
+          onShape={editing.shapeCrop}
+          onZoom={(zoom) => {
+            const { item: cropped, natural } = editing.selection!.crop!;
+            editing.cropTo(zoomedTo(cropped, natural, zoom));
+          }}
+          onCancel={editing.cancelCrop}
+          onDone={() => editing.finish(true)}
+        />
+      )}
+      {actions && !(narrow && fromBelow) && !(editing.selection?.crop && panels) && (
         <ItemBar
           key={actions.item.id}
           actions={actions}

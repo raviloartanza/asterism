@@ -25,12 +25,12 @@ import { add, bold, crop, details, duplicate, italic, minus, mount as mountCut, 
 import { MOUNT_NAMES } from "./mount-choice";
 import { OFFERS, type BarPiece, type ItemActions, type PhotoActions, type TextActions } from "./offers";
 import { swatchName } from "./swatches";
+import { useBarPlace, type Stand } from "./use-bar-place";
 import { useHold, type Held } from "./use-hold";
 
 /** A step of the letters, in page units, and the fine one that Alt takes. */
 const STEP = 8;
 
-type Spot = { x: number; y: number };
 
 function Press({
   name,
@@ -163,7 +163,7 @@ export function ItemBar({
   /** The properties panel is open. */
   detailed: boolean;
   onDetails: () => void;
-  stand: ((size: { width: number; height: number }) => Spot) | null;
+  stand: Stand | null;
   /** What the bar's small plates hold, once its code is here: `onPlate` asks for it. */
   Content?: ComponentType<{ kind: Plate; actions: ItemActions }>;
   /** Said in the plate instead, where that code could not be had. */
@@ -182,34 +182,8 @@ export function ItemBar({
     setOpen(open?.kind === kind ? null : { kind, byKey });
   };
   const offer = OFFERS[item.kind];
-  const bar = useRef<HTMLDivElement>(null);
+  const bar = useBarPlace(stand);
   const onKeyDown = useToolbar(bar, item.id);
-  // By the item, where `stand` says for the bar's size; or, on a phone, at its one place above
-  // what is at the foot of the window: the dock, or the keyboard.
-  useLayoutEffect(() => {
-    const element = bar.current!;
-    if (stand) {
-      const { x, y } = stand({ width: element.offsetWidth, height: element.offsetHeight });
-      element.style.left = `${x}px`;
-      element.style.top = `${y}px`;
-      element.style.bottom = "";
-      return;
-    }
-    const view = window.visualViewport;
-    const place = () => {
-      const keyboard = view ? window.innerHeight - view.height - view.offsetTop : 0;
-      const dock = document.querySelector(".dock")?.getBoundingClientRect().top ?? window.innerHeight;
-      element.style.left = element.style.top = "";
-      element.style.bottom = `${(keyboard > 80 ? keyboard : window.innerHeight - dock) + 8}px`;
-    };
-    place();
-    view?.addEventListener("resize", place);
-    view?.addEventListener("scroll", place);
-    return () => {
-      view?.removeEventListener("resize", place);
-      view?.removeEventListener("scroll", place);
-    };
-  });
   const words = (item.kind === "text" ? item.text : item.description).trim().replace(/\s+/g, " ").slice(0, 40);
   const common: Partial<Record<BarPiece, ReactNode>> = {
     remove: <Press key="remove" name="Remove" cut={remove} press={actions.remove} />,

@@ -5,6 +5,7 @@
  * Paper is painted by the same code that paints it on the sheet; text is real text.
  */
 import {
+  type ComponentType,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -18,7 +19,7 @@ import {
 import { flushSync } from "react-dom";
 import type { Rect } from "@/book/open-book";
 import { TEXT_DEFAULTS } from "@/book/new";
-import { mountMargin } from "@/book/photo";
+import { mountMargin, ratioOf } from "@/book/photo";
 import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Item, type Page, type Paper, type Photo, type TextBox } from "@/book/types";
 import { pageColour } from "./colours";
 import { foilFrame, paintFoil, type Metal } from "./foil";
@@ -30,6 +31,7 @@ import { keptWithin, marginOf, movedWithin, outerOf } from "./item-box";
 import { textStyle } from "./measure-lines";
 import { paintGutterShade, paintPaper } from "./paper";
 import { naturalSize } from "./photos";
+import type { CropperProps } from "./cropper";
 import { Print } from "./print";
 import { paintFrame, SelectionFrame, useTouch } from "./selection-frame";
 import { keptFrom, shownOn } from "./shown";
@@ -50,6 +52,8 @@ export type FlatPageProps = {
   invite?: boolean;
   /** Write is in use: the page waits for a press or a drag that starts a box. */
   tool?: boolean;
+  /** What the crop is shown by, once it has been fetched. */
+  Cropper?: ComponentType<CropperProps>;
 };
 
 /** A pointer that travels less than this, in CSS pixels, has tapped. */
@@ -212,7 +216,7 @@ type Gesture = {
   fingers?: [Point, Point];
 };
 
-export function FlatPage({ page, number, rect, pixels, spine, editing, invite = false, tool = false }: FlatPageProps) {
+export function FlatPage({ page, number, rect, pixels, spine, editing, invite = false, tool = false, Cropper }: FlatPageProps) {
   const fonts = useFonts();
   const section = useRef<HTMLElement>(null);
   const paper = useRef<HTMLCanvasElement>(null);
@@ -245,6 +249,21 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
   const shown = boxes.map((box) => (dragged?.id === box.id ? dragged : shownOn(box, page.paper)));
   const chosen = selection && shown.find((box) => box.id === selection.itemId);
   const touch = useTouch();
+  /** The crop under way on this page, once the code that shows it is here. */
+  const cropping = Cropper ? selection?.crop : undefined;
+  const cropped = cropping?.item.id;
+  /** The print whose mount comes back, just after its crop. */
+  const [wasCropped, setWasCropped] = useState(cropped);
+  const [returning, setReturning] = useState<string>();
+  if (cropped !== wasCropped) {
+    setWasCropped(cropped);
+    if (wasCropped) setReturning(wasCropped);
+  }
+  useEffect(() => {
+    // The keyboard goes back to the photo from the crop that has gone.
+    const item = returning && section.current?.querySelector<HTMLElement>(`[data-item="${returning}"]`);
+    if (item && document.activeElement === document.body) item.focus({ preventScroll: true });
+  }, [returning]);
 
   useLayoutEffect(() => {
     const context = paper.current?.getContext("2d");
@@ -715,7 +734,12 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
             aria-describedby={box.kind === "photo" ? `keys-photo-${page.id}` : `keys-${page.id}`}
             tabIndex={0}
             className="page-box cursor-move touch-none outline-none"
-            style={{ ...at(box), zIndex: boxes.findIndex((other) => other.id === box.id) + 1 }}
+            style={{
+              ...at(box),
+              zIndex: boxes.findIndex((other) => other.id === box.id) + 1,
+              // The crop stands where it stood.
+              visibility: box.id === cropped ? "hidden" : undefined,
+            }}
             onFocus={(event) => {
               if (event.target === event.currentTarget) editing.select(page.id, box.id);
             }}
@@ -731,7 +755,18 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
             }}
           >
             {box.kind === "photo" ? (
-              <Print item={box} tone={page.paper.tone} density={density} />
+              <>
+                {/* Under the one that fades in, the print without its mount, so that only the
+                    mount is seen to come. */}
+                {returning === box.id && <Print key="bare" item={{ ...box, mount: "none" }} tone={page.paper.tone} density={density} />}
+                <Print
+                  key="print"
+                  item={box}
+                  tone={page.paper.tone}
+                  density={density}
+                  onReturned={returning === box.id ? () => setReturning(undefined) : undefined}
+                />
+              </>
             ) : draft?.id === box.id ? (
               <>
                 {/* Foil is shown as the drawn page lays it, under a field whose own letters are clear.
@@ -787,6 +822,17 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
             )}
           </div>
         ))}
+        {Cropper && cropping && (
+          <Cropper
+            item={cropping.item}
+            natural={cropping.natural}
+            ratio={ratioOf(cropping.shape, cropping.natural)}
+            scale={scale}
+            onChange={editing.cropTo}
+            onDone={() => editing.finish(true)}
+            onCancel={editing.cancelCrop}
+          />
+        )}
       </div>
       {invite && <p className="sr-only">{INVITATION}</p>}
       <p id={`keys-${page.id}`} hidden>
@@ -811,7 +857,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
           <div aria-hidden="true" data-guide="y" className="guide" />
         </>
       )}
-      {chosen && <SelectionFrame frame={frameOf(outerOf(chosen), scale, touch)} touch={touch} held={grips} photo={chosen.kind === "photo"} />}
+      {chosen && !cropping && <SelectionFrame frame={frameOf(outerOf(chosen), scale, touch)} touch={touch} held={grips} photo={chosen.kind === "photo"} />}
     </section>
   );
 }

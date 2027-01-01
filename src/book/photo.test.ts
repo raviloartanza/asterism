@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  ratioOf,
+  SHAPES,
   cover,
   enlarged,
   landed,
@@ -182,5 +184,12 @@ describe("cropping (DESIGN.md, Photos and Mounts)", () => {
     for (const made of [slid(item, natural, 3.7, 1.1), enlarged(item, natural, 1.37), pulled(item, natural, "nw", 33.3, 12.1, null), shaped(item, natural, 3 / 4)]) {
       expect(readItem(made).ok).toBe(true);
     }
+  });
+});
+
+describe("the shapes a crop may take", () => {
+  it("are none, the picture's own, a square, and two upright and wide", () => {
+    const natural = { width: 3000, height: 2000 };
+    expect(SHAPES.map((shape) => ratioOf(shape, natural))).toEqual([null, 1.5, 1, 0.75, 4 / 3]);
   });
 });
