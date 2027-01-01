@@ -137,6 +137,16 @@ test("the closed book stands at one place in the exact middle: unopened, in gold
       await page.setViewportSize({ width, height });
       await dockAtRest(page);
       await expect(page.locator(".dock"), `${width}x${height}`).not.toHaveAttribute("data-flows");
+      // The room the book leaves the dock is told by a resize observer, at the next frame: on a
+      // slow runner it may still be that of the window before.
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const kept = document.documentElement.style.getPropertyValue("--dock-tall");
+            return !kept || kept === `${document.querySelector<HTMLElement>(".dock")!.offsetHeight}px`;
+          }),
+        )
+        .toBe(true);
       const book = await box(cover(page));
       expect(Math.abs(book.x + book.width / 2 - width / 2), `${width}x${height} across`).toBeLessThanOrEqual(0.5);
       expect(Math.abs(book.y + book.height / 2 - height / 2), `${width}x${height} down`).toBeLessThanOrEqual(0.5);
