@@ -13,6 +13,18 @@ const saved = (page: Page) => page.locator(".save-status");
 const counter = (page: Page) => page.getByRole("status", { name: /^Page \d/ });
 const notice = (page: Page, words: string) => page.getByRole("alert").filter({ hasText: words });
 
+/**
+ * What waits on the database, in the engine that is slowest at it: WebKit in CI has taken more
+ * than the usual 5 s, on a busy runner, to write a new book and to read one in a second tab.
+ * How long it took is printed, so that a wait that grows is seen before it fails.
+ */
+const KEPT = 30_000;
+async function timed(what: string, wait: () => Promise<void>) {
+  const from = Date.now();
+  await wait();
+  console.log(`storage ${test.info().project.name}: ${what} after ${Date.now() - from} ms`);
+}
+
 const FULL = "This browser has no room left. Your last change isn't saved.";
 const REFUSED = "This browser won't keep your book. It's gone when this tab closes.";
 const ELSEWHERE = "Your book is open in another tab. Fill it there.";
@@ -140,7 +152,7 @@ test("a book open in one tab is not opened in another until it is closed there",
   const other = await context.newPage();
   await other.addInitScript(withoutGraphics);
   await other.goto("/");
-  await expect(coverTitle(other)).toHaveText("Tides");
+  await timed("a second tab shows the title", () => expect(coverTitle(other)).toHaveText("Tides", { timeout: KEPT }));
 
   await open(page);
   await openButton(other).click();
@@ -312,7 +324,7 @@ test("a new book takes the old one's place, and a reload shows it", engines, asy
   await expect(coverTitle(page)).toHaveText("Tides");
 
   await startOver(page);
-  await expect(unopened(page)).toBeVisible();
+  await timed("a new book is shown", () => expect(unopened(page)).toBeVisible({ timeout: KEPT }));
   await expect(newBookControl(page)).toHaveCount(0);
   const books = await stored(page, "books");
   expect(books).toHaveLength(1);
@@ -359,7 +371,7 @@ test("a book open in one tab is not replaced from another, which shows the new o
   const other = await context.newPage();
   await other.addInitScript(withoutGraphics);
   await other.goto("/");
-  await expect(coverTitle(other)).toHaveText("Tides");
+  await timed("a second tab shows the title", () => expect(coverTitle(other)).toHaveText("Tides", { timeout: KEPT }));
 
   await open(page);
   await startOver(other);

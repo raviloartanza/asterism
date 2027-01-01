@@ -1,4 +1,6 @@
-# The checks of the workspace's STACK.md (Deployment), in its order. Nothing is deployed here.
+# The checks of the workspace's STACK.md (Deployment). The first job runs them in their order;
+# the end-to-end tests run beside it in jobs of their own, each against its own build of the
+# same commit. Nothing is deployed here.
 name: checks
 
 on:
@@ -12,9 +14,7 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-24.04
-    # The drawn tests are rendered in software, and a slow runner takes twice as long as a
-    # quick one: the whole job has been seen to need 16 to over 30 minutes.
-    timeout-minutes: 45
+    timeout-minutes: 15
     env:
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
@@ -37,9 +37,56 @@ jobs:
           semgrep/semgrep@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
           semgrep scan --config p/default --error --metrics=off
       - run: npm run build
-      - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npm run test:e2e
+      - run: npx playwright install --with-deps chromium
       - run: npm run test:perf
+
+  # The end-to-end tests, in parts that end well within their limit: drawn in software, a slow
+  # runner takes twice as long as a quick one. The parts with the 3D book take one test at a
+  # time, each using every thread there is. "rest" is every file no other part names.
+  e2e:
+    name: e2e (${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: book-turns
+            browsers: chromium
+            run: npx playwright test tests/e2e/book.spec.ts --workers=1
+          - part: book-movements
+            browsers: chromium
+            run: npx playwright test tests/e2e/scene.spec.ts tests/e2e/movement.spec.ts tests/e2e/walk.spec.ts --workers=1
+          - part: drawing
+            browsers: chromium firefox webkit
+            run: npx playwright test tests/drawing
+          - part: rest-1
+            browsers: chromium firefox webkit
+            run: npx playwright test $(ls tests/e2e/*.spec.ts | grep -vE '/(book|scene|movement|walk)\.spec\.ts$') --shard=1/2
+          - part: rest-2
+            browsers: chromium firefox webkit
+            run: npx playwright test $(ls tests/e2e/*.spec.ts | grep -vE '/(book|scene|movement|walk)\.spec\.ts$') --shard=2/2
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps ${{ matrix.browsers }}
+      - run: ${{ matrix.run }}
+      # The trace of what failed, and what the walk drew.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !success() }}
+        with:
+          name: e2e-${{ matrix.part }}
+          path: test-results/
+          retention-days: 3
 
   # The main flow walked in Firefox and WebKit (tests/e2e/walk.spec.ts). The browsers, and what
   # they need of the system, come as Playwright's own image: its version goes with that of
