@@ -216,6 +216,7 @@ test("a photo outlives a reload, comes back with undo, and is gone once no page 
   await expect(items(page)).toHaveCount(1);
   await items(page).click();
   await page.keyboard.press("Delete");
+  await expect(items(page)).toHaveCount(0);
   await close(page);
   await expect.poll(async () => (await kept(page)).length, { timeout: 30_000 }).toBe(0);
 });
@@ -263,51 +264,53 @@ test("an empty page says nothing of photos until one is there", async ({ page })
 
 // TEMPORARY: which step of reading a kept photo fails in WebKit.
 test("diagnose a stored picture", engines, async ({ page }) => {
+  page.on("console", (message) => console.log(`diagnose ${test.info().project.name} ${message.text()}`));
   await choose(page, jpeg("side.jpg", await drawn(page, 300, 200)));
   await expect(items(page)).toHaveCount(1);
   await page.waitForTimeout(1500);
-  const said = await page.evaluate(
-    () =>
-      new Promise<string[]>((resolve) => {
-        const out: string[] = [];
-        const tried = async (what: string, run: () => Promise<unknown>) => {
-          try {
-            out.push(`${what}: ${String(await run())}`);
-          } catch (problem) {
-            out.push(`${what}: FAILED ${String(problem)}`);
-          }
-        };
-        const asked = indexedDB.open("asterism");
-        asked.onsuccess = () => {
-          const all = asked.result.transaction("photos").objectStore("photos").getAll();
-          all.onsuccess = async () => {
-            out.push(`records ${all.result.length}`);
-            const { blob, small } = all.result[0] as { blob: Blob; small: Blob };
-            for (const [name, one] of [["blob", blob], ["small", small]] as const) {
-              out.push(`${name}: ${Object.prototype.toString.call(one)} ${one.size} ${one.type}`);
-              await tried(`${name} arrayBuffer`, async () => (await one.arrayBuffer()).byteLength);
-              await tried(`${name} bitmap`, async () => (await createImageBitmap(one)).width);
-              await tried(`${name} copied bitmap`, async () => (await createImageBitmap(new Blob([await one.arrayBuffer()], { type: one.type }))).width);
-              await tried(`${name} slice bitmap`, async () => (await createImageBitmap(one.slice(0, one.size, one.type))).width);
-              await tried(`${name} resized`, async () => (await createImageBitmap(one, { resizeWidth: 100, resizeHeight: 100, resizeQuality: "high" })).width);
-              await tried(`${name} img`, async () => {
-                const img = new Image();
-                img.src = URL.createObjectURL(one);
-                await img.decode();
-                return img.naturalWidth;
-              });
-              await tried(`${name} img bitmap`, async () => {
-                const img = new Image();
-                img.src = URL.createObjectURL(one);
-                await img.decode();
-                return (await createImageBitmap(img)).width;
-              });
-            }
-            await tried("offscreen", async () => Boolean(new OffscreenCanvas(4, 4).getContext("2d")));
-            resolve(out);
-          };
-        };
-      }),
-  );
-  console.log(`diagnose ${test.info().project.name}\n${said.join("\n")}`);
+  await page.evaluate(async () => {
+    const tried = async (what: string, run: () => Promise<unknown>) => {
+      const late = new Promise((done) => setTimeout(() => done("NEVER"), 5000));
+      try {
+        console.log(`${what}: ${String(await Promise.race([run(), late]))}`);
+      } catch (problem) {
+        console.log(`${what}: FAILED ${String(problem)}`);
+      }
+    };
+    const database = await new Promise<IDBDatabase>((done) => {
+      const asked = indexedDB.open("asterism");
+      asked.onsuccess = () => done(asked.result);
+    });
+    const records = await new Promise<{ blob: Blob; small: Blob }[]>((done) => {
+      const all = database.transaction("photos").objectStore("photos").getAll();
+      all.onsuccess = () => done(all.result);
+    });
+    console.log(`records ${records.length}`);
+    for (const name of ["small", "blob"] as const) {
+      const one = records[0][name];
+      console.log(`${name}: ${Object.prototype.toString.call(one)} ${one.size} ${one.type}`);
+      await tried(`${name} bitmap`, async () => (await createImageBitmap(one)).width);
+      await tried(`${name} arrayBuffer`, async () => (await one.arrayBuffer()).byteLength);
+      await tried(`${name} reader`, () => new Promise((done, fail) => {
+        const reader = new FileReader();
+        reader.onload = () => done((reader.result as ArrayBuffer).byteLength);
+        reader.onerror = () => fail(reader.error);
+        reader.readAsArrayBuffer(one);
+      }));
+      await tried(`${name} response`, async () => (await new Response(one).arrayBuffer()).byteLength);
+      await tried(`${name} url`, async () => (await (await fetch(URL.createObjectURL(one))).arrayBuffer()).byteLength);
+      await tried(`${name} img`, async () => {
+        const img = new Image();
+        img.src = URL.createObjectURL(one);
+        await img.decode();
+        return (await createImageBitmap(img)).width;
+      });
+    }
+    await tried("fresh bitmap", async () => {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 30, height: 20 });
+      canvas.getContext("2d")!.fillRect(0, 0, 30, 20);
+      const blob = await new Promise<Blob>((done) => canvas.toBlob((made) => done(made!), "image/jpeg"));
+      return (await createImageBitmap(blob)).width;
+    });
+  });
 });

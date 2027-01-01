@@ -70,6 +70,32 @@ function line(context: Context, points: readonly Point[], colour: string, width:
   context.stroke();
 }
 
+/**
+ * Many short strokes drawn as a few: those of one colour and nearly one width go into one path,
+ * which a canvas paints many times faster than each on its own.
+ */
+function strokes(context: Context) {
+  const paths = new Map<string, { path: Path2D; colour: string; width: number }>();
+  return {
+    add([x, y]: Point, [u, v]: Point, colour: string, width: number, alpha: number) {
+      const strength = Math.round(alpha * 10) / 10 || 0.05;
+      const broad = Math.round(width * 4) / 4;
+      const key = `${colour} ${strength} ${broad}`;
+      let one = paths.get(key);
+      if (!one) paths.set(key, (one = { path: new Path2D(), colour: faded(colour, strength), width: broad }));
+      one.path.moveTo(x, y);
+      one.path.lineTo(u, v);
+    },
+    paint() {
+      for (const { path, colour, width } of paths.values()) {
+        context.strokeStyle = colour;
+        context.lineWidth = width;
+        context.stroke(path);
+      }
+    },
+  };
+}
+
 /** The photo paper of the print: its shadow on the page, and its thickness at the lower right. */
 function stock(context: Context, box: Box, pixels: number) {
   const points = outline(box);
@@ -309,21 +335,15 @@ function tape(context: Context, random: Random, at: Point, angle: number, short:
   }
   // The paper's fibres: hair-fine, lying mostly along the tape, some lighter than the paper.
   context.lineCap = "round";
+  const grain = strokes(context);
   const fibres = Math.round((length * width) / 22);
   for (let i = 0; i < fibres; i++) {
     const x = (random() - 0.5) * length;
     const y = (random() - 0.5) * width;
     const turn = (random() - 0.5) * (random() < 0.8 ? 0.5 : 2);
     const long = 1.5 + random() * 5;
-    line(
-      context,
-      [
-        [x, y],
-        [x + Math.cos(turn) * long, y + Math.sin(turn) * long],
-      ],
-      random() < 0.5 ? faded(white, 0.08 + random() * 0.14) : faded(dark, 0.05 + random() * 0.09),
-      0.35 + random() * 0.4,
-    );
+    const lit = random() < 0.5;
+    grain.add([x, y], [x + Math.cos(turn) * long, y + Math.sin(turn) * long], lit ? white : dark, 0.35 + random() * 0.4, lit ? 0.08 + random() * 0.14 : 0.05 + random() * 0.09);
   }
   // The crepe of it: faint creases across, closer in some places than in others.
   for (let x = -half + random() * 7; x < half; x += 2 + random() * 7) {
@@ -331,8 +351,9 @@ function tape(context: Context, random: Random, at: Point, angle: number, short:
     const from = -high + random() * width * 0.5;
     const to = from + width * (0.25 + random() * 0.6);
     const lean = (random() - 0.5) * 2.5;
-    line(context, [[x, from], [x + lean, to]], faded(random() < 0.5 ? white : dark, 0.04 + random() * 0.07), 0.7 + random() * 0.8);
+    grain.add([x, from], [x + lean, to], random() < 0.5 ? white : dark, 0.7 + random() * 0.8, 0.04 + random() * 0.07);
   }
+  grain.paint();
   context.restore();
 
   context.save();
@@ -461,6 +482,7 @@ function tornEdge(context: Context, item: Photo, photo: Decoded | null, pixels: 
   context.save();
   trace(context, outer);
   context.clip();
+  const grain = strokes(context);
   for (let i = 0; i < outer.length; i++) {
     for (let k = 0; k < 2; k++) {
       const t = random();
@@ -468,17 +490,11 @@ function tornEdge(context: Context, item: Photo, photo: Decoded | null, pixels: 
       const y = inner[i][1] + (outer[i][1] - inner[i][1]) * t + (random() - 0.5) * 4;
       const turn = random() * Math.PI;
       const long = 0.5 + random() * 2;
-      line(
-        context,
-        [
-          [x, y],
-          [x + Math.cos(turn) * long, y + Math.sin(turn) * long],
-        ],
-        random() < 0.5 ? faded("rgb(255 255 255)", 0.4) : faded(black, 0.03 + random() * 0.05),
-        0.3 + random() * 0.4,
-      );
+      const lit = random() < 0.5;
+      grain.add([x, y], [x + Math.cos(turn) * long, y + Math.sin(turn) * long], lit ? "rgb(255 255 255)" : black, 0.3 + random() * 0.4, lit ? 0.4 : 0.03 + random() * 0.05);
     }
   }
+  grain.paint();
   // It thins towards the print, and lies a shade lower there.
   trace(context, inner);
   context.strokeStyle = faded(black, 0.07);
@@ -510,8 +526,9 @@ function pictureTo(context: Context, item: Photo, photo: Decoded | null, out: nu
   const wide = { ...item.crop, x: item.crop.x - pad, y: item.crop.y - pad, width: item.crop.width + pad * 2, height: item.crop.height + pad * 2 };
   const { x, y, width, height } = rectOf(item, out);
   // Where the crop reaches the photo's own edge there is nothing further out: the print itself
-  // is stretched over that sliver, under the rest.
-  picture(context, item, photo);
+  // is drawn first, under the rest, to stand in that sliver.
+  const inside = wide.x >= 0 && wide.y >= 0 && (wide.x + wide.width) * photo.scale <= photo.image.width && (wide.y + wide.height) * photo.scale <= photo.image.height;
+  if (!inside) picture(context, item, photo);
   context.imageSmoothingQuality = "high";
   context.drawImage(photo.image, wide.x * photo.scale, wide.y * photo.scale, wide.width * photo.scale, wide.height * photo.scale, x, y, width, height);
 }
