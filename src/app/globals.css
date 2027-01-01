@@ -851,14 +851,19 @@
 
   /* ——— A question that waits for its answer ——— */
 
+  /* It comes and goes with the motion of a panel: a little rise as it fades in, over the sky
+     dimmed behind it. */
   .dialog {
     width: min(28rem, 100vw - 2rem);
     max-height: calc(100dvh - 2rem);
     margin: auto;
     padding: 1.5rem;
     overflow-y: auto;
+    overscroll-behavior: contain;
     text-align: center;
-    animation: fade-in var(--duration-panel-open) var(--ease-panel-open);
+    transition:
+      opacity var(--duration-panel-open) var(--ease-panel-open),
+      translate var(--duration-panel-open) var(--ease-panel-open);
     @apply text-body;
   }
 
@@ -867,12 +872,37 @@
     animation: fade-in var(--duration-panel-open) linear;
   }
 
+  /* Answered, it is no longer the browser's modal: it stays where it was while it fades, and
+     takes the dimness with it as a shadow of its own. */
+  .dialog[data-leaving] {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    height: fit-content;
+    opacity: 0;
+    pointer-events: none;
+    box-shadow: 0 0 0 100vmax color-mix(in oklab, var(--color-surface-dim) 72%, transparent);
+    translate: 0 0.5rem;
+    transition:
+      opacity var(--duration-panel-close) var(--ease-panel-close),
+      translate var(--duration-panel-close) var(--ease-panel-close);
+  }
+
+  @starting-style {
+    .dialog {
+      opacity: 0;
+      translate: 0 1rem;
+    }
+  }
+
   .dialog h2 {
     margin-bottom: 0.75rem;
     font-family: var(--font-title);
     font-size: 1.625rem;
     font-weight: 400;
     line-height: 2rem;
+    text-wrap: balance;
   }
 
   .dialog p {
@@ -886,6 +916,13 @@
     justify-content: center;
     gap: 0.75rem;
     margin-top: 1.5rem;
+  }
+
+  /* On a narrow phone the answers stand one under another, as wide as the dialog. */
+  @media (max-width: 27rem) {
+    .dialog-actions > * {
+      flex: 1 1 100%;
+    }
   }
 
   /* What a new book leaves joinable comes back softly: the line, and the unlit stars. */
@@ -904,11 +941,23 @@
 
   @media (prefers-reduced-motion: reduce) {
     .notice,
-    .dialog,
     .dialog::backdrop,
     .closed-stage[data-renewed] > .joining,
     .closed-stage[data-renewed] :is(.cover-pressed, .cover-waits) {
       animation-duration: var(--duration-reduced);
+    }
+
+    /* A dialog fades where it stands. */
+    .dialog,
+    .dialog[data-leaving] {
+      translate: none;
+      transition: opacity var(--duration-reduced) linear;
+    }
+
+    @starting-style {
+      .dialog {
+        translate: none;
+      }
     }
 
     .open-book,

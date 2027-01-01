@@ -4,7 +4,6 @@
  * What is asked before a new book takes the old one's place (PRD FR-09; DESIGN.md, Voice and
  * Tone): the book by its title, and how much is written in it.
  */
-import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
 
 /** What will be gone, in a sentence that reads with or without a title and any filled page. */
@@ -15,12 +14,14 @@ function goodbye(title: string, filled: number) {
 }
 
 export function NewBookDialog({
+  open,
   title,
   filled,
   busy,
   onStart,
   onKeep,
 }: {
+  open: boolean;
   title: string;
   /** Its pages that hold something. */
   filled: number;
@@ -31,18 +32,14 @@ export function NewBookDialog({
 }) {
   return (
     <Dialog
+      open={open}
       heading="Start a new book?"
       onClose={onKeep}
-      actions={
-        <>
-          <Button variant="danger" className="px-4" busy={busy} onClick={onStart}>
-            Start a new book
-          </Button>
-          <Button className="px-4" data-autofocus disabled={busy} onClick={onKeep}>
-            Keep this one
-          </Button>
-        </>
-      }
+      // "Save a file first" will stand between the two, once a book can be saved as a file.
+      answers={[
+        { label: "Start a new book", variant: "danger", busy, onPress: onStart },
+        { label: "Keep this one", autofocus: true, onPress: onKeep },
+      ]}
     >
       <p>{goodbye(title, filled)}</p>
     </Dialog>

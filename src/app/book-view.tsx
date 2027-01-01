@@ -52,7 +52,7 @@ import { useTurnInput } from "./use-turn-input";
 import { kindOf, useTools, type Tool } from "./use-tools";
 import { useTurning } from "./use-turning";
 import { useGlide, useGlidingLayout } from "./use-glide";
-import { useLeaving } from "./use-leaving";
+import { useLeaving } from "@/ui/use-leaving";
 import { barPlace } from "./bar-place";
 import { usePanels } from "./use-panels";
 import "./editor.css";

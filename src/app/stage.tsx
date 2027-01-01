@@ -368,15 +368,14 @@ export function Stage({ nonce }: { nonce?: string }) {
       <p className="sr-only" aria-live="polite">
         {renewal.said}
       </p>
-      {renewal.asking && (
-        <NewBookDialog
-          title={title}
-          filled={written}
-          busy={renewal.busy}
-          onStart={() => void renewal.start({ title, constellation })}
-          onKeep={renewal.keep}
-        />
-      )}
+      <NewBookDialog
+        open={renewal.asking}
+        title={title}
+        filled={written}
+        busy={renewal.busy}
+        onStart={() => void renewal.start({ title, constellation })}
+        onKeep={renewal.keep}
+      />
     </>
   );
 }
