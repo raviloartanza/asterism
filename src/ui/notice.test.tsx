@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Notice } from "./notice";
 
 afterEach(cleanup);
@@ -49,5 +49,65 @@ describe("a notice with something to be done about it", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Start a new one" }));
     expect(act).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a notice that says something went well", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  function Saved({ onDismiss }: { onDismiss: () => void }) {
+    return (
+      <Notice tone="success" onDismiss={onDismiss}>
+        Saved to a file.
+      </Notice>
+    );
+  }
+
+  it("is said politely, and leaves by itself", () => {
+    const gone = vi.fn();
+    render(<Saved onDismiss={gone} />);
+    expect(screen.getByRole("status").textContent).toBe("Saved to a file.");
+    act(() => void vi.advanceTimersByTime(4999));
+    expect(gone).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(gone).toHaveBeenCalledOnce();
+  });
+
+  it("waits while the pointer is on it or the keyboard in it", () => {
+    const gone = vi.fn();
+    render(<Saved onDismiss={gone} />);
+    const notice = screen.getByRole("status").parentElement!;
+    fireEvent.pointerEnter(notice);
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(gone).not.toHaveBeenCalled();
+    fireEvent.pointerLeave(notice);
+    act(() => screen.getByRole("button", { name: "Dismiss" }).focus());
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(gone).not.toHaveBeenCalled();
+    act(() => screen.getByRole("button", { name: "Dismiss" }).blur());
+    act(() => void vi.advanceTimersByTime(5000));
+    expect(gone).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a notice that is taken away", () => {
+  it("is seen leaving, and is nothing to anyone while it does", async () => {
+    const { rerender, container } = render(
+      <div>
+        <Notice tone="error" onDismiss={() => {}}>
+          No room.
+        </Notice>
+      </div>,
+    );
+    rerender(<div />);
+    await act(async () => {});
+    const ghost = container.ownerDocument.querySelector<HTMLElement>("[data-ghost]")!;
+    expect(ghost.textContent).toContain("No room.");
+    expect(ghost.getAttribute("aria-hidden")).toBe("true");
+    expect(ghost.inert).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(ghost.isConnected).toBe(false);
   });
 });

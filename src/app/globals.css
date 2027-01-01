@@ -796,10 +796,17 @@
     top: calc(4rem + env(safe-area-inset-top));
     left: 50%;
     translate: -50% 0;
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: 0.5rem;
     width: min(30rem, 100vw - 1.5rem);
     pointer-events: none;
+  }
+
+  /* Out of the way of what is being written: above the dock (app/notices.tsx). */
+  .notices[data-low] {
+    top: auto;
+    bottom: var(--notices-under);
   }
 
   .notice {
@@ -809,8 +816,34 @@
     column-gap: 0.75rem;
     padding: 0.5rem 0.5rem 0.5rem 1rem;
     pointer-events: auto;
-    animation: fade-in var(--duration-panel-open) var(--ease-panel-open);
+    transition:
+      opacity var(--duration-panel-open) var(--ease-panel-open),
+      translate var(--duration-panel-open) var(--ease-panel-open);
     @apply text-body;
+  }
+
+  @starting-style {
+    .notice {
+      opacity: 0;
+      translate: 0 -0.5rem;
+    }
+  }
+
+  /* What is seen of one that has been taken away (ui/use-ghost.ts). */
+  .notice[data-ghost] {
+    position: fixed;
+    z-index: 50;
+    margin: 0;
+    pointer-events: none;
+    animation: notice-out var(--duration-panel-close) var(--ease-panel-close) forwards;
+    transition: none;
+  }
+
+  @keyframes notice-out {
+    to {
+      opacity: 0;
+      translate: 0 -0.5rem;
+    }
   }
 
   .notice p {
@@ -826,6 +859,10 @@
     color: var(--color-danger);
   }
 
+  .notice[data-tone="success"] .notice-sign {
+    color: var(--color-success);
+  }
+
   .notice-action {
     grid-column: 2;
     grid-row: 2;
@@ -836,6 +873,12 @@
   .notice-dismiss {
     grid-column: 3;
     grid-row: 1;
+  }
+
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
   }
 
   @keyframes fade-in {
@@ -940,11 +983,26 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .notice,
     .dialog::backdrop,
     .closed-stage[data-renewed] > .joining,
     .closed-stage[data-renewed] :is(.cover-pressed, .cover-waits) {
       animation-duration: var(--duration-reduced);
+    }
+
+    /* A notice fades where it stands. */
+    .notice {
+      translate: none;
+      transition: opacity var(--duration-reduced) linear;
+    }
+
+    .notice[data-ghost] {
+      animation: fade-out var(--duration-reduced) linear forwards;
+    }
+
+    @starting-style {
+      .notice {
+        translate: none;
+      }
     }
 
     /* A dialog fades where it stands. */

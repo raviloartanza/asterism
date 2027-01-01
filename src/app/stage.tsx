@@ -362,7 +362,7 @@ export function Stage({ nonce }: { nonce?: string }) {
           </>
         )}
       </Dock>
-      <Notices visitor={visitor} stalled={stalled} onDismissStalled={unstall} />
+      <Notices visitor={visitor} stalled={stalled} onDismissStalled={unstall} onRetry={() => void open()} />
       <div ref={flight} className="new-book-flight" aria-hidden="true" />
       <Tooltip />
       <p className="sr-only" aria-live="polite">
