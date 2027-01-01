@@ -159,9 +159,9 @@ export function Cropper({ item, natural, ratio, scale, onChange, onDone, onCance
     if (!points.current.delete(event.pointerId)) return;
     event.stopPropagation();
     const held = gesture.current;
-    // One finger left of two goes on moving the picture.
+    // One finger left of two goes on moving the picture, and its lifting is no press.
     const [left] = points.current.values();
-    if (left) return void (gesture.current = begin(left, null));
+    if (left) return void (gesture.current = { ...begin(left, null), moved: true });
     gesture.current = null;
     setMoving(false);
     if (!held) return;
@@ -186,6 +186,7 @@ export function Cropper({ item, natural, ratio, scale, onChange, onDone, onCance
     // A press beside the photo is "Done", wherever it lands.
     const beside = (event: Event) => {
       const target = event.target as Element;
+      if (points.current.size) return;
       if (!element.contains(target) && !target.closest?.("[data-crop-plate], [data-crop-scrim]")) told.current.onDone();
     };
     element.addEventListener("wheel", wheel, { passive: false });
@@ -218,7 +219,8 @@ export function Cropper({ item, natural, ratio, scale, onChange, onDone, onCance
         onPointerDown={(event) => {
           event.stopPropagation();
           event.preventDefault();
-          told.current.onDone();
+          // A second finger beside the picture, while one holds it, is no press.
+          if (!points.current.size) told.current.onDone();
         }}
         onClick={(event) => event.stopPropagation()}
       />

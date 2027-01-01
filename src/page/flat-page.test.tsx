@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { newBook, newTextBox } from "@/book/new";
 import { newPhoto } from "@/book/photo";
-import type { Item, TextBox } from "@/book/types";
+import type { Item, Photo, TextBox } from "@/book/types";
 import { createBookStore, type BookStore } from "@/store/book-store";
 import { Cropper } from "./cropper";
 import { FlatPage } from "./flat-page";
@@ -473,6 +473,48 @@ describe("two taps on a photo (DESIGN.md, Photos and Mounts, Cropping)", () => {
     await tap();
     key(photo(), "Escape");
     await tap();
+    expect(cropping()).toBeNull();
+  });
+
+  it("leave two fingers to the crop: they enlarge the picture, and the photo under it stays", async () => {
+    const store = start();
+    await tap();
+    await tap();
+    const was = items(store)[0];
+    const wide = () => parseFloat(cropping()!.querySelector<HTMLElement>(".crop-shown")!.style.width);
+    const before = wide();
+    // jsdom knows no finger but the events made here.
+    vi.spyOn(Element.prototype, "setPointerCapture").mockImplementation(() => {});
+    const finger = (type: "pointerDown" | "pointerMove" | "pointerUp", pointerId: number, clientX: number) =>
+      act(() => void fireEvent[type](cropping()!, { pointerId, pointerType: "touch", isPrimary: pointerId === 7, button: 0, clientX, clientY: 360 }));
+    finger("pointerDown", 7, 250);
+    finger("pointerDown", 8, 290);
+    finger("pointerMove", 7, 230);
+    finger("pointerMove", 8, 310);
+    finger("pointerUp", 7, 230);
+    finger("pointerUp", 8, 310);
+    // One finger lifted after the other is no press beside the photo: the crop goes on.
+    expect(wide()).toBeCloseTo(before * 2);
+    expect(items(store)[0]).toEqual(was);
+    // And "Done" keeps what the fingers did.
+    key(cropping()!, "Enter");
+    const now = items(store)[0] as unknown as Photo;
+    expect(now.crop.width).toBeCloseTo((was as unknown as Photo).crop.width / 2);
+  });
+
+  it("do not end the crop when a second finger lands beside the picture", async () => {
+    start();
+    await tap();
+    await tap();
+    vi.spyOn(Element.prototype, "setPointerCapture").mockImplementation(() => {});
+    const scrim = document.querySelector("[data-crop-scrim]")!;
+    act(() => void fireEvent.pointerDown(cropping()!, { pointerId: 7, pointerType: "touch", button: 0, clientX: 250, clientY: 360 }));
+    act(() => void fireEvent.pointerDown(scrim, { pointerId: 8, pointerType: "touch", button: 0, clientX: 20, clientY: 20 }));
+    expect(cropping()).not.toBeNull();
+    act(() => void fireEvent.pointerMove(cropping()!, { pointerId: 7, pointerType: "touch", clientX: 280, clientY: 360 }));
+    act(() => void fireEvent.pointerUp(cropping()!, { pointerId: 7, pointerType: "touch", clientX: 280, clientY: 360 }));
+    // With no finger on the picture, the press beside it is "Done" as ever.
+    act(() => void fireEvent.pointerDown(document.querySelector("[data-crop-scrim]")!, { pointerId: 9, pointerType: "touch", button: 0 }));
     expect(cropping()).toBeNull();
   });
 });

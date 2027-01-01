@@ -636,7 +636,8 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
   const both = () => [...fingers.current.values()].slice(0, 2) as [Point, Point];
 
   const fingerDown = (event: PointerEvent) => {
-    if (event.pointerType !== "touch") return;
+    // While the photo is cropped, the fingers are the crop's: two of them enlarge the picture.
+    if (event.pointerType !== "touch" || cropping) return;
     if (event.isPrimary) {
       fingers.current.clear();
       pinchedJust.current = false;
