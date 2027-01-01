@@ -4,7 +4,8 @@
  * The tooltip (DESIGN.md, Interface Components): a small engraved plate with the name of a piece
  * that shows its icon alone, and its key where it has one. It comes after a while under a pointer,
  * at once with the keyboard's focus, and with a long press of a finger; Escape and a press take it
- * away. A piece with its name under it has none. Any control with `data-tip` has one, and
+ * away. Where the visitor did not ask for it (the keyboard was put on the piece for them), Escape
+ * also goes on to what the piece stands in. A piece with its name under it has none. Any control with `data-tip` has one, and
  * `data-key` is its key. One tooltip serves the page.
  */
 import { useEffect, useRef } from "react";
@@ -17,6 +18,8 @@ const LINGER = 1500;
 /** How far a finger may move and still be pressing. */
 const SLACK = 10;
 const GAP = 8;
+/** The keys by which the keyboard is led from piece to piece. */
+const LEADS = new Set(["Tab", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"]);
 
 export function Tooltip() {
   const tip = useRef<HTMLDivElement>(null);
@@ -42,6 +45,9 @@ function attach(tip: HTMLElement) {
   let finger: { piece: HTMLElement; x: number; y: number; answered: boolean } | null = null;
   /** Whether the keyboard moved last, and not a press. */
   let keys = false;
+  /** Whether the last key leads the keyboard about, and whether what is shown was asked for. */
+  let led = false;
+  let asked = true;
 
   const hide = () => {
     clearTimeout(waiting);
@@ -56,6 +62,7 @@ function attach(tip: HTMLElement) {
     hide();
     if (!piece.isConnected) return;
     shown = piece;
+    asked = true;
     const key = piece.dataset.key;
     const name = document.createTextNode(piece.dataset.tip!);
     if (key) {
@@ -118,14 +125,19 @@ function attach(tip: HTMLElement) {
   };
   const key = (event: KeyboardEvent) => {
     keys = true;
-    if (event.key !== "Escape" || !shown) return;
-    event.preventDefault();
-    event.stopPropagation();
+    if (event.key !== "Escape") return void (led = LEADS.has(event.key));
+    if (!shown) return;
+    if (asked) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
     hide();
   };
   const focused = (event: FocusEvent) => {
     const piece = keys ? pieceOf(event.target) : null;
-    if (piece) show(piece);
+    if (!piece) return;
+    show(piece);
+    asked = led;
   };
   const blurred = (event: FocusEvent) => {
     if (event.target === shown) hide();

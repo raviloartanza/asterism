@@ -89,6 +89,27 @@ describe("the tooltip (DESIGN.md, Interface Components)", () => {
     expect(heard).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves Escape to what it stands in where the focus was put there, not led there", () => {
+    const heard = vi.fn((event: KeyboardEvent) => event.defaultPrevented);
+    piece("redo").addEventListener("keydown", heard);
+    // A plate opened by Enter is given the keyboard: its name is shown, but was not asked for.
+    fireEvent.keyDown(window, { key: "Enter" });
+    act(() => piece("redo").focus());
+    expect(shown()).toBe("Redo");
+    fireEvent.keyDown(piece("redo"), { key: "Escape" });
+    expect(shown()).toBeNull();
+    expect(heard).toHaveReturnedWith(false);
+  });
+
+  it("was asked for where the arrows lead the keyboard to the piece", () => {
+    const heard = vi.fn();
+    piece("redo").addEventListener("keydown", heard);
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    act(() => piece("redo").focus());
+    fireEvent.keyDown(piece("redo"), { key: "Escape" });
+    expect(heard).not.toHaveBeenCalled();
+  });
+
   it("goes when the piece is pressed", () => {
     pointer(piece("undo"), "pointerover");
     after(500);
