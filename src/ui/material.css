@@ -325,19 +325,19 @@
     }
   }
 
-  /* Where the system chooses the colours, a plate is its outline. */
+  /* Where the system chooses the colours, a plate is its outline and its ground. */
   @media (forced-colors: active) {
+    /* Every variant and state of them too, which name their pictures with more weight. */
     .plate,
     .key,
-    .key:hover,
-    .piece,
-    .piece:hover {
-      border-image-source: none;
+    .piece {
+      border-image-source: none !important;
     }
 
     .plate,
     .key {
       border: 1px solid CanvasText;
+      background: Canvas;
     }
 
     .piece:is([aria-pressed="true"], [aria-expanded="true"]),

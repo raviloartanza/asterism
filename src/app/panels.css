@@ -133,8 +133,7 @@
 
   .thumbnail-number {
     min-width: 2rem;
-    border: 0 solid transparent;
-    border-width: 0 0.375rem;
+    padding-inline: 0.375rem;
     text-align: center;
     font-variant-numeric: tabular-nums;
     @apply text-label;
@@ -142,6 +141,9 @@
 
   /* The page in use, which the buttons under the list act on: its number on gold. */
   .thumbnail-number[data-chosen] {
+    padding-inline: 0;
+    border: 0 solid transparent;
+    border-width: 0 0.375rem;
     border-image: var(--cut-inlay) 10 fill / 6px / 0 stretch;
     color: var(--color-on-action);
   }
