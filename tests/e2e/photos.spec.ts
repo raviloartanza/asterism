@@ -94,9 +94,11 @@ const kept = (page: Page) =>
           const all = asked.result.transaction("photos").objectStore("photos").getAll();
           all.onsuccess = async () => {
             asked.result.close();
-            const looked = (all.result as { id: string; blob: Blob; width: number; height: number }[]).map(async ({ id, blob, width, height }) => {
-              const text = new TextDecoder("latin1").decode(await blob.arrayBuffer());
-              const picture = await createImageBitmap(blob);
+            // Kept as bytes and their type (docs/ARCHITECTURE.md, Data Model).
+            type Record = { id: string; blob: { bytes: ArrayBuffer; type: string }; width: number; height: number };
+            const looked = (all.result as Record[]).map(async ({ id, blob, width, height }) => {
+              const text = new TextDecoder("latin1").decode(blob.bytes);
+              const picture = await createImageBitmap(new Blob([blob.bytes], { type: blob.type }));
               const context = new OffscreenCanvas(picture.width, picture.height).getContext("2d")!;
               context.drawImage(picture, 0, 0);
               const at = (x: number, y: number) => [...context.getImageData(x, y, 1, 1).data];
@@ -260,61 +262,4 @@ test("an empty page says nothing of photos until one is there", async ({ page })
   await showCatalogue(page);
   await expect(catalogue(page)).toContainText("Your photos will be here.");
   await expect(catalogue(page)).toContainText("They stay on this device.");
-});
-
-// TEMPORARY: why WebKit reports a photo written and holds none.
-test("diagnose a stored picture", engines, async ({ page }) => {
-  page.on("console", (message) => console.log(`diagnose ${test.info().project.name} ${message.text()}`));
-  await choose(page, jpeg("side.jpg", await drawn(page, 300, 200)));
-  await expect(items(page)).toHaveCount(1);
-  await page.waitForTimeout(3000);
-  await page.evaluate(async () => {
-    const database = await new Promise<IDBDatabase>((done) => {
-      const asked = indexedDB.open("asterism");
-      asked.onsuccess = () => done(asked.result);
-    });
-    const count = () =>
-      new Promise<number>((done) => {
-        const asked = database.transaction("photos").objectStore("photos").count();
-        asked.onsuccess = () => done(asked.result);
-      });
-    console.log(`after the app: ${await count()}`);
-    const canvas = Object.assign(document.createElement("canvas"), { width: 30, height: 20 });
-    canvas.getContext("2d")!.fillRect(0, 0, 30, 20);
-    const made = await new Promise<Blob>((done) => canvas.toBlob((blob) => done(blob!), "image/jpeg"));
-    const worker = await new Promise<Blob>((done) => {
-      const code = "new OffscreenCanvas(30, 20).getContext('2d'); const c = new OffscreenCanvas(30, 20); c.getContext('2d'); c.convertToBlob({type: 'image/jpeg'}).then((b) => postMessage(b))";
-      try {
-        const one = new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
-        one.onmessage = ({ data }) => done(data as Blob);
-        one.onerror = () => done(new Blob(["no worker"]));
-        setTimeout(() => done(new Blob(["no answer"])), 4000);
-      } catch {
-        done(new Blob(["refused"]));
-      }
-    });
-    const tried = (what: string, value: unknown, commit: boolean) =>
-      new Promise<void>((done) => {
-        const late = setTimeout(() => (console.log(`${what}: NEVER`), done()), 5000);
-        try {
-          const transaction = database.transaction("photos", "readwrite");
-          const asked = transaction.objectStore("photos").put({ id: what, value });
-          asked.onerror = () => console.log(`${what}: request ${asked.error?.name} ${asked.error?.message}`);
-          transaction.oncomplete = async () => (clearTimeout(late), console.log(`${what}: complete, count ${await count()}`), done());
-          transaction.onabort = () => (clearTimeout(late), console.log(`${what}: abort ${transaction.error?.name} ${transaction.error?.message}`), done());
-          if (commit) transaction.commit();
-        } catch (problem) {
-          clearTimeout(late);
-          console.log(`${what}: threw ${String(problem)}`);
-          done();
-        }
-      });
-    console.log(`worker blob ${worker.size} ${worker.type}`);
-    await tried("text", "x", true);
-    await tried("buffer", await made.arrayBuffer(), true);
-    await tried("page-blob", made, false);
-    await tried("page-blob-commit", made, true);
-    await tried("copy-blob", new Blob([await made.arrayBuffer()], { type: made.type }), false);
-    await tried("worker-blob", worker, false);
-  });
 });

@@ -6,7 +6,7 @@
  */
 import { recordOf } from "@/book/record";
 import type { Page } from "@/book/types";
-import { done, failed, loaded, NAMED, namedBook, newestFirst, readPhoto, WRITING, type Failure, type Result, type Setting, type Storage } from "./storage";
+import { done, failed, loaded, NAMED, namedBook, newestFirst, readPhoto, WRITING, type Failure, type Result, type Setting, type Storage, type StoredPhoto } from "./storage";
 
 const NAME = "asterism";
 const VERSION = 1;
@@ -25,6 +25,23 @@ function make(database: IDBDatabase) {
 
 const failureOf = (problem: unknown): Failure =>
   (problem as DOMException | null)?.name === "QuotaExceededError" ? "full" : "refused";
+
+/**
+ * A picture as the database holds it: its bytes and their type. A WebKit that keeps nothing
+ * past the tab, as in private browsing, cannot put a Blob away.
+ */
+type Bytes = { bytes: ArrayBuffer; type: string };
+const bytesOf = async (blob: Blob): Promise<Bytes> => ({ bytes: await blob.arrayBuffer(), type: blob.type });
+const blobOf = (kept: unknown) => {
+  const { bytes, type } = (kept ?? {}) as Partial<Bytes>;
+  return bytes && typeof type === "string" ? new Blob([bytes], { type }) : null;
+};
+const recordOfPhoto = async (photo: StoredPhoto) => ({ ...photo, blob: await bytesOf(photo.blob), small: await bytesOf(photo.small) });
+/** What is read as a photo: its bytes made pictures again. */
+const pictured = (record: unknown) => {
+  const its = (record ?? {}) as Record<string, unknown>;
+  return { ...its, blob: blobOf(its.blob), small: blobOf(its.small) };
+};
 
 export function createIndexedStorage(): Storage {
   let open: IDBDatabase | null = null;
@@ -77,7 +94,10 @@ export function createIndexedStorage(): Storage {
         throw problem;
       }
       const ended = new Promise<void>((resolve, reject) => {
-        transaction.oncomplete = () => resolve();
+        // A WebKit told to commit completes the transaction though a request of it failed.
+        let refused: DOMException | null = null;
+        transaction.onerror = (event) => void (refused ??= (event.target as IDBRequest).error);
+        transaction.oncomplete = () => (refused ? reject(refused) : resolve());
         transaction.onabort = () => reject(transaction.error);
       });
       let result: () => T;
@@ -166,7 +186,7 @@ export function createIndexedStorage(): Storage {
             theirs.onsuccess = () => theirs.result.forEach((key) => stores("pages").delete(key));
             const photos = stores("photos").getAll();
             photos.onsuccess = () =>
-              newestFirst(photos.result, old.value!).forEach((photo) => stores("photos").delete(photo.id));
+              newestFirst(photos.result.map(pictured), old.value!).forEach((photo) => stores("photos").delete(photo.id));
           };
           for (const page of book.pages) stores("pages").put(page);
           stores("books").put(recordOf(book));
@@ -175,18 +195,26 @@ export function createIndexedStorage(): Storage {
         false,
       ),
 
-    putPhoto: (photo) => write(["photos"], (stores) => void stores("photos").put(photo)),
+    async putPhoto(photo) {
+      let record: Awaited<ReturnType<typeof recordOfPhoto>>;
+      try {
+        record = await recordOfPhoto(photo);
+      } catch (problem) {
+        return failed(failureOf(problem));
+      }
+      return write(["photos"], (stores) => void stores("photos").put(record));
+    },
 
     getPhoto: (id) =>
       run(["photos"], "readonly", (stores) => {
         const request = stores("photos").get(id);
-        return () => readPhoto(request.result);
+        return () => readPhoto(pictured(request.result));
       }),
 
     listPhotos: (bookId) =>
       run(["photos"], "readonly", (stores) => {
         const request = stores("photos").getAll();
-        return () => newestFirst(request.result, bookId);
+        return () => newestFirst(request.result.map(pictured), bookId);
       }),
 
     deletePhotos: (ids) => write(["photos"], (stores) => ids.forEach((id) => stores("photos").delete(id))),

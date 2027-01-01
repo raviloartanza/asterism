@@ -13,8 +13,7 @@ import type { Point } from "@/page/geometry";
 import type { Rejected } from "@/page/photo-file";
 import { holdPhotos } from "@/page/photos";
 import type { Editing, Pictured } from "@/page/use-editing";
-import type { StoredPhoto } from "@/storage/storage";
-import type { Session } from "@/store/visitor-book";
+import type { Listed, Session } from "@/store/visitor-book";
 import { land } from "./land";
 
 /** Why pictures that were asked for are not there: of `of` that were chosen, `bad` of them. */
@@ -27,7 +26,7 @@ export function refusalOf({ why, bad, of }: Refused) {
   return "This picture can't be read. Try a JPEG, PNG, or WebP.";
 }
 
-const merged = (some: readonly StoredPhoto[], others: readonly StoredPhoto[]) => {
+const merged = (some: readonly Listed[], others: readonly Listed[]) => {
   const all = new Map([...some, ...others].map((photo) => [photo.id, photo]));
   return [...all.values()].sort((a, b) => b.added - a.added);
 };
@@ -51,7 +50,7 @@ export function usePhotos({
   /** The page a photo goes to where none was pointed at. */
   pageNow: () => string;
 }) {
-  const [photos, setPhotos] = useState<StoredPhoto[] | null>(null);
+  const [photos, setPhotos] = useState<Listed[] | null>(null);
   const [reading, setReading] = useState<readonly string[]>([]);
   /** What could not be read of those chosen, and of the one chosen for an item's print. */
   const [refused, setRefused] = useState<Refused | null>(null);
@@ -80,7 +79,7 @@ export function usePhotos({
       const keys = files.map(() => crypto.randomUUID());
       // Those still to be read will be the newer: they stand before.
       setReading((now) => [...[...keys].reverse(), ...now]);
-      const kept: StoredPhoto[] = [];
+      const kept: Listed[] = [];
       const bad: (Rejected | "unreached")[] = [];
       for (const [index, file] of files.entries()) {
         try {

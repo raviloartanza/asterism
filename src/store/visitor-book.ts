@@ -24,11 +24,14 @@ export type Refusal = "elsewhere" | "damaged" | "failed";
 /** A picture written anew and ready to be kept. */
 export type Picture = Pick<StoredPhoto, "blob" | "small" | "width" | "height">;
 
+/** A photo as the catalogue lists it: its whole picture is asked for by its id. */
+export type Listed = Omit<StoredPhoto, "blob">;
+
 /** The photos added to the book: kept until it is closed and no page holds them. */
 export type Photos = {
   add(picture: Picture): Promise<Result<StoredPhoto>>;
   /** The newest first, those no page holds among them. */
-  list(): Promise<StoredPhoto[]>;
+  list(): Promise<Listed[]>;
   get(id: string): Promise<StoredPhoto | null>;
 };
 
@@ -241,7 +244,8 @@ export function createVisitorBook({
       async list() {
         await tidying;
         const result = await into.listPhotos(store.book()!.id);
-        return result.ok ? result.value : [];
+        // The whole pictures are let go: there may be a hundred of them.
+        return result.ok ? result.value.map(({ id, bookId, small, width, height, added }) => ({ id, bookId, small, width, height, added })) : [];
       },
       async get(id) {
         const result = await into.getPhoto(id);
