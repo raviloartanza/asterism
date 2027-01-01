@@ -7,7 +7,7 @@
 import type { Finish, Paper, TextBox } from "@/book/types";
 import { pageColour } from "./colours";
 import { randomFrom } from "./paper";
-import { writeLines } from "./write-lines";
+import { setting, writeLines } from "./write-lines";
 
 type Context = CanvasRenderingContext2D;
 export type Metal = Exclude<Finish, "ink">;
@@ -117,22 +117,25 @@ function crackle() {
   return (surface = made);
 }
 
+/** A box and its lines as set: measured once for all the times the foil paints them. */
+type Cut = { box: TextBox; set: ReturnType<typeof setting> };
+
 /** The letters and their rules, moved `by` units down and to the right, in one colour. */
-function inColour(context: Context, box: TextBox, colour: string, alpha: number, by = 0) {
+function inColour(context: Context, { box, set }: Cut, colour: string, alpha: number, by = 0) {
   context.globalAlpha = alpha;
   context.fillStyle = context.strokeStyle = colour;
   context.translate(by, by);
-  writeLines(context, box);
+  writeLines(context, box, "fill", set);
   context.translate(-by, -by);
 }
 
 /** Their outlines only, `width` units wide. */
-function outline(context: Context, box: TextBox, colour: string, alpha: number, width: number, by = 0) {
+function outline(context: Context, { box, set }: Cut, colour: string, alpha: number, width: number, by = 0) {
   context.globalAlpha = alpha;
   context.strokeStyle = colour;
   context.lineWidth = width;
   context.translate(by, by);
-  writeLines(context, box, "stroke");
+  writeLines(context, box, "stroke", set);
   context.translate(-by, -by);
 }
 
@@ -140,7 +143,8 @@ function outline(context: Context, box: TextBox, colour: string, alpha: number, 
  * Small gaps eaten into the edges of the leaf, where the rim beneath shows through: the
  * letter keeps its outline, and its edge is uneven.
  */
-function bite(context: Context, box: TextBox) {
+function bite(context: Context, cut: Cut) {
+  const { box } = cut;
   const random = randomFrom(`gaps ${box.id}`);
   // Never wider than a thin stroke of small writing can lose.
   const size = Math.sqrt(box.size / 56);
@@ -148,7 +152,7 @@ function bite(context: Context, box: TextBox) {
   // Short nicks and uneven stretches between, so that no rhythm is seen.
   context.setLineDash(Array.from({ length: 24 }, (_, i) => (i % 2 ? 6 + random() ** 2 * 40 : 0.8 + random() * 3) * size));
   context.globalCompositeOperation = "destination-out";
-  outline(context, box, pageColour("black"), 1, depth);
+  outline(context, cut, pageColour("black"), 1, depth);
   context.setLineDash([]);
 }
 
@@ -156,10 +160,11 @@ function bite(context: Context, box: TextBox) {
  * The leaf in the shape of the letters: its reflections, its crackle, and the press into the
  * paper. Each is laid inside what is there already, so that nothing is copied to cut it.
  */
-function leaf(context: Context, box: TextBox, finish: Metal, scale: number, frame: ReturnType<typeof foilFrame>, tone: Tone) {
+function leaf(context: Context, cut: Cut, finish: Metal, scale: number, frame: ReturnType<typeof foilFrame>, tone: Tone) {
+  const { box } = cut;
   const colours = metal(finish);
   const random = randomFrom(`leaf ${box.id}`);
-  inColour(context, box, colours.body, 1);
+  inColour(context, cut, colours.body, 1);
   context.globalCompositeOperation = "source-atop";
   // Broad reflections from the upper left, as wide as a few letters and never alike.
   const span = Math.max(box.width, box.size * 3);
@@ -178,11 +183,11 @@ function leaf(context: Context, box: TextBox, finish: Metal, scale: number, fram
   context.fillRect(frame.x, frame.y, frame.width, frame.height);
   // Pressed in: shade along its upper left, a lit lip along its lower right.
   const press = (Math.max(1, 1.2 * scale) / scale) * carried(box);
-  outline(context, box, colours.edge, 0.5, press * 1.6, press);
-  outline(context, box, colours.glint, 0.6, press * 1.6, -press);
+  outline(context, cut, colours.edge, 0.5, press * 1.6, press);
+  outline(context, cut, colours.glint, 0.6, press * 1.6, -press);
   // Small letters are all edge: on a light paper their leaf is laid darker, to be read.
-  if (tone !== "black") inColour(context, box, colours.edge, 0.7 * (1 - carried(box)));
-  bite(context, box);
+  if (tone !== "black") inColour(context, cut, colours.edge, 0.7 * (1 - carried(box)));
+  bite(context, cut);
 }
 
 /**
@@ -200,15 +205,16 @@ export function paintFoil(canvas: HTMLCanvasElement, box: TextBox, finish: Metal
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.setTransform(scale, 0, 0, scale, -frame.x * scale, -frame.y * scale);
   context.lineJoin = "round";
-  leaf(context, box, finish, scale, frame, tone);
+  const cut = { box, set: setting(context, box) };
+  leaf(context, cut, finish, scale, frame, tone);
   context.globalCompositeOperation = "destination-over";
   // A fine dark edge all round, by which the leaf is read on the lightest paper.
-  outline(context, box, metal(finish).edge, 0.85, (2 * Math.max(0.7, 0.75 * scale)) / scale);
+  outline(context, cut, metal(finish).edge, 0.85, (2 * Math.max(0.7, 0.75 * scale)) / scale);
   // The paper pressed down round the letters: lit across, shaded on the side of the light.
   // A pixel, or a unit where pixels are finer than units.
   const unit = Math.max(1, scale) / scale;
-  inColour(context, box, pageColour("white"), 0.7, unit);
-  inColour(context, box, pageColour("black"), 0.3, -0.8 * unit);
+  inColour(context, cut, pageColour("white"), 0.7, unit);
+  inColour(context, cut, pageColour("black"), 0.3, -0.8 * unit);
   context.restore();
   return true;
 }

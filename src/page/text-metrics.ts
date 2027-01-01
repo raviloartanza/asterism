@@ -18,7 +18,8 @@ export function fontMetrics(font: string, size: number): FontMetrics {
   return { ascent: found.fontBoundingBoxAscent, descent: found.fontBoundingBoxDescent };
 }
 
-const BEFORE = { start: 0, middle: 0.5, end: 1 } as const;
+/** How much of a line's width lies before the place it is set by. */
+export const BEFORE = { start: 0, middle: 0.5, end: 1 } as const;
 
 let wide: CanvasRenderingContext2D | null | undefined;
 
@@ -40,10 +41,13 @@ function widthOf(font: string, text: string, spacing: number): number {
   return width;
 }
 
+/** Made once: making one costs more than a line's cutting. */
+let segmenter: Intl.Segmenter | undefined;
+
 /** Characters as a reader sees them, so that an emoji or an accent is never split. */
 export const graphemes = (text: string): string[] =>
   typeof Intl.Segmenter === "function"
-    ? Array.from(new Intl.Segmenter().segment(text), (part) => part.segment)
+    ? Array.from((segmenter ??= new Intl.Segmenter()).segment(text), (part) => part.segment)
     : Array.from(text);
 
 /**
@@ -58,7 +62,11 @@ export function placed(line: Line, box: TextBox, font: string) {
 
 /** The stroke under a line, drawn by us so that it is the same on the page and in an export. */
 export function underlineOf(line: Line, box: TextBox, font: string) {
-  const { x, width, spacing } = placed(line, box, font);
+  return ruleUnder(line, box, placed(line, box, font));
+}
+
+/** The same, for a line that has been measured already. */
+export function ruleUnder(line: Line, box: TextBox, { x, width, spacing }: { x: number; width: number; spacing: number }) {
   return {
     x,
     y: line.baseline + box.size * 0.1,

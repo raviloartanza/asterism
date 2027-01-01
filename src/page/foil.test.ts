@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { newTextBox } from "@/book/new";
 import { foilFrame } from "./foil";
-import { writeLines } from "./write-lines";
+import { setting, writeLines } from "./write-lines";
 
 vi.mock("./typefaces", () => ({ fontOf: () => "40px serif" }));
 
@@ -27,5 +27,30 @@ describe("what is cut into foil", () => {
     const box = newTextBox({ id: "t", x: 0, y: 0, width: 200, size: 40, text: "Sea", lines: ["Sea"], underline: true });
     writeLines(context, box, "stroke");
     expect(called).toEqual(["strokeText", "strokeRect"]);
+  });
+});
+
+describe("a setting, measured once and painted many times", () => {
+  it("measures each letter that stands alone only once, and places each after the one before", () => {
+    const measured: string[] = [];
+    const drawn: [string, number][] = [];
+    const context = new Proxy({} as Record<string, unknown>, {
+      get: (_, name: string) =>
+        name === "measureText"
+          ? (text: string) => (measured.push(text), { width: 10 })
+          : name === "fillText"
+            ? (text: string, x: number) => drawn.push([text, x])
+            : () => {},
+      set: () => true,
+    }) as unknown as CanvasRenderingContext2D;
+    const box = newTextBox({ id: "t", x: 0, y: 0, width: 200, size: 40, text: "sees", lines: ["sees"], letterSpacing: 0.1 });
+    const set = setting(context, box);
+    expect(measured).toEqual(["s", "e"]);
+    writeLines(context, box, "fill", set);
+    writeLines(context, box, "fill", set);
+    expect(measured).toEqual(["s", "e"]);
+    // Each after the one before and its room: a width of 10 and a tenth of 40 units.
+    expect(drawn.slice(0, 4)).toEqual([["s", 0], ["e", 14], ["e", 28], ["s", 42]]);
+    expect(drawn).toHaveLength(8);
   });
 });
