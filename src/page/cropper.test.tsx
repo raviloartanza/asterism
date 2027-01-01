@@ -61,6 +61,19 @@ describe("the crop on the page", () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves out the handle of a side too short to hold it between its two corners", () => {
+    const sides = () => [...document.querySelectorAll<HTMLElement>("[data-side]")].map((handle) => handle.dataset.side);
+    open();
+    expect(sides()).toHaveLength(8);
+    cleanup();
+    // At half a pixel to the unit: 200 by 100 pixels.
+    open({ ...photo(), width: 400, height: 200 });
+    expect(sides()).toEqual(["nw", "n", "ne", "se", "s", "sw"]);
+    cleanup();
+    open({ ...photo(), width: 120, height: 120 });
+    expect(sides()).toEqual(["nw", "ne", "se", "sw"]);
+  });
+
   it("is done by a press beside it, and not by one on its plate", () => {
     const { onDone } = open();
     const plate = document.body.appendChild(document.createElement("div"));

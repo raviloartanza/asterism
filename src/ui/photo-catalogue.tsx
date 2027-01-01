@@ -8,6 +8,7 @@
  */
 import { useEffect, useId, useLayoutEffect, useRef, type PointerEvent as Pressed } from "react";
 import { Button } from "./button";
+import { durationOf } from "./dock";
 import { Icon } from "./icons/icon";
 import { photos as photosCut } from "./icons/open";
 import { PICTURES } from "./photo-part";
@@ -100,13 +101,13 @@ export function PhotoCatalogue({
       tile?.removeAttribute("data-lifted");
     };
     if (placed) return void placed.then(gone, gone);
-    // Back to where it was taken from.
-    if (!ghost.animate || !tile) return gone();
+    // Back to where it was taken from; under less motion it is simply there again.
+    if (!ghost.animate || !tile || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return gone();
     const to = tile.getBoundingClientRect();
     const at = ghost.getBoundingClientRect();
     const back = ghost.animate(
       [{ translate: ghost.style.translate }, { translate: `${parse(ghost.style.translate, 0) + to.x - at.x}px ${parse(ghost.style.translate, 1) + to.y - at.y}px`, rotate: "0deg" }],
-      { duration: 200, easing: "ease-out" },
+      { duration: durationOf("--duration-panel-close"), easing: getComputedStyle(document.documentElement).getPropertyValue("--ease-panel-close").trim() || "ease" },
     );
     void back.finished.then(gone, gone);
   };

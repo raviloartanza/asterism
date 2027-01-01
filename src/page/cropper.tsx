@@ -21,6 +21,8 @@ const STILL = 4;
 const WHOLE = 1e6;
 
 const SIDES: readonly Side[] = ["nw", "n", "ne", "east", "se", "s", "sw", "west"];
+/** As long as a side of the frame has to be, in CSS pixels, to hold a handle between its corners. */
+const ROOM = 150;
 
 type Point = { x: number; y: number };
 
@@ -186,6 +188,10 @@ export function Cropper({ item, natural, ratio, scale, onChange, onDone, onCance
     };
   }, [natural, scale]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Whether the frame has the room for this handle; the corners always stand. */
+  const stands = (side: Side) =>
+    side === "n" || side === "s" ? live.width * scale >= ROOM : side === "east" || side === "west" ? live.height * scale >= ROOM : true;
+
   /** Page units to a pixel of the photo. */
   const unit = live.width / live.crop.width;
   const picture: CSSProperties = {
@@ -256,7 +262,7 @@ export function Cropper({ item, natural, ratio, scale, onChange, onDone, onCance
           <canvas ref={shown} className="crop-shown" style={picture} aria-hidden="true" />
         </div>
         <div className="crop-frame" aria-hidden="true">
-          {SIDES.map((side) => (
+          {SIDES.filter(stands).map((side) => (
             <span key={side} className="crop-handle" data-side={side} />
           ))}
         </div>
