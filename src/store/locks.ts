@@ -33,7 +33,8 @@ export function createLocks(manager: LockManager | null = globalThis.navigator?.
     async held(name) {
       if (!manager) return false;
       try {
-        return (await manager.query()).held?.some((lock) => lock.name === name) ?? false;
+        // Those who only wait for it to be free hold it shared, and are not counted.
+        return (await manager.query()).held?.some((lock) => lock.name === name && lock.mode === "exclusive") ?? false;
       } catch {
         return false;
       }
@@ -41,8 +42,12 @@ export function createLocks(manager: LockManager | null = globalThis.navigator?.
 
     freed(name) {
       if (!manager) return Promise.resolve();
-      // Granted as soon as it is free, and given back in the same moment.
-      return new Promise((free) => void manager.request(name, () => free()).catch(() => free()));
+      // Granted as soon as no one has it alone, and given back at once: this resolves when it
+      // has been, so that whoever waited does not find itself still holding it.
+      return manager.request(name, { mode: "shared" }, () => {}).then(
+        () => {},
+        () => {},
+      );
     },
   };
 }

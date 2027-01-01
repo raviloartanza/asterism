@@ -2,25 +2,35 @@ import { describe, expect, it } from "vitest";
 import { createLocks } from "./locks";
 import { createMemoryLocks } from "./memory-locks";
 
-/** As much of the Web Locks manager as is used: one holder a name, until its promise ends. */
+/**
+ * As much of the Web Locks manager as is used. Exclusive holds a name alone; shared ones wait
+ * for it. As in a browser, a lock is given back a moment after its callback has returned.
+ */
 function manager() {
-  const held = new Set<string>();
+  const held: { name: string; mode: "exclusive" | "shared" }[] = [];
   const queue: (() => void)[] = [];
+  type Options = { ifAvailable?: boolean; mode?: "shared" };
   type Run = (lock: object | null) => unknown;
+  const exclusive = (name: string) => held.some((lock) => lock.name === name && lock.mode === "exclusive");
   return {
     async query() {
-      return { held: [...held].map((name) => ({ name })), pending: [] };
+      return { held: [...held], pending: [] };
     },
-    async request(name: string, ...asked: [{ ifAvailable: boolean }, Run] | [Run]) {
+    async request(name: string, ...asked: [Options, Run] | [Run]) {
       const run = asked.at(-1) as Run;
-      if (asked.length === 2) {
-        expect(asked[0]).toEqual({ ifAvailable: true });
-        if (held.has(name)) return run(null);
-      } else if (held.has(name)) await new Promise<void>((next) => queue.push(next));
-      held.add(name);
-      await run({ name });
-      held.delete(name);
-      queue.shift()?.();
+      const options: Options = asked.length === 2 ? asked[0] : {};
+      const mode: "exclusive" | "shared" = options.mode ?? "exclusive";
+      const free = () => (mode === "shared" ? !exclusive(name) : !held.some((lock) => lock.name === name));
+      while (!free()) {
+        if (options.ifAvailable) return run(null);
+        await new Promise<void>((next) => queue.push(next));
+      }
+      const lock = { name, mode };
+      held.push(lock);
+      await run(lock);
+      await new Promise((resolve) => setTimeout(resolve));
+      held.splice(held.indexOf(lock), 1);
+      queue.splice(0).forEach((next) => next());
     },
   } as unknown as LockManager;
 }
@@ -36,7 +46,7 @@ describe.each([
     expect(await locks.take("a")).toBeNull();
     expect(await locks.take("b")).toBeTypeOf("function");
     release!();
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 5));
     expect(await locks.take("a")).toBeTypeOf("function");
   });
 
@@ -51,8 +61,8 @@ describe.each([
     expect(freed).toBe(false);
     release!();
     await waited;
-    // Nothing is kept by having waited for it.
-    await new Promise((resolve) => setTimeout(resolve));
+    // Nothing is kept by having waited for it: the one who waited does not see itself there.
+    expect(await locks.held("a")).toBe(false);
     expect(await locks.take("a")).toBeTypeOf("function");
   });
 });
