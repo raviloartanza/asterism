@@ -414,6 +414,14 @@ describe("photos on a page (DESIGN.md, Photos and Mounts)", () => {
     expect(items()[0].y).toBeCloseTo(1440 - 210 - 25.2);
   });
 
+  it("is said to a screen reader as it is put there", () => {
+    const { result, add } = setup();
+    add();
+    expect(result.current.said).toBe("Photo put on the page");
+    add([picture("g"), picture("h")]);
+    expect(result.current.said).toBe("2 photos put on the page");
+  });
+
   it("takes the mount that was picked last", () => {
     const { result, items, add, pageId } = setup();
     add();

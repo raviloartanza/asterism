@@ -439,6 +439,7 @@ export function useEditing(store: Changes) {
         const last = items.at(-1);
         if (!last || !store.apply(commands.length === 1 ? commands[0] : { type: "batch", commands })) return [];
         set(only(pageId, last.id));
+        setSaid(items.length === 1 ? "Photo put on the page" : `${items.length} photos put on the page`);
         return items.map((item) => item.id);
       },
 
