@@ -9,7 +9,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as Pointed } from "react";
 import { enlarged, pulled, slid, type Measure, type Side } from "@/book/photo";
 import type { Photo } from "@/book/types";
-import { holdPhotos } from "./photos";
+import { decodedPhoto, holdPhotos, type Decoded } from "./photos";
 
 /** A step of the keys, in page units, and the fine one that Alt takes. */
 const STEP = { coarse: 8, fine: 1 };
@@ -72,20 +72,29 @@ export function Cropper({ item, natural, ratio, scale, onChange, onDone, onCance
     setLive(next);
   };
 
+  const paint = (picture: Decoded | null) => {
+    if (!picture) return;
+    for (const canvas of [rest.current!, shown.current!]) {
+      canvas.width = picture.image.width;
+      canvas.height = picture.image.height;
+      canvas.getContext("2d")?.drawImage(picture.image, 0, 0);
+      canvas.dataset.drawn = "";
+    }
+  };
+
+  // The page's print gives way to the crop at once: what is decoded already is shown in the
+  // same frame, and the whole picture follows.
+  useLayoutEffect(() => {
+    paint(decodedPhoto(item.photo, "whole") ?? decodedPhoto(item.photo, "mid") ?? decodedPhoto(item.photo, "small"));
+  }, [item.photo]);
+
   useEffect(() => {
     let gone = false;
     let release = () => {};
     void holdPhotos([item], WHOLE).then((held) => {
       if (gone) return held.release();
       release = held.release;
-      const picture = held.of(item, WHOLE);
-      if (!picture) return;
-      for (const canvas of [rest.current!, shown.current!]) {
-        canvas.width = picture.image.width;
-        canvas.height = picture.image.height;
-        canvas.getContext("2d")?.drawImage(picture.image, 0, 0);
-        canvas.dataset.drawn = "";
-      }
+      paint(held.of(item, WHOLE));
     });
     return () => {
       gone = true;

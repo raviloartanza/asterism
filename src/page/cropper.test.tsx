@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enlarged, newPhoto } from "@/book/photo";
 import type { Photo } from "@/book/types";
 import { Cropper } from "./cropper";
+import { holdPhotos, servePhotos } from "./photos";
 
 const natural = { width: 2048, height: 1536 };
 /** Enlarged twice, so that the picture has room to be moved every way. */
@@ -28,6 +29,22 @@ function open(item: Photo = photo()) {
 }
 
 describe("the crop on the page", () => {
+  // The page's print gives way to the crop at once: an empty frame in between would blink.
+  it("shows the picture that is already decoded in the frame it appears in", async () => {
+    const drawImage = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage } as unknown as ReturnType<HTMLCanvasElement["getContext"]>);
+    vi.stubGlobal("createImageBitmap", async () => ({ width: 1280, height: 960, close() {} }));
+    servePhotos(async () => ({ blob: new Blob(), small: new Blob(), ...natural }), 1e9);
+    (await holdPhotos([photo()], 0.5)).release();
+    open();
+    expect(drawImage).toHaveBeenCalledTimes(2);
+    expect(document.querySelectorAll("canvas[data-drawn]")).toHaveLength(2);
+    // Once the whole picture too has arrived; the next test has no photo store.
+    (await holdPhotos([photo()], 1e6)).release();
+    servePhotos(async () => null);
+    vi.unstubAllGlobals();
+  });
+
   it("takes the keyboard as it comes", () => {
     const { stage } = open();
     expect(document.activeElement).toBe(stage);
