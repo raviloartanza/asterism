@@ -208,7 +208,7 @@ No feature is left out on any device.
 - **Waiting.** No spinner, no straight bar, and no grey blocks. A plate that opens stands at once, and what it holds fades in; from 300 ms on a light runs round its edge until all is there. What takes seconds, such as an export, shows a line of stars that turn gold one after another, with the share in figures.
 - **Error.** It stands where the thing went wrong: a small star with a broken ray in `danger`, one sentence that says what happened, and the one action that helps.
 - **Empty.** One line that says what will be here and how it gets there, under a small engraving in fine lines; never an empty plate.
-- **Views in place of the book.** A book that cannot be read, a book open in a second tab, and an error of the whole page keep the sky and the closed book; the sentence stands under the book and the way on in the dock.
+- **Views in place of the book.** A book that cannot be read, a book open in a second tab, an error of the whole page, and an address with no page keep the sky and the closed book; the sentence stands under the book and the way on in the dock. A second tab offers no way on: it shows the book again by itself once the other tab closes it.
 
 **Icons** are Asterism's own, one set drawn for it in the hand of an old engraver: on a grid of 24, a line that swells and thins slightly between 1.25 and 2 units, open ends cut like a burin's, and one small four-rayed star where the meaning allows it. Each is recognised at 20 px without its name, and the set is made as any asset is (Craft of Every Asset). When a piece is pressed or comes into use, one stroke of its icon is drawn anew, once, in 120 ms; with reduced motion it only changes its colour. Asterism shows no logo of another brand.
 
@@ -230,7 +230,7 @@ No feature is left out on any device.
 | Invitation | First page of a book without any item | One line of printed text in the middle of the page; it goes as soon as a first item is there, or while a tool is in use |
 | Share panel | Picture, PDF, video, book file | One line on what each is good for; a preview that is the real result; progress with "Cancel"; then "Share" and "Download" |
 | Dialog | Start a new book, make a file's book one's own | Closes with Escape; focus stays inside |
-| Notice | Saved, warning, error | An error stays until dismissed |
+| Notice | Saved, warning, error | An error or a warning stays until dismissed; a success leaves after five seconds unless the pointer or the keyboard is on it. A notice does not move while it is pressed or holds the keyboard |
 | Reminder | One line beside the closed book | Stays until the file is saved or it is put away for a week |
 
 
@@ -389,6 +389,9 @@ Short, calm, and concrete. A little wonder is welcome in the sky and never appea
 | What to share | Picture: "For a feed or a story." Video: "Your book, opened and leafed through." PDF: "To print or to keep." Book file: "For a friend to open here and leaf through." | "Select export format" |
 | A book from a file | "You're reading a book from a file. Your own is safe." with the button "Make it my book" | "Import successful" |
 | Making it one's own | "Put this book in the place of yours? Yours has 24 filled pages." with the buttons "Save a file of mine first", "Replace mine", "Keep mine" | "Overwrite existing data?" |
+| The page stopped working | "This page stopped working. Nothing was deleted." with the button "Reload" | "Application error" |
+| An address with no page | "There's no page here." with the button "Back to your book" | "404 Not Found" |
+| A part that did not load | "This didn't load. Check your connection." with the button "Try again" | "ChunkLoadError" |
 | A file that is not a book | "This file isn't an Asterism book." | "Parse error" |
 | Storage full | "This browser has no room left. Your last change isn't saved. Save the book as a file now." | "Oops! Something went wrong" |
 | Storage refused | "This browser won't keep your book. It's gone when this tab closes." | "IndexedDB unavailable" |
