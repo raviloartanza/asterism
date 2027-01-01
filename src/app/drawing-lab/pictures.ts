@@ -1,0 +1,93 @@
+/**
+ * Pictures of no place in particular, made from numbers, for the drawing lab: a sky, hills,
+ * water, and fine detail, the same at every making, so that two drawings of them can be
+ * compared and a mount seen round something like a photo.
+ */
+import { servePhotos, type PhotoSource } from "@/page/photos";
+
+const seeded = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+
+function paint(width: number, height: number, seed: number) {
+  const canvas = Object.assign(document.createElement("canvas"), { width, height });
+  const context = canvas.getContext("2d")!;
+  const random = seeded(seed);
+  const band = (top: number, bottom: number, from: string, to: string) => {
+    const gradient = context.createLinearGradient(0, top, 0, bottom);
+    gradient.addColorStop(0, from);
+    gradient.addColorStop(1, to);
+    context.fillStyle = gradient;
+    context.fillRect(0, top, width, bottom - top);
+  };
+  const horizon = height * (0.5 + random() * 0.14);
+  const [high, low] = seed % 3 === 0 ? ["#34467c", "#f0a070"] : ["#3f72b0", "#cfdfee"];
+  band(0, horizon, high, low);
+  // Clouds: many soft rounds.
+  for (let i = 0; i < 90; i++) {
+    context.fillStyle = `rgb(250 246 238 / ${0.04 + random() * 0.08})`;
+    context.beginPath();
+    context.ellipse(random() * width, random() * horizon * 0.55, 30 + random() * width * 0.12, 8 + random() * height * 0.035, 0, 0, 7);
+    context.fill();
+  }
+  // Ranges, each nearer and darker.
+  ["#8595b4", "#55697f", "#2f4a3c"].forEach((colour, index) => {
+    context.fillStyle = colour;
+    context.beginPath();
+    context.moveTo(0, horizon);
+    let y = horizon - height * (0.24 - index * 0.08);
+    for (let x = 0; x <= width; x += width / 96) {
+      y = Math.min(horizon - 4, Math.max(horizon - height * (0.34 - index * 0.1), y + (random() - 0.5) * height * (0.04 - index * 0.008)));
+      context.lineTo(x, y);
+    }
+    context.lineTo(width, horizon);
+    context.fill();
+  });
+  band(horizon, height, "#5c7c98", "#1c3a4c");
+  for (let i = 0; i < 1400; i++) {
+    const y = horizon + random() ** 1.6 * (height - horizon);
+    context.fillStyle = random() < 0.5 ? "rgb(225 236 244 / 0.35)" : "rgb(12 36 50 / 0.35)";
+    context.fillRect(random() * width, y, 4 + random() * width * 0.04 * (y / height), 1 + (y - horizon) * 0.006);
+  }
+  // Grain, as of a real photo.
+  for (let i = 0; i < (width * height) / 60; i++) {
+    context.fillStyle = random() < 0.5 ? "rgb(255 255 255 / 0.09)" : "rgb(0 0 0 / 0.09)";
+    context.fillRect(random() * width, random() * height, 2, 2);
+  }
+  return canvas;
+}
+
+const blobOf = (canvas: HTMLCanvasElement) =>
+  new Promise<Blob>((resolve) => canvas.toBlob((blob) => resolve(blob!), "image/jpeg", 0.92));
+
+async function sourceOf(picture: HTMLCanvasElement | Blob): Promise<PhotoSource> {
+  const blob = picture instanceof Blob ? picture : await blobOf(picture);
+  const whole = await createImageBitmap(blob);
+  const by = 480 / Math.max(whole.width, whole.height);
+  const small = Object.assign(document.createElement("canvas"), { width: Math.round(whole.width * by), height: Math.round(whole.height * by) });
+  small.getContext("2d")!.drawImage(whole, 0, 0, small.width, small.height);
+  const source = { blob, small: await blobOf(small), width: whole.width, height: whole.height };
+  whole.close();
+  return source;
+}
+
+/** Their shapes: wide, upright, square, and wide again. */
+export const SHAPES = [
+  [1600, 1200],
+  [1200, 1600],
+  [1400, 1400],
+  [1800, 1200],
+  [1500, 1125],
+] as const;
+
+/** Serves the lab's pictures as stored photos "lab-0" to "lab-4"; `given` takes their places. */
+export function serveLabPictures(given: readonly Blob[] = []) {
+  const made = new Map<string, Promise<PhotoSource>>();
+  servePhotos(async (id) => {
+    const index = Number(id.slice("lab-".length));
+    let source = made.get(id);
+    if (!source) {
+      const [width, height] = SHAPES[index];
+      made.set(id, (source = sourceOf(given[index] ?? paint(width, height, index + 3))));
+    }
+    return source;
+  });
+}
