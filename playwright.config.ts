@@ -23,10 +23,10 @@ export default defineConfig({
       use: { ...chrome, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
       testIgnore: "**/drawing/**",
     },
-    // Page drawing is also compared in the other engines, and what is kept in the database and
-    // the sky are tried in them (docs/ARCHITECTURE.md, Testing Strategy).
-    { name: "firefox", testMatch: ["**/drawing/**", "**/storage.spec.ts", "**/sky.spec.ts"], use: devices["Desktop Firefox"] },
-    { name: "webkit", testMatch: ["**/drawing/**", "**/storage.spec.ts", "**/sky.spec.ts"], use: devices["Desktop Safari"] },
+    // Page drawing is also compared in the other engines, and what is kept in the database, the
+    // photos, and the sky are tried in them (docs/ARCHITECTURE.md, Testing Strategy).
+    { name: "firefox", testMatch: ["**/drawing/**", "**/storage.spec.ts", "**/sky.spec.ts", "**/photos.spec.ts"], use: devices["Desktop Firefox"] },
+    { name: "webkit", testMatch: ["**/drawing/**", "**/storage.spec.ts", "**/sky.spec.ts", "**/photos.spec.ts"], use: devices["Desktop Safari"] },
   ],
   webServer: {
     command: "node scripts/start.mjs",
