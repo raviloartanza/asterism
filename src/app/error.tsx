@@ -1,3 +1,3 @@
 "use client";
 
-export { ErrorView as default } from "./error-view";
+export { StoppedView as default } from "./away-lazy";

@@ -35,6 +35,25 @@ test("the first paint shows the closed book, and says what this is", async ({ pa
   expect(line.y + line.height).toBeLessThanOrEqual(dock.y);
 });
 
+// The views in place of the page are fetched when one is shown, and the closed book pays
+// nothing for them (PRD NFR-11).
+test("the closed book loads nothing of the views that stand in its place", async ({ page, request }, info) => {
+  test.skip(info.project.name !== "laptop", "the same files at every size");
+  const html = await (await request.get("/")).text();
+  const named = [...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((match) => match[1]);
+  expect(named.length).toBeGreaterThan(0);
+  const loaded = new Set<string>(named);
+  page.on("response", (response) => {
+    if (response.request().resourceType() === "script") loaded.add(new URL(response.url()).pathname);
+  });
+  await page.goto("/", { waitUntil: "networkidle" });
+  for (const url of loaded) {
+    const text = await (await request.get(url)).text();
+    // What only the views' own code sets on the page (away-view.tsx).
+    expect(text, url).not.toMatch(/"data-view":"away"/);
+  }
+});
+
 test("the contact link leads to the main application and can be tapped", async ({ page }) => {
   await page.addInitScript(withoutGraphics);
   await page.goto("/");

@@ -34,7 +34,7 @@ export function AwayView({ says, children }: { says: string; children: ReactNode
   }, []);
   return (
     <>
-      <main className="closed-stage" style={MEASURE}>
+      <main className="closed-stage" data-view="away" style={MEASURE}>
         <div ref={sky} className="sky" style={FIELD_STYLE} aria-hidden="true">
           <SkyPlate />
         </div>

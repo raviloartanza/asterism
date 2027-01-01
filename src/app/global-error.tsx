@@ -3,7 +3,7 @@
 /** The frame of the page failed too: the view of an error stands as its own document. */
 import { useLayoutEffect } from "react";
 import { applySavedTheme } from "@/ui/theme-mode";
-import { ErrorView } from "./error-view";
+import { StoppedView } from "./away-lazy";
 import { fontClasses } from "./fonts";
 import "./globals.css";
 
@@ -14,7 +14,7 @@ export default function GlobalError() {
     <html lang="en" className={fontClasses}>
       <body className="bg-surface font-text text-body text-text antialiased">
         <title>Asterism</title>
-        <ErrorView />
+        <StoppedView />
       </body>
     </html>
   );
