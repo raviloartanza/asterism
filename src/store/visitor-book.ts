@@ -10,7 +10,7 @@ import { usedPhotos } from "@/book/photo";
 import { recordOf } from "@/book/record";
 import { cleanTitle } from "@/book/title";
 import type { Book } from "@/book/types";
-import { done, failed, type Failure, type Result, type Storage, type StoredPhoto } from "@/storage/storage";
+import { done, failed, type Failure, type Listed, type Result, type Storage, type StoredPhoto } from "@/storage/storage";
 import { createBookStore, type BookStore } from "./book-store";
 import type { Locks, Release } from "./locks";
 import { createSaver, type Saver } from "./saver";
@@ -23,9 +23,6 @@ export type Refusal = "elsewhere" | "damaged" | "failed";
 
 /** A picture written anew and ready to be kept. */
 export type Picture = Pick<StoredPhoto, "blob" | "small" | "width" | "height">;
-
-/** A photo as the catalogue lists it: its whole picture is asked for by its id. */
-export type Listed = Omit<StoredPhoto, "blob">;
 
 /** The photos added to the book: kept until it is closed and no page holds them. */
 export type Photos = {
@@ -175,11 +172,7 @@ export function createVisitorBook({
    * written: an older page in storage may still hold one.
    */
   async function tidy(book: Book) {
-    const listed = await storage.listPhotos(book.id);
-    if (!listed.ok) return;
-    const used = usedPhotos(book);
-    const unused = listed.value.filter((photo) => !used.has(photo.id)).map((photo) => photo.id);
-    if (unused.length) await storage.deletePhotos(unused);
+    await storage.deleteUnusedPhotos(book.id, usedPhotos(book));
   }
 
   /** A closed book is given up once nothing of it is left to write. */
@@ -244,8 +237,7 @@ export function createVisitorBook({
       async list() {
         await tidying;
         const result = await into.listPhotos(store.book()!.id);
-        // The whole pictures are let go: there may be a hundred of them.
-        return result.ok ? result.value.map(({ id, bookId, small, width, height, added }) => ({ id, bookId, small, width, height, added })) : [];
+        return result.ok ? result.value : [];
       },
       async get(id) {
         const result = await into.getPhoto(id);

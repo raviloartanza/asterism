@@ -150,12 +150,13 @@ describe("storage of photos (docs/ARCHITECTURE.md, Data Model)", () => {
     expect(value(await storage.listPhotos("b"))!.map((photo) => photo.id)).toEqual(["new", "old"]);
   });
 
-  it("deletes the photos it is told to", async () => {
+  it("deletes a book's photos that none of it uses, and no other book's", async () => {
     const storage = createMemoryStorage();
-    await storage.putPhoto(picture("p", "b"));
-    await storage.putPhoto(picture("q", "b"));
-    await storage.deletePhotos(["p"]);
-    expect(value(await storage.listPhotos("b"))!.map((photo) => photo.id)).toEqual(["q"]);
+    await storage.putPhoto(picture("used", "b"));
+    await storage.putPhoto(picture("unused", "b"));
+    await storage.putPhoto(picture("elsewhere", "c"));
+    await storage.deleteUnusedPhotos("b", new Set(["used"]));
+    expect([...storage.stores.photos.keys()]).toEqual(["used", "elsewhere"]);
   });
 
   it("keeps none of a photo where there is no room, and says why", async () => {

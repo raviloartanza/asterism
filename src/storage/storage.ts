@@ -28,6 +28,9 @@ export type StoredPhoto = {
   added: number;
 };
 
+/** A photo as the catalogue lists it: its whole picture is asked for by its id. */
+export type Listed = Omit<StoredPhoto, "blob">;
+
 export type Storage = {
   /** The visitor's book, which the settings name, with its pages; null where there is none yet. */
   loadBook(): Promise<Result<Book | null>>;
@@ -46,8 +49,9 @@ export type Storage = {
   /** Null where there is none, or where what is stored is no photo. */
   getPhoto(id: string): Promise<Result<StoredPhoto | null>>;
   /** The photos added to this book, the newest first. */
-  listPhotos(bookId: string): Promise<Result<StoredPhoto[]>>;
-  deletePhotos(ids: readonly string[]): Promise<Result>;
+  listPhotos(bookId: string): Promise<Result<Listed[]>>;
+  /** Deletes those of this book that are not among `used`. */
+  deleteUnusedPhotos(bookId: string, used: ReadonlySet<string>): Promise<Result>;
   /** Asks the browser not to clear what is kept; some ask the visitor first. */
   keep(): void;
 };
@@ -77,17 +81,23 @@ export function loaded(record: unknown, pages: ReadonlyMap<string, unknown>): Re
 
 const side = (value: unknown) => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= PHOTO_EDGE;
 
-/** A stored record as a photo; null where it does not fit one. */
-export function readPhoto(value: unknown): StoredPhoto | null {
+/** A stored record as the catalogue lists a photo; null where it does not fit one. */
+function readListed(value: unknown): Listed | null {
   const record = value as Partial<StoredPhoto> | undefined;
   if (!record || typeof record.id !== "string" || typeof record.bookId !== "string") return null;
-  if (!(record.blob instanceof Blob) || !(record.small instanceof Blob)) return null;
+  if (!(record.small instanceof Blob)) return null;
   if (!side(record.width) || !side(record.height) || typeof record.added !== "number") return null;
-  return record as StoredPhoto;
+  return record as Listed;
+}
+
+/** A stored record as a photo; null where it does not fit one. */
+export function readPhoto(value: unknown): StoredPhoto | null {
+  const record = readListed(value) as Partial<StoredPhoto> | null;
+  return record?.blob instanceof Blob ? (record as StoredPhoto) : null;
 }
 
 export const newestFirst = (records: unknown[], bookId: string) =>
   records
-    .map(readPhoto)
-    .filter((photo): photo is StoredPhoto => photo?.bookId === bookId)
+    .map(readListed)
+    .filter((photo): photo is Listed => photo?.bookId === bookId)
     .sort((a, b) => b.added - a.added);

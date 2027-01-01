@@ -13,7 +13,8 @@ import type { Point } from "@/page/geometry";
 import type { Rejected } from "@/page/photo-file";
 import { holdPhotos } from "@/page/photos";
 import type { Editing, Pictured } from "@/page/use-editing";
-import type { Listed, Session } from "@/store/visitor-book";
+import type { Listed } from "@/storage/storage";
+import type { Session } from "@/store/visitor-book";
 import { land } from "./land";
 
 /** Why pictures that were asked for are not there: of `of` that were chosen, `bad` of them. */

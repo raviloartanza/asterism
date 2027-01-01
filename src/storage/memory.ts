@@ -73,11 +73,14 @@ export function createMemoryStorage() {
       failing === "refused" ? failed("refused") : { ok: true as const, value: readPhoto(photos.get(id)) },
     listPhotos: async (bookId) =>
       failing === "refused" ? failed("refused") : { ok: true as const, value: newestFirst([...photos.values()], bookId) },
-    deletePhotos: async (ids) =>
-      writing(() => {
-        ids.forEach((id) => photos.delete(id));
-        return ids.map((id) => `no photo ${id}`);
-      }),
+    deleteUnusedPhotos: async (bookId, used) => {
+      const gone = newestFirst([...photos.values()], bookId).flatMap(({ id }) => (used.has(id) ? [] : [id]));
+      if (!gone.length) return done;
+      return writing(() => {
+        gone.forEach((id) => photos.delete(id));
+        return gone.map((id) => `no photo ${id}`);
+      });
+    },
     keep: () => void (kept += 1),
   } satisfies Storage & Record<string, unknown>;
 }

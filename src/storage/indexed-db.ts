@@ -14,6 +14,17 @@ const VERSION = 1;
 type Name = "books" | "pages" | "photos" | "settings";
 type Stores = (name: Name) => IDBObjectStore;
 
+/** Each record of the store in turn, one at a time: a photo's bytes are large. */
+function each(store: IDBObjectStore, take: (cursor: IDBCursorWithValue) => void) {
+  const asked = store.openCursor();
+  asked.onsuccess = () => {
+    const cursor = asked.result;
+    if (!cursor) return;
+    take(cursor);
+    cursor.continue();
+  };
+}
+
 /** All five stores are made in the first version, those of later parts among them. */
 function make(database: IDBDatabase) {
   database.createObjectStore("books", { keyPath: "id" });
@@ -184,9 +195,9 @@ export function createIndexedStorage(): Storage {
             stores("books").delete(old.value);
             const theirs = stores("pages").index("bookId").getAllKeys(old.value);
             theirs.onsuccess = () => theirs.result.forEach((key) => stores("pages").delete(key));
-            const photos = stores("photos").getAll();
-            photos.onsuccess = () =>
-              newestFirst(photos.result.map(pictured), old.value!).forEach((photo) => stores("photos").delete(photo.id));
+            each(stores("photos"), (cursor) => {
+              if ((cursor.value as { bookId?: unknown }).bookId === old.value) cursor.delete();
+            });
           };
           for (const page of book.pages) stores("pages").put(page);
           stores("books").put(recordOf(book));
@@ -213,11 +224,33 @@ export function createIndexedStorage(): Storage {
 
     listPhotos: (bookId) =>
       run(["photos"], "readonly", (stores) => {
-        const request = stores("photos").getAll();
-        return () => newestFirst(request.result.map(pictured), bookId);
+        const listed: unknown[] = [];
+        each(stores("photos"), (cursor) => {
+          // All but the whole picture, which is let go at once.
+          const { id, bookId: its, width, height, added, small } = cursor.value as Record<string, unknown>;
+          listed.push({ id, bookId: its, width, height, added, small: blobOf(small) });
+        });
+        return () => newestFirst(listed, bookId);
       }),
 
-    deletePhotos: (ids) => write(["photos"], (stores) => ids.forEach((id) => stores("photos").delete(id))),
+    deleteUnusedPhotos: (bookId, used) =>
+      write(
+        ["photos"],
+        (stores) => {
+          const keys = stores("photos").getAllKeys();
+          keys.onsuccess = () => {
+            for (const key of keys.result as string[]) {
+              if (used.has(key)) continue;
+              // Only one that no page holds is read, to see whose it is.
+              const one = stores("photos").get(key);
+              one.onsuccess = () => {
+                if ((one.result as { bookId?: unknown } | undefined)?.bookId === bookId) stores("photos").delete(key);
+              };
+            }
+          };
+        },
+        false,
+      ),
 
     keep() {
       void navigator.storage?.persist?.().catch(() => {});
