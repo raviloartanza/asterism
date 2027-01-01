@@ -4,6 +4,8 @@
  * What the visitor is to be told (DESIGN.md, Voice and Tone), over whatever is on the screen:
  * the closed book or the open one. Several stand one under another beneath the top row; where
  * that would cover what is being written or the item bar, they stand above the dock instead.
+ * While the keyboard or a press is on them they stay where they are, so that none moves away
+ * from the hand that reaches for it.
  */
 import { useLayoutEffect, useSyncExternalStore, type RefObject, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -28,7 +30,9 @@ function usePlaced(stack: RefObject<HTMLDivElement | null>, count: number) {
     const made = stack.current;
     if (!made) return;
     let timer = 0;
+    let pressed = false;
     const place = () => {
+      if (pressed || made.contains(document.activeElement)) return;
       made.removeAttribute("data-low");
       const at = made.getBoundingClientRect();
       const field = document.activeElement?.matches("textarea, input:not([type=range])") ? document.activeElement : null;
@@ -46,12 +50,26 @@ function usePlaced(stack: RefObject<HTMLDivElement | null>, count: number) {
       window.clearTimeout(timer);
       timer = window.setTimeout(place, SETTLED);
     };
+    const press = () => (pressed = true);
+    const release = () => {
+      if (!pressed) return;
+      pressed = false;
+      // After the click the press ends in.
+      window.clearTimeout(timer);
+      timer = window.setTimeout(look, SETTLED);
+    };
     look();
+    made.addEventListener("pointerdown", press);
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
     document.addEventListener("focusin", look);
     window.addEventListener("resize", look);
     window.visualViewport?.addEventListener("resize", look);
     return () => {
       window.clearTimeout(timer);
+      made.removeEventListener("pointerdown", press);
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
       document.removeEventListener("focusin", look);
       window.removeEventListener("resize", look);
       window.visualViewport?.removeEventListener("resize", look);

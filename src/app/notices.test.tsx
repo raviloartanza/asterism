@@ -61,6 +61,31 @@ describe("where the notices stand", () => {
     expect(stack().hasAttribute("data-low")).toBe(true);
   });
 
+  it("does not move out from under the hand that reaches for its buttons", () => {
+    lying({ ".notices": box(100, 64, 300, 80), textarea: box(150, 100, 200, 100), ".dock": box(0, 700, 500, 68) });
+    const field = document.body.appendChild(document.createElement("textarea"));
+    document.body.appendChild(document.createElement("div")).className = "dock";
+    show();
+    act(() => field.focus());
+    expect(stack().hasAttribute("data-low")).toBe(true);
+    // The press takes the keyboard from the text: the notice stays where it was pressed.
+    act(() => screen.getByRole("button", { name: "Dismiss" }).focus());
+    expect(stack().hasAttribute("data-low")).toBe(true);
+    // Where a press gives no focus (Safari), the pointer on it keeps it there just the same.
+    act(() => {
+      fireEvent.pointerDown(screen.getByRole("button", { name: "Dismiss" }));
+      (document.activeElement as HTMLElement).blur();
+      fireEvent.focusIn(document.body);
+      vi.advanceTimersByTime(1000);
+    });
+    expect(stack().hasAttribute("data-low")).toBe(true);
+    act(() => {
+      fireEvent.pointerUp(window);
+      vi.advanceTimersByTime(1000);
+    });
+    expect(stack().hasAttribute("data-low")).toBe(false);
+  });
+
   it("offers to try again where the open book could not be fetched", () => {
     const retry = vi.fn();
     const dismiss = vi.fn();
