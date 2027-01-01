@@ -277,6 +277,130 @@
     white-space: nowrap;
   }
 
+  /* ——— A panel beside the book, or below it ——— */
+
+  .side-panel {
+    position: absolute;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    /* What scrolls ends inside the plate's cut line, not under it. */
+    padding-bottom: 0.375rem;
+    transition:
+      translate var(--duration-panel-open) var(--ease-panel-open),
+      opacity var(--duration-panel-open) var(--ease-panel-open);
+  }
+
+  .side-panel:focus-visible {
+    outline-color: var(--color-focus);
+    outline-width: 2px;
+  }
+
+  .side-panel:is([data-side="left"], [data-side="right"]) {
+    top: 3.75rem;
+    bottom: 0.5rem;
+  }
+
+  .side-panel[data-side="left"] {
+    left: 0.5rem;
+  }
+
+  /* On a small phone lying down the dock has no room beside the panel: the panel ends above it. */
+  @media (max-width: 47.999rem) {
+    .side-panel[data-side="left"] {
+      bottom: calc(var(--dock-kept) + max(0.25rem, env(safe-area-inset-bottom)));
+    }
+  }
+
+  .side-panel[data-side="right"] {
+    right: 0.5rem;
+  }
+
+  .side-panel[data-side="bottom"] {
+    right: 0.5rem;
+    bottom: calc(5rem + env(safe-area-inset-bottom));
+    left: 0.5rem;
+  }
+
+  .side-panel[data-leaving] {
+    opacity: 0;
+    transition:
+      translate var(--duration-panel-close) var(--ease-panel-close),
+      opacity var(--duration-panel-close) var(--ease-panel-close);
+  }
+
+  .side-panel[data-leaving][data-side="left"] {
+    translate: -100% 0;
+  }
+
+  .side-panel[data-leaving][data-side="right"] {
+    translate: 100% 0;
+  }
+
+  .side-panel[data-leaving][data-side="bottom"] {
+    translate: 0 40%;
+  }
+
+  @starting-style {
+    .side-panel {
+      opacity: 0;
+    }
+
+    .side-panel[data-side="left"] {
+      translate: -100% 0;
+    }
+
+    .side-panel[data-side="right"] {
+      translate: 100% 0;
+    }
+
+    .side-panel[data-side="bottom"] {
+      translate: 0 40%;
+    }
+  }
+
+  .side-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 0.75rem 0.5rem 1rem;
+  }
+
+  .side-panel-head h2 {
+    margin-right: auto;
+    font-family: var(--font-title);
+    font-size: 1.375rem;
+    font-weight: 400;
+    line-height: 1.75rem;
+  }
+
+  .page-choice {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .side-panel-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 0;
+    padding: 0.5rem 1rem 0.75rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    /* A panel fades in where it stands. */
+    .side-panel,
+    .side-panel[data-leaving] {
+      translate: none !important;
+      transition:
+        opacity var(--duration-reduced) linear;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     /* A handle is at its size at once. */
     .item-grip svg {

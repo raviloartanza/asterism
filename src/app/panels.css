@@ -4,119 +4,227 @@
 @reference "./globals.css";
 
 @layer components {
-  /* ——— A panel beside the book, or below it ——— */
+  /* ——— Every page, in a catalogue beside the book ——— */
 
-  .side-panel {
-    position: absolute;
-    z-index: 30;
-    display: flex;
-    flex-direction: column;
+  .side-panel[data-holds="pages"] .side-panel-body {
+    flex-flow: column nowrap;
+    gap: 0;
     overflow: hidden;
-    /* What scrolls ends inside the plate's cut line, not under it. */
-    padding-bottom: 0.375rem;
-    transition:
-      translate var(--duration-panel-open) var(--ease-panel-open),
-      opacity var(--duration-panel-open) var(--ease-panel-open);
+    padding: 0;
   }
 
-  .side-panel:focus-visible {
-    outline-color: var(--color-focus);
-    outline-width: 2px;
-  }
-
-  .side-panel:is([data-side="left"], [data-side="right"]) {
-    top: 3.75rem;
-    bottom: 0.5rem;
-  }
-
-  .side-panel[data-side="left"] {
-    left: 0.5rem;
-  }
-
-  /* On a small phone lying down the dock has no room beside the panel: the panel ends above it. */
-  @media (max-width: 47.999rem) {
-    .side-panel[data-side="left"] {
-      bottom: calc(var(--dock-kept) + max(0.25rem, env(safe-area-inset-bottom)));
-    }
-  }
-
-  .side-panel[data-side="right"] {
-    right: 0.5rem;
-  }
-
-  .side-panel[data-side="bottom"] {
-    right: 0.5rem;
-    bottom: calc(5rem + env(safe-area-inset-bottom));
-    left: 0.5rem;
-  }
-
-  .side-panel[data-leaving] {
-    opacity: 0;
-    transition:
-      translate var(--duration-panel-close) var(--ease-panel-close),
-      opacity var(--duration-panel-close) var(--ease-panel-close);
-  }
-
-  .side-panel[data-leaving][data-side="left"] {
-    translate: -100% 0;
-  }
-
-  .side-panel[data-leaving][data-side="right"] {
-    translate: 100% 0;
-  }
-
-  .side-panel[data-leaving][data-side="bottom"] {
-    translate: 0 40%;
-  }
-
-  @starting-style {
-    .side-panel {
-      opacity: 0;
-    }
-
-    .side-panel[data-side="left"] {
-      translate: -100% 0;
-    }
-
-    .side-panel[data-side="right"] {
-      translate: 100% 0;
-    }
-
-    .side-panel[data-side="bottom"] {
-      translate: 0 40%;
-    }
-  }
-
-  .side-panel-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.75rem 0.75rem 0.5rem 1rem;
-  }
-
-  .side-panel-head h2 {
-    margin-right: auto;
-    font-family: var(--font-title);
-    font-size: 1.375rem;
-    font-weight: 400;
-    line-height: 1.75rem;
-  }
-
-  .page-choice {
-    display: flex;
-    gap: 0.25rem;
-  }
-
-  .side-panel-body {
+  .pages {
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: 0.75rem;
+    width: 100%;
     min-height: 0;
-    padding: 0.5rem 1rem 0.75rem;
+  }
+
+  /* What a dragged page is placed by, and what scrolls. */
+  .pages-list {
+    position: relative;
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+    padding: 0 0.5rem 0.5rem;
+  }
+
+  .pages-book {
+    display: flex;
+    justify-content: center;
+    padding-block: 0.25rem;
+  }
+
+  .pages-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  }
+
+  .side-panel[data-side="bottom"] .pages-grid {
+    grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+  }
+
+  @media (min-width: 48rem) {
+    .side-panel[data-side="bottom"] .pages-grid {
+      grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+    }
+  }
+
+  /* A phone lying down has little height: smaller pages, three to a row, and less room round them. */
+  @media (orientation: landscape) and (max-height: 31.24rem) {
+    .side-panel[data-holds="pages"] .pages-grid {
+      grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+    }
+
+    .side-panel[data-holds="pages"] .pages-page {
+      gap: 0.25rem;
+      padding-block: 0.5rem 0;
+    }
+  }
+
+  .pages-page {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    /* Room inside it for the rings round a thumbnail, which would else be cut off. */
+    padding: 0.75rem 0.75rem 0.25rem;
+    /* What is out of sight is not laid out or painted: a book may have sixty pages. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 7.5rem auto 11.5rem;
+  }
+
+  .thumbnail {
+    position: relative;
+    display: block;
+    width: min(100%, 8.25rem);
+    aspect-ratio: 3 / 4;
+    padding: 0;
+    border: 0;
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-1);
+    cursor: pointer;
+    user-select: none;
+    -webkit-touch-callout: none;
+    transition:
+      box-shadow var(--duration-feedback) var(--ease-feedback),
+      scale var(--duration-feedback) var(--ease-feedback);
+  }
+
+  @media (hover: hover) {
+    .thumbnail:hover {
+      box-shadow: var(--shadow-2);
+    }
+  }
+
+  /* Where the book lies open: a gold ring with a brass edge. */
+  .thumbnail[aria-current] {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 3px;
+    box-shadow:
+      0 0 0 6px var(--color-action-edge),
+      var(--shadow-1);
+  }
+
+  /* The focus ring is not the ring of where the book lies, and goes round it. */
+  .thumbnail[aria-current]:focus-visible::after {
+    inset: -11px;
+  }
+
+  .thumbnail-holder {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .thumbnail-page {
+    display: block;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity var(--duration-panel-open) var(--ease-panel-open);
+  }
+
+  .thumbnail-page[data-drawn] {
+    opacity: 1;
+  }
+
+  .thumbnail-number {
+    min-width: 2rem;
+    border: 0 solid transparent;
+    border-width: 0 0.375rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    @apply text-label;
+  }
+
+  /* The page in use, which the buttons under the list act on: its number on gold. */
+  .thumbnail-number[data-chosen] {
+    border-image: var(--cut-inlay) 10 fill / 6px / 0 stretch;
+    color: var(--color-on-action);
+  }
+
+  /* A page being dragged is lifted off the plate, and the others make room for it. */
+  .pages-list[data-dragging] {
+    cursor: grabbing;
+  }
+
+  .pages-list[data-dragging] .pages-page:not([data-lifted]),
+  .pages-page[data-landing] {
+    transition: translate var(--duration-panel-change) var(--ease-panel-open);
+  }
+
+  .pages-page[data-lifted] {
+    position: relative;
+    z-index: 2;
+    content-visibility: visible;
+  }
+
+  .pages-page[data-lifted] .thumbnail {
+    box-shadow: var(--shadow-3);
+    cursor: grabbing;
+    scale: 1.08;
+  }
+
+  .pages-page[data-lifted] .thumbnail-number {
+    visibility: hidden;
+  }
+
+  .pages-notice {
+    padding: 0 0.5rem 0.25rem;
+  }
+
+  /* Under the list, cut off by an engraved line: what is done with the page in use. */
+  .pages-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.125rem;
+    padding: 0.375rem 0.25rem 0;
+    border-top: 1px solid color-mix(in oklab, var(--color-brass) 55%, transparent);
+  }
+
+  .pages-chosen {
+    margin-right: auto;
+    padding-left: 0.25rem;
+    font-variant-numeric: tabular-nums;
+    @apply text-label;
+  }
+
+  .pages-move {
+    color: var(--color-text-muted);
+    @apply text-label;
+  }
+
+  .pages-full {
+    flex-basis: 100%;
+    color: var(--color-text-muted);
+    text-align: center;
+    @apply text-label;
+  }
+
+  @media (forced-colors: active) {
+    .thumbnail[aria-current] {
+      outline-color: Highlight;
+    }
+
+    .thumbnail-number[data-chosen] {
+      border-image-source: none;
+      background: Highlight;
+      color: HighlightText;
+      forced-color-adjust: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .thumbnail,
+    .thumbnail-page,
+    .pages-page {
+      transition: none !important;
+    }
   }
 
   /* Five pieces to a row, so that the five papers lie in one; the four colours under them. */
@@ -700,16 +808,6 @@
 
     .side-panel[data-side="bottom"] .paper-choice {
       width: 4rem;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    /* A panel fades in where it stands. */
-    .side-panel,
-    .side-panel[data-leaving] {
-      translate: none !important;
-      transition:
-        opacity var(--duration-reduced) linear;
     }
   }
 }

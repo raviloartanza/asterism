@@ -18,6 +18,7 @@ export function SidePanel({
   size,
   leaving,
   above,
+  waiting,
   onClose,
   children,
 }: {
@@ -31,12 +32,15 @@ export function SidePanel({
   leaving: boolean;
   /** What stands at its head beside the title. */
   above?: ReactNode;
+  /** What it holds is not here yet: the plate stands, and a light runs round its edge. */
+  waiting?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (!leaving) panel.current?.focus({ preventScroll: true });
+    // Unless what it holds has taken the keyboard already.
+    if (!leaving && !panel.current?.contains(document.activeElement)) panel.current?.focus({ preventScroll: true });
   }, [leaving]);
   const body = useRef<HTMLDivElement>(null);
   const held = useRef(holds);
@@ -58,6 +62,9 @@ export function SidePanel({
       data-controls
       data-side={side}
       data-leaving={leaving || undefined}
+      data-holds={holds}
+      data-waiting={waiting || undefined}
+      aria-busy={waiting || undefined}
       className="side-panel plate"
       // Inside the room the layout leaves it: at a side, its margins; below, the tool strip too.
       style={side === "bottom" ? { height: size - 84 } : { width: size - 16 }}
@@ -73,6 +80,7 @@ export function SidePanel({
         <Button
           variant="quiet"
           aria-label={`Close ${title.toLowerCase()}`}
+          data-close
           data-tip={`Close ${title.toLowerCase()}`}
           data-key="Esc"
           className="size-11"

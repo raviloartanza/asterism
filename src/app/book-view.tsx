@@ -8,7 +8,18 @@
  */
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type Ref } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { coverRect, keptUnder, panelPlace, TOP_ROW, viewOf, type Layout, type Viewport } from "@/book/open-book";
+import {
+  cataloguePlace,
+  coverRect,
+  keptUnder,
+  panelPlace,
+  placeOf,
+  TOP_ROW,
+  viewOf,
+  type Layout,
+  type PanelKind,
+  type Viewport,
+} from "@/book/open-book";
 import { createPictures, type Pictures } from "@/page/pictures";
 import { cleanTitle } from "@/book/title";
 import { MAX_PAGES, type TextBox } from "@/book/types";
@@ -31,13 +42,14 @@ import { ItemBar } from "@/ui/item-bar";
 import { OFFERS, type ItemActions } from "@/ui/offers";
 import { SkyHoldControl } from "@/ui/sky-hold-control";
 import { SaveStatus } from "@/ui/save-status";
+import { SidePanel } from "@/ui/side-panel";
 import { TitleField } from "@/ui/title-field";
 import { TurnControls } from "@/ui/turn-controls";
 import type { Scene, Way } from "@/scene";
 import { useMovement, type ClosedSide } from "./use-movement";
 import type { Graphics } from "./use-scene";
 import { useTurnInput } from "./use-turn-input";
-import { useTools, type Tool } from "./use-tools";
+import { kindOf, useTools, type Tool } from "./use-tools";
 import { useTurning } from "./use-turning";
 import { useGlide, useGlidingLayout } from "./use-glide";
 import { useLeaving } from "./use-leaving";
@@ -103,8 +115,8 @@ export function BookView({
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<Viewport | null>(null);
-  /** A panel is open, for which the book moves aside or up. */
-  const [aside, setAside] = useState(false);
+  /** The kind of panel that is open, for which the book moves aside or up. */
+  const [aside, setAside] = useState<PanelKind | null>(null);
   /** How far down its page what was selected stood when the panel came: chosen once. */
   const [stood, setStood] = useState<number | null>(null);
   const [layout, setLayout] = useGlidingLayout(viewport, aside, stood);
@@ -143,7 +155,7 @@ export function BookView({
     start,
     pictures: painted,
     held: due !== null,
-    quiet: aside || tool !== null,
+    quiet: aside !== null || tool !== null,
   });
   useGlide({ layout, setLayout, aside, at: stood, prepare: turns.prepare, layers: [host, flat], stage: root });
   // The sky gives way while the book moves: an opening, a closing, a sheet in the air.
@@ -260,7 +272,17 @@ export function BookView({
 
   const seen = layout ? viewOf(turns.first, layout.shown, count) : null;
   const inView = [seen?.left, seen?.right].filter((index) => index !== null && index !== undefined);
-  const tools = useTools({ store, book, editing, inView: inView.length ? inView : [0], show: turns.show, live, tool, setTool });
+  const tools = useTools({
+    store,
+    book,
+    editing,
+    inView: inView.length ? inView : [0],
+    show: turns.show,
+    jump: turns.jump,
+    live,
+    tool,
+    setTool,
+  });
   const { panel, setPanel } = tools;
   // The bar's small plates come with the panels' code, once one is asked for.
   const [plates, setPlates] = useState(false);
@@ -270,24 +292,28 @@ export function BookView({
     setPlates(false);
   }, [setPanel, setPlates]);
   const panels = usePanels(panel !== null || plates, unreached);
-  // The book moves aside once the panel is here to take the room.
-  const beside = panel === "properties" && panels !== null;
-  if (aside !== beside) {
-    setAside(beside);
+  // The panel's plate stands at once, and the book makes way for it at once.
+  const kind = kindOf(panel);
+  if (aside !== kind) {
+    setAside(kind);
     // While the panel stands, the choice of another item does not move the book again.
-    if (beside) setStood(item ? item.y : null);
+    setStood(kind === "properties" && item ? item.y : null);
   }
-  const leavingPanel = useLeaving(panel === "properties");
-  const place = viewport && panelPlace(viewport);
+  const propertiesLeaving = useLeaving(panel === "properties");
+  const pagesLeaving = useLeaving(panel === "pages");
+  /** Where the panel that is open stands. */
+  const place = viewport && aside ? placeOf(viewport, aside) : null;
   const inUse = panel !== null || tools.tool !== null || editing.selection !== null;
   const narrow = (viewport?.width ?? 1024) < 768;
   const side = place?.side === "right" ? "right" : "left";
-  const taken = aside && place && place.side !== "bottom" ? place.size : 0;
+  const taken = place && place.side !== "bottom" ? place.size : 0;
   useLayoutEffect(() => onAside?.(side, taken), [side, taken, onAside]);
   const closePanel = () => {
+    const was = panel;
     setPanel(null);
     // To the piece that opens it again.
-    document.querySelector<HTMLElement>(chosen ? "[data-details]" : '[data-tool="paper"]')?.focus();
+    const opener = was === "pages" ? '[data-tool="pages"]' : chosen ? "[data-details]" : '[data-tool="paper"]';
+    document.querySelector<HTMLElement>(opener)?.focus();
   };
 
   /** Where something of a page's box lies on the screen, in CSS pixels. */
@@ -326,13 +352,13 @@ export function BookView({
   /** Where the item bar stands by the selected item: in the room the other plates leave. */
   const byItem = (size: { width: number; height: number }) => {
     const { item, handles } = boxAt!;
-    const beside = place && aside && place.side !== "bottom" ? place : null;
+    const beside = place && place.side !== "bottom" ? place : null;
     return barPlace(item, handles, size, {
       left: beside?.side === "left" ? beside.size : 0,
       top: TOP_ROW,
       right: viewport!.width - (beside?.side === "right" ? beside.size : 0),
       // A plate at a side leaves the dock as it was; only one from below stands over more.
-      bottom: viewport!.height - keptUnder(viewport!, aside && place?.side === "bottom" ? place : null),
+      bottom: viewport!.height - keptUnder(viewport!, place?.side === "bottom" ? place : null),
     });
   };
   const actionsOf = (pageId: string, item: TextBox): ItemActions => ({
@@ -364,7 +390,11 @@ export function BookView({
       onTurn={(direction) => void turns.begin(direction, "bottom", "play")}
     />
   );
-  const fromBelow = leavingPanel !== null && place?.side === "bottom";
+  const propertiesPlace = viewport && panelPlace(viewport);
+  const pagesPlace = viewport && cataloguePlace(viewport);
+  const fromBelow =
+    (propertiesLeaving !== null && propertiesPlace?.side === "bottom") ||
+    (pagesLeaving !== null && pagesPlace?.side === "bottom");
   return (
     <div
       ref={root}
@@ -485,7 +515,7 @@ export function BookView({
         {editing.said}
       </p>
       {/* What the tool in use waits for, one line above the dock. */}
-      <p role="status" aria-label="Tool" className="tool-line" style={{ bottom: layout ? keptUnder(layout.viewport, aside ? place : null) : 0 }}>
+      <p role="status" aria-label="Tool" className="tool-line" style={{ bottom: layout ? keptUnder(layout.viewport, place) : 0 }}>
         {tools.waiting && (
           <span className="plate">
             {tools.waiting === "keys"
@@ -536,6 +566,7 @@ export function BookView({
               name="Pages"
               aria-pressed={panel === "pages"}
               onClick={() => {
+                if (panel === "pages") return setPanel(null);
                 turns.finish();
                 editing.finish();
                 tools.putDown();
@@ -545,13 +576,14 @@ export function BookView({
           </>,
           dock,
         )}
-      {layout && leavingPanel !== null && place && panels && (
-        <panels.SidePanel
+      {layout && propertiesLeaving !== null && propertiesPlace && (
+        <SidePanel
           title={item ? OFFERS[item.kind].name : "Paper"}
           holds={item ? item.id : "paper"}
-          side={place.side}
-          size={place.size}
-          leaving={leavingPanel}
+          side={propertiesPlace.side}
+          size={propertiesPlace.size}
+          leaving={propertiesLeaving}
+          waiting={!panels}
           above={
             <>
               {!item &&
@@ -577,36 +609,48 @@ export function BookView({
           }
           onClose={closePanel}
         >
-          {actions ? (
-            <panels.ItemParts kind={actions.item.kind} actions={actions} />
-          ) : (
-            <panels.PaperPanel
-              paper={book.pages[tools.current].paper}
-              upright={place.side === "right"}
-              onPaper={tools.setPaper}
-              onAll={tools.paperAll}
-            />
-          )}
-        </panels.SidePanel>
+          {panels &&
+            (actions ? (
+              <panels.ItemParts kind={actions.item.kind} actions={actions} />
+            ) : (
+              <panels.PaperPanel
+                paper={book.pages[tools.current].paper}
+                upright={propertiesPlace.side === "right"}
+                onPaper={tools.setPaper}
+                onAll={tools.paperAll}
+              />
+            ))}
+        </SidePanel>
       )}
-      {panel === "pages" && panels && (
-        <panels.PageOverview
-          pages={book.pages}
-          current={inView}
-          removed={tools.removedNumber}
-          onUndoRemoval={tools.putBack}
-          onDismissRemoval={tools.dismissRemoval}
-          onGo={tools.go}
-          onAdd={tools.add}
-          onMove={tools.move}
-          onRemove={tools.remove}
-          onClose={() => {
-            tools.dismissRemoval();
-            setPanel(null);
-          }}
+      {layout && pagesLeaving !== null && pagesPlace && (
+        <SidePanel
+          title="Pages"
+          holds="pages"
+          side={pagesPlace.side}
+          size={pagesPlace.size}
+          leaving={pagesLeaving}
+          waiting={!panels}
+          above={fromBelow && turnControls(true)}
+          onClose={closePanel}
         >
-          {narrow && <SkyHoldControl inMenu />}
-        </panels.PageOverview>
+          {panels && (
+            <panels.PageOverview
+              book={store}
+              pages={book.pages}
+              current={tools.current}
+              inView={inView}
+              removed={tools.removedNumber}
+              onUndoRemoval={tools.putBack}
+              onDismissRemoval={tools.dismissRemoval}
+              onGo={tools.go}
+              onAdd={tools.add}
+              onMove={tools.move}
+              onRemove={tools.remove}
+            >
+              {narrow && <SkyHoldControl inMenu />}
+            </panels.PageOverview>
+          )}
+        </SidePanel>
       )}
     </div>
   );

@@ -231,8 +231,8 @@ describe("the properties panel (DESIGN.md, Layout: the three places)", () => {
     two();
     await press("Paper");
     await press("Pages");
-    expect(screen.queryByRole("complementary")).toBeNull();
-    expect(screen.getByRole("dialog", { name: "Pages" })).toBeDefined();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 250)));
+    expect(screen.getAllByRole("complementary").map((panel) => panel.getAttribute("aria-label"))).toEqual(["Pages"]);
   });
 
   it("leaves the dock as it is, whatever is selected", async () => {
@@ -581,15 +581,54 @@ describe("a copy of a text box", () => {
 });
 
 describe("the page overview (PRD FR-17)", () => {
-  const overview = () => within(screen.getByRole("dialog", { name: "Pages" }));
+  const overview = () => within(screen.getByRole("complementary", { name: "Pages" }));
+  const hit = (name: string) => act(async () => void (button(name).focus(), fireEvent.click(button(name))));
 
-  it("goes to a page that is chosen in it", async () => {
-    open();
+  it("stands as a catalogue beside the book, with the keyboard on the page in use", async () => {
+    open((book) => {
+      book.lastPage = 4;
+    });
     await press("Pages");
     expect(overview().getAllByRole("button", { name: /^Go to page/ })).toHaveLength(12);
+    expect(screen.getByRole("complementary", { name: "Pages" }).getAttribute("data-side")).toBe("left");
+    expect(document.activeElement).toBe(button("Go to page 5"));
+    // Both pages that lie open are marked; one stop for Tab.
+    expect(overview().getAllByRole("button", { current: "page" }).map((one) => one.getAttribute("aria-label"))).toEqual([
+      "Go to page 5",
+      "Go to page 6",
+    ]);
+    expect(overview().getAllByRole("button", { name: /^Go to page/ }).filter((one) => one.tabIndex === 0)).toEqual([
+      button("Go to page 5"),
+    ]);
+  });
+
+  it("turns the book to a page that is pressed, and stays", async () => {
+    open();
+    await press("Pages");
     await press("Go to page 7");
-    expect(screen.queryByRole("dialog")).toBeNull();
     expect(turnedTo()).toBe("Page 7–8 of 12");
+    expect(overview().getByRole("group", { name: "Page 7 of 12" })).toBeDefined();
+    await press("Close pages");
+    expect(document.activeElement).toBe(button("Pages"));
+  });
+
+  it("goes from page to page by the arrow keys without turning the book", async () => {
+    open();
+    await press("Pages");
+    await key("ArrowRight", {}, button("Go to page 1"));
+    expect(document.activeElement).toBe(button("Go to page 2"));
+    await key("End", {}, button("Go to page 2"));
+    expect(document.activeElement).toBe(button("Go to page 12"));
+    expect(turnedTo()).toBe("Page 1–2 of 12");
+    // The buttons under the list are for the page that has the keyboard.
+    expect(overview().getByRole("group", { name: "Page 12 of 12" })).toBeDefined();
+  });
+
+  it("follows the book where it is turned by the page buttons", async () => {
+    open();
+    await press("Pages");
+    await press("Next page");
+    expect(overview().getByRole("group", { name: "Page 3 of 12" })).toBeDefined();
   });
 
   it("adds, moves, and removes pages by buttons and keys, and says a removed one can come back", async () => {
@@ -604,32 +643,36 @@ describe("the page overview (PRD FR-17)", () => {
     await key("ArrowLeft", { altKey: true }, button("Go to page 2"));
     expect(ids().slice(0, 3)).toEqual([a, b, c]);
     expect(button("Move page 1 earlier").disabled).toBe(true);
-    await press("Remove page 2");
+    await key("Delete", {}, button("Go to page 2"));
+    await key("ArrowRight", {}, button("Go to page 1"));
     expect(pages()).toHaveLength(11);
     expect(screen.getByRole("alert").textContent).toBe("Page 2 is removed.");
     await press("Undo removing the page");
     expect(ids().slice(0, 3)).toEqual([a, b, c]);
-    // An added page takes the paper of the one before it.
+    expect(document.activeElement).toBe(button("Go to page 2"));
+    // An added page goes after the page in use and takes its paper, and the book turns to it.
     await press("Go to page 3");
-    await press("Pages");
     await press("Add a page");
     expect(pages()).toHaveLength(13);
     expect(pages()[3].paper).toEqual({ kind: "lined", tone: "cream" });
+    expect(turnedTo()).toBe("Page 3–4 of 13");
+    expect(overview().getByRole("group", { name: "Page 4 of 13" })).toBeDefined();
   });
 
   it("keeps the keyboard where it was working when a page moves or goes", async () => {
     open();
     await press("Pages");
-    const hit = (name: string) => act(async () => void (button(name).focus(), fireEvent.click(button(name))));
-    // The button goes with its page.
+    // The button stays with the page it moves.
     await hit("Move page 1 later");
     expect(document.activeElement).toBe(button("Move page 2 later"));
-    // At the end of the row its own button is of no more use: the page itself has the keyboard.
+    // At the end its own button is of no more use: the page itself has the keyboard.
     await hit("Move page 2 earlier");
     expect(document.activeElement).toBe(button("Go to page 1"));
     // A page that goes leaves the keyboard on the one that takes its place.
+    await key("ArrowRight", {}, button("Go to page 1"));
     await hit("Remove page 2");
     expect(document.activeElement).toBe(button("Go to page 2"));
+    await key("End", {}, button("Go to page 2"));
     await hit("Remove page 11");
     expect(document.activeElement).toBe(button("Go to page 10"));
   });
@@ -642,7 +685,7 @@ describe("the page overview (PRD FR-17)", () => {
     expect(button("Remove page 1").disabled).toBe(true);
   });
 
-  it("keeps a book at 60 pages at most", async () => {
+  it("keeps a book at 60 pages at most, and says so", async () => {
     const { pages } = open((book) => {
       while (book.pages.length < MAX_PAGES - 1) book.pages.push({ ...book.pages[0], id: `more${book.pages.length}` });
     });
@@ -650,6 +693,7 @@ describe("the page overview (PRD FR-17)", () => {
     await press("Add a page");
     expect(pages()).toHaveLength(MAX_PAGES);
     expect(button("Add a page").disabled).toBe(true);
+    expect(overview().getByText("A book holds 60 pages.")).toBeDefined();
   });
 });
 

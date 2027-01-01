@@ -21,9 +21,9 @@ describe("the book moving aside for a panel", () => {
         const [layout, setLayout] = useGlidingLayout(viewport, aside);
         useGlide({ layout, setLayout, aside, prepare, layers });
       },
-      { initialProps: { aside: false } },
+      { initialProps: { aside: null as "properties" | "catalogue" | null } },
     );
-    await act(async () => rerender({ aside: true }));
+    await act(async () => rerender({ aside: "properties" }));
     expect(animate.mock.calls[0][1]).toMatchObject({ duration: 280 });
   });
 
@@ -39,10 +39,10 @@ describe("the book moving aside for a panel", () => {
         const [layout, setLayout] = useGlidingLayout(viewport, aside);
         useGlide({ layout, setLayout, aside, prepare, layers, stage });
       },
-      { initialProps: { aside: false } },
+      { initialProps: { aside: null as "properties" | "catalogue" | null } },
     );
     expect(stage.current.hasAttribute("data-gliding")).toBe(false);
-    await act(async () => rerender({ aside: true }));
+    await act(async () => rerender({ aside: "properties" }));
     expect(stage.current.hasAttribute("data-gliding")).toBe(true);
     await act(async () => arrive());
     expect(stage.current.hasAttribute("data-gliding")).toBe(false);
@@ -58,10 +58,10 @@ describe("the book moving aside for a panel", () => {
         const [layout, setLayout] = useGlidingLayout(viewport, aside);
         useGlide({ layout, setLayout, aside, prepare, layers, stage });
       },
-      { initialProps: { aside: false } },
+      { initialProps: { aside: null as "properties" | "catalogue" | null } },
     );
     return {
-      ask: (aside: boolean) => act(async () => rerender({ aside })),
+      ask: (aside: boolean) => act(async () => rerender({ aside: aside ? "properties" : null })),
       marked: () => stage.current.hasAttribute("data-gliding"),
     };
   }

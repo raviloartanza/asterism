@@ -14,6 +14,8 @@ import type { BookStore } from "@/store/book-store";
 import { markUsed, wasUsed } from "@/ui/tool-used";
 
 export type Panel = "properties" | "pages" | null;
+/** The page overview is a catalogue (DESIGN.md, Layout). */
+export const kindOf = (panel: Panel) => (panel === null ? null : panel === "pages" ? "catalogue" : "properties");
 /** A tool that waits for the page. */
 export type Tool = "write" | null;
 
@@ -36,6 +38,7 @@ export function useTools({
   editing,
   inView,
   show,
+  jump,
   live,
   tool,
   setTool,
@@ -45,14 +48,15 @@ export function useTools({
   editing: Editing;
   /** The indices of the pages in view. */
   inView: number[];
-  /** Brings a page into view. */
+  /** Brings a page into view at once, and by turning to it. */
   show: (index: number) => void;
+  jump: (index: number) => void;
   live: boolean;
   /** The tool in use, held by the view: the turning of the pages is told of it too. */
   tool: Tool;
   setTool: (tool: Tool) => void;
 }) {
-  const [panel, setPanel] = useState<Panel>(null);
+  const [panel, openPanel] = useState<Panel>(null);
   /** Taken by the keyboard, which the line above the dock then speaks to. */
   const [keyed, setKeyed] = useState(false);
   const [used, setWritten] = useState(() => wasUsed("write"));
@@ -84,6 +88,11 @@ export function useTools({
   const [last, setLast] = useState<string | null>(null);
   /** A page just taken out, to be put back from the notice. */
   const [removed, setRemoved] = useState<{ page: Page; index: number } | null>(null);
+  /** What the notice says is over with the panel it stood in. */
+  const setPanel = useCallback((next: Panel) => {
+    openPanel(next);
+    if (next !== "pages") setRemoved(null);
+  }, []);
   const selected = editing.selection?.pageId ?? null;
   const [lastSelected, setLastSelected] = useState(selected);
   if (selected !== lastSelected) {
@@ -94,9 +103,9 @@ export function useTools({
   /** The page a tool acts on: the one last used, while it is in view, else the first in view. */
   const current = inView.find((index) => book.pages[index].id === last) ?? inView[0];
 
-  const latest = useRef({ editing, inView, show, current });
+  const latest = useRef({ editing, inView, show, jump, current });
   useLayoutEffect(() => {
-    latest.current = { editing, inView, show, current };
+    latest.current = { editing, inView, show, jump, current };
   });
 
   /** Takes the latest change back, or does it again, and goes where it can be seen. */
@@ -168,15 +177,15 @@ export function useTools({
       store.apply({ type: "set-papers", papers: store.book()!.pages.map((page) => ({ pageId: page.id, paper })) });
     },
 
-    /** Adds a page after the one the tools act on, and goes to it. */
-    add() {
+    /** Adds a page after one, with its paper, and turns to it. */
+    add(after: number) {
       const made = store.book()!;
-      const at = latest.current.current + 1;
-      const page = newPage(made, at, crypto.randomUUID());
-      if (!taken(() => store.apply({ type: "add-page", page, index: at }))) return;
+      const page = newPage(made, after + 1, crypto.randomUUID());
+      if (!taken(() => store.apply({ type: "add-page", page, index: after + 1 }))) return null;
       setRemoved(null);
       setLast(page.id);
-      show(at);
+      latest.current.jump(after + 1);
+      return page.id;
     },
 
     move(pageId: string, to: number) {
@@ -199,11 +208,11 @@ export function useTools({
     },
     dismissRemoval: () => setRemoved(null),
 
+    /** A page is pressed in the overview: the book turns to it, and the overview stays. */
     go(index: number) {
-      setPanel(null);
-      setRemoved(null);
+      latest.current.editing.finish();
       setLast(store.book()!.pages[index].id);
-      show(index);
+      latest.current.jump(index);
     },
 
     /** Carries the text that did not fit to the top of the next page, adding one at the end. */

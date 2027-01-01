@@ -180,9 +180,12 @@ export function useTurning({
     [swap],
   );
 
-  /** Starts a turn; false when there is no page that way. */
+  /**
+   * Starts a turn; false when there is no page that way. `target`, where it is not the view
+   * next door, is the first page of the view the one sheet lands on.
+   */
   const begin = useCallback(
-    (direction: 1 | -1, held: Held, by: "play" | "drag") => {
+    (direction: 1 | -1, held: Held, by: "play" | "drag", target?: number) => {
       // A sheet whose scene was lost will never land: it is forgotten.
       if (job.current && !latest.current.scene) job.current = null;
       if (job.current) {
@@ -195,7 +198,7 @@ export function useTurning({
       if (!layout) return false;
       const made = latest.current.book;
       const from = viewOf(index, layout.shown, made.pages.length).first;
-      const sides = sheetSides(from, direction, layout.shown, made.pages.length);
+      const sides = sheetSides(from, direction, layout.shown, made.pages.length, target);
       if (!sides) return false;
 
       const current: Job = { direction, held, handle: null, point: null, released: null };
@@ -232,6 +235,21 @@ export function useTurning({
       return true;
     },
     [picture, swap],
+  );
+
+  /** Turns to the view that holds a page, however far it is, with one sheet (PRD FR-17). */
+  const jump = useCallback(
+    (to: number) => {
+      // A sheet in the air lands; one that is still being painted is given up.
+      job.current?.handle?.finish();
+      job.current = null;
+      const { layout, index, book } = latest.current;
+      if (!layout) return go(to);
+      const count = book.pages.length;
+      const [from, there] = [index, to].map((at) => viewOf(Math.min(at, count - 1), layout.shown, count).first);
+      if (there !== from) begin(there > from ? 1 : -1, "bottom", "play", there);
+    },
+    [begin],
   );
 
   /** The held corner goes to `point`, in CSS pixels of the view. */
@@ -303,5 +321,5 @@ export function useTurning({
   const shown = useCallback(() => setDrawn(true), []);
 
   // Without the scene there is no sheet in the air, and the flat pages are in sight.
-  return { first, turning: scene ? turning : null, leaving, drawn: drawn && scene !== null, picture, shown, show, prepare, begin, drag, release, finish, rest };
+  return { first, turning: scene ? turning : null, leaving, drawn: drawn && scene !== null, picture, shown, show, jump, prepare, begin, drag, release, finish, rest };
 }

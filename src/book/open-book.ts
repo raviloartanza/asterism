@@ -57,6 +57,22 @@ export function panelPlace({ width, height }: Viewport): PanelPlace {
   return { side: "bottom", size: Math.round(height * (width >= 768 ? 0.4 : 0.45)) };
 }
 
+/**
+ * Where a catalogue stands, such as the page overview (DESIGN.md, Layout): a plate at the left
+ * edge of a laptop and of a window too low to give it the bottom, and from the bottom of a
+ * tablet, 45% high, and of a phone, 55% high.
+ */
+export function cataloguePlace({ width, height }: Viewport): PanelPlace {
+  if (width > height && height < 500) return { side: "left", size: Math.min(340, Math.round(width * 0.45)) };
+  if (width >= 1024) return { side: "left", size: 340 };
+  return { side: "bottom", size: Math.round(height * (width >= 768 ? 0.45 : 0.55)) };
+}
+
+/** The two kinds of panel the book makes way for; one stands at a time. */
+export type PanelKind = "properties" | "catalogue";
+export const placeOf = (viewport: Viewport, panel: PanelKind) =>
+  panel === "catalogue" ? cataloguePlace(viewport) : panelPlace(viewport);
+
 /** What is kept free under the book: for the dock, or for a panel that comes from below. */
 export function keptUnder({ width, height }: Viewport, place: PanelPlace | null): number {
   if (place?.side === "bottom") return place.size + 8;
@@ -69,15 +85,17 @@ export function keptUnder({ width, height }: Viewport, place: PanelPlace | null)
 export const TOP_ROW = 60;
 
 /**
- * `panel`: whether one is open. The book moves aside, or up, and stays whole. Where something is
- * selected on a phone, `stands` is how far down its page, in page units: the page then keeps its
- * size and moves up behind a panel from below, far enough that the place is in view above it.
+ * `panel`: the one that is open, if any. The book moves aside, or up, and stays whole. Where
+ * something is selected on a phone with the properties panel, `stands` is how far down its
+ * page, in page units: the page then keeps its size and moves up behind a panel from below,
+ * far enough that the place is in view above it.
  */
-export function openBookLayout(viewport: Viewport, panel = false, stands: number | null = null): Layout {
+export function openBookLayout(viewport: Viewport, panel: PanelKind | null = null, stands: number | null = null): Layout {
   const { dpr } = viewport;
   const shown = pagesShown(viewport);
-  const asked = panel ? panelPlace(viewport) : null;
-  const over = asked?.side === "bottom" && viewport.width < 768 && stands !== null ? asked : null;
+  const asked = panel ? placeOf(viewport, panel) : null;
+  const over =
+    panel === "properties" && asked?.side === "bottom" && viewport.width < 768 && stands !== null ? asked : null;
   const place = over ? null : asked;
   const beside = place && place.side !== "bottom" ? place.size : 0;
   const from = place?.side === "left" ? beside : 0;
@@ -161,17 +179,27 @@ export type Turn = {
   under: { left: number | null; right: number | null };
 };
 
-export function turnOf(first: number, direction: 1 | -1, shown: PagesShown, count: number): Turn | null {
-  const to = first + direction * shown;
-  if (to < 0 || to >= count) return null;
+/**
+ * The sheet of a turn from `first`, the way of `direction`, to the view next to it or, for a
+ * jump from the overview of pages, to `to`, the first page of any other view: one sheet that
+ * carries the page in view on one side and the page asked for on the other.
+ */
+export function turnOf(
+  first: number,
+  direction: 1 | -1,
+  shown: PagesShown,
+  count: number,
+  to: number = first + direction * shown,
+): Turn | null {
+  if (to < 0 || to >= count || to === first) return null;
   // The sheet and what lies under it are the same whichever way it goes.
-  const low = Math.min(first, to);
-  if (shown === 1) return { to, front: low, back: null, under: { left: null, right: low + 1 } };
+  const [low, high] = [Math.min(first, to), Math.max(first, to)];
+  if (shown === 1) return { to, front: low, back: null, under: { left: null, right: high } };
   return {
     to,
     front: low + 1,
-    back: low + 2,
-    under: { left: low, right: low + 3 < count ? low + 3 : null },
+    back: high,
+    under: { left: low, right: high + 1 < count ? high + 1 : null },
   };
 }
 
@@ -196,8 +224,8 @@ export function restingSides(first: number, shown: PagesShown, count: number): S
 }
 
 /** The two sides of the sheet in the air, and the pages at rest before, under, and after. */
-export function sheetSides(first: number, direction: 1 | -1, shown: PagesShown, count: number) {
-  const turn = turnOf(first, direction, shown, count);
+export function sheetSides(first: number, direction: 1 | -1, shown: PagesShown, count: number, target?: number) {
+  const turn = turnOf(first, direction, shown, count, target);
   if (!turn) return null;
   const { to, front, back, under } = turn;
   const beneath: Sides =

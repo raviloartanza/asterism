@@ -81,12 +81,34 @@ test("the Paper panel's two rows share their two edges, and its pieces of a row 
   expect(await quiet.evaluate((key) => getComputedStyle(key).borderImageSource)).toBe("none");
 });
 
+test("the pages stand in a catalogue beside the book, which turns to the one pressed", async ({ page }) => {
+  await takeBook(page);
+  const sheet = emptyPage(page);
+  await tool(page, "Pages").click();
+  const overview = page.getByRole("complementary", { name: "Pages" });
+  // The book has made way for it: nothing of the page is under the plate, and the dock is not either.
+  await expect.poll(async () => shared(await box(sheet), await box(overview))).toBe(0);
+  expect(shared(await box(overview), await box(page.getByRole("toolbar", { name: "Tools" })))).toBe(0);
+  // Every thumbnail and every button of the plate is a target a finger can hit.
+  for (const control of await overview.getByRole("button").all()) {
+    const at = await box(control);
+    expect(Math.min(at.width, at.height)).toBeGreaterThanOrEqual(44);
+  }
+  // Drawn when they come into sight: those at the top of the list are there.
+  await expect(overview.locator("li").first().locator("canvas")).toHaveAttribute("data-drawn", "");
+
+  await overview.getByRole("button", { name: "Go to page 5", exact: true }).click();
+  await expect(page.getByRole("status", { name: /^Page 5/ })).toBeAttached();
+  await expect(overview).toBeVisible();
+  await expect(overview.getByRole("group", { name: "Page 5 of 12" })).toBeVisible();
+});
+
 test("pages are put in order by dragging, a removed one comes back, and undo takes back both", async ({ page }) => {
   await takeBook(page);
   await write(page, "The first of them");
   await page.keyboard.press("Escape");
   await tool(page, "Pages").click();
-  const overview = page.getByRole("dialog", { name: "Pages" });
+  const overview = page.getByRole("complementary", { name: "Pages" });
   const slot = (index: number) => overview.locator(`[data-slot="${index}"]`);
   const written = await slot(0).getAttribute("data-page-id");
 
@@ -114,7 +136,7 @@ test("the page the book lies open at still shows when the keyboard is on it", as
   await takeBook(page);
   await tool(page, "Pages").focus();
   await page.keyboard.press("Enter");
-  const current = page.getByRole("dialog", { name: "Pages" }).getByRole("button", { name: "Go to page 1", exact: true });
+  const current = page.getByRole("complementary", { name: "Pages" }).getByRole("button", { name: "Go to page 1", exact: true });
   // Two rings: the gold one of where the book lies, which stays, and the focus's own round it.
   const rings = () =>
     current.evaluate((element) => ({
@@ -247,7 +269,7 @@ test("one panel stands at a time", async ({ page }) => {
     await expect(panel).toHaveCount(0);
   }
   await pages.click();
-  await expect(page.getByRole("dialog", { name: "Pages" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Pages" })).toBeVisible();
   await expect(panel).toHaveCount(0);
 });
 
