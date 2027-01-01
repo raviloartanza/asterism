@@ -485,7 +485,7 @@ export function BookView({
             setPanel("properties");
           }}
           stand={narrow ? null : byItem}
-          Plate={panels?.BarPlate}
+          Content={panels?.PlateContent}
           onPlate={() => setPlates(true)}
         />
       )}

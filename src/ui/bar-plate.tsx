@@ -3,12 +3,10 @@
 /**
  * The small plate at the item bar, for the typeface or the colour (DESIGN.md, The three
  * places): what is changed most, without opening the panel. It stands over the bar, under it
- * where there is no room, and on a phone over the docked bar with the item left in view.
+ * where there is no room, and on a phone over the docked bar with the item left in view. The
+ * plate stands at once; what it holds (plate-content.tsx) may still be on its way.
  */
-import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
-import type { ItemActions } from "./offers";
-import { Finishes, Inks } from "./swatches";
-import { TypefaceList } from "./typeface-list";
+import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 
 export type Plate = "typeface" | "colour";
 const NAMES: Record<Plate, string> = { typeface: "Typeface", colour: "Colour" };
@@ -41,19 +39,24 @@ export function placeFor({ bar, item, height, wanted }: { bar: Edges; item?: Edg
 
 export function BarPlate({
   kind,
-  actions,
+  item,
   piece,
   byKey,
   onClose,
+  children,
 }: {
   kind: Plate;
-  actions: ItemActions;
+  /** The id of the item whose bar this is. */
+  item: string;
   /** The piece of the bar it belongs to. */
   piece: RefObject<HTMLButtonElement | null>;
   /** Asked for by keyboard: the keyboard goes into it. */
   byKey: boolean;
   onClose: () => void;
+  /** What it holds; none while that is on its way. */
+  children?: ReactNode;
 }) {
+  const waiting = !children;
   const plate = useRef<HTMLDivElement>(null);
   // Over the bar, or under it, and clear of the item either way, so that what is chosen is
   // seen on it; over the item only where neither side of it has the room.
@@ -61,7 +64,7 @@ export function BarPlate({
     const element = plate.current!;
     const bar = piece.current!.closest("[role=toolbar]")!.getBoundingClientRect();
     const at = piece.current!.getBoundingClientRect();
-    const item = document.querySelector(`[data-item="${actions.item.id}"]`)?.getBoundingClientRect();
+    const beside = document.querySelector(`[data-item="${item}"]`)?.getBoundingClientRect();
     element.style.maxHeight = "";
     const wanted = Math.min(element.offsetHeight, ENOUGH);
     const middle = at.left + at.width / 2 - element.offsetWidth / 2;
@@ -70,7 +73,7 @@ export function BarPlate({
     const dock = document.querySelector(".dock")?.getBoundingClientRect();
     const onDock = dock && dock.top > bar.top && dock.left < left + element.offsetWidth && dock.right > left;
     const height = Math.min(window.visualViewport?.height ?? window.innerHeight, onDock ? dock.top : Infinity);
-    const { above, edge, room } = placeFor({ bar, item, height, wanted });
+    const { above, edge, room } = placeFor({ bar, item: beside, height, wanted });
     element.style.top = above ? "" : `${edge}px`;
     element.style.bottom = above ? `${window.innerHeight - edge}px` : "";
     element.style.maxHeight = `${room}px`;
@@ -79,8 +82,10 @@ export function BarPlate({
   useLayoutEffect(() => {
     if (!byKey) return;
     const element = plate.current!;
+    // Until what it holds is here, the plate itself has the keyboard.
+    if (waiting) return element.focus({ preventScroll: true });
     (element.querySelector<HTMLElement>("[aria-pressed=true]") ?? element.querySelector("button"))?.focus();
-  }, [byKey]);
+  }, [byKey, waiting]);
   useLayoutEffect(() => {
     const away = (event: Event) => {
       const target = event.target as Node;
@@ -98,19 +103,20 @@ export function BarPlate({
     onClose();
     piece.current?.focus();
   };
-  const { item, paper } = actions;
   return (
-    <div ref={plate} role="dialog" aria-label={NAMES[kind]} data-chrome data-controls className="bar-plate plate" onKeyDown={onKeyDown}>
-      <div className="bar-plate-body">
-        {kind === "typeface" ? (
-          <TypefaceList chosen={item.typeface} recent={actions.recent} onChoose={(typeface) => void actions.wear({ typeface })} />
-        ) : (
-          <>
-            <Inks item={item} paper={paper} onPick={(colour) => actions.look({ colour, finish: "ink" })} />
-            <Finishes item={item} paper={paper} onPick={(finish) => actions.look({ finish })} />
-          </>
-        )}
-      </div>
+    <div
+      ref={plate}
+      role="dialog"
+      aria-label={NAMES[kind]}
+      aria-busy={waiting || undefined}
+      data-waiting={waiting || undefined}
+      tabIndex={-1}
+      data-chrome
+      data-controls
+      className="bar-plate plate"
+      onKeyDown={onKeyDown}
+    >
+      <div className="bar-plate-body">{children}</div>
     </div>
   );
 }

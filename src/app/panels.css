@@ -810,24 +810,6 @@
 
   /* ——— The small plate at the item bar ——— */
 
-  .bar-plate {
-    position: fixed;
-    z-index: 41;
-    display: flex;
-    flex-direction: column;
-    width: min(18.5rem, 100vw - 1rem);
-    padding: 0.5rem;
-  }
-
-  .bar-plate-body {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
   .bar-plate .typeface-list {
     grid-template-columns: 1fr;
     margin-top: 0;

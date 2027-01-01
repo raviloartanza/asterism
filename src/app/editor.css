@@ -407,6 +407,73 @@
         opacity var(--duration-reduced) linear;
     }
   }
+  .bar-plate {
+    position: fixed;
+    z-index: 41;
+    display: flex;
+    flex-direction: column;
+    width: min(18.5rem, 100vw - 1rem);
+    padding: 0.5rem;
+  }
+
+  .bar-plate-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* ——— A plate that waits: it stands at once, what it holds fades in (DESIGN.md, Waiting) ——— */
+
+  .side-panel-body > *,
+  .bar-plate-body > * {
+    animation: fade-in var(--duration-panel-change) var(--ease-panel-open);
+  }
+
+  /* Tall enough to be the plate it will be, and to be placed by. */
+  .bar-plate[data-waiting] {
+    min-height: 15rem;
+  }
+
+  /* From 300 ms on, a light runs round its edge until all is there. */
+  :is(.side-panel, .bar-plate)[data-waiting]::before {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    padding: 2px;
+    border-radius: 8px;
+    background: conic-gradient(from var(--lap), transparent 0 62%, var(--color-focus) 84%, transparent);
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+    opacity: 0;
+    animation:
+      lap var(--duration-lap) linear infinite,
+      appear var(--duration-feedback) linear var(--duration-waiting) forwards;
+  }
+
+  @keyframes appear {
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* Nothing runs: after the same while its edge is simply lit. */
+  @media (prefers-reduced-motion: reduce) {
+    :is(.side-panel, .bar-plate)[data-waiting]::before {
+      background: color-mix(in oklab, var(--color-focus) 55%, transparent);
+      animation: appear var(--duration-reduced) linear var(--duration-waiting) forwards;
+    }
+
+    .side-panel-body > *,
+    .bar-plate-body > * {
+      animation-duration: var(--duration-reduced);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     /* A handle is at its size at once. */
     .item-grip svg {

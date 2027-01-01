@@ -4,14 +4,15 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { newTextBox } from "@/book/new";
 import type { TextBox } from "@/book/types";
-import { BarPlate, placeFor } from "./bar-plate";
+import { placeFor } from "./bar-plate";
 import { ItemBar } from "./item-bar";
 import type { ItemActions } from "./offers";
+import { PlateContent } from "./plate-content";
 
 vi.mock("@/page/typefaces", () => ({ fontOf: () => "18px serif" }));
 afterEach(cleanup);
 
-function open(box: Partial<TextBox> = {}, recent: TextBox["typeface"][] = []) {
+function open(box: Partial<TextBox> = {}, recent: TextBox["typeface"][] = [], held = false) {
   const actions = {
     item: newTextBox({ id: "t", x: 540, y: 300, width: 400, text: "Sea", lines: ["Sea"], ...box }),
     paper: { kind: "plain", tone: "white" },
@@ -30,24 +31,27 @@ function open(box: Partial<TextBox> = {}, recent: TextBox["typeface"][] = []) {
     remove: vi.fn(),
   } satisfies ItemActions;
   const asked = vi.fn();
+  /** Brings what the plate holds, where it was held back. */
+  let arrive = () => {};
   function Bar() {
-    const [Plate, setPlate] = useState<typeof BarPlate>();
+    const [Content, setContent] = useState<typeof PlateContent>();
+    arrive = () => setContent(() => PlateContent);
     return (
       <ItemBar
         actions={actions}
         detailed={false}
         onDetails={() => {}}
         stand={null}
-        Plate={Plate}
+        Content={Content}
         onPlate={() => {
           asked();
-          setPlate(() => BarPlate);
+          if (!held) arrive();
         }}
       />
     );
   }
   render(<Bar />);
-  return { actions, asked };
+  return { actions, asked, arrive: () => act(async () => arrive()) };
 }
 
 const bar = () => within(screen.getByRole("toolbar"));
@@ -101,6 +105,27 @@ describe("the item bar's typeface and colour (DESIGN.md, The three places)", () 
     await press(bar().getByRole("button", { name: "Typeface: Caveat" }));
     const last = within(screen.getByRole("group", { name: "Last used" }));
     expect(last.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Lora", "Caveat"]);
+  });
+
+  it("stands at once, empty and said to be busy, while what it holds is on its way", async () => {
+    const { arrive } = open({}, [], true);
+    await press(bar().getByRole("button", { name: "Typeface: Caveat" }));
+    const plate = screen.getByRole("dialog", { name: "Typeface" });
+    expect(plate.getAttribute("aria-busy")).toBe("true");
+    expect(plate.hasAttribute("data-waiting")).toBe(true);
+    expect(within(plate).queryByRole("button")).toBeNull();
+    await arrive();
+    expect(plate.hasAttribute("aria-busy")).toBe(false);
+    expect(within(plate).getByRole("button", { name: "Lora" })).toBeDefined();
+  });
+
+  it("takes the keyboard to the choice in use when what it holds arrives", async () => {
+    const { arrive } = open({}, [], true);
+    const piece = bar().getByRole("button", { name: "Typeface: Caveat" });
+    // Asked for by keyboard: a click without a pointer.
+    await act(async () => void fireEvent.click(piece, { detail: 0 }));
+    await arrive();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Caveat");
   });
 
   it("is put away by a press elsewhere", async () => {

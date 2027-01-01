@@ -17,7 +17,7 @@ import {
 import { facesOf, TYPEFACES } from "@/book/typefaces";
 import { inkOn, SIZE } from "@/book/types";
 import { fontOf } from "@/page/typefaces";
-import type { BarPlate, Plate } from "./bar-plate";
+import { BarPlate, type Plate } from "./bar-plate";
 import { Button } from "./button";
 import type { Cut } from "./icons/burin.mts";
 import { Icon } from "./icons/icon";
@@ -154,7 +154,7 @@ export function ItemBar({
   detailed,
   onDetails,
   stand,
-  Plate: PlatePanel,
+  Content,
   onPlate,
 }: {
   actions: ItemActions;
@@ -162,8 +162,8 @@ export function ItemBar({
   detailed: boolean;
   onDetails: () => void;
   stand: ((size: { width: number; height: number }) => Spot) | null;
-  /** The small plates of the bar, once their code is here: `onPlate` asks for it. */
-  Plate?: ComponentType<Parameters<typeof BarPlate>[0]>;
+  /** What the bar's small plates hold, once its code is here: `onPlate` asks for it. */
+  Content?: ComponentType<{ kind: Plate; actions: ItemActions }>;
   onPlate?: () => void;
 }) {
   const { item, paper } = actions;
@@ -267,14 +267,16 @@ export function ItemBar({
     >
       {offer.bar.map((piece) => pieces[piece])}
     </div>
-      {open && PlatePanel && (
-        <PlatePanel
+      {open && (
+        <BarPlate
           kind={open.kind}
           byKey={open.byKey}
-          actions={actions}
+          item={item.id}
           piece={open.kind === "typeface" ? typeface : colour}
           onClose={close}
-        />
+        >
+          {Content && <Content kind={open.kind} actions={actions} />}
+        </BarPlate>
       )}
     </>
   );
