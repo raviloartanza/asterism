@@ -3,14 +3,18 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { newBook, newTextBox } from "@/book/new";
-import type { TextBox } from "@/book/types";
+import { newPhoto } from "@/book/photo";
+import type { Item, TextBox } from "@/book/types";
 import { createBookStore, type BookStore } from "@/store/book-store";
+import { Cropper } from "./cropper";
 import { FlatPage } from "./flat-page";
 import { useEditing } from "./use-editing";
 
 // next/font is a step of the build; here a family name is enough.
 /** Whether a typeface can be had, as a test says. */
 const loading = vi.hoisted(() => ({ there: true as boolean }));
+// No picture is decoded here; its size is what the crop asks for.
+vi.mock("./photos", async (original) => ({ ...(await original<typeof import("./photos")>()), naturalSize: async () => ({ width: 2048, height: 1536 }) }));
 vi.mock("./typefaces", () => ({
   fontOf: (box: { size: number; weight: number }) => `${box.weight} ${box.size}px serif`,
   loadTypeface: async () => loading.there,
@@ -28,16 +32,17 @@ function Harness({ store, tool = false }: { store: BookStore; tool?: boolean }) 
       spine="left"
       editing={editing}
       tool={tool}
+      Cropper={Cropper}
     />
   );
 }
 
-function open(...boxes: TextBox[]) {
+function open(...boxes: Item[]) {
   return openWith(false, ...boxes);
 }
 
 /** The same page, with the Write tool in use or not. */
-function openWith(tool: boolean, ...boxes: TextBox[]) {
+function openWith(tool: boolean, ...boxes: Item[]) {
   let next = 0;
   const book = newBook({ title: "", now: 1, makeId: () => `id${next++}` });
   book.pages[0].items.push(...boxes);
@@ -441,5 +446,33 @@ describe("bold, italic, and underline by their usual keys", () => {
     key(field(), "B", { ctrlKey: true });
     key(field(), "Escape");
     expect(items(store)[0]).toMatchObject({ italic: true, weight: 400, underline: true, text: "Sea" });
+  });
+});
+
+describe("two taps on a photo (DESIGN.md, Photos and Mounts, Cropping)", () => {
+  const photo = () => screen.getByRole("group", { name: "Photo" });
+  const tap = () =>
+    act(async () => {
+      fireEvent.pointerDown(photo(), { button: 0, pointerId: 1 });
+      fireEvent.pointerUp(photo(), { button: 0, pointerId: 1 });
+      fireEvent.click(photo());
+    });
+  const cropping = () => screen.queryByRole("group", { name: /^Crop\./ });
+  const start = () => openWith(false, newPhoto({ id: "p", photo: "f", natural: { width: 2048, height: 1536 }, x: 540, y: 720, mount: "border", seed: 1 }));
+
+  it("crop it", async () => {
+    start();
+    await tap();
+    await tap();
+    expect(cropping()).not.toBeNull();
+  });
+
+  // Let go of, or removed and brought back, it is a first tap again.
+  it("are not one where it was let go of in between", async () => {
+    start();
+    await tap();
+    key(photo(), "Escape");
+    await tap();
+    expect(cropping()).toBeNull();
   });
 });

@@ -599,7 +599,8 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     if (box.kind === "photo") {
       const last = tappedItem.current;
       tappedItem.current = { at: time, id: box.id };
-      if (last?.id === box.id && time - last.at < TWICE.within) return crop(box);
+      // Only of one already selected: one let go of, or removed and brought back, begins again.
+      if (held?.wasSelected && last?.id === box.id && time - last.at < TWICE.within) return crop(box);
     }
     if (held?.wasSelected && box.kind === "text") writeNow(() => editing.edit(page.id, box.id));
     else elementOf(box.id)?.focus();
