@@ -56,12 +56,12 @@ export async function joinStars(page: Page) {
 /**
  * Opens the closed book, its figure joined first where it has none, and waits until the open one
  * is the view. Drawn in software, as here and in CI, the first picture of the 3D book can take a
- * while.
+ * while: `wait` is how long, in milliseconds.
  */
-export async function open(page: Page) {
+export async function open(page: Page, wait = 120_000) {
   await joinStars(page);
   await openButton(page).click();
-  await expect(openBook(page)).toHaveAttribute("data-live", "true", { timeout: 120_000 });
+  await expect(openBook(page)).toHaveAttribute("data-live", "true", { timeout: wait });
 }
 
 /** Closes the open book, and waits until it is gone: the movement is drawn in software too. */

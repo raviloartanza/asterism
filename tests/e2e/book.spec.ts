@@ -4,10 +4,16 @@ import { emptyPage as sheet, open, openBook, withoutGraphics, write } from "./he
 
 test.describe.configure({ timeout: 120_000 });
 
+/**
+ * The 3D book's first opening in software: some 40 s alone on four threads (26 programs to
+ * build), and CI's runners are up to twice as slow as the fastest of them.
+ */
+const SOFTWARE_OPENING = 240_000;
+
 async function takeBook(page: Page, { graphics = false } = {}) {
   if (!graphics) await page.addInitScript(withoutGraphics);
   await page.goto("/");
-  await open(page);
+  await open(page, graphics ? SOFTWARE_OPENING : undefined);
   const book = openBook(page);
   await expect(book).toHaveAttribute("data-graphics", graphics ? /webgl2|webgpu/ : "none");
   // The flat frame goes once the 3D book is drawn.
@@ -149,8 +155,11 @@ test.describe("turning without graphics", () => {
 });
 
 test.describe("the 3D book", () => {
+  // One after another: drawn in software, each uses every thread there is, and two at once
+  // each take twice as long.
+  test.describe.configure({ mode: "default" });
   // Drawn in software here and in CI, a frame takes seconds.
-  test.beforeEach(() => test.slow());
+  test.beforeEach(() => test.setTimeout(480_000));
 
   test("turns a sheet, shows the flat pages again, and keeps what was written", async ({ page }, info) => {
     const errors: string[] = [];

@@ -70,6 +70,8 @@ async function violations(page: Page): Promise<string[]> {
 
 for (const mode of ["light", "dark"]) {
   test(`refuses nothing of the application's own, in ${mode}`, async ({ page }) => {
+    // Longer than the wait for the 3D book below, which is built in software here and in CI.
+    test.setTimeout(90_000);
     const found = await violations(page);
     await page.addInitScript((chosen) => localStorage.setItem("asterism.themeMode", chosen), mode);
     await page.goto("/", { waitUntil: "networkidle" });
