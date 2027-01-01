@@ -8,6 +8,10 @@ const HEIGHT = 1440;
 
 test.use({ viewport: { width: WIDTH * 2, height: HEIGHT }, deviceScaleFactor: 1 });
 
+/** The lab is longer than the window, and a scroll bar drawn over the picture would be read as
+ * ink on the page: WebKit draws ours in the screenshot. */
+const NO_BARS = "::-webkit-scrollbar{display:none}";
+
 /** Black text: darker than this is ink, and any pixel darker than the second may answer for it.
  * Foil is bright, so it is read as `marks`: how far a pixel stands from the paper of the lab,
  * on the same scale, short of the gutter's side that only the flat page shades. */
@@ -113,7 +117,7 @@ test("foil, room between letters, and each alignment: the flat page and the draw
   await page.getByLabel("Typeface").selectOption("looks");
   await expect(page.locator("[data-ready=true]")).toBeAttached({ timeout: 30_000 });
   await page.addStyleTag({
-    content: ".item-frame{display:none} textarea{caret-color:transparent} section{outline:none!important}",
+    content: `.item-frame{display:none} textarea{caret-color:transparent} section{outline:none!important} ${NO_BARS}`,
   });
   await expect(page.locator(`[data-item]`)).toHaveCount(4);
   const lines: string[][] = JSON.parse((await page.locator("[data-lines]").getAttribute("data-lines"))!);
@@ -167,7 +171,7 @@ for (const [set, name, boxes] of [["styles", "the eight ready styles", 8], ["vis
     await page.goto("/drawing-lab");
     await page.getByLabel("Typeface").selectOption(set);
     await expect(page.locator("[data-ready=true]")).toBeAttached({ timeout: 30_000 });
-    await page.addStyleTag({ content: ".item-frame{display:none} section{outline:none!important}" });
+    await page.addStyleTag({ content: `.item-frame{display:none} section{outline:none!important} ${NO_BARS}` });
     await expect(page.locator(`[data-item]`)).toHaveCount(boxes);
 
     const tool = await context.newPage();
@@ -190,7 +194,7 @@ for (const { id, name } of TYPEFACES) {
     await expect(page.locator("[data-ready=true]")).toBeAttached({ timeout: 30_000 });
     // Nothing but the writing: no frame, no handles, no caret.
     await page.addStyleTag({
-      content: ".item-frame{display:none} textarea{caret-color:transparent} section{outline:none!important}",
+      content: `.item-frame{display:none} textarea{caret-color:transparent} section{outline:none!important} ${NO_BARS}`,
     });
     await expect(page.locator(`[data-item]`)).toHaveCount(4);
     const lines: string[][] = JSON.parse((await page.locator("[data-lines]").getAttribute("data-lines"))!);
@@ -228,7 +232,7 @@ for (const { id, name } of TYPEFACES) {
 
     // On lined and squared paper the writing stands on the lines (PRD FR-16), in the three
     // renderings alike. The printed lines are whitened: the letters alone are compared.
-    await page.addStyleTag({ content: ":root{--color-paper-rule:white!important;--color-rubric:white!important}" });
+    await page.addStyleTag({ content: `:root{--color-paper-rule:white!important;--color-rubric:white!important} ${NO_BARS}` });
     for (const kind of ["lined", "squared"]) {
       await page.getByRole("button", { name: `${kind} paper` }).click();
       // The button lies below the two pages: they are brought back to the top of the window.
