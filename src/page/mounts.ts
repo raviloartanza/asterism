@@ -167,8 +167,9 @@ function border(context: Context, item: Photo, photo: Decoded | null, pixels: nu
   stock(context, box, pixels);
   const sheen = context.createLinearGradient(box.x, box.y, box.x + box.width, box.y + box.height);
   const white = pageColour("white");
-  sheen.addColorStop(0, "rgb(255 255 255)");
-  sheen.addColorStop(0.45, between(white, "rgb(255 255 255)", 0.65));
+  const glint = pageColour("paper-glint");
+  sheen.addColorStop(0, glint);
+  sheen.addColorStop(0.45, between(white, glint, 0.65));
   sheen.addColorStop(1, between(white, pageColour("black"), 0.02));
   context.fillStyle = sheen;
   context.fillRect(box.x, box.y, box.width, box.height);
@@ -177,7 +178,7 @@ function border(context: Context, item: Photo, photo: Decoded | null, pixels: nu
   // left of the picture, and a light along the other two sides.
   const print = rectOf(item);
   line(context, [[print.x, print.y + print.height], [print.x, print.y], [print.x + print.width, print.y]], faded(pageColour("black"), 0.22), 0.9);
-  line(context, [[print.x + print.width, print.y], [print.x + print.width, print.y + print.height], [print.x, print.y + print.height]], faded("rgb(255 255 255)", 0.8), 0.9);
+  line(context, [[print.x + print.width, print.y], [print.x + print.width, print.y + print.height], [print.x, print.y + print.height]], faded(glint, 0.8), 0.9);
   edges(context, box);
 }
 
@@ -199,7 +200,7 @@ function corner(context: Context, box: Box, sx: -1 | 1, sy: -1 | 1, size: number
   const down: Point = [px + sx * over, py - sy * size];
   const points = [tip, along, down];
   const paper = pageColour(tone === "black" ? "ivory" : "midnight");
-  const white = "rgb(255 255 255)";
+  const white = pageColour("paper-glint");
   const black = pageColour("black");
   const lift = tone === "black" ? 0.4 : 0.16;
 
@@ -302,7 +303,7 @@ function tape(context: Context, random: Random, at: Point, angle: number, short:
   const ochre = pageColour("ochre");
   const pale = between(ochre, pageColour("ivory"), 0.62);
   const dark = between(ochre, pageColour("black"), 0.35);
-  const white = "rgb(255 255 255)";
+  const white = pageColour("paper-glint");
 
   context.save();
   context.translate(...at);
@@ -491,7 +492,7 @@ function tornEdge(context: Context, item: Photo, photo: Decoded | null, pixels: 
       const turn = random() * Math.PI;
       const long = 0.5 + random() * 2;
       const lit = random() < 0.5;
-      grain.add([x, y], [x + Math.cos(turn) * long, y + Math.sin(turn) * long], lit ? "rgb(255 255 255)" : black, 0.3 + random() * 0.4, lit ? 0.4 : 0.03 + random() * 0.05);
+      grain.add([x, y], [x + Math.cos(turn) * long, y + Math.sin(turn) * long], lit ? pageColour("paper-glint") : black, 0.3 + random() * 0.4, lit ? 0.4 : 0.03 + random() * 0.05);
     }
   }
   grain.paint();
