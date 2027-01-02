@@ -15,6 +15,20 @@ export const openButton = (page: Page) => page.getByRole("button", { name: "Open
 export const openPiece = (page: Page) => page.getByRole("toolbar", { name: "Tools" }).getByRole("button", { name: "Open the book" });
 export const closeButton = (page: Page) => page.getByRole("button", { name: "Close the book" });
 export const titleField = (page: Page) => page.getByRole("textbox", { name: "Title" });
+/** A piece of the rail, on a laptop and a tablet: a section of the left panel. */
+export const railPiece = (page: Page, name: string) => page.getByRole("toolbar", { name: "Sections" }).getByRole("button", { name, exact: true });
+
+/**
+ * Brings the title into view above the open book: on a laptop and a tablet it is at the head of
+ * the left panel, which is folded at first below 1280 px (DESIGN.md, Layout and Spacing). Says
+ * whether it opened the panel for it.
+ */
+export async function showTitle(page: Page) {
+  if (await titleField(page).isVisible()) return false;
+  await railPiece(page, "Stickers").click();
+  await expect(titleField(page)).toBeVisible();
+  return true;
+}
 export const openBook = (page: Page) => page.getByRole("region", { name: "Open book" });
 
 /** A sheet of the open book that nothing is written on yet. */
@@ -72,12 +86,14 @@ export async function close(page: Page) {
 
 /**
  * Writes the book's title, which is typed above the open book alone: opens it, writes, and
- * closes it again.
+ * closes it again. The panels are left as they were.
  */
 export async function writeTitle(page: Page, title: string) {
   await open(page);
+  const shown = await showTitle(page);
   await titleField(page).fill(title);
   await titleField(page).press("Enter");
+  if (shown) await railPiece(page, "Stickers").click();
   await close(page);
 }
 

@@ -221,8 +221,9 @@ test("holds every tool and Done in sight, in a dock no higher than before", asyn
     for (const name of ["Pen", "Marker", "Gold", "Eraser", "Width", "Done"]) {
       const box = (await piece(page, name).boundingBox())!;
       const at = `${name} at ${width}x${height}`;
-      expect(box.width, at).toBeGreaterThanOrEqual(43.5);
-      expect(box.height, at).toBeGreaterThanOrEqual(43.5);
+      // A piece of the dock is 40 px under a pointer (DESIGN.md, Layout and Spacing: sizes).
+      expect(box.width, at).toBeGreaterThanOrEqual(39.5);
+      expect(box.height, at).toBeGreaterThanOrEqual(39.5);
       expect(box.x, at).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width, at).toBeLessThanOrEqual(width);
       expect(box.y + box.height, at).toBeLessThanOrEqual(height);
@@ -298,6 +299,7 @@ test("shows the way to any colour, under the inks", async ({ page }, info) => {
 
 test("holds the whole dock in sight beside a panel in a window too low for the bottom", async ({ page }, info) => {
   test.skip(info.project.name !== "laptop");
+  const section = (name: string) => page.getByRole("toolbar", { name: "Sections" }).getByRole("button", { name, exact: true });
   for (const [width, height] of [[844, 390], [932, 430]]) {
     await page.setViewportSize({ width, height });
     const inside = async (...names: string[]) => {
@@ -312,32 +314,37 @@ test("holds the whole dock in sight beside a panel in a window too low for the b
       const dockBox = (await dock(page).boundingBox())!;
       expect(dockBox.x + dockBox.width, `dock at ${width}x${height}`).toBeLessThanOrEqual(width);
     };
-    await piece(page, "Paper").click();
+    await section("Paper").click();
     await expect(page.getByRole("complementary")).toBeVisible();
-    await inside("Write", "Draw", "Next page", "Paper", "Pages");
+    await inside("Write", "Draw", "Next page");
     await piece(page, "Draw").click();
     await piece(page, "Colour: The paper’s own ink").click();
     await page.getByRole("button", { name: "More colours" }).click();
-    await expect(page.getByRole("complementary")).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Drawing" })).toBeVisible();
     await inside("Pen", "Colour: The paper’s own ink", "Next page", "Done");
     await piece(page, "Done").click();
-    await page.getByRole("complementary").waitFor({ state: "detached" });
+    // The panel stays until it is folded.
+    await page.getByRole("button", { name: /^Close (drawing|properties)$/ }).click();
+    await expect(page.getByRole("complementary")).toHaveCount(0);
   }
 });
 
-test("ends the panel above the dock in a narrow window lying down, however much it holds", async ({ page }, info) => {
+test("keeps the panel beside the upright dock in a narrow window lying down", async ({ page }, info) => {
   test.skip(info.project.name !== "laptop");
   for (const [width, height] of [[667, 375], [568, 320]]) {
     await page.setViewportSize({ width, height });
     await piece(page, "Draw").click();
     await piece(page, "Colour: The paper’s own ink").click();
     await page.getByRole("button", { name: "More colours" }).click();
-    const panel = page.getByRole("complementary");
+    const panel = page.getByRole("complementary", { name: "Drawing" });
     await expect(panel).toBeVisible();
     await expect
-      .poll(async () => (await panel.boundingBox())!.y + (await panel.boundingBox())!.height, { message: `${width}x${height}` })
-      .toBeLessThanOrEqual((await dock(page).boundingBox())!.y + 0.5);
+      .poll(async () => (await dock(page).boundingBox())!.x + (await dock(page).boundingBox())!.width - (await panel.boundingBox())!.x, {
+        message: `${width}x${height}`,
+      })
+      .toBeLessThanOrEqual(0.5);
     await piece(page, "Done").click();
-    await panel.waitFor({ state: "detached" });
+    await page.getByRole("button", { name: /^Close (drawing|properties)$/ }).click();
+    await expect(page.getByRole("complementary")).toHaveCount(0);
   }
 });

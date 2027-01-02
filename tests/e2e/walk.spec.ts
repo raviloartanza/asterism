@@ -76,14 +76,17 @@ for (const viewport of SIZES) {
       await expect(openBook(page)).toHaveAttribute("data-turning", "false", { timeout: 60_000 });
       const second = (await counter(page).getAttribute("aria-label"))!;
 
-      await button(page, "Paper").tap();
+      // In the rail, and on a phone in the bar.
+      const paper = page.getByRole("button", { name: "Paper", exact: true });
+      await paper.tap();
       const panel = page.getByRole("complementary", { name: "Paper" });
       await panel.getByRole("button", { name: "Lined paper" }).tap();
       await expect(panel.getByRole("button", { name: "Lined paper" })).toHaveAttribute("aria-pressed", "true");
       await page.keyboard.press("Escape");
       await expect(panel).toHaveCount(0);
       await picture(page, info, "lined");
-      await expect(page.locator(".save-status")).toHaveText("Saved");
+      // As the panel folds, the sign moves from its head to the rail: both are there a moment.
+      await expect(page.locator(".save-status").last()).toHaveText("Saved");
 
       await close(page);
       await picture(page, info, "closed-again");
@@ -92,7 +95,7 @@ for (const viewport of SIZES) {
       await open(page);
       // It lies open where it was left, with its paper, and what was written is a turn back.
       await expect(counter(page)).toHaveAttribute("aria-label", second);
-      await button(page, "Paper").tap();
+      await paper.tap();
       // The panel is fetched on this first asking, while the book just opened is still being drawn.
       await expect(panel.getByRole("button", { name: "Lined paper" })).toHaveAttribute("aria-pressed", "true", { timeout: 60_000 });
       // It takes the focus a moment after it comes; Escape is its own only from then.

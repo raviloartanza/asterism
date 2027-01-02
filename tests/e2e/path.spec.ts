@@ -10,6 +10,7 @@ import {
   openBook,
   openButton,
   openPiece,
+  showTitle,
   titleField,
   withoutGraphics,
   write,
@@ -71,9 +72,10 @@ test("is closed by the browser's Back button, which then leads away", async ({ p
   await expect(page).toHaveURL("about:blank");
 });
 
-test("takes its title in the top row when open, and bears it on the closed book", async ({ page }) => {
+test("takes its title above the open book, and bears it on the closed one", async ({ page }) => {
   await page.goto("/");
   await open(page);
+  await showTitle(page);
   await expect(titleField(page)).toHaveAttribute("placeholder", "Give it a title");
   await titleField(page).fill("Summer by the sea");
   await titleField(page).press("Enter");

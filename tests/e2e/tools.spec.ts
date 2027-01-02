@@ -52,6 +52,8 @@ test("a panel moves the book and takes none of it away, and the foot stays clear
     const at = await box(choice);
     expect(Math.min(at.width, at.height)).toBeGreaterThanOrEqual(44);
   }
+  // Off the choices, whose names would take Escape first.
+  await page.mouse.move(1, 1);
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
 });
@@ -78,13 +80,13 @@ test("the Paper panel's two rows share their two edges, and its pieces of a row 
     });
   await expect.poll(async () => (await rows()).lines).toBe(1);
   await expect.poll(async () => { const { beside, apart } = await rows(); return beside || apart < 1; }).toBe(true);
-  // "One of a row on a plate: its hairline shows under the pointer" (material.css): at rest none.
+  // "One of a row on a plate" (material.css): at rest it has no surface of its own.
   const quiet = page.locator(".key[data-variant=quiet]").first();
   await expect(quiet).toBeAttached();
-  expect(await quiet.evaluate((key) => getComputedStyle(key).borderImageSource)).toBe("none");
+  expect(await quiet.evaluate((key) => getComputedStyle(key).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
 });
 
-test("the pages stand in a catalogue beside the book, which turns to the one pressed", async ({ page }) => {
+test("the pages stand in a catalogue beside the book, which turns to the one pressed", async ({ page, hasTouch }) => {
   await takeBook(page);
   const sheet = emptyPage(page);
   await tool(page, "Pages").click();
@@ -93,10 +95,11 @@ test("the pages stand in a catalogue beside the book, which turns to the one pre
   // The book has made way for it: nothing of the page is under the plate, and the dock is not either.
   await expect.poll(async () => shared(await box(sheet), await box(overview))).toBe(0);
   expect(shared(await box(overview), await box(page.getByRole("toolbar", { name: "Tools" })))).toBe(0);
-  // Every thumbnail and every button of the plate is a target a finger can hit.
+  // Every thumbnail and every button of the panel: 44 px for a finger, 32 under a pointer
+  // (DESIGN.md, Layout and Spacing: sizes).
   for (const control of await overview.getByRole("button").all()) {
     const at = await box(control);
-    expect(Math.min(at.width, at.height)).toBeGreaterThanOrEqual(44);
+    expect(Math.min(at.width, at.height)).toBeGreaterThanOrEqual(hasTouch ? 44 : 32);
   }
   // Drawn when they come into sight: those at the top of the list are there.
   await expect(overview.locator("li").first().locator("canvas")).toHaveAttribute("data-drawn", "");
@@ -145,8 +148,8 @@ test("the page the book lies open at still shows when the keyboard is on it", as
   // Two rings: the gold one of where the book lies, which stays, and the focus's own round it.
   const rings = () =>
     current.evaluate((element) => ({
-      lies: getComputedStyle(element).outlineColor,
-      focus: getComputedStyle(element, "::after").borderImageSource,
+      lies: getComputedStyle(element).boxShadow,
+      focus: getComputedStyle(element).outlineStyle,
     }));
   // The overview opens with the keyboard on the page the book lies open at.
   await expect(current).toBeFocused();
@@ -155,6 +158,7 @@ test("the page the book lies open at still shows when the keyboard is on it", as
   await page.keyboard.press("Tab");
   await expect(current).not.toBeFocused();
   expect(await rings()).toEqual({ lies: focused.lies, focus: "none" });
+  expect(focused.lies).not.toBe("none");
 });
 
 const field = (page: Page) => page.getByRole("textbox", { name: "Text" });
@@ -213,7 +217,7 @@ test("an empty hand lets go by a click, and writes by a double one", async ({ pa
   await expect(field(page)).toBeFocused();
 });
 
-test("a box is chosen, set by its bar and by Place, and the panel is closed again", async ({ page }) => {
+test("a box is chosen, set by its bar and by Place, and the panel is closed again", async ({ page, hasTouch }) => {
   await takeBook(page);
   await write(page, "Sea air");
   await page.keyboard.press("Escape");
@@ -253,7 +257,7 @@ test("a box is chosen, set by its bar and by Place, and the panel is closed agai
   await expect.poll(across).toBeGreaterThan(was + 0.001);
   for (const control of await panel.getByRole("button").all()) {
     const at = await box(control);
-    expect(Math.min(at.width, at.height)).toBeGreaterThanOrEqual(44);
+    expect(Math.min(at.width, at.height)).toBeGreaterThanOrEqual(hasTouch ? 44 : 32);
   }
   // Off the buttons, whose names would take Escape first.
   await page.mouse.move(1, 1);
@@ -262,20 +266,27 @@ test("a box is chosen, set by its bar and by Place, and the panel is closed agai
   await expect(item).toBeVisible();
 });
 
-test("one panel stands at a time", async ({ page }) => {
+test("both panels stand from 1280 px, and one at a time below", async ({ page }) => {
   await takeBook(page);
+  const window = page.viewportSize()!;
+  const left = (name: string) => page.getByRole("complementary", { name, exact: true });
+  // At the first opening the left panel stands open at Stickers from 1280 px on, else none.
+  await expect(left("Stickers")).toHaveCount(window.width >= 1280 ? 1 : 0);
   await tool(page, "Paper").click();
-  const panel = page.getByRole("complementary", { name: "Paper" });
-  await expect(panel).toBeVisible();
-  // A panel from below holds the page buttons in its head, and the dock is under it.
-  const pages = tool(page, "Pages");
-  if (shared(await box(panel), await box(pages)) > 0) {
-    await panel.getByRole("button", { name: "Close" }).click();
-    await expect(panel).toHaveCount(0);
+  await expect(left("Paper")).toBeVisible();
+  await expect(left("Stickers")).toHaveCount(0);
+  // On a phone the panel stands over the page buttons' bar, not over the bar.
+  expect(shared(await box(left("Paper")), await box(tool(page, "Pages")))).toBe(0);
+  await tool(page, "Pages").click();
+  await expect(left("Pages")).toBeVisible();
+  await expect(left("Paper")).toHaveCount(0);
+  // A phone has no properties button: its panel comes by "Details".
+  const opener = page.getByRole("button", { name: "Open properties" });
+  if (await opener.isVisible()) {
+    await opener.click();
+    await expect(left("Properties")).toBeVisible();
+    await expect(left("Pages")).toHaveCount(window.width >= 1280 ? 1 : 0);
   }
-  await pages.click();
-  await expect(page.getByRole("complementary", { name: "Pages" })).toBeVisible();
-  await expect(panel).toHaveCount(0);
 });
 
 test("a step held down is taken back at once", async ({ page }) => {
@@ -367,7 +378,7 @@ test("on a phone lying down the bar stays off the handles beside the panel", asy
     .toBe(0);
 });
 
-test("on a small phone lying down the panel ends above the dock", async ({ page }, info) => {
+test("on a small phone lying down the rail, the panel, the page, and the upright dock stand apart", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "a phone, turned");
   await page.setViewportSize({ width: 667, height: 375 });
   await takeBook(page);
@@ -375,7 +386,14 @@ test("on a small phone lying down the panel ends above the dock", async ({ page 
   const panel = page.getByRole("complementary", { name: "Paper" });
   await expect(panel).toBeVisible();
   const dock = page.getByRole("toolbar", { name: "Tools" });
+  const rail = page.getByRole("toolbar", { name: "Sections" });
   await expect.poll(async () => shared(await box(panel), await box(dock))).toBe(0);
+  await expect.poll(async () => shared(await box(panel), await box(rail))).toBe(0);
+  await expect.poll(async () => shared(await box(panel), await box(emptyPage(page)))).toBe(0);
+  await expect.poll(async () => shared(await box(emptyPage(page)), await box(dock))).toBe(0);
+  // The dock stands upright.
+  const at = await box(dock);
+  expect(at.height).toBeGreaterThan(at.width);
 });
 
 test("a box begun with a click is as wide as its words, and wraps at the margin of the page", async ({ page }) => {
@@ -446,14 +464,14 @@ test("the plates at the item bar stay in the window and clear of the dock", asyn
   }
 });
 
-test("at 320 px the head of a panel from the bottom keeps name, page buttons, and close in one row", async ({ page }, info) => {
+test("at 320 px the head of a panel from the bottom keeps name and close in one row", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "the narrowest phone");
   await page.setViewportSize({ width: 320, height: 568 });
   await takeBook(page);
   /** The head of the panel that stands, and how far its pieces lie off one line. */
   const head = (name: string) =>
     page.getByRole("complementary", { name, exact: true }).locator(".side-panel-head").evaluate((row) => {
-      const middles = [...row.querySelectorAll("h2, button")].map((piece) => {
+      const middles = [...row.querySelectorAll("h2, button[data-close]")].map((piece) => {
         const at = piece.getBoundingClientRect();
         return at.top + at.height / 2;
       });
