@@ -74,38 +74,107 @@ function rgb(colour: Colour) {
 /** The canvas foil is laid on before it is put down: one for all, grown as it is needed. */
 let leaf: HTMLCanvasElement | undefined;
 
-type Foil = { metal: Metal; shapes: Shape[]; width: number };
+type Foiled = { shape: Shape; stroke: Stroke };
+type Foil = { metal: Metal; lines: Foiled[] };
 
-/** Puts the foil of some lines, one beside another, down on a sheet. */
-function layFoil(context: Context, foil: Foil, pixels: number, tone: Tone, seed: string) {
-  const pad = 3 / Math.min(1, pixels);
-  const x = Math.min(...foil.shapes.map((shape) => shape.left)) - pad;
-  const y = Math.min(...foil.shapes.map((shape) => shape.top)) - pad;
-  const wide = Math.ceil((Math.max(...foil.shapes.map((shape) => shape.right)) + pad - x) * pixels);
-  const high = Math.ceil((Math.max(...foil.shapes.map((shape) => shape.bottom)) + pad - y) * pixels);
-  leaf ??= document.createElement("canvas");
-  if (leaf.width < wide) leaf.width = wide;
-  if (leaf.height < high) leaf.height = high;
-  const paths = foil.shapes.map((shape) => shape.path);
-  const area = { x, y, width: wide / pixels, height: high / pixels };
-  if (paintLineFoil(leaf, { paths, area, width: foil.width, seed }, foil.metal, pixels, tone)) {
-    context.drawImage(leaf, 0, 0, wide, high, x, y, area.width, area.height);
-  } else {
-    // Where no picture can be made the lines are still drawn, in the metal's colour.
-    context.fillStyle = pageColour(foil.metal);
-    for (const path of paths) context.fill(path);
+/**
+ * The leaves the flat page has laid, kept so that a line added to a page of foil does not have
+ * the others laid again: the latest used last, and no more of them than this many pixels.
+ */
+const KEPT = 4_000_000;
+const laid = new Map<string, HTMLCanvasElement>();
+let pixelsKept = 0;
+
+const numbers = new WeakMap<Stroke, number>();
+let numbered = 0;
+const numberOf = (stroke: Stroke) => numbers.get(stroke) ?? (numbers.set(stroke, ++numbered), numbered);
+
+function keep(key: string, made: HTMLCanvasElement) {
+  laid.set(key, made);
+  pixelsKept += made.width * made.height;
+  for (const [oldest, canvas] of laid) {
+    if (pixelsKept <= KEPT) break;
+    laid.delete(oldest);
+    pixelsKept -= canvas.width * canvas.height;
+  }
+}
+
+/**
+ * The lines of some foil grouped by what touches, `pad` units round each: a leaf lies over each
+ * group by itself, and looks as it would with all of them under one.
+ */
+function touching(lines: Foiled[], pad: number) {
+  const root = lines.map((_, at) => at);
+  const find = (at: number): number => (root[at] === at ? at : (root[at] = find(root[at])));
+  const across = [...root].sort((a, b) => lines[a].shape.left - lines[b].shape.left);
+  across.forEach((a, index) => {
+    const one = lines[a].shape;
+    for (let next = index + 1; next < across.length; next++) {
+      const other = lines[across[next]].shape;
+      if (other.left - pad > one.right + pad) break;
+      if (other.top - pad <= one.bottom + pad && one.top - pad <= other.bottom + pad) root[find(across[next])] = find(a);
+    }
+  });
+  const groups = new Map<number, Foiled[]>();
+  lines.forEach((line, at) => {
+    const group = groups.get(find(at));
+    if (group) group.push(line);
+    else groups.set(find(at), [line]);
+  });
+  return [...groups.values()];
+}
+
+/**
+ * Puts the foil of some lines, one beside another, down on a sheet. With a `grain`, pixels to
+ * a unit, the leaves are kept for the next time.
+ */
+function layFoil(context: Context, { metal, lines }: Foil, pixels: number, tone: Tone, seed: string, grain?: number) {
+  const fine = grain ?? pixels;
+  const pad = 3 / Math.min(1, fine);
+  for (const group of touching(lines, pad)) {
+    const x = Math.min(...group.map(({ shape }) => shape.left)) - pad;
+    const y = Math.min(...group.map(({ shape }) => shape.top)) - pad;
+    const wide = Math.ceil((Math.max(...group.map(({ shape }) => shape.right)) + pad - x) * fine);
+    const high = Math.ceil((Math.max(...group.map(({ shape }) => shape.bottom)) + pad - y) * fine);
+    const area = { x, y, width: wide / fine, height: high / fine };
+    const paths = group.map(({ shape }) => shape.path);
+    const key = grain && `${seed} ${metal} ${tone} ${grain.toFixed(3)} ${group.map(({ stroke }) => numberOf(stroke))}`;
+    let made = key ? laid.get(key) : undefined;
+    if (made) {
+      // Used again, it is the last to be let go.
+      laid.delete(key as string);
+      laid.set(key as string, made);
+    } else {
+      if (key) {
+        made = document.createElement("canvas");
+        made.width = wide;
+        made.height = high;
+      } else {
+        made = leaf ??= document.createElement("canvas");
+        if (made.width < wide) made.width = wide;
+        if (made.height < high) made.height = high;
+      }
+      if (!paintLineFoil(made, { paths, area, width: group[0].stroke.width, seed }, metal, fine, tone)) {
+        // Where no picture can be made the lines are still drawn, in the metal's colour.
+        context.fillStyle = pageColour(metal);
+        for (const path of paths) context.fill(path);
+        continue;
+      }
+      if (key) keep(key, made);
+    }
+    context.drawImage(made, 0, 0, wide, high, x, y, area.width, area.height);
   }
 }
 
 /**
  * Paints one sheet of some strokes on a context set to their plane's units, at `pixels` to a
  * unit. The eraser's strokes take from whatever the context holds: a sheet they are among is
- * painted on a canvas of its own.
+ * painted on a canvas of its own. `grain` is the flat page's (`layFoil`).
  */
-export function paintSheet(context: Context, strokes: readonly Stroke[], sheet: Sheet, tone: Tone, pixels: number, seed: string) {
+export function paintSheet(context: Context, strokes: readonly Stroke[], sheet: Sheet, tone: Tone, pixels: number, seed: string, grain?: number) {
   let foil: Foil | null = null;
   const lay = () => {
-    if (foil) layFoil(context, foil, pixels, tone, seed);
+    if (foil) layFoil(context, foil, pixels, tone, seed, grain);
     foil = null;
   };
   context.save();
@@ -138,8 +207,8 @@ export function paintSheet(context: Context, strokes: readonly Stroke[], sheet: 
       const metal = stroke.tool === "gold" ? stroke.finish : stroke.finish === "ink" ? null : stroke.finish;
       if (foil && foil.metal !== metal) lay();
       if (metal) {
-        foil ??= { metal, shapes: [], width: stroke.width };
-        foil.shapes.push(shapeOf(stroke));
+        foil ??= { metal, lines: [] };
+        foil.lines.push({ shape: shapeOf(stroke), stroke });
       } else {
         context.fillStyle = rgb(inkOn((stroke as Extract<Stroke, { tool: "pen" }>).colour, tone));
         context.fill(shapeOf(stroke).path);
@@ -152,13 +221,14 @@ export function paintSheet(context: Context, strokes: readonly Stroke[], sheet: 
 
 /**
  * Paints one sheet of a drawing on a canvas that shows its frame, whatever the canvas's size:
- * the flat page's own.
+ * the flat page's own, at `density` device pixels to a unit of the page.
  */
 export function paintOwn(
   canvas: HTMLCanvasElement,
-  drawing: Pick<Drawing, "id" | "strokes" | "frame">,
+  drawing: Pick<Drawing, "id" | "strokes" | "frame" | "width">,
   sheet: Sheet,
   tone: Tone,
+  density: number,
 ) {
   const context = canvas.getContext("2d");
   if (!context) return;
@@ -168,7 +238,8 @@ export function paintOwn(
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.setTransform(across, 0, 0, down, -frame.x * across, -frame.y * down);
-  paintSheet(context, drawing.strokes, sheet, tone, across, drawing.id);
+  // The same however large the frame has grown, which the canvas's own pixels are not quite.
+  paintSheet(context, drawing.strokes, sheet, tone, across, drawing.id, (density * drawing.width) / frame.width);
 }
 
 /** Turns a context in its page's units into one in a drawing's plane: the units of that plane to one. */

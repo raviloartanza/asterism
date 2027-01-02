@@ -29,9 +29,10 @@ export function DrawingSheet({
   const width = Math.max(1, Math.ceil(drawing.width * density));
   const height = Math.max(1, Math.ceil(drawing.height * density));
   const { id, strokes, frame } = drawing;
+  const across = drawing.width;
   useLayoutEffect(() => {
-    paintOwn(canvas.current!, { id, strokes, frame }, sheet, tone);
-  }, [id, strokes, frame, width, height, sheet, tone]);
+    paintOwn(canvas.current!, { id, strokes, frame, width: across }, sheet, tone, density);
+  }, [id, strokes, frame, across, width, height, sheet, tone, density]);
   return (
     <canvas ref={canvas} width={width} height={height} className="page-sheet" data-sheet={sheet} aria-hidden="true" />
   );

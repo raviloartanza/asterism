@@ -88,7 +88,7 @@ export function PenSurface({
     for (const drawing of drawings) {
       for (const sheet of SHEETS) {
         const canvas = sheetOf(drawing.id, sheet);
-        if (canvas) paintOwn(canvas, drawing, sheet, latest.current.page.paper.tone);
+        if (canvas) paintOwn(canvas, drawing, sheet, latest.current.page.paper.tone, latest.current.density);
       }
     }
   };
