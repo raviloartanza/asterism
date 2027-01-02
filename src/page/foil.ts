@@ -120,6 +120,12 @@ type Cut = {
   fill(): void;
   /** Goes round its edge, in the context's line. */
   line(): void;
+  /**
+   * Where shapes lie over one another, what stands for the shade and the lit lip of the
+   * press: a rim along the edges of all of them together, none across another. The rim lies
+   * on the side of the shape away from `by`.
+   */
+  rim?(colour: string, alpha: number, by: number): void;
   /** The broad reflections across it, of the colours given. */
   sweep(colours: string[], random: () => number): CanvasGradient;
   /** Small gaps eaten into its edges. */
@@ -194,8 +200,13 @@ function leaf(context: Context, cut: Cut, finish: Metal, scale: number, frame: A
   context.fillRect(frame.x, frame.y, frame.width, frame.height);
   // Pressed in: shade along its upper left, a lit lip along its lower right.
   const press = (Math.max(1, 1.2 * scale) / scale) * carried(cut);
-  outline(context, cut, colours.edge, 0.5, press * 1.6, press);
-  outline(context, cut, colours.glint, 0.6, press * 1.6, -press);
+  if (cut.rim) {
+    cut.rim(colours.edge, 0.5, press * 1.6);
+    cut.rim(colours.glint, 0.6, -press * 1.6);
+  } else {
+    outline(context, cut, colours.edge, 0.5, press * 1.6, press);
+    outline(context, cut, colours.glint, 0.6, press * 1.6, -press);
+  }
   // Small letters are all edge: on a light paper their leaf is laid darker, to be read.
   if (tone !== "black") inColour(context, cut, colours.edge, 0.7 * (1 - carried(cut)));
   cut.bite?.();
@@ -274,6 +285,36 @@ export function drawFoil(context: CanvasRenderingContext2D | OffscreenCanvasRend
 const LETTERS = 8;
 /** How far the reflections run before they come round again, in units of the drawing. */
 const PERIOD = 360;
+/** Where the rim of the lines is cut out: one canvas for all, grown as it is needed. */
+let cutting: HTMLCanvasElement | undefined;
+
+/**
+ * The rim of the lines together: all of them filled, less the same moved `by` units. It is
+ * laid on the leaf and nowhere else, which the compositing it is laid with sees to.
+ */
+function rimOf(context: Context, all: Path2D, area: Area, scale: number, colour: string, alpha: number, by: number) {
+  const width = Math.ceil(area.width * scale);
+  const height = Math.ceil(area.height * scale);
+  cutting ??= document.createElement("canvas");
+  if (cutting.width < width) cutting.width = width;
+  if (cutting.height < height) cutting.height = height;
+  const on = cutting.getContext("2d");
+  if (!on) return;
+  on.setTransform(1, 0, 0, 1, 0, 0);
+  on.globalCompositeOperation = "source-over";
+  on.clearRect(0, 0, width, height);
+  on.setTransform(scale, 0, 0, scale, -area.x * scale, -area.y * scale);
+  on.fillStyle = colour;
+  on.fill(all);
+  on.globalCompositeOperation = "destination-out";
+  on.translate(by, by);
+  on.fill(all);
+  context.save();
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.globalAlpha = alpha;
+  context.drawImage(cutting, 0, 0, width, height, 0, 0, width, height);
+  context.restore();
+}
 
 /**
  * The foil of lines drawn (DESIGN.md, Drawing: gold), `width` units wide at rest, on a canvas
@@ -301,6 +342,8 @@ export function paintLineFoil(
     size: width * LETTERS,
     fill: () => context.fill(all),
     line: () => context.stroke(all),
+    // Lines cross one another and themselves: their own outlines would show through.
+    rim: (colour, alpha, by) => rimOf(context, all, area, scale, colour, alpha, by),
     sweep(colours, random) {
       // As many runs of the colours, one after another, as cross what is shown.
       const along = (x: number, y: number) => (x + 0.42 * y) / (PERIOD * (1 + 0.42 * 0.42));

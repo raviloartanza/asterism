@@ -1,10 +1,11 @@
 /**
  * The outline of a line of the pen or of gold (DESIGN.md, Drawing), as places round it in
- * the units of its drawing. `perfect-freehand` gives it its swelling and thinning and its
- * fine ends (TOOLKIT.md); what ink does to paper, an edge a little uneven, is added here. It
- * is made of the stroke alone, so that every drawing of it is the same.
+ * the units of its drawing. `perfect-freehand` gives it its outline (TOOLKIT.md); its
+ * swelling, its ends that run out fine and round, and what ink does to paper, an edge a
+ * little uneven, are this file's. It is made of the stroke alone, so that every drawing of
+ * it is the same.
  */
-import { THINNING, reachOf } from "@/book/drawing";
+import { reachOf } from "@/book/drawing";
 import { TENTHS, type Stroke } from "@/book/types";
 import { getStroke } from "perfect-freehand";
 
@@ -13,8 +14,12 @@ type Line = Extract<Stroke, { tool: "pen" | "gold" }>;
 /** How much the line is held back behind the hand, to take its tremble out: never its corners. */
 const STREAMLINE = 0.3;
 const SMOOTHING = 0.5;
-/** Over how many widths an end runs out, and what share of a short line. */
-const TAPER = { widths: 2.5, share: 0.3 };
+/**
+ * Over how many widths an end runs out, what share of a short line, and how much of the line
+ * is left at the very tip. The library's own taper ends in a needle's point, which beside a
+ * turn of the hand stands out as a barb; this is a nib lifting, which leaves a small round.
+ */
+const FINE = { widths: 2, share: 0.35, tip: 0.4 };
 /** What is shorter than this many widths is a dot. */
 const DOT = 0.6;
 /** Places round a dot. */
@@ -65,15 +70,21 @@ export function outlineOf(stroke: Line): [number, number][] {
     });
   }
 
-  const taper = Math.min(stroke.width * TAPER.widths, length * TAPER.share);
-  return getStroke(places, {
+  const over = Math.min(stroke.width * FINE.widths, length * FINE.share);
+  let gone = 0;
+  // The reach of each place as a share of the width, which the library then takes as it is.
+  const nib = places.map(([x, y], at): [number, number, number] => {
+    if (at) gone += Math.hypot(x - places[at - 1][0], y - places[at - 1][1]);
+    const way = Math.min(1, Math.min(gone, length - gone) / over);
+    const share = FINE.tip + (1 - FINE.tip) * Math.sin((way * Math.PI) / 2);
+    return [x, y, (reachOf(stroke, at) / stroke.width) * share];
+  });
+  return getStroke(nib, {
     size: stroke.width,
-    thinning: THINNING,
+    thinning: 1,
     smoothing: SMOOTHING,
     streamline: STREAMLINE,
     simulatePressure: false,
-    start: { taper, cap: true },
-    end: { taper, cap: true },
     last: true,
   }).map(uneven);
 }

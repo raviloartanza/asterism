@@ -45,6 +45,13 @@ describe("the outline of a line", () => {
     expect(thickness(outline, 497)).toBeLessThan(middle * 0.6);
   });
 
+  it("ends round and fine, never in a needle's point", () => {
+    const outline = outlineOf(line(400, 16));
+    const middle = thickness(outline, 300);
+    // A unit in from either end the round of the nib is there: a quarter of the line and more.
+    for (const x of [101, 499]) expect(thickness(outline, x)).toBeGreaterThan(middle * 0.25);
+  });
+
   it("is a round dot where it is one place, and a short one where it is hardly longer", () => {
     for (const points of [[1000, 2000, 50], [1000, 2000, 50, 1010, 2000, 50]]) {
       const outline = outlineOf({ ...line(4, 16), points });

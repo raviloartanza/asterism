@@ -16,7 +16,7 @@ const ENDS = 0.5;
 /** A hand this fast on the glass, in CSS px a millisecond, draws as thin as it can. */
 const QUICK = 2;
 /** How hard a hand at rest bears on, and one at its quickest. */
-const BEARS = { slow: 0.8, quick: 0.2, first: 0.5 };
+const BEARS = { slow: 0.7, quick: 0.2, first: 0.5 };
 /** Over how many px of its way the bearing follows the speed. */
 const EASE = 12;
 

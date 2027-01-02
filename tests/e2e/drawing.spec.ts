@@ -231,3 +231,40 @@ test("holds every tool and Done in sight, in a dock no higher than before", asyn
     await piece(page, "Done").click();
   }
 });
+
+/** The pixels of a part of the screen, the pointer out of the way; read on a page of no policy. */
+async function pixels(page: Page, tool: Page, clip: { x: number; y: number; width: number; height: number }) {
+  await page.mouse.move(1, 1);
+  const shot = (await page.screenshot({ clip })).toString("base64");
+  return tool.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const context = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    return Array.from(context.getImageData(0, 0, image.width, image.height).data);
+  }, shot);
+}
+
+test("lays foil over foil as one leaf, with no edge of one line across another", async ({ page, context }, info) => {
+  test.skip(info.project.name !== "laptop");
+  await piece(page, "Draw").click();
+  await piece(page, "Gold").click();
+  await piece(page, "Width").click();
+  await page.getByRole("slider", { name: "Width" }).press("End");
+  await page.keyboard.press("Escape");
+  await stroke(page, [0.25, 0.5], [0.75, 0.5]);
+
+  // Inside the line across, where the edge of a line up the page will run.
+  const box = (await sheet(page).boundingBox())!;
+  const half = (box.width / 1080) * 16;
+  const clip = { x: Math.round(box.x + box.width * 0.5 + half - 4), y: Math.round(box.y + box.height * 0.5) - 3, width: 8, height: 6 };
+  const tool = await context.newPage();
+  await page.bringToFront();
+  const before = await pixels(page, tool, clip);
+  await stroke(page, [0.5, 0.35], [0.5, 0.65]);
+  const after = await pixels(page, tool, clip);
+  const apart = before.reduce((sum, value, at) => sum + Math.abs(value - after[at]), 0) / before.length;
+  console.log(`foil over foil: ${apart.toFixed(1)} apart`);
+  expect(apart).toBeLessThan(5);
+});

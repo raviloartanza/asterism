@@ -39,7 +39,7 @@ describe("the hand with the pen", () => {
     const quick = takeUp("pen", 0.5, at(0, 200));
     for (let step = 1; step <= 20; step++) quick.move(at(step * 20, 200, step * 4));
     const last = (hand: typeof slow) => hand.lift()[0].at(-1)!;
-    expect(last(slow)).toBeGreaterThan(70);
+    expect(last(slow)).toBeGreaterThan(60);
     expect(last(quick)).toBeLessThan(30);
   });
 
