@@ -15,13 +15,13 @@
     color: var(--color-black);
   }
 
-  /* The caret of a field of the plates; on a page it is the ink's. */
+  /* The caret of a field of the interface; on a page it is the ink's. */
   .title-field,
   .figure-field {
     caret-color: var(--color-focus);
   }
 
-  /* A scroll bar is a slim brass thumb on no track, drawn where the browser lets it be; else
+  /* A scroll bar is a slim thumb on no track, drawn where the browser lets it be; else
      it takes the colour alone. The two are not set together: where the colour is set, the
      drawing is left out. */
   @supports selector(::-webkit-scrollbar) {

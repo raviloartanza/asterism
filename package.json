@@ -17,7 +17,6 @@
     "icons": "node scripts/derive-icons.mts",
     "cover": "node scripts/render-cover.mts",
     "clouds": "node scripts/draw-clouds.mts",
-    "cut-plates": "node scripts/cut-plates.mts",
     "type-names": "node scripts/draw-type-names.mts",
     "scraps": "node scripts/draw-scraps.mts"
   },

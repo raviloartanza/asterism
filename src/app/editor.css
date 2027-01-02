@@ -48,7 +48,7 @@
 
   /* Write has a pointer of its own over the page. */
   .open-book[data-tool="write"] .flat-page {
-    cursor: var(--cut-quill) 3 21, text;
+    cursor: text;
   }
 
   /* The frame of a selected item, on its own edge (page/selection-frame.tsx): a point at the

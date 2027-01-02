@@ -3,10 +3,8 @@
  * black by night and white by day, parted by hairlines; buttons, the pieces of the dock and the
  * rail, the gold tile that glides, the line between groups, the focus ring, and the light that
  * says a piece is waiting. No texture, no gradient, no ornament, and nothing blurs, so that a
- * surface costs the sky behind it nothing. plates.css holds the drawings that parts of the panels
- * still cut.
+ * surface costs the sky behind it nothing.
  */
-@import "./plates.css";
 
 @layer base {
   /* The ring is laid round its piece, and the light of waiting within it. */
