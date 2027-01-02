@@ -10,7 +10,7 @@
  */
 import { useEffect, useRef, type ComponentPropsWithRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { durationOf, token } from "./duration";
-import { anchorOf, GoldTile } from "./gold-tile";
+import { anchorOf, COMES, GoldTile } from "./gold-tile";
 import { Icon } from "./icons/icon";
 import type { Meaning } from "./icons/meanings";
 import { rove } from "./rove";
@@ -19,11 +19,9 @@ import { rove } from "./rove";
 const PART = "[data-piece]";
 export { durationOf };
 
-/** What goes has gone by the first share of the change, and what comes begins after the second:
+/** What goes has gone by this share of the change, and what comes begins after `COMES` of it:
     the two overlap for a moment only, so that one name is not read through another. */
 const GONE = 0.35;
-const COMES = 0.25;
-
 
 const parts = (in_: HTMLElement) => [...in_.querySelectorAll<HTMLElement>(PART)];
 /** Laid out and there to be seen. */

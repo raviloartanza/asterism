@@ -81,6 +81,34 @@ describe("the gold tile", () => {
     delete (HTMLElement.prototype as Partial<HTMLElement>).checkVisibility;
   });
 
+  // A piece that comes into a dock begins after the first quarter of the change, so that it does
+  // not show through what is going (DESIGN.md, the dock): the tile under it comes no sooner.
+  it("comes no sooner than the piece it lies under, where that piece has just come", async () => {
+    const played: Keyframe[][] = [];
+    Element.prototype.animate = vi.fn((frames: Keyframe[]) => (played.push(frames), {} as Animation)) as never;
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    const dock = (name: string, on: boolean) => (
+      <div data-testid="group">
+        <GoldTile anchored />
+        <button key={name} type="button" aria-pressed={on}>
+          {name}
+        </button>
+      </div>
+    );
+    const { rerender } = render(dock("write", false));
+    rerender(dock("write", true));
+    await settle();
+    // A press on a piece that stands there is answered at once.
+    expect(played).toHaveLength(0);
+    rerender(dock("write", false));
+    await settle();
+    rerender(dock("pen", true));
+    await settle();
+    expect(played).toEqual([[{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1 }]]);
+    vi.unstubAllGlobals();
+    delete (Element.prototype as Partial<Element>).animate;
+  });
+
   it("goes from where it was seen in an upright group, which holds the middle of its right edge", async () => {
     const played: Keyframe[][] = [];
     Element.prototype.animate = vi.fn((frames: Keyframe[]) => (played.push(frames), {} as Animation)) as never;

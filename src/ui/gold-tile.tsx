@@ -20,6 +20,9 @@ import { durationOf, token } from "./duration";
 export const anchorOf = (group: Element): [number, number] =>
   getComputedStyle(group).flexDirection === "column" ? [1, 0.5] : [0.5, 1];
 
+/** What comes into a dock begins after this much of the dock's change (DESIGN.md, the dock). */
+export const COMES = 0.25;
+
 /** The pieces of the group stand after it, in it or further in. */
 export function GoldTile({ anchored = false }: { anchored?: boolean }) {
   const tile = useRef<HTMLSpanElement>(null);
@@ -38,7 +41,8 @@ function follow(tile: HTMLElement, anchored: boolean) {
   /** How large an anchored group was when last seen. */
   let size = [0, 0];
 
-  const lay = (glides: boolean) => {
+  /** `added`: what has just been put into the group, where that is why it is laid. */
+  const lay = (glides: boolean, added: Node[] = []) => {
     // How far the point that holds still has gone from the group's corner since.
     const [ax, ay] = anchored ? anchorOf(group) : [0, 0];
     const [over, up] = size[0] ? [(group.offsetWidth - size[0]) * ax, (group.offsetHeight - size[1]) * ay] : [0, 0];
@@ -69,7 +73,13 @@ function follow(tile: HTMLElement, anchored: boolean) {
     const unseen = piece.checkVisibility?.({ visibilityProperty: true }) === false;
     // Nothing slides in a dock that lies after the page (dock.tsx).
     const still = anew && tile.closest("[data-flows]");
-    if (!seen || !glides || unseen || still || !tile.animate || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    if (!tile.animate || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    // Under a piece that has just come into a dock, no sooner there than the piece is: it would
+    // show through what is still going.
+    if (!seen && anchored && added.some((node) => node.contains(piece))) {
+      tile.animate([{ opacity: 0 }, { opacity: 0, offset: COMES }, { opacity: 1 }], { duration: durationOf("--duration-panel-open") });
+    }
+    if (!seen || !glides || unseen || still) return;
     const now = tile.getBoundingClientRect();
     // From the middle and the size of what was seen: a tile is scaled about its own middle.
     // What was seen was measured after the group's corner had moved under it: that is added back.
@@ -91,7 +101,7 @@ function follow(tile: HTMLElement, anchored: boolean) {
     );
   };
 
-  const changes = new MutationObserver(() => lay(true));
+  const changes = new MutationObserver((records) => lay(true, records.flatMap((record) => [...record.addedNodes])));
   changes.observe(group, {
     subtree: true,
     childList: true,
