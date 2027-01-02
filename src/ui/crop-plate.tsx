@@ -4,6 +4,7 @@
  * What stands in the place of the item bar while a photo is cropped (DESIGN.md, Photos and
  * Mounts, Cropping): the shapes, the slider, "Cancel", and "Done".
  */
+import { GoldTile } from "./gold-tile";
 import { SHAPES, type Shape } from "@/book/photo";
 import { Button } from "./button";
 import { Slider } from "./slider";
@@ -60,6 +61,7 @@ export function CropPlate({
       }}
     >
       <div role="group" aria-label="Shape" className="crop-shapes">
+        <GoldTile />
         {SHAPES.map((one) => (
           <Button
             key={one}

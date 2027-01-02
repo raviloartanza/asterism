@@ -648,6 +648,18 @@
     }
   }
 
+  /* What opens in place under its button comes out of it (ui/use-opening.ts sees it go). */
+  .opens {
+    transform-origin: 50% 0;
+    animation: pop var(--duration-pop) var(--ease-panel-open);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .opens {
+      animation: fade-in var(--duration-reduced) linear;
+    }
+  }
+
   /* ——— The typefaces ——— */
 
   /* A name out of the one picture, in the colour of the text. */
@@ -974,11 +986,12 @@
 
   /* ——— Finishes ——— */
 
+  /* One row, as the alignment is: the gold tile glides along it. */
   .finishes {
     grid-column: 1 / -1;
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
   }
 
   .finish {
@@ -991,7 +1004,7 @@
     padding-inline: 0.5rem;
     border: 0;
     border-radius: var(--radius-control);
-    background: var(--color-surface-raised);
+    background: transparent;
     color: inherit;
     cursor: pointer;
     transition:
@@ -1001,7 +1014,7 @@
   }
 
   @media (hover: hover) {
-    .finish:hover {
+    .finish:not([aria-pressed="true"]):hover {
       background: color-mix(in oklab, var(--color-surface-raised), var(--color-text) 8%);
     }
   }

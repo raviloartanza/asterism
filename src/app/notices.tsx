@@ -36,11 +36,11 @@ function usePlaced(stack: RefObject<HTMLDivElement | null>, count: number) {
       made.removeAttribute("data-low");
       const at = made.getBoundingClientRect();
       const field = document.activeElement?.matches("textarea, input:not([type=range])") ? document.activeElement : null;
-      const kept = [field, ...document.querySelectorAll(".item-bar, .bar-plate:not([data-ghost])")];
+      const kept = [field, ...document.querySelectorAll(".item-bar:not([data-ghost]), .bar-plate:not([data-ghost])")];
       if (!kept.some((one) => one && covers(at, one.getBoundingClientRect()))) return;
       // Above the dock, above a docked item bar, and above a keyboard on the screen.
       const seen = window.visualViewport;
-      const tops = [...document.querySelectorAll(".dock, .item-bar[data-docked]")].map((one) => one.getBoundingClientRect().top);
+      const tops = [...document.querySelectorAll(".dock, .item-bar[data-docked]:not([data-ghost])")].map((one) => one.getBoundingClientRect().top);
       const floor = Math.min(window.innerHeight, seen ? seen.offsetTop + seen.height : window.innerHeight, ...tops.filter(Boolean));
       made.style.setProperty("--notices-under", `${window.innerHeight - floor + GAP}px`);
       made.setAttribute("data-low", "");

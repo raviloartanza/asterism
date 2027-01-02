@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barPlace } from "./bar-place";
+import { barPlace, originOf } from "./bar-place";
 
 const room = { left: 0, top: 60, right: 1000, bottom: 700 };
 const bar = { width: 300, height: 52 };
@@ -29,5 +29,17 @@ describe("where the item bar stands (DESIGN.md, Layout)", () => {
   it("lies on an item that leaves no room on either side, at the top", () => {
     const item = at(100, 70, 900, 690);
     expect(barPlace(item, item, bar, room).y).toBe(60);
+  });
+});
+
+describe("what the bar grows out of", () => {
+  const item = at(400, 300, 600, 360);
+
+  it("is the item's upper edge where it stands above, about the item's middle", () => {
+    expect(originOf(item, { x: 350, y: 236 })).toBe("150px 100%");
+  });
+
+  it("is the lower edge where it stands below, also where it could not follow the item to the side", () => {
+    expect(originOf(item, { x: 680, y: 372 })).toBe("-180px 0%");
   });
 });

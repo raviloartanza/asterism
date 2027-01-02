@@ -42,7 +42,7 @@ export function PaperPanel({
 }) {
   return (
     <>
-      <div role="group" aria-label="Paper" className="paper-choices">
+      <div role="group" aria-label="Paper" className="paper-choices" data-rises>
         {PAPER_KINDS.map((kind) => (
           <Piece
             key={kind}
@@ -54,7 +54,7 @@ export function PaperPanel({
           />
         ))}
       </div>
-      <div role="group" aria-label="Colour" className="paper-choices paper-tones">
+      <div role="group" aria-label="Colour" className="paper-choices paper-tones" data-rises>
         {PAPER_TONES.map((tone) => (
           <Piece
             key={tone}

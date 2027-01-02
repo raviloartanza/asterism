@@ -3,6 +3,7 @@
  * colour with a deep and a light tone, and the two foils. The panel and the bar's plate hold
  * the same.
  */
+import { GoldTile } from "./gold-tile";
 import { TONES } from "@/book/colour";
 import { inkOn, PAPER_INK, type Colour, type Finish, type Paper, type TextBox } from "@/book/types";
 import { Icon } from "./icons/icon";
@@ -116,6 +117,7 @@ export function Finishes({ item, paper, onPick }: { item: Worn; paper: Paper; on
   const ink = item.colour.startsWith("#") ? item.colour : `var(--color-${inkOn(item.colour, paper.tone)})`;
   return (
     <div role="group" aria-label="Finish" className="finishes">
+      <GoldTile />
       {(Object.keys(FINISH) as Finish[]).map((finish) => (
         <button
           key={finish}

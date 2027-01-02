@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A panel of the editor (DESIGN.md, Interface Components: Panel; Accessibility).
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SidePanel } from "./side-panel";
 
 afterEach(() => {
@@ -191,5 +191,120 @@ describe("the keyboard as a panel comes", () => {
     const { rerender } = render(panel(<button key="a" type="button">Old</button>));
     rerender(panel(<button key="b" type="button">New</button>, { holds: "b" }));
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "New" }));
+  });
+});
+
+describe("a panel pulled while it is still coming (DESIGN.md, Motion)", () => {
+  it("is caught where it stands, and folds by how far the finger went, not by where it was", () => {
+    const onFold = vi.fn();
+    render(panel(mounts, { side: "bottom", onFold }));
+    const aside = screen.getByRole("complementary");
+    const handle = aside.querySelector(".side-panel-head")!;
+    // Two hundred pixels short of where it will stand.
+    vi.spyOn(aside, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ y: 500 }));
+    // jsdom lays nothing out, and knows no offsetTop at all.
+    Object.defineProperty(aside, "offsetTop", { value: 300 });
+    fireEvent.pointerDown(handle, { pointerId: 1, clientY: 100 });
+    expect(aside.style.translate).toBe("0px 200px");
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: 110 });
+    expect(aside.style.translate).toBe("0px 210px");
+    fireEvent.pointerUp(handle, { pointerId: 1, clientY: 110 });
+    expect([onFold.mock.calls.length, aside.style.translate]).toEqual([0, ""]);
+  });
+});
+
+describe("what a panel holds (DESIGN.md, Motion)", () => {
+  /** What was animated, and how: jsdom has no animations of its own. */
+  const played: { element: Element; frames: Keyframe[]; options: KeyframeAnimationOptions }[] = [];
+  beforeEach(() => {
+    played.length = 0;
+    document.documentElement.style.setProperty("--duration-content", "160ms");
+    document.documentElement.style.setProperty("--duration-stagger", "24ms");
+    Element.prototype.animate = function (this: Element, frames: Keyframe[], options: KeyframeAnimationOptions) {
+      played.push({ element: this, frames, options });
+      return { finished: Promise.resolve() } as unknown as Animation;
+    } as never;
+  });
+  afterEach(() => {
+    delete (Element.prototype as Partial<Element>).animate;
+    document.documentElement.removeAttribute("style");
+  });
+  /** The pieces that rose into place, by their words, and how long each waited. */
+  const risen = () => played.filter(({ frames }) => "transform" in frames[0]).map(({ element, options }) => [element.textContent, options.delay]);
+  const words = (count: number) => Array.from({ length: count }, (_, at) => <p key={at}>{at}</p>);
+
+  it("comes one after another as it opens, 24 ms apart, the first eight alone", () => {
+    render(panel(words(10)));
+    expect(risen()).toEqual([
+      ["0", 0],
+      ["1", 24],
+      ["2", 48],
+      ["3", 72],
+      ["4", 96],
+      ["5", 120],
+      ["6", 144],
+      ["7", 168],
+      ["8", 168],
+      ["9", 168],
+    ]);
+    expect(played[0]).toMatchObject({ frames: [{ opacity: 0, transform: "translateY(6px)" }], options: { duration: 160, fill: "backwards" } });
+  });
+
+  it("counts the pieces of a list or a grid each for itself", () => {
+    render(
+      panel(
+        <>
+          <p>hint</p>
+          <ul data-rises>
+            <li>a</li>
+            <li>b</li>
+          </ul>
+          <p>foot</p>
+        </>,
+      ),
+    );
+    expect(risen().map(([name]) => name)).toEqual(["hint", "a", "b", "foot"]);
+  });
+
+  it("comes only once it is there", () => {
+    const { rerender } = render(panel(null, { waiting: true }));
+    expect(risen()).toEqual([]);
+    rerender(panel(words(2)));
+    expect(risen().map(([name]) => name)).toEqual(["0", "1"]);
+  });
+
+  it("does not come again while the panel stands, nor where it is opened again before it has gone", () => {
+    const { rerender } = render(panel(words(2)));
+    played.length = 0;
+    rerender(panel(words(3)));
+    rerender(panel(words(3), { open: false }));
+    rerender(panel(words(3)));
+    expect(risen()).toEqual([]);
+  });
+
+  it("comes again one after another once the panel had gone", () => {
+    vi.useFakeTimers();
+    const { rerender } = render(panel(words(2)));
+    rerender(panel(words(2), { open: false }));
+    act(() => void vi.advanceTimersByTime(400));
+    played.length = 0;
+    rerender(panel(words(2)));
+    expect(risen().map(([name]) => name)).toEqual(["0", "1"]);
+  });
+
+  it("gives way to what comes as the section or the selection changes, the panel standing still", () => {
+    const { rerender, container } = render(panel(<p>Old</p>));
+    played.length = 0;
+    rerender(panel(<p>New</p>, { holds: "b" }));
+    expect(risen()).toEqual([]);
+    const ghost = container.querySelector<HTMLElement>("[data-ghost]")!;
+    expect(ghost.textContent).toBe("Old");
+    expect(ghost.getAttribute("aria-hidden")).toBe("true");
+    expect(ghost.inert).toBe(true);
+    // The old goes in the first half, and the new is there by the end of the change.
+    expect(played.map(({ element, options }) => [element === ghost, options.duration, options.delay ?? 0])).toEqual([
+      [true, 80, 0],
+      [false, 110, 50],
+    ]);
   });
 });

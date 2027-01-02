@@ -7,11 +7,12 @@
  * takes nothing away from the book: pages turn, are written on, and the book closes with it open.
  * Folded it stays where it slid to, out of reach.
  */
-import { useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode } from "react";
+import { Component, useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { Button } from "./button";
 import { durationOf } from "./duration";
 import { Icon } from "./icons/icon";
 import * as icons from "./icons/editor-meanings";
+import { pictureOf, rise } from "./panel-motion";
 import { useLeaving } from "./use-leaving";
 
 /** Pulled down further than this, a panel from below goes. */
@@ -23,7 +24,7 @@ const PULL = 64;
  */
 function pieceOf(panel: HTMLElement) {
   // Past the head, which in a low window stands in what scrolls.
-  const first = [...panel.querySelectorAll<HTMLElement>('.side-panel-body button:not([disabled], [tabindex="-1"])')].find(
+  const first = [...panel.querySelectorAll<HTMLElement>('.side-panel-body:not([data-ghost]) button:not([disabled], [tabindex="-1"])')].find(
     (button) => !button.closest(".side-panel-lead, .side-panel-top"),
   );
   const chosen = first?.parentElement?.querySelector<HTMLElement>(':scope > [aria-pressed="true"]');
@@ -31,6 +32,21 @@ function pieceOf(panel: HTMLElement) {
 }
 
 const partsOf = (body: HTMLElement) => [...body.querySelectorAll<HTMLElement>(".panel-part[aria-labelledby]")];
+
+type Held = { holds: string; body: RefObject<HTMLDivElement | null>; children: ReactNode };
+
+/** What is held, taken as a picture before it goes: a class, which alone is asked in time. */
+class Holding extends Component<Held> {
+  getSnapshotBeforeUpdate({ holds }: Held) {
+    return holds === this.props.holds ? null : pictureOf(this.props.body.current);
+  }
+  componentDidUpdate(_: Held, __: unknown, lay?: (() => void) | null) {
+    lay?.();
+  }
+  render() {
+    return this.props.children;
+  }
+}
 
 export function SidePanel({
   label,
@@ -108,24 +124,42 @@ export function SidePanel({
     list.scrollTop = same ? same.offsetTop + kept.into : 0;
     // A control that had the keyboard went with what was held: the panel keeps it.
     if (document.activeElement === document.body && !own.current!.inert) pieceOf(own.current!).focus({ preventScroll: true });
-    list.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: durationOf("--duration-content") });
+    // What was there goes as this comes (Holding), and both are done in one change.
+    const whole = durationOf("--duration-content");
+    list.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: (whole * 11) / 16, delay: (whole * 5) / 16, fill: "backwards" });
   }, [holds]);
 
-  /** A panel from below follows the finger that pulls it down. */
-  const pull = useRef<{ id: number; from: number } | null>(null);
-  const pulled = (event: PointerEvent) => (pull.current?.id === event.pointerId ? Math.max(0, event.clientY - pull.current.from) : null);
+  /** Whether what is held has come, one after another, since it was last gone. */
+  const come = useRef(false);
+  useLayoutEffect(() => {
+    if (!body.current) come.current = false;
+    else if (open && !waiting && !come.current) {
+      come.current = true;
+      rise(body.current);
+    }
+  });
+
+  /** A panel from below follows the finger that pulls it down, from wherever it was caught. */
+  const pull = useRef<{ id: number; from: number; at: number } | null>(null);
+  /** How far the finger has gone down, and with it the panel. */
+  const pulled = (event: PointerEvent) => (pull.current?.id === event.pointerId ? event.clientY - pull.current.from : null);
+  const follow = (down: number) => Object.assign(own.current!.style, { translate: `0px ${Math.max(0, pull.current!.at + down)}px`, transition: "none" });
   const handle =
     side === "bottom"
       ? {
           onPointerDown(event: PointerEvent) {
             if ((event.target as Element).closest("button, input, a")) return;
-            pull.current = { id: event.pointerId, from: event.clientY };
+            const aside = own.current!;
+            // How far it is from where it will stand, as it is still coming.
+            const at = aside.getBoundingClientRect().top - (aside.offsetParent?.getBoundingClientRect().top ?? 0) - aside.offsetTop;
+            pull.current = { id: event.pointerId, from: event.clientY, at: Math.max(0, at || 0) };
+            follow(0);
             (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
           },
           onPointerMove(event: PointerEvent) {
             const down = pulled(event);
             if (down === null) return;
-            Object.assign(own.current!.style, { translate: `0px ${down}px`, transition: "none" });
+            follow(down);
           },
           onPointerUp(event: PointerEvent) {
             const down = pulled(event);
@@ -186,14 +220,16 @@ export function SidePanel({
     >
       {leaving !== null &&
         (low ? (
-          <div ref={body} className="side-panel-body" onScroll={scrolled}>
-            {head && <div className="side-panel-row side-panel-lead">{head}</div>}
-            <div className="side-panel-top">
-              {name}
-              {fold}
+          <Holding holds={holds} body={body}>
+            <div ref={body} className="side-panel-body" onScroll={scrolled}>
+              {head && <div className="side-panel-row side-panel-lead">{head}</div>}
+              <div className="side-panel-top">
+                {name}
+                {fold}
+              </div>
+              {children}
             </div>
-            {children}
-          </div>
+          </Holding>
         ) : (
           <>
             <div className="side-panel-head" {...handle}>
@@ -202,9 +238,11 @@ export function SidePanel({
               {name}
               {fold}
             </div>
-            <div ref={body} className="side-panel-body" onScroll={scrolled}>
-              {children}
-            </div>
+            <Holding holds={holds} body={body}>
+              <div ref={body} className="side-panel-body" onScroll={scrolled}>
+                {children}
+              </div>
+            </Holding>
           </>
         ))}
     </aside>

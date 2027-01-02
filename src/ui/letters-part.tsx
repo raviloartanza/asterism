@@ -13,6 +13,7 @@ import { Act, Part, Row, Stepper } from "./panel-row";
 import { Slider } from "./slider";
 import { TypeName } from "./type-name";
 import { TypefaceList } from "./typeface-list";
+import { useOpening } from "./use-opening";
 
 /** A step of the letters, in page units; Alt takes the fine one. */
 const STEP = 8;
@@ -29,7 +30,7 @@ const WEIGHTS: Record<number, string> = {
 };
 
 export function LettersPart({ actions }: { actions: TextActions }) {
-  const [listed, setListed] = useState(false);
+  const [listed, setListed, list] = useOpening<true>();
   const [missing, setMissing] = useState<string | null>(null);
   const { item, size, set, look } = actions;
   const faces = facesOf(item.typeface);
@@ -44,9 +45,9 @@ export function LettersPart({ actions }: { actions: TextActions }) {
         <Button
           className="typeface-open"
           aria-label={`Typeface: ${name}`}
-          aria-expanded={listed}
+          aria-expanded={listed !== null}
           onPointerDown={(event) => event.preventDefault()}
-          onClick={() => setListed(!listed)}
+          onClick={() => setListed(listed ? null : true)}
         >
           <TypeName id={item.typeface} />
           <Icon of={icons.menu} />
@@ -56,7 +57,11 @@ export function LettersPart({ actions }: { actions: TextActions }) {
             Couldn’t fetch {missing}. Check the connection and try again.
           </p>
         )}
-        {listed && <TypefaceList chosen={item.typeface} onChoose={(id) => void choose(id)} />}
+        {listed && (
+          <div ref={list} className="opens">
+            <TypefaceList chosen={item.typeface} onChoose={(id) => void choose(id)} />
+          </div>
+        )}
       </div>
       <Row name="Size">
         <Stepper name="Smaller" icon={icons.minus} off={item.size <= SIZE.min} step={(hold, fine) => size(fine ? -1 : -STEP, hold)} />

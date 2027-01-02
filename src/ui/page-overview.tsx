@@ -351,13 +351,13 @@ export function PageOverview({
   };
 
   return (
-    <div ref={root} className="pages">
+    <div ref={root} className="pages" data-rises>
       <p id={hint} className="sr-only">
         Arrow keys go from page to page, Enter turns the book to one, Alt with an arrow moves it, and Delete removes it.
       </p>
-      <div ref={list} className="pages-list" data-dragging={lifted ? "" : undefined}>
+      <div ref={list} className="pages-list" data-rises data-dragging={lifted ? "" : undefined}>
         {children && <div className="pages-book">{children}</div>}
-        <ol className="pages-grid" aria-describedby={hint}>
+        <ol className="pages-grid" aria-describedby={hint} data-rises>
           {pages.map((page, index) => (
             <li key={page.id} data-slot={index} data-page-id={page.id} data-lifted={lifted === page.id || undefined} className="pages-page">
               <button

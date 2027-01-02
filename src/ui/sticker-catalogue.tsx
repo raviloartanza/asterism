@@ -154,8 +154,8 @@ export function StickerCatalogue({
   };
 
   return (
-    <div ref={list} className="catalogue sheet">
-      <section aria-labelledby="sheet-mine" className="sheet-group">
+    <div ref={list} className="catalogue sheet" data-rises>
+      <section aria-labelledby="sheet-mine" className="sheet-group" data-rises>
         <h3 id="sheet-mine">My stickers</h3>
         {mine.length === 0 ? (
           <>
@@ -187,7 +187,7 @@ export function StickerCatalogue({
                 }}
               />
             )}
-            <div className="sheet-paper">
+            <div className="sheet-paper" data-rises>
               <Packed
               className="photo-grid"
               label="My stickers"

@@ -456,7 +456,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
 
   /** The keyboard to the item bar, where there is one. */
   const toBar = () => {
-    const piece = document.querySelector<HTMLElement>("[data-item-bar] [tabindex='0']");
+    const piece = document.querySelector<HTMLElement>("[data-item-bar]:not([data-ghost]) [tabindex='0']");
     piece?.focus();
     return Boolean(piece);
   };

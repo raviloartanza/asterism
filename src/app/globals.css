@@ -493,6 +493,17 @@
     animation: pop var(--duration-pop) var(--ease-feedback);
   }
 
+  /* Moved on to the next piece: it is there already. */
+  .tip[data-shown][data-warm] {
+    animation: none;
+  }
+
+  .tip[data-going] {
+    display: flex;
+    pointer-events: none;
+    animation: pop-out var(--duration-pop-out) var(--ease-panel-close) forwards;
+  }
+
   /* Its key, on a small cap. */
   .tip kbd {
     min-width: 1.5rem;
@@ -936,9 +947,20 @@
     }
   }
 
+  @keyframes pop-out {
+    to {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .tip[data-shown] {
       animation: fade-in var(--duration-reduced) linear;
+    }
+
+    .tip[data-going] {
+      animation: fade-out var(--duration-pop-out) linear forwards;
     }
   }
 

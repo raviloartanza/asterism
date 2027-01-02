@@ -63,6 +63,7 @@ export function Packed({
       }}
       className={className}
       aria-label={label}
+      data-rises
       data-settled={settled || undefined}
       style={{ height: placed.height }}
     >

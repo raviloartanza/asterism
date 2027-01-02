@@ -1,6 +1,7 @@
 "use client";
 
 /** *Lines*: alignment, letter spacing, line spacing (DESIGN.md, Layout). */
+import { GoldTile } from "./gold-tile";
 import * as icons from "./icons/editor-meanings";
 import type { Meaning } from "./icons/editor-meanings";
 import { TEXT_DEFAULTS } from "@/book/new";
@@ -20,6 +21,7 @@ export function LinesPart({ actions }: { actions: TextActions }) {
   return (
     <Part id="lines" name="Lines">
       <div role="group" aria-label="Alignment" className="segments">
+        <GoldTile />
         {ALIGNS.map(([align, name, icon]) => (
           <Act key={align} name={name} icon={icon} pressed={item.align === align} press={() => look({ align })} />
         ))}

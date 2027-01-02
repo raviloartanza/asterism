@@ -52,7 +52,32 @@ describe("the gold tile", () => {
     await settle();
     expect(animate).toHaveBeenCalledTimes(1);
     expect(played[0].at(-1)).toMatchObject({ translate: "0px 80px" });
+    // Moved by its transform alone: its size is the piece's from the start, and no frame lays out.
+    for (const frame of played[0]) expect(Object.keys(frame).filter((key) => key === "width" || key === "height")).toEqual([]);
     vi.unstubAllGlobals();
     delete (Element.prototype as Partial<Element>).animate;
+  });
+
+  it("does not fly across a group that is out of sight: it is there when the group is seen", async () => {
+    const animate = vi.fn(() => ({}) as Animation);
+    Element.prototype.animate = animate as never;
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    const { rerender } = render(group("stickers"));
+    await settle();
+    let seen = false;
+    // Laid out all along, as the piece of a folded panel is: only not seen.
+    HTMLElement.prototype.checkVisibility = (options?: { visibilityProperty?: boolean }) => !options?.visibilityProperty || seen;
+    rerender(group("photos"));
+    await settle();
+    expect(animate).not.toHaveBeenCalled();
+    // It stays under the piece in use all the same, for the group to be seen with.
+    expect([tile().hasAttribute("data-on"), tile().style.translate]).toEqual([true, "0px 80px"]);
+    seen = true;
+    rerender(group("stickers"));
+    await settle();
+    expect(animate).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+    delete (Element.prototype as Partial<Element>).animate;
+    delete (HTMLElement.prototype as Partial<HTMLElement>).checkVisibility;
   });
 });

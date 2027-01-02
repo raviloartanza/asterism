@@ -170,6 +170,7 @@ export function ItemBar({
   detailed,
   onDetails,
   stand,
+  room,
   Content,
   unreached,
   onPlate,
@@ -179,6 +180,8 @@ export function ItemBar({
   detailed: boolean;
   onDetails: () => void;
   stand: Stand | null;
+  /** What the book's room is: as it changes the bar leaves its place and comes at the new one. */
+  room?: string;
   /** What the bar's small plates hold, once its code is here: `onPlate` asks for it. */
   Content?: ComponentType<{ kind: Plate; actions: ItemActions }>;
   /** Said in the plate instead, where that code could not be had. */
@@ -197,7 +200,7 @@ export function ItemBar({
     setOpen(open?.kind === kind ? null : { kind, byKey });
   };
   const offer = OFFERS[item.kind];
-  const bar = useBarPlace(stand);
+  const bar = useBarPlace(stand, room);
   const row = useMore<HTMLDivElement>();
   const onKeyDown = useToolbar(bar, item.id);
   const its = item.kind === "text" ? item.text : item.kind === "sticker" ? (actions as StickerActions).name : item.description;

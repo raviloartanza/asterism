@@ -6,6 +6,7 @@
  * under less motion or without graphics, it gives way by a cross-fade. Until it is shown, and as
  * it goes, it is out of reach.
  */
+import { GoldTile } from "@/ui/gold-tile";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type Ref } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { coverRect, LEFT_PANEL, RIGHT_PANEL, roomOf, shapeOf, sheetHeight, viewOf, type Layout, type Viewport } from "@/book/open-book";
@@ -54,7 +55,7 @@ import { useTurnInput } from "./use-turn-input";
 import { useTools, type Tool } from "./use-tools";
 import { useTurning } from "./use-turning";
 import { useGlide, useGlidingLayout } from "./use-glide";
-import { barPlace } from "./bar-place";
+import { barPlace, originOf } from "./bar-place";
 import { usePanels } from "./use-panels";
 import { panelsOf, SECTION_NAMES, SECTIONS, useRegions, type Section } from "./regions";
 import "./editor.css";
@@ -429,12 +430,13 @@ export function BookView({
   /** Where the item bar stands by the selected item: always inside the book's room. */
   const byItem = (size: { width: number; height: number }) => {
     const { item, handles } = boxAt!;
-    return barPlace(item, handles, size, {
+    const place = barPlace(item, handles, size, {
       left: room.left,
       top: room.top,
       right: viewport!.width - room.right,
       bottom: viewport!.height - room.bottom,
     });
+    return { ...place, origin: originOf(item, place) };
   };
   /** The crop needs the picture's own size, which storage knows. A panel from below gives it room. */
   const cropPhoto = (pageId: string, item: Photo) => {
@@ -658,11 +660,12 @@ export function BookView({
     section === "paper" &&
     (inView.length > 1 ? (
       <div role="group" aria-label="Which page" className="page-choice">
+        <GoldTile />
         {inView.map((index) => (
           <Button
             key={index}
             className="px-3"
-            variant={index === tools.current ? "primary" : "plain"}
+            variant="quiet"
             aria-pressed={index === tools.current}
             onClick={() => tools.choose(index)}
           >
@@ -922,6 +925,7 @@ export function BookView({
             openProperties("[data-details]");
           }}
           stand={phone ? null : byItem}
+          room={`${room.left} ${room.right}`}
           Content={panels?.PlateContent}
           unreached={unreached}
           onPlate={() => setPlates(true)}

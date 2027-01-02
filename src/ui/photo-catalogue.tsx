@@ -80,7 +80,7 @@ export function PhotoCatalogue({
   });
 
   return (
-    <div className="catalogue">
+    <div className="catalogue" data-rises>
       <Button variant="primary" className="px-4" onClick={choose}>
         <Icon of={icons.photos} />
         Choose photos

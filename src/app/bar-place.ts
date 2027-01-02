@@ -9,6 +9,10 @@ const GAP = 12;
 const CLEAR = 4;
 const EDGE = 8;
 
+/** The point of a bar at `place` that lies toward its item: what it grows out of, and into. */
+export const originOf = (item: Around, place: { x: number; y: number }) =>
+  `${(item.left + item.right) / 2 - place.x}px ${place.y < item.top ? "100%" : "0%"}`;
+
 export function barPlace(
   item: Around,
   /** What the item's handles take, to be touched. */

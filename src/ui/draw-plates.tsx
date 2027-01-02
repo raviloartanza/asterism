@@ -4,6 +4,7 @@
  * Width and colour while Draw is in use (DESIGN.md, Drawing: "Draw in use"): the small plates
  * at the dock, and *Line* in the panel, which "More colours" opens with the free picker.
  */
+import { GoldTile } from "./gold-tile";
 import { useLayoutEffect, useRef } from "react";
 import { HUES } from "@/book/colour";
 import { strokeStart, type DrawSettings } from "@/book/draw-settings";
@@ -83,6 +84,7 @@ function Width({ draw }: Pick<DrawPlateProps, "draw">) {
 function Foils({ draw }: Pick<DrawPlateProps, "draw">) {
   return (
     <div role="group" aria-label="Foil" className="finishes">
+      <GoldTile />
       {(["gold", "silver"] as const).map((metal) => (
         <button
           key={metal}

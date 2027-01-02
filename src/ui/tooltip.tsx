@@ -10,6 +10,7 @@
  * `data-key` is its key. One tooltip serves the page.
  */
 import { useEffect, useRef } from "react";
+import { durationOf } from "./duration";
 import { swallowClick } from "./swallow-click";
 
 /** How long a pointer rests before it comes, and how long a finger presses. */
@@ -47,6 +48,8 @@ function attach(tip: HTMLElement) {
   let left = -Infinity;
   let waiting: ReturnType<typeof setTimeout> | undefined;
   let leaving: ReturnType<typeof setTimeout> | undefined;
+  /** Out of use and still seen, going. */
+  let going: ReturnType<typeof setTimeout> | undefined;
   /** The finger that presses, and where it began. */
   let finger: { piece: HTMLElement; x: number; y: number; answered: boolean } | null = null;
   /** Whether the keyboard moved last, and not a press. */
@@ -55,17 +58,28 @@ function attach(tip: HTMLElement) {
   let led = false;
   let asked = true;
 
+  const gone = () => {
+    clearTimeout(going);
+    going = undefined;
+    tip.removeAttribute("data-going");
+    tip.hidePopover?.();
+  };
   const hide = () => {
     clearTimeout(waiting);
     clearTimeout(leaving);
     if (!shown) return;
     shown = null;
     tip.removeAttribute("data-shown");
-    tip.hidePopover?.();
+    // It goes in the time it takes to, where it stands.
+    tip.setAttribute("data-going", "");
+    going = setTimeout(gone, durationOf("--duration-pop-out"));
   };
 
-  const show = (piece: HTMLElement) => {
+  const show = (piece: HTMLElement, warm = false) => {
     hide();
+    // The one that is going gives way at once, and the next stands in its place.
+    if (going !== undefined) gone();
+    tip.toggleAttribute("data-warm", warm);
     if (!piece.isConnected) return;
     shown = piece;
     asked = true;
@@ -83,7 +97,7 @@ function attach(tip: HTMLElement) {
 
   const soon = (piece: HTMLElement) => {
     hide();
-    if (Date.now() - left < WARM) return show(piece);
+    if (Date.now() - left < WARM) return show(piece, true);
     waiting = setTimeout(() => show(piece), DELAY);
   };
 
@@ -169,6 +183,7 @@ function attach(tip: HTMLElement) {
   window.addEventListener("resize", hide, how);
   return () => {
     hide();
+    gone();
     stop.abort();
   };
 }

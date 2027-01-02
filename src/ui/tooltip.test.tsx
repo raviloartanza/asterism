@@ -89,6 +89,26 @@ describe("the tooltip (DESIGN.md, Interface Components)", () => {
     expect(parseFloat(tip().style.top)).toBeLessThan(700);
   });
 
+  it("goes in its own time, and at once gives its place to the next piece's", () => {
+    document.documentElement.style.setProperty("--duration-pop-out", "100ms");
+    const going = () => tip().hasAttribute("data-going");
+    pointer(piece("undo"), "pointerover");
+    after(300);
+    pointer(piece("undo"), "pointerout");
+    expect([shown(), going()]).toEqual([null, true]);
+    after(100);
+    expect(going()).toBe(false);
+    // The pointer that moves on takes the name with it: no going and coming again.
+    after(1000);
+    pointer(piece("undo"), "pointerover");
+    after(300);
+    pointer(piece("undo"), "pointerout");
+    after(50);
+    pointer(piece("redo"), "pointerover");
+    expect([shown(), going(), tip().hasAttribute("data-warm")]).toEqual(["Redo", false, true]);
+    document.documentElement.removeAttribute("style");
+  });
+
   it("does not come for a pointer that moves on before it came", () => {
     pointer(piece("undo"), "pointerover");
     after(200);

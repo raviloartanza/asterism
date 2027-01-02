@@ -32,24 +32,34 @@ function follow(tile: HTMLElement) {
       return;
     }
     const { offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height } = piece;
-    const to = { translate: `${left}px ${top}px`, width: `${width}px`, height: `${height}px` };
-    const place = Object.values(to).join(" ");
+    const place = `${left} ${top} ${width} ${height}`;
     if (place === at) return;
     // What is seen of it now, a glide under way included, is where the next one sets off.
     const seen = at === null ? null : tile.getBoundingClientRect();
     tile.getAnimations?.().forEach((running) => running.cancel());
     at = place;
-    Object.assign(tile.style, to);
+    const to = `${left}px ${top}px`;
+    // Laid out once, where it is going: the way there is its transform's alone.
+    Object.assign(tile.style, { translate: to, width: `${width}px`, height: `${height}px` });
     tile.setAttribute("data-on", "");
-    if (!seen || !glides || !tile.animate || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    // A group in a folded panel is not seen to move: the tile is simply there when it is.
+    const unseen = piece.checkVisibility?.({ visibilityProperty: true }) === false;
+    if (!seen || !glides || unseen || !tile.animate || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const now = tile.getBoundingClientRect();
-    const [dx, dy] = [seen.left - now.left, seen.top - now.top];
-    const from = { translate: `${left + dx}px ${top + dy}px`, width: `${seen.width || width}px`, height: `${seen.height || height}px` };
-    const across = Math.abs(dx) >= Math.abs(dy);
-    tile.animate([from, { scale: across ? "1.12 0.94" : "0.94 1.12", offset: 0.45 }, { ...to, scale: "1 1" }], {
-      duration: durationOf("--duration-glide"),
-      easing: token("--ease-glide") || "ease-out",
-    });
+    // From the middle and the size of what was seen: a tile is scaled about its own middle.
+    const dx = seen.left + seen.width / 2 - (now.left + now.width / 2);
+    const dy = seen.top + seen.height / 2 - (now.top + now.height / 2);
+    const [wide, high] = [seen.width && width ? seen.width / width : 1, seen.height && height ? seen.height / height : 1];
+    // Stretched a little along its way, half of it behind.
+    const [long, thin] = Math.abs(dx) >= Math.abs(dy) ? [1.12, 0.94] : [0.94, 1.12];
+    tile.animate(
+      [
+        { translate: `${left + dx}px ${top + dy}px`, scale: `${wide} ${high}` },
+        { scale: `${((1 + wide) / 2) * long} ${((1 + high) / 2) * thin}`, offset: 0.45 },
+        { translate: to, scale: "1 1" },
+      ],
+      { duration: durationOf("--duration-glide"), easing: token("--ease-glide") || "ease-out" },
+    );
   };
 
   const changes = new MutationObserver(() => lay(true));
