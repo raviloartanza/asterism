@@ -290,7 +290,8 @@ test("an empty page says nothing of photos until one is there", async ({ page })
   // The catalogue's lines begin at its edge, as the headings of the stickers' do.
   await expect
     .poll(() =>
-      catalogue(page).locator(".side-panel-body").evaluate((body) => {
+      // Not the picture of the section before, which fades over it for a moment.
+      catalogue(page).locator(".side-panel-body:not([data-ghost])").evaluate((body) => {
         const words = document.createRange();
         words.selectNodeContents(body.querySelector(".hint")!);
         return words.getBoundingClientRect().left - body.getBoundingClientRect().left - parseFloat(getComputedStyle(body).paddingLeft);
