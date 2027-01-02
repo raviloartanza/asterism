@@ -42,7 +42,7 @@ import { Print } from "./print";
 import { paintFrame, SelectionFrame, useTouch } from "./selection-frame";
 import { keptFrom, shownOn } from "./shown";
 import { stickerFrame } from "./sticker-frame";
-import { fontMetrics, placed, underlineOf } from "./text-metrics";
+import { fontMetrics, overhang, placed, underlineOf } from "./text-metrics";
 import { fontOf, loadTypeface } from "./typefaces";
 import { nextPlace, type Editing, type Step } from "./use-editing";
 
@@ -538,11 +538,17 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     }
   };
 
+  /** What the frame goes round: an item's box, and for writing the ink that leans out of it. */
+  const leaning = (item: Item) => {
+    const box = outerOf(item);
+    return item.kind === "text" ? { ...box, width: box.width + 2 * overhang(item, fontOf(item)) } : box;
+  };
+
   /** Where the frame of an item lies; `held` is the item as a drag took it. */
   const frameFor = (item: Item, held?: Item) =>
     item.kind === "sticker"
       ? stickerFrame(item, scale, touch, held as Sticker | undefined)
-      : frameOf(outerOf(item), scale, touch);
+      : frameOf(leaning(item), scale, touch);
 
   /**
    * Shows the box as the drag has it, by transforms alone, so that a frame of it costs no

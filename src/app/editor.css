@@ -85,18 +85,28 @@
     left: -10px;
     translate: var(--in-x) var(--in-y);
     overflow: visible;
-    fill: none;
-    stroke-linecap: round;
-    stroke-linejoin: round;
     pointer-events: none;
     transition: scale var(--duration-feedback) var(--ease-feedback);
+  }
+
+  /* Small and white with a gold rim, on a hair of dark: seen on each of the four papers. */
+  .item-grip .grip-edge {
+    fill: none;
+    stroke: color-mix(in oklab, var(--color-black) 66%, transparent);
+    stroke-width: 3.5;
+  }
+
+  .item-grip .grip-face {
+    fill: var(--color-white);
+    stroke: var(--color-gold);
+    stroke-width: 1.75;
   }
 
   .item-grip:hover svg {
     scale: 1.2;
   }
 
-  /* The line round a sticker's own shape: gold on a hair of dark, as thin at every size. */
+  /* The line round what is selected: gold on a hair of dark, as thin at every size. */
   .frame-line {
     position: absolute;
     top: 0;
@@ -107,16 +117,14 @@
     pointer-events: none;
   }
 
-  .frame-line path {
-    vector-effect: non-scaling-stroke;
-  }
-
   .frame-line .grip-edge {
-    stroke-width: 3;
-    stroke-opacity: 0.7;
+    stroke: var(--color-black);
+    stroke-width: 2.75;
+    stroke-opacity: 0.45;
   }
 
   .frame-line .grip-gold {
+    stroke: var(--color-gold);
     stroke-width: 1.25;
   }
 
@@ -222,21 +230,6 @@
     content: none;
   }
 
-  /* Gold, with a thin dark edge, so that it is seen on each of the four papers. */
-  .grip-edge {
-    stroke: var(--color-black);
-  }
-
-  .grip-gold {
-    stroke: var(--color-gold);
-  }
-
-  .grip-star {
-    fill: var(--color-gold);
-    stroke: var(--color-black);
-    stroke-width: 1.25;
-  }
-
   :is([data-grip="nw"], [data-grip="se"])::before {
     cursor: nwse-resize;
   }
@@ -282,8 +275,10 @@
     transition: opacity var(--duration-guide) linear;
   }
 
-  /* While the item is dragged only the corners stay. */
-  [data-gesture] .item-grip:not([data-corner]) {
+  /* While the item is dragged only the line stays; while a handle is, its corners too. */
+  [data-gesture] .item-grip:not([data-corner]),
+  [data-gesture="move"] .item-grip,
+  [data-gesture="pinch"] .item-grip {
     opacity: 0;
   }
 
@@ -293,17 +288,18 @@
   }
 
   @media (forced-colors: active) {
-    .grip-edge {
+    .frame-line .grip-edge,
+    .item-grip .grip-edge {
       stroke: Canvas;
     }
 
-    .grip-gold {
+    .frame-line .grip-gold,
+    .item-grip .grip-face {
       stroke: Highlight;
     }
 
-    .grip-star {
-      fill: Highlight;
-      stroke: Canvas;
+    .item-grip .grip-face {
+      fill: Canvas;
     }
   }
 

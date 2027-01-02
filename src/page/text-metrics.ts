@@ -1,6 +1,6 @@
 /** What a canvas knows about a font: the same numbers place the element's and the canvas's text. */
 import type { TextBox } from "@/book/types";
-import type { FontMetrics, Line } from "./geometry";
+import { layoutLines, type FontMetrics, type Line } from "./geometry";
 
 let ruler: CanvasRenderingContext2D | null | undefined;
 
@@ -74,4 +74,25 @@ export function ruleUnder(line: Line, box: TextBox, { x, width, spacing }: { x: 
     width: width - (line.text ? spacing : 0),
     height: Math.max(1, box.size * 0.06),
   };
+}
+
+const ALIGNED = { start: "left", middle: "center", end: "right" } as const;
+
+/**
+ * How far a box's ink reaches past its sides, in page units: a handwritten last letter leans out
+ * of its own width, and the selection frame stands clear of it.
+ */
+export function overhang(box: TextBox, font: string) {
+  ruler ??= document.createElement("canvas").getContext("2d");
+  if (!ruler) return 0;
+  let most = 0;
+  for (const line of layoutLines(box, fontMetrics(font, box.size))) {
+    ruler.font = font;
+    ruler.textAlign = ALIGNED[line.anchor];
+    const ink = ruler.measureText(line.text);
+    most = Math.max(most, ink.actualBoundingBoxLeft - line.x, line.x + ink.actualBoundingBoxRight - box.width);
+  }
+  // Left as it was found: every other measure is taken from a line's start.
+  ruler.textAlign = "start";
+  return most;
 }
