@@ -23,7 +23,7 @@
 
 ### Theme
 
-**One sky at two hours, and the visitor looks straight up into it.** By **night** hundreds of stars run clockwise round one pole, each at its own pace and each with its trail behind it, as dense and as true as in a photograph of a whole night; between and behind them a whirl of star dust turns the same way, like a galaxy with the book at its heart. By **day** one stands at the foot of a whirl of clouds and looks up into it: towers of cloud, heaped in a ring like walls, huge at the window's edge and smaller the higher they reach, bend inward to the eye, a hole of bright blue sky with the sun in it, and the book hangs right before that eye. The whole whirl turns clockwise as the stars do and is slowly drawn up into the light; birds cross its stream, and now and then rays of sun burst from behind one of the clouds. It is painted as the background of an animated film by Makoto Shinkai is: saturated noon blue, white edges that blaze, blue-violet shade in layers, and detail as far as one looks. The day holds nothing of the night, above all no star, and it is as deep, as alive, and as much of a spectacle by means of its own. Nothing in it is there all at once: clouds swell up at the edge and dissolve in the light of the eye, birds come out of a cloud and go into one, and what is taken away thins out. No figure stands in the sky: the only constellation is the one the visitor makes on the cover. It has no border: it goes on beyond the window. The book, its tooling, and the controls keep the hand of an old atlas and its instruments.
+**One sky at two hours, and the visitor looks straight up into it.** By **night** hundreds of stars run clockwise round one pole, each at its own pace and each with its trail behind it, as dense and as true as in a photograph of a whole night; between and behind them a whirl of star dust turns the same way, like a galaxy with the book at its heart. By **day** one stands at the foot of a whirl of clouds and looks up into it: towers of cloud, heaped in a ring like walls, huge at the window's edge and smaller the higher they reach, bend inward to the eye, a hole of bright blue sky with the sun in it, and the book hangs right before that eye. The whole whirl turns clockwise as the stars do and is slowly drawn up into the light; birds cross its stream, and now and then rays of sun burst from behind one of the clouds. It is painted as the background of an animated film by Makoto Shinkai is: saturated noon blue, white edges that blaze, blue-violet shade in layers, and detail as far as one looks. The day holds nothing of the night, above all no star, and it is as deep, as alive, and as much of a spectacle by means of its own. Nothing in it is there all at once: clouds swell up at the edge and dissolve in the light of the eye, birds come out of a cloud and go into one, and what is taken away thins out. No figure stands in the sky: the only constellation is the one the visitor makes on the cover. It has no border: it goes on beyond the window. The book and its tooling keep the hand of an old atlas. The controls do not: they are plain, black or white, and step back behind both.
 
 **One real book in front of it, and only one.** Bound in leather that belongs to the hour, midnight blue by night and the blue of the sky by day, tooled in gold, closed with a brass clasp, and lit like an object in a museum at night: one soft key light, a cool fill from the sky, and gold that answers every movement. It can be picked up, and the sky cannot. The pole of the sky lies behind the middle of the book, so the whole sky turns round it.
 
@@ -42,9 +42,9 @@ By **night** the ground is `midnight`, a deep blue round the book that has a lit
 ## Design Principles
 
 1. **The visitor's hand comes first.** The first thing on the screen answers the pointer. Watching comes after doing.
-2. **The page belongs to the visitor.** While a page is being filled, the sky moves far off, dim and slow, and the tools stay at the edge.
-3. **Gold is earned.** Bright gold marks what the visitor made, what is selected, and the one primary action. The edges of the controls are `brass`, dull beside it.
-4. **Everything has its place, and each place answers one question.** The dock: what do I add? The item bar, at the item: what do I do with this now? The properties panel: how is it in every detail? No setting has to be looked for in two places, and nothing lies scattered over the sky.
+2. **The page belongs to the visitor.** While a page is being filled, the sky moves far off, dim and slow, and everything that is not the page stands at the edges and can be folded away.
+3. **Gold is earned.** Bright gold marks what the visitor made, what is in use or selected, and the one primary action. Everything else of the interface is black and white.
+4. **Everything has its place, and each place answers one question.** At the left: what can I add? Under the book: what does my hand do? At the item: what do I do with this now? At the right: how does it look in every detail? Left always adds, right always changes. No setting has to be looked for in two places.
 5. **Movement explains.** Things come from where they were and go back there: the line becomes foil, the light comes out of the pages, the book closes over what was written.
 6. **One wonder at a time.** Each moment has one movement to look at; the rest waits.
 7. **Never lose a page.** Saving, storage, and removing are said in plain words, without a flourish.
@@ -59,10 +59,10 @@ Black and white are the workspace's two. The rest are the two skies, paper, meta
 | `black` | `oklch(0.17 0.008 50)` | Printed ink, text and icons on light surfaces and on `gold` |
 | `white` | `oklch(0.93 0.012 85)` | Text and icons on dark surfaces, the plain page |
 | `midnight` | `oklch(0.22 0.05 245)` | The sky by night, one map colour |
-| `ivory` | `oklch(0.93 0.025 85)` | Plates and panels by day |
+| `ivory` | `oklch(0.93 0.025 85)` | Photo corners on black paper |
 | `gold` | `oklch(0.78 0.11 85)` | Foil, the line between stars, the primary button, the selected tool |
 | `gold-day` | `oklch(0.86 0.11 88)` | The foil on the cover by day: a paler gold, as gilding is in sunlight |
-| `brass` | `oklch(0.56 0.10 75)` | The edges of the controls, the clasp |
+| `brass` | `oklch(0.56 0.10 75)` | The clasp |
 | `silver` | `oklch(0.80 0.012 245)` | Silver foil, star dust, the unlit stars on the cover |
 | `star-blue`, `star-white`, `star-yellow`, `star-orange` | `oklch(0.87 0.05 245)`, `oklch(0.96 0.008 240)`, `oklch(0.91 0.065 92)`, `oklch(0.83 0.09 62)` | The stars and trails of the night sky, and nothing else |
 | `sunlight`, `day-pale`, `day-blue`, `day-deep`, `day-cobalt` | `oklch(0.98 0.035 98)`, `oklch(0.88 0.065 215)`, `oklch(0.71 0.13 245)`, `oklch(0.60 0.15 252)`, `oklch(0.49 0.16 258)` | The sky by day, from the book to the window's edge, and nothing else |
@@ -81,18 +81,19 @@ The interface uses these through role tokens:
 
 | Role | Dark | Light | Use |
 | --- | --- | --- | --- |
-| `surface` | `midnight` | `ivory` | Panels, menus, dialogs |
-| `surface-dim` | `oklch(0.17 0.04 245)` | `oklch(0.88 0.03 85)` | Wells, and by night what the sky dims to behind an open book; by day it is the same noon, hazier |
-| `surface-raised` | `oklch(0.30 0.055 245)` | `oklch(0.955 0.018 85)` | Controls on a panel |
+| `surface` | `black` | `oklch(0.99 0.002 85)` | Panels, the dock, menus, dialogs |
+| `surface-dim` | `oklch(0.17 0.04 245)` | `oklch(0.88 0.03 85)` | The sky behind an open book, and nothing else: by night what it dims to, by day the same noon, hazier |
+| `surface-raised` | `oklch(0.24 0.005 60)` | `oklch(0.955 0.003 85)` | Fields and buttons on a panel, a piece under the pointer |
+| `hairline` | `oklch(0.30 0.005 60)` | `oklch(0.90 0.004 85)` | What parts one surface or group from the next; never the only sign of a control |
 | `text` | `white` | `black` | Text and icons |
-| `text-muted` | `oklch(0.78 0.03 245)` | `oklch(0.42 0.03 60)` | Hints, page numbers |
-| `border` | `oklch(0.60 0.05 245)` | `oklch(0.55 0.04 75)` | Edges of controls |
-| `action` | `gold` with `black` text | `gold` with `black` text and a `brass` edge | The one primary action of a view |
+| `text-muted` | `oklch(0.73 0.006 85)` | `oklch(0.45 0.006 60)` | Hints, page numbers, icons at rest |
+| `border` | `oklch(0.57 0.006 60)` | `oklch(0.60 0.006 60)` | Edges of fields and of what can be switched |
+| `action` | `gold` with `black` on it | `gold` with `black` on it | The one primary action of a view, and the piece in use |
 | `danger` | `oklch(0.75 0.14 28)` | `oklch(0.50 0.17 28)` | Removing, errors |
 | `success` | `oklch(0.79 0.10 165)` | `oklch(0.44 0.08 165)` | Saved, done |
-| `focus` | `oklch(0.86 0.09 220)` | `oklch(0.45 0.10 250)` | The focus ring; on the cover's leather the dark value in both modes |
+| `focus` | `white` | `black` | The focus ring; on the cover's leather `white` in both modes |
 
-On `ivory`, `gold` has too little contrast to carry a line or an icon by itself (1.6:1): there it is always a filled surface with a `brass` edge.
+On white, `gold` has too little contrast to carry a line, a word, or an icon by itself (2.0:1): in the interface it is always a filled surface with `black` on it, in both modes.
 
 A page's own colours do not change with the mode. The ink and marker colours a visitor picks from are the map colours, `black`, `white`, a deep and a light tone of each map colour, and a free colour picker; `gold` and `silver` are finishes and not colours. Paper has four colours of its own and no picker (Papers).
 
@@ -101,13 +102,15 @@ A page's own colours do not change with the mode. The ink and marker colours a v
 | Role | Typeface | Size and weight |
 | --- | --- | --- |
 | The application's name | Antonio | 700, upper case |
-| The line beside the book, dialog titles | IM Fell Double Pica | 400; 48/54 px on the laptop, 34/40 px on the phone; 26/32 px in dialogs |
+| The line beside the book | IM Fell Double Pica | 400; 48/54 px on the laptop, 34/40 px on the phone |
 | The title field of the book | IM Fell English, italic | 400; 18/24 px |
-| Interface text | Instrument Sans | 500; 16/24 px |
-| Labels and hints | Instrument Sans | 600; 14/20 px |
-| Page numbers, counters | Instrument Sans with tabular figures | 600; 14/20 px |
+| Dialog titles | Instrument Sans | 600; 18/24 px |
+| Names of panels and of their parts | Instrument Sans | 600; 14/20 px |
+| Interface text | Instrument Sans | 500; 14/20 px, 16/24 px on touch screens |
+| Labels and hints | Instrument Sans | 500; 13/18 px, 14/20 px on touch screens; 12/16 px under an icon of the phone's bar |
+| Page numbers, counters, figures | Instrument Sans with tabular figures | 500; 13/18 px |
 
-The Fell types were cut in the century of the great star atlases and keep the unevenness of metal type. They are for titles and never for a control. Interface text is never below 14 px. The mark ⁂ is used as an ornament between parts of a long panel, never as a logo.
+The Fell types were cut in the century of the great star atlases and keep the unevenness of metal type. They are for the line in the sky and the title of the book and for nothing else in the interface; what the interface says is in Instrument Sans, and never below 12 px.
 
 **Typefaces for the visitor's text**, all from Google Fonts under open licences, in five groups:
 
@@ -138,15 +141,16 @@ Letters that stand apart are set without kerning, ligatures, or alternate shapes
 | Marker | Permanent Marker, 56 units | Lines 1.15 | `midnight` ink | Loud words |
 | Plain | Instrument Sans 500, 34 units | Lines 1.45 | `black` ink | Long text |
 
-The properties panel shows each as the words "Clear skies" set in that style on a scrap of paper, not as a name in a list. `black` ink in a style is the paper's own: `white` on black paper.
+The left panel and the properties panel show each as the words "Clear skies" set in that style on a scrap of paper, not as a name in a list. `black` ink in a style is the paper's own: `white` on black paper.
 
 **Foil** is a picture of real foil, pressed a little into the paper: broad soft reflections, a fine crackle, small gaps at the edges of the letters. It lies still on the page, so that it looks the same in every export. Small writing in foil is worn and pressed less, and on white, cream, and grey paper its leaf is laid darker, so that it can be read.
 
 ## Layout and Spacing
 
 - **Spacing:** 4 px steps: 4, 8, 12, 16, 24, 32, 48, 64.
-- **Radii:** 4 px on controls, 8 px on panels and the dock; only colour swatches are round.
-- **Depth:** three levels. Every plate is of the material below, with one soft shadow. Level 1 for controls, 2 for panels, 3 for what is being dragged.
+- **Corners:** 8 px on controls, 10 px on the pieces of the dock, 12 px on dialogs, menus, and notices, 16 px on the dock and the item bar, and none where a panel meets the edge of the window. A corner flows into its sides without a visible start (`corner-shape: squircle`, where the browser has it). Only swatches are round.
+- **Depth:** a panel is part of the window: flat, parted by a hairline, without a shadow. What floats (the dock, the item bar, menus, tooltips, dialogs, notices) has the hairline and one soft shadow. What is dragged lies highest.
+- **Sizes:** controls are 32 px high under a pointer and 44 px on touch screens; the pieces of the dock and the rail 40 px and 44 px.
 - **Touch targets:** at least 44×44 px on touch screens. The stars on the cover of a phone may stand closer, at least 38 px apart on a window of 360 by 800 or larger: the nearest one answers.
 
 **Page format.** Every page is 3:4 upright, 1080×1440 units. Everything on it is placed in these units and scaled as a whole, so a page looks the same at every size.
@@ -156,82 +160,99 @@ The laptop is designed first. The phone gets the same features in a layout of it
 | Region | Laptop, from 1024 px | Tablet, 768 to 1023 px | Phone, below 768 px |
 | --- | --- | --- | --- |
 | The closed book | The book, and with it the pole of the sky, exactly in the middle of the window both ways, 62% of its height, and at the same place unopened and with its gold. The dock keeps to the lower edge, and in the middle of the room between the two stands one line of text while the book is unopened, at least 20 px from either, and nothing once it has gold. The line takes the size the room allows, down to 28 px; where that is not enough the book gives way in size and keeps the middle | The same, the book at 60% of the window's height, on a larger tablet with touch too | The same held upright, the book at 72% of the width, the line down to 24 px |
-| Open book | Two facing pages, centred before the dimmed sky | Two facing pages held sideways, one upright; where one page is shown the book takes 92% of the width, with sky on every side of it | One page; the book takes 90% of the width, and sky is seen on every side of it. Where one page is shown, on either device, what runs on to its left fades into the sky |
-| Dock | One plate at the bottom, in the middle | The same | The same, as wide as the window less 8 px on each side, above the system bar |
-| Catalogues: stickers, tape, photos, pages | A plate at the left edge, 340 px wide; the book moves aside and stays whole | A plate from the bottom, 45% high | A plate from the bottom, 55% high; the page moves up and stays in view |
-| Properties panel | A plate at the right edge, 320 px wide; the book moves aside once, when it opens, and stays whole | Held sideways as on the laptop, 300 px; upright from the bottom, 40% high, the book whole above it | From the bottom, 45% high; the page keeps its size and moves up once, so that the selected item stands in view above it; with nothing selected the whole page is shown above it |
-| Item bar | A short plate 12 px above the selected item, below it where there is no room, always inside the window and never over a handle | The same | At one place: right above the dock, and on the keyboard while text is typed. It slides sideways where it is longer than the window, and is away while the properties panel stands |
-| Top row, open book | A thin row of the same plate: close at the left; the title, which is also its field, and the saved state in the middle; undo, redo, Share at the right | The same | The same, the saved state as its sign alone |
+| Open book | Two facing pages in the middle of the room that the panels leave, as large as that room allows with 12 px free on each side, before the dimmed sky | Two facing pages held sideways, one upright, in the middle of the room beside the panels | One page; the book takes 90% of the width, and sky is seen on every side of it. Where one page is shown, on either device, what runs on to its left fades into the sky |
+| Rail | At the left edge, 56 px wide, from the top of the window to its foot | The same | None |
+| Left panel: stickers, photos, styles, paper, pages | Beside the rail, 248 px wide, from top to foot | The same | From below over the whole width, 55% high, above the bar; the page moves up and stays in view |
+| Right panel: properties | At the right edge, 256 px wide, from top to foot | The same | From below over the whole width, 45% high; the page keeps its size and moves up once, so that the selected item stands in view above it |
+| Dock of an open book | A short plate under the book, in the middle of the book's room | The same | A bar over the whole width at the lower edge, down to the system bar |
+| Dock of a closed book | One plate at the bottom, in the middle | The same | The same, as wide as the window less 8 px on each side, above the system bar |
+| Item bar | A short plate 12 px above the selected item, below it where there is no room, always inside the book's room and never over a handle | The same | At one place: right above the bar, and on the keyboard while text is typed. It slides sideways where it is longer than the window, and is away while the properties panel stands |
+| Top row of an open book | None: the left panel and the corner at the upper right hold it | None | A thin row over the whole width: back, the title, the saved state as its sign, undo, redo, Share |
 | The application's name | The logo and the name, small and quiet, in the upper left corner of the sky; never over an open book. It is the only thing there | The same | The same |
 
-**The dock.** It holds what can be done with the book and what can be added to a page. It changes with the state of the book and never because an item is selected, so a tool is always where it was a moment ago. The plate keeps its place, and its width eases to what it holds. Each piece is an icon with its name under it. Groups are parted by an engraved line with 16 px free on each side of it, 10 px on the phone.
+**The editor.** An open book is filled in an editor of the kind everybody knows: the book in the middle, what can be added at the left, how something looks at the right, and the tools of the hand under the book. Nobody has to learn where things are.
+
+- **The rail** holds, from the top, back to the closed book, then Stickers, Photos, Styles, Paper, Pages, and at its foot Sky. Each is an icon alone; its name comes as a tooltip at its right side. The section whose panel stands open is gold. A press on another changes what the panel holds, a press on the same one folds the panel. The rail itself never goes.
+- **The left panel** has at its head the title, which is also its field, with the saved state under it, then undo, redo, and the button that folds it; below that the section: its name and what it offers. What lies here is clicked or dragged onto the page. Folded, the panel slides under the rail, and undo, redo, and the sign of the saved state stand in the rail, under back.
+- **The right panel** has at its head the name of what is selected, the button that folds it, and Share; below that every setting, in named parts, the most used first. "Details" in the item bar opens it, or its button; it never opens by itself, and it stays until it is folded. It changes what it holds with the selection while panel and book stand still. With nothing selected it holds one sentence. Folded, its button and Share stand by themselves in the upper right corner.
+- **The dock** holds the tools of the hand, Select, Write, Draw, then the page buttons with the page number between them. Select is the empty hand, and gold while no other tool is in use.
+- **The book and the panels move as one.** The book glides aside and takes its new size in the same movement in which a panel comes or goes, and never for any other reason: not when an item is selected, and not when a tool is taken.
+- **How many at once.** From 1280 px on both panels can stand open, below that one: opening one folds the other. At the very first opening the left panel stands open at Stickers from 1280 px on and is folded below, and the right one is folded; from then on the browser remembers both.
+
+**On the phone** the bar has two rows: the page buttons above, and under them Write, Draw, Stickers, Photos, Paper, Pages, each an icon with its name. An empty hand needs no piece of its own: it is what is left when no tool is gold. A press on a piece brings its panel up from below, a second press, or pulling the panel down, sends it away. While Write is in use the eight styles stand in a row above the bar, to be slid sideways; a press on one takes it for the next text. Sky stands in Pages.
+
+**In a low window,** under 500 px, the rail is 48 px wide, on the phone too, and the dock stands upright at the right edge of the book's room, its icons without names. There is no top row and no bar over the width, and one panel at a time.
+
+**The dock** changes with the state of the book and with the tool in use, never because an item is selected. The plate keeps its place, and its width eases to what it holds. Groups are parted by a hairline with 12 px free on each side of it, 8 px on the phone.
 
 | Before the visitor | In the dock |
 | --- | --- |
-| A book never opened | At first Sky, Theme, Report alone. From the first star joined "Take back", from the third star before it "Open", the primary action; then an engraved line, and Sky, Theme, Report |
-| A closed book with its gold | "Open", the primary action; an engraved line; New, and behind one piece, File, open a book file and save the book file; an engraved line; Sky, Theme, Report. On the phone at most five stand there, the rest behind "More" |
-| An open book | What is added: Write, Stickers, Photos, Draw; the page buttons with the page number between them; what belongs to the book: Paper, Pages, and on the laptop Sky. On the phone the page buttons are the upper row of the same plate, and Sky stands in the page overview |
+| A book never opened | At first Sky, Theme, Report alone. From the first star joined "Take back", from the third star before it "Open", the primary action; then a line, and Sky, Theme, Report |
+| A closed book with its gold | "Open", the primary action; a line; New, and behind one piece, File, open a book file and save the book file; a line; Sky, Theme, Report. On the phone at most five stand there, the rest behind "More" |
+| An open book | Select, Write, Draw; a line; the page buttons with the page number between them |
+| An open book, Draw in use | Pen, marker, gold, eraser; a line; width, colour; a line; the page buttons; "Done" |
 | "Theme", once pressed | The dock changes to three pieces: Light, Dark, System, the one in use in gold. A press on one takes it, the sky begins to change, and 400 ms later the dock is as it was. A press anywhere else, inside the dock or outside it, brings it back and does nothing more, so the book does not open by it; Escape does the same |
 
-A tool stands in the dock only once it works. In a window lower than 500 px the dock holds icons without their names. Narrower than 360 px the drawing tools stand by their icons alone. Where a panel at the left of a window 768 px wide or more leaves the dock too little room for one row, the dock takes two there, the page buttons above. A line never stands at an end of the dock, nor alone. On the phone every state of a closed book's dock is one row; only on a window narrower than 360 px do "Open" and "Take back" have a row of their own, below the rest. Where text is set so large that the dock would lie over the book or the line under it, a closed book's dock stands after the page, to be scrolled to. As the dock changes, what goes is gone within the first third of the change and what comes begins after its first quarter. The arrow keys go along the dock, except on the page buttons, where they turn the page.
+A tool stands in the dock or the rail only once it works. In the dock of a closed book each piece is an icon with its name; in that of an open book an icon with its name as a tooltip, and on the phone under it. A line never stands at an end of the dock, nor alone. On the phone every state of a closed book's dock is one row; only on a window narrower than 360 px do "Open" and "Take back" have a row of their own, below the rest. Where text is set so large that the dock would lie over the book or the line under it, a closed book's dock stands after the page, to be scrolled to. As the dock changes, what goes is gone within the first third of the change and what comes begins after its first quarter. The arrow keys go along the dock and along the rail, except on the page buttons, where they turn the page.
 
-**The three places of an open book.** A tool is taken from the dock; a catalogue, where the tool has one, opens at the left; what lands on the page is selected at once and has its item bar; the properties panel at the right is there for whoever wants more. So left is always what can be added, right is always how something looks.
+**The hand.**
 
-- **A tool in use** is gold in the dock and has a pointer of its own over the page. The first time it is taken one line above the dock says what it waits for; once it was used the line never comes again. Write lets go of itself after one text box, so that the box can be moved and set at once; Draw stays until "Done". Escape or a press on its piece puts any tool away.
-- **An empty hand** selects and moves. A click on an empty place lets go of what is selected and does nothing else; a double click there, or a double tap, starts writing at that place, without the tool.
-- **The item bar** holds only what is used most, five to seven pieces, by the kind of the item, and last always "Details", which opens the properties panel. It fades in 120 ms after the selection, and goes while the item is dragged, enlarged, or tilted.
-- **The properties panel** holds every setting of what is selected, in named parts, the most used at the top, and changes what it holds with the selection. With nothing selected it holds the page: its paper. It opens with "Details" or with "Paper" in the dock, never by itself, and stays until it is closed; while it stands, the choice of another item does not move the book again.
-- **One panel at a time.** A catalogue closes the properties panel and the other way round.
+- **A tool in use** is gold in the dock and has a pointer of its own over the page. The first time it is taken one line above the dock says what it waits for; once it was used the line never comes again. Write lets go of itself after one text box, so that the box can be moved and set at once; Draw stays until "Done". Escape or a press on Select puts any tool away.
+- **An empty hand** selects and moves. What lands on the page is selected at once and has its item bar. A click on an empty place lets go of what is selected and does nothing else; a double click there, or a double tap, starts writing at that place, without the tool.
+- **The item bar** holds only what is used most, five to seven pieces, by the kind of the item, and last always "Details", which opens the right panel. It comes after the selection, and goes while the item is dragged, enlarged, or tilted.
 
-| Selected | In the item bar | In the properties panel |
+| Selected | In the item bar | In the right panel |
 | --- | --- | --- |
 | Writing | Typeface, size with - and +, colour, bold, italic, remove, Details | *Style*: the eight ready styles. *Letters*: typeface, weight, size, bold, italic, underline. *Colour*: ink colours, finish. *Lines*: alignment, letter spacing, line spacing. *Place* |
 | Sticker, cut-out | Forward, back, copy, remove, Details | *Place*; for a cut-out also *Sticker*: its name and "Keep in My stickers" |
 | Tape | Forward, back, copy, remove, Details | *Roll*: the eight patterns. *Place* |
 | Photo | Crop, mount, cut out, copy, remove, Details | *Mount*. *Photo*: crop, cut out, replace, its description for screen readers. *Place* |
 | Drawing | Colour, width, copy, remove, Details | *Line*: colour, width, finish, "Draw on", its description for screen readers. *Place* |
-| Nothing | No bar | *Paper*: the page it is for where two lie open, five papers, four colours, "Use for all pages" |
-| Draw, while in use | In the dock and not at an item: pen, marker, gold, eraser, width, colour, the page buttons, "Done" | *Line*: colour with the free picker, width; it opens with "More colours" |
+| Nothing | No bar | One sentence |
+| Draw, while in use | No bar: its tools stand in the dock | *Line*: colour with the free picker, width; it opens with "More colours" |
 
 *Place* is the same part for every item: size (for writing it stands in *Letters* instead) and tilt as figures with - and +, four arrows that move it (and two that make writing narrower and wider), forward, back, copy, remove. So nothing needs a drag (WCAG 2.5.7), and nothing that the bar leaves out is lost. A piece that the typeface in use cannot serve, such as italic with Caveat, is not in the bar.
-
-**Panels in odd windows.** A window wider than it is high and lower than 500 px has the panel at the left, 45% of its width and at most 340 px. Where such a window is narrower than 768 px, the panel ends above the dock. A panel from the bottom holds the page buttons in its head, beside its name.
 
 No feature is left out on any device.
 
 ## Interface Components
 
-**Material.** The controls are pieces of one instrument, such as a navigator took the stars with: by night a plate of `midnight` with a fine engraved edge of `brass`, a second hairline 4 px inside it, and at the corners a small cut ornament; by day a plate of `ivory` with the same edge. The piece in use is a piece of gold let into the plate, with `black` engraving. Plates are exact and still: they have an edge that catches a little light at the upper left and one soft shadow, and no gears, rivets, glass, or blur. Every control of the application is of this material and drawn for it: buttons, sliders, swatches, fields, menus, dialogs, notices, and scroll bars. None is left as the browser or a library draws it.
+**Style and movement,** as the PO chose them: modern and minimalist, like the editors people know, in black and white with gold as the accent; and **medium** movement, felt but tidy: a control answers the touch or the pointer, and nothing in the interface moves for its own sake (Motion). The book and the sky are not controls and keep their own movement.
 
-- **Focus ring.** A line of `focus`, 3 px wide, 2 px outside the outline of the piece and following it, with a small four-rayed star set into its upper right corner. It has at least 3:1 against what lies on both sides of it.
-- **Tooltip.** A small engraved plate with the name of a piece that shows its icon alone, and its key where it has one. It comes after 500 ms under a pointer and at once with the keyboard's focus, and goes with Escape; on a touch screen a long press shows it. A piece with its name under it has none.
-- **Waiting.** No spinner, no straight bar, and no grey blocks. A plate that opens stands at once, and what it holds fades in; from 300 ms on a light runs round its edge until all is there. What takes seconds, such as an export, shows a line of stars that turn gold one after another, with the share in figures.
-- **Error.** It stands where the thing went wrong: a small star with a broken ray in `danger`, one sentence that says what happened, and the one action that helps.
-- **Empty.** One line that says what will be here and how it gets there, under a small engraving in fine lines; never an empty plate.
+**Material.** Flat surfaces, `black` by night and white by day, parted by hairlines; no texture, no gradient, no ornament, no glass, no blur. What makes the controls Asterism's own is their form and the way they move. Every one is drawn for it: the dock, buttons, fields, sliders, switches, swatches, menus, tooltips, dialogs, notices, and scroll bars share the corners, the sizes, and the hairline of Layout and Spacing, and none is left as the browser or a library draws it. They are quiet beside the book: if a control is looked at before the page, it is too loud.
+
+**Gold in the interface** is one filled tile at a time in each group: the piece in use, with its icon in `black`. When another piece comes into use the tile glides over to it. The one primary action of a view is gold too. Nothing else is.
+
+- **Focus ring.** A line of `focus`, 2 px wide, 2 px outside the outline of the piece and following its corners. It has at least 3:1 against what lies on both sides of it.
+- **Tooltip.** A small plate in the opposite of the surface, white by night and black by day, with the name of a piece that shows its icon alone, and its key where it has one; beside the rail it stands at the right, over the dock above it. It comes after 300 ms under a pointer, at once when the pointer moves on to the next piece and with the keyboard's focus, and goes with Escape; on a touch screen a long press shows it. A piece with its name under it has none.
+- **Waiting.** No spinner, no straight bar, and no grey blocks. A panel that opens stands at once, and what it holds comes in; from 300 ms on a small light runs along its inner edge until all is there. What takes seconds, such as an export, shows a line of stars that turn gold one after another, with the share in figures.
+- **Error.** It stands where the thing went wrong: a sign in `danger`, one sentence that says what happened, and the one action that helps.
+- **Empty.** One line that says what will be here and how it gets there, under one large, pale icon; never an empty panel.
 - **Views in place of the book.** A book that cannot be read, a book open in a second tab, an error of the whole page, and an address with no page keep the sky and the closed book; the sentence stands under the book and the way on in the dock. A second tab offers no way on: it shows the book again by itself once the other tab closes it.
 
-**Icons** are Asterism's own, one set drawn for it in the hand of an old engraver: on a grid of 24, a line that swells and thins slightly between 1.25 and 2 units, open ends cut like a burin's, and one small four-rayed star where the meaning allows it. Each is recognised at 20 px without its name, and the set is made as any asset is (Craft of Every Asset). When a piece is pressed or comes into use, one stroke of its icon is drawn anew, once, in 120 ms; with reduced motion it only changes its colour. Asterism shows no logo of another brand.
+**Icons** come from one ready-made set, Lucide (`docs/ARCHITECTURE.md`), and are used as it draws them: 20 px in the rail and the dock, 18 px elsewhere, a line of 1.75, in `text-muted` at rest and `text` under the pointer. None is redrawn. For what the set does not know the nearest icon is taken, and the name says the rest; no two pieces that stand together have icons that could be taken for each other. When a piece is pressed its icon makes one small movement as a whole, once, in 160 ms: it dips, tilts, or slides the way the thing itself would; with reduced motion it only changes its colour. Asterism shows no logo of another brand.
 
 | Component | Variants | States |
 | --- | --- | --- |
-| Button | Primary (`action`), plain (`surface-raised`), danger | Hover brightens the hairline; pressed sits flat; focus shows a 3 px ring; disabled drops to 45% opacity with no shadow; busy lets a light run round its edge and keeps its width. A button that disables itself hands the focus to its neighbour |
+| Button | Primary (`action`), plain (`surface-raised`), bare (an icon without a surface), danger | Under the pointer its surface comes or grows lighter by one step, pressed it gives way by 2%; focus shows the ring; disabled drops to 40% opacity; busy lets a small light run along its edge and keeps its width. A button that disables itself hands the focus to its neighbour |
 | Star | Waiting, near, joined, last joined | Waiting it has its light (Effects, Stars that wait); it brightens and opens its rays toward a near pointer; joined it is gold; focus shows the ring; its name for a screen reader is its number and its place, "Star 3, upper left" |
-| Dock | A book never opened, a closed book, an open book, Theme | Changing from one to the next: what was there fades, the plate's width eases, what comes fades in, together 280 ms. The piece in use is gold |
-| Panel | Left (catalogues), right (properties), bottom | Opening, open, closing; one at a time. When the selection changes, the properties panel stands still and what it holds changes in 160 ms; it keeps to the part the visitor scrolled to where the new item has it too |
-| Item bar | By the kind of the item | Fades in 120 ms after the selection; away while the item moves, also while the book glides beside a panel; a value that opens a choice (typeface, colour, mount) opens it as a small plate at the bar, never as the panel. The colour plate holds the inks and the finishes; the free picker is in the panel. For a screen reader it is a toolbar named after the item, reached from the item with Tab |
-| Paper, in the properties panel | Papers, then colours, then "Use for all pages" | It acts on one page: where two pages lie open its head offers them by number, and it starts at the page last written on. Both rows begin and end at the same two edges. In the plate at the right the papers are upright pieces in the shape of a page, three in a row, large enough to see their grain, and the four colours stand in one row below them. In a window 768 px or wider and up to 896 px high, a panel from the bottom shows papers and colours in one row |
-| Selection frame | Text, sticker, photo, drawing | It lies on the item's own edge, and only the item bar stands near it. It stands 3 px clear of the item and is never smaller than 44 px, or 60 px on touch screens, so that the handles cover neither each other nor the writing. Writing, whole photos, tape, and drawings have four engraved corners of gold and no full box; a sticker and a cut-out have a thin gold line round their own shape. The handles sit on that edge: four at the corners change the size, a small star on the upper side tilts, and on writing one on the left and one on the right set the width. Where a sticker is too small for its handles to stand clear of one another on its edge, they stand at the corners of its box, as on a photo. On touch screens two fingers do the same. While the item is dragged only the corners stay. Every line and handle has a thin dark edge, so that it is seen on each of the papers. A copy lies just under its original, by whole lines on lined and squared paper, or above it where there is no room below |
+| Dock | A book never opened, a closed book, an open book, Draw in use, Theme | Changing from one to the next: what was there fades, the plate's width eases, what comes fades in, together 240 ms. The piece in use is gold |
+| Rail | A section open, all folded | The gold tile glides to the section that is opened, and fades where the panel is folded |
+| Panel | Left, right; on the phone from below | Folded, opening, open. What it holds comes one after another, from the top, when it opens; when the section or the selection changes, the panel stands still and what it holds changes in 160 ms; it keeps to the part the visitor scrolled to where the new item has it too. On the phone it has a short handle at its upper edge and follows the finger that pulls it down |
+| Item bar | By the kind of the item | Comes in 140 ms after the selection, growing a little out of the item's edge; away while the item moves, also while the book glides beside a panel; a value that opens a choice (typeface, colour, mount) opens it as a small plate at the bar, never as the panel. The colour plate holds the inks and the finishes; the free picker is in the panel. For a screen reader it is a toolbar named after the item, reached from the item with Tab |
+| Paper, in the left panel | Papers, then colours, then "Use for all pages" | It acts on one page: where two pages lie open its head offers them by number, and it starts at the page last written on. Both rows begin and end at the same two edges. In the panel the papers are upright pieces in the shape of a page, three in a row, large enough to see their grain, and the four colours stand in one row below them. In a window 768 px or wider and up to 896 px high, a panel from the bottom shows papers and colours in one row |
+| Selection frame | Text, sticker, photo, drawing | It lies on the item's own edge, and only the item bar stands near it. It stands 3 px clear of the item and is never smaller than 44 px, or 60 px on touch screens, so that the handles cover neither each other nor the writing. Writing, whole photos, tape, and drawings have a thin line of gold round them; a sticker and a cut-out have it round their own shape. The handles sit on that edge, small and white with a gold rim: four rounded squares at the corners change the size, a round one on the upper side tilts, and on writing one short bar on the left and one on the right set the width. Where a sticker is too small for its handles to stand clear of one another on its edge, they stand at the corners of its box, as on a photo. On touch screens two fingers do the same. While the item is dragged only the line stays. Every line and handle has a thin dark edge, so that it is seen on each of the papers. A copy lies just under its original, by whole lines on lined and squared paper, or above it where there is no room below |
 | Place, in the properties panel | Size, tilt, move, narrower and wider, order | Each step is 8 units, 1 with Alt, or 1°, 5° when held; a figure can also be typed |
+| Styles, in the left panel | The eight ready styles | Each is a scrap of paper with "Clear skies" in it; a click puts a text box in that style in the middle of the page last used and starts writing, a drag puts it where it is let go |
 | Sticker sheet | Groups, "My stickers", tape rolls, search result | Empty search: one line and a way to clear it; a peeled sticker leaves its outline behind; an empty "My stickers" shows how to cut one out |
 | Photo catalogue | No photo yet, photos of this book, photos being read | A photo being read stands there at once in its place, with a light running round its edge; one that lies on no page is marked with a small empty star until it does; a photo goes from the catalogue when the book is closed and no page uses it |
 | Mount, in the properties panel and as a plate at the bar | The five mounts | Each shows the upper left part of this very photo in that mount, near enough that edge, corner, tape, and tear are told apart at a glance, never a name alone; at least 56 px wide; its name is its tooltip and what a screen reader says; selected: a ring and a tick |
 | Crop | Shapes, slider, "Cancel", "Done" | The same plate as the item bar, in its place; on the phone above the dock |
 | Cutting table | Drawing, the line waiting, closed | One plate under the photo with the actions of the moment; the focus stays inside; Escape is "Cancel" and asks nothing |
-| Draw bar | Pen, marker, gold, eraser | The same plate as the item bar, over the dock. The tool in use is gold; "Done" stays in sight where the bar is longer than the window and slides |
 | Swatch row | Ink, paper, marker, finish | Selected: a ring and a tick |
 | Slider | Size, width, letter spacing, line spacing | Shows its value while dragged; a double click sets it back |
 | Page overview | Thumbnails, each with its number; add, move, and remove | Current page marked; dragged page lifts, and two buttons move it without a drag; an empty page shows its paper; a removed page leaves a notice with "Undo". It opens with the keyboard on the page the book lies open at, and an added page goes after the page in use and takes its paper |
-| Title | In the top row of the open book, and nowhere else | A field in the row itself: a click or Enter starts it, Enter, Escape, or a click elsewhere ends it, and what was typed is kept. Empty it reads "Give it a title" in muted text. Up to 60 characters. On the closed cover the title is stamped in gold and is not a control: a long one takes up to three lines and then a smaller size, and a click on it opens the book |
+| Title | At the head of the left panel, on the phone in the top row, and nowhere else | A field in its place: a click or Enter starts it, Enter, Escape, or a click elsewhere ends it, and what was typed is kept. Empty it reads "Give it a title" in muted text. Up to 60 characters. On the closed cover the title is stamped in gold and is not a control: a long one takes up to three lines and then a smaller size, and a click on it opens the book |
 | Invitation | First page of a book without any item | One line of printed text in the middle of the page; it goes as soon as a first item is there, or while a tool is in use |
 | Share panel | Picture, PDF, video, book file | One line on what each is good for; a preview that is the real result; progress with "Cancel"; then "Share" and "Download" |
 | Dialog | Start a new book, make a file's book one's own | Closes with Escape; focus stays inside |
@@ -282,7 +303,7 @@ A photo lies on the page as a print, not as a picture on a screen: it has the th
 
 Each mount is an asset and is made as one (Craft of Every Asset). It belongs to the item and grows with it. The handles and the guide lines take its outer edge; with tape and corners, the edge of the print. A new photo takes the mount that was last picked, at first the white border.
 
-**Getting a photo onto the page.** "Photos" in the dock opens the catalogue: "Choose photos" at its top, with the line "They stay on this device." under it, then the photos of this book, the newest first, each in its own shape, in two columns that are packed, so that no gap is left under a wide one. One photo chosen from the device lies on the page at once; several wait in the catalogue, from where each is pressed or dragged onto the page. On the laptop a picture can also be dropped on a page, and lies where it was let go, several of them fanned by 32 units; a picture pasted from the clipboard lies in the middle of the page last used. A photo lands with its longer side at 560 units, never larger than its own pixels allow and never under 160, and is selected. From the catalogue it travels to its place in 280 ms and is pressed flat as a sticker is.
+**Getting a photo onto the page.** "Photos" in the rail opens the catalogue: "Choose photos" at its top, with the line "They stay on this device." under it, then the photos of this book, the newest first, each in its own shape, in two columns that are packed, so that no gap is left under a wide one. One photo chosen from the device lies on the page at once; several wait in the catalogue, from where each is pressed or dragged onto the page. On the laptop a picture can also be dropped on a page, and lies where it was let go, several of them fanned by 32 units; a picture pasted from the clipboard lies in the middle of the page last used. A photo lands with its longer side at 560 units, never larger than its own pixels allow and never under 160, and is selected. From the catalogue it travels to its place in 280 ms and is pressed flat as a sticker is.
 
 **Cropping** happens on the page. It starts with "Crop" in the item bar or the panel, or with a double click on the photo. The frame stays where the photo is, and the rest of the picture shows round it at 35%, while the page steps back. The visitor moves the picture under the frame, enlarges it with the wheel, two fingers, or a slider, and pulls the frame by its corners and sides (a side shorter than 150 px on the screen holds no handle of its own, so that the corners stay clear); fine lines at the thirds stand in the frame while something moves. In the place of the item bar stand the shapes (Free, As taken, Square, Upright 3:4, Wide 4:3), the slider, "Cancel", and "Done". There is never a gap between picture and frame. Enter or a press beside the photo is "Done", Escape is "Cancel", and all of it is one step to undo. The mount is away meanwhile and comes back in 160 ms. By keyboard the arrow keys move the picture by 8 units and `+` and `-` enlarge it.
 
@@ -299,7 +320,7 @@ A drawing is made on the page itself, and each tool leaves what its real counter
 | Gold | The foil of the writing, in gold or in silver, swelling and thinning as the pen does | 6 to 30 | 12, gold |
 | Eraser | Nothing. It takes away what it passes over, of drawings alone: never writing, a photo, a sticker, or the paper | 16 to 120 | 48 |
 
-**Draw in use.** While Draw is in use the dock changes what it holds, and its width eases to it: the four tools, the one in use in gold, then width and colour, the page buttons where they stand, and "Done", which is always in sight. On the phone the page buttons keep the upper row and the tools take the lower one. The book neither moves nor changes its size for it. Escape first puts away a plate that is open, then Draw. Each tool keeps its own width and colour, also after a reload. Width opens a small plate with a slider and above it a real line of the tool, in its colour and its width on the page's paper, which changes as the slider moves. Colour opens the same plate as at writing, without the finishes: for the pen and the marker the inks, and as the last piece "More colours", which opens the panel with the free picker; for gold the two foils; for the eraser the piece is disabled. The pointer over the page is a ring as wide as the line will be, with a light and a dark edge, never smaller than 6 px.
+**Draw in use.** The dock changes what it holds: the four tools, the one in use in gold, then width and colour, the page buttons, and "Done", which is always in sight. The book does not move for it. On the phone the tools stand in the lower row of the bar. Escape first puts away a plate that is open, then Draw. Each tool keeps its own width and colour, also after a reload. Width opens a small plate with a slider and above it a real line of the tool, in its colour and its width on the page's paper, which changes as the slider moves. Colour opens the same plate as at writing, without the finishes: for the pen and the marker the inks, and as the last piece "More colours", which opens the panel with the free picker; for gold the two foils; for the eraser the piece is disabled. The pointer over the page is a ring as wide as the line will be, with a light and a dark edge, never smaller than 6 px.
 
 **One drawing** is what was drawn on a page from taking up Draw until "Done". It lies over what was there before, and each stroke is one step to undo. A stroke ends where the page ends, and where two pages lie open each has a drawing of its own. Turning the page ends the drawing and the next stroke begins another; so do Escape, another tool, and closing the book, and nothing drawn is lost by any of them. After "Done" the drawing is selected. It is selected by its strokes, never by the empty room between them, so what lies there stays within reach. A double click on it, or "Draw on" in the panel, takes up Draw again in the same drawing. The eraser works on every drawing of the page that it meets; one of which nothing is left is gone, and the frame of the others fits what is left.
 
@@ -338,17 +359,20 @@ The name in Antonio 700, upper case, in `black` or `white`, whichever the backgr
 | Movement | Duration | Curve |
 | --- | --- | --- |
 | Control feedback | 120 ms | `cubic-bezier(0.2, 0, 0, 1)` |
-| A panel sliding in, out | 280 ms, 200 ms | Long soft end; none overshoots |
+| A panel coming, going, and the book with it | 240 ms, 200 ms | Long soft end; none overshoots |
+| The gold tile gliding to another piece | 200 ms | Long soft end; it stretches a little on the way |
+| What a panel holds coming in | 160 ms each, 24 ms apart, the first eight alone | Rises by 6 px and fades in |
+| The item bar, a menu, a tooltip | 140 ms, going 100 ms | Grows from 96% out of what it belongs to |
 | A star answering the pointer | 160 ms | Eases out |
 | The line reaching a star | 140 ms | Snaps the last 24 px |
 | Gilding | 900 ms | Runs from the first star to the last and settles |
 | The wave over the sky, at a book's first opening | 1,400 ms, of which the book waits 800 ms | Sets out fast and thins out at the edges |
 | The clasp and the cover | 1,500 ms | The clasp first, then the cover with weight |
 | A new book | 2,000 ms, always seen in full | The book rises a little and tilts, the gold leaves it, it settles, the clasp locks |
-| The dock changing | 280 ms | Long soft end |
+| The dock changing | 240 ms | Long soft end |
 | A page turning | 700 ms by button; follows the finger while dragged | Eases out; the paper lags at its free edge |
 
-- Movements have weight and no bounce: this is brass, leather, and paper.
+- Movements have weight and no bounce, in the book as in the controls. A movement of the interface takes less than 300 ms, can be overtaken by the next one from where it stands, and never makes the hand wait: a control works from the first frame.
 - What the visitor waits for can be cut short, and is never cut off: during the opening or the closing a click, a tap, Enter, Space, or Escape makes the same movement run on to its end in under half a second, easing up and down through all that lies between, with no jump and no cross-fade. A second press changes nothing. Turning the device or giving the window another width ends it at once; the bars and the keyboard of a phone's browser, which come and go and change only the height, do not touch it. A click during a page turn lands it. The one exception is the change to a new book, which is always seen in full.
 - **The closed and the open book are one book.** From the first frame of the opening to the last, and back, one and the same book is seen: whole from the first frame, with every part of its cover there, never two pictures over each other, never a gap or a blink, on every phone and tablet and in every browser on them as on the laptop. The pole of the sky does not move.
 - **Waiting is hidden before it is shown.** Everything an opening needs is made ready while the book waits, so a click opens it at once. Where a slow device or network is not ready, warm light seeps out from between the pages, along the fore edge and the foot of the closed book, swells and ebbs a little stronger each time, and the clasp glows with it: from 150 ms after the click until the clasp gives way, when that same light becomes the light from the pages. It follows the book's own shape and never a box; with reduced motion it stands still.
@@ -407,6 +431,7 @@ Techniques for realistic scenes that Asterism leaves out: planar reflection, cau
 - The stars on the cover are real buttons in reading order, and one stop for the Tab key. Arrow keys move to the nearest star in that direction, Enter joins it, Backspace takes the last step back, and "Open" ends it. How many stars are joined is announced.
 - The closed book is a real button, said as "Open the book" with its title. "Open" in the dock does the same and is said with the same words.
 - Keyboard in an open book: Tab moves between items on a page in reading order, arrow keys move the selected item by 8 units (1 with Alt), `+` and `-` change its size, `[` and `]` tilt it, Delete removes it, and with nothing selected the arrow keys turn the page.
+- The rail and the dock are one stop each for the Tab key. The order is rail, left panel, page, item bar, dock, right panel. A folded panel is out of the order.
 - Write by keyboard: Enter on Write takes the tool and sends the keyboard to the page last written on, or the first in view; Enter there begins a text box at the next free place. Escape puts the tool away.
 - Words that stand on the turning sky (the line of a first visit) are parted from it letter by letter with the surface colour, so that no star turns into a letter and no cloud takes their contrast, however the whirl stands.
 - Screen readers read a page as its text boxes in reading order, photos with the description the visitor gave, stickers by name, and a drawing as "Drawing" with the description the visitor gave it.
@@ -422,6 +447,7 @@ Short, calm, and concrete. A little wonder is welcome in the sky and never appea
 | Fewer than 3 stars | "Two more stars.", "One more star." | "Minimum 3 nodes required" |
 | A figure is ready, or a closed book | "Open" | "Submit" |
 | Undoing a step | "Take back" | "Undo last node" |
+| The right panel with nothing selected | "Click something on the page to change how it looks.", on touch "Tap" | "No selection" |
 | The first page | "Write, stick, draw. It's yours." | "Get started by adding your first element" |
 | The first use of Write | "Click where you want to write.", on touch "Tap where you want to write.", by keyboard "Press Enter to write on this page." | "Select an insertion point" |
 | The title | "Give it a title" | "Please enter a project name" |
@@ -450,7 +476,7 @@ Short, calm, and concrete. A little wonder is welcome in the sky and never appea
 | Starting a new book | "Start a new book? 'Summer in Bandung' and its 24 filled pages are gone for good." with the buttons "Save a file first", "Start a new book", "Keep this one". One page reads "its 1 filled page"; none, "'Summer in Bandung' is gone for good."; without a title, "This book and its 24 filled pages are gone for good." or "This book is gone for good." Afterwards a screen reader hears "A new book. Join the stars to open it." | "Are you sure?" |
 | A tool that waits for the page | "Click where you want to write.", "Drag a sticker onto the page, or click it.", "Draw on the page." On a touch screen "Tap" | "Text tool activated" |
 | Starting over, in the dock | "New", said to a screen reader as "Start a new book" | "Reset" |
-| The sky's movement | "Sky" in the dock, said to a screen reader as "Hold the sky still", then "Let the sky move" | "Disable animations" |
+| The sky's movement | "Sky" in the dock of a closed book and at the foot of the rail, said to a screen reader as "Hold the sky still", then "Let the sky move" | "Disable animations" |
 | A page removed | "Page 5 is removed." with the button "Undo" | "Are you sure you want to delete this page?" |
 | Text at the end of a page | "Continue on the next page" | "Text limit reached" |
 | Book open in another tab | "Your book is open in another tab. Fill it there." | "Error: resource locked" |

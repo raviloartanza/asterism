@@ -32,11 +32,13 @@
 | Unit | The length pages are measured in: 1/1080 of a page's width | Pixel |
 | Item | Anything placed on a page: a text box, a sticker, a piece of tape, a photo, or a drawing | Element, object, layer, node |
 | Text box | An item that holds text in one style | Text layer, note |
-| Dock | The one plate at the lower edge that holds what can be added to a page and what can be done with the book | Toolbar, tool strip, menu |
+| Dock | The plate at the lower edge: under a closed book what can be done with it, under an open one the tools of the hand and the page buttons | Toolbar, tool strip, menu |
+| Rail | The narrow strip of icons at the left edge of an open book, one for each section of the left panel | Sidebar, nav |
+| Left panel | The panel beside the rail with what can be added to the page, and the title, undo, and redo at its head | Sidebar, drawer, library |
 | Item bar | The short plate at a selected item with what is done with it most | Contextual toolbar, floating menu, text bar |
-| Properties panel | The panel at the right with every setting of the selected item, or of the page when nothing is selected | Text panel, paper panel, sidebar, inspector |
-| Catalogue | A panel at the left from which something is put on the page: stickers, tape, photos | Library, drawer, asset panel |
-| Top row | The thin plate above an open book: close, title, saved state, undo, redo, Share | Header, navbar |
+| Properties panel | The panel at the right with every setting of the selected item; also "right panel" | Text panel, inspector |
+| Catalogue | A section of the left panel from which something is put on the page: stickers, tape, photos, styles | Library, drawer, asset panel |
+| Top row | On the phone, the thin row above an open book: back, title, saved state, undo, redo, Share | Header, navbar |
 | Handle | A small piece on the edge of a selected item that changes its size, its tilt, or its width | Knob, grip, control point |
 | Guide line | The fine line that shows where a dragged item meets the middle of the page or another item | Snap line, ruler, grid |
 | Ready style | A named, finished set of a text box's settings | Preset, template |
