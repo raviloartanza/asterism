@@ -175,8 +175,10 @@
     transition: color var(--duration-feedback) var(--ease-feedback);
   }
 
+  /* Weighs no more than the rule at rest, so that the one for a gold piece below outweighs it:
+     what stands on gold stays black. */
   @media (hover: hover) {
-    :is(.key, .piece, .rail-piece):enabled:hover > .icon {
+    :is(.key, .piece, .rail-piece):where(:enabled:hover) > .icon {
       color: var(--color-text);
     }
   }
@@ -188,7 +190,7 @@
 
   /* Where a press has no movement, it still says so. */
   @media (prefers-reduced-motion: reduce) {
-    :is(.key, .piece, .rail-piece):enabled:active > .icon {
+    :is(.key, .piece, .rail-piece):where(:enabled:active) > .icon {
       color: var(--color-text);
     }
   }

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { cover, dockAtRest, showThemes, star, withoutGraphics } from "./helpers";
+import { cover, dockAtRest, open, railPiece, showThemes, star, withoutGraphics } from "./helpers";
 
 test.use({ colorScheme: "light" });
 // The theme mode is the same with or without the 3D book, which would only slow this down.
@@ -56,6 +56,23 @@ test("makes theme a state of the dock, which a press elsewhere only brings back"
   await page.evaluate(() => document.querySelector(".dock")!.getAnimations({ subtree: true }).forEach((each) => each.finish()));
   await dockAtRest(page);
   expect(await width()).toBe(whole);
+});
+
+test("keeps what stands on gold black under the pointer (DESIGN.md, Colours)", async ({ page, hasTouch }) => {
+  test.skip(hasTouch, "no pointer hovers");
+  await page.goto("/");
+  await open(page);
+  const onGold = [
+    railPiece(page, "Stickers"),
+    page.getByRole("button", { name: "Select", exact: true }),
+    page.getByRole("button", { name: "Choose a photo" }),
+  ];
+  for (const piece of onGold) {
+    await piece.hover();
+    // Its icon in the colour of its word: on gold, the black one.
+    const ink = await piece.evaluate((element) => getComputedStyle(element).color);
+    await expect(piece.locator("svg.icon")).toHaveCSS("color", ink);
+  }
 });
 
 test("remembers light and sets it before the application's scripts run", async ({ page }) => {
