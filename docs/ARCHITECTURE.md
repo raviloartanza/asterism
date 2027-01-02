@@ -172,7 +172,7 @@ CI runs the end-to-end tests in jobs of their own beside `checks`, in Playwright
 | `public/` | Icons, the link preview picture, the copies of the logo, textures, the pictures of the closed book, the pictures of the day's clouds, and the pictures of the stickers |
 | `tests/` | End-to-end and page drawing tests; unit tests sit beside the code they test |
 | `assets/` | The sources of the stickers and the tape patterns, and the Antonio font file with its licence (`assets/fonts/antonio-latin-700.woff2`, from https://fonts.gstatic.com/s/antonio/v22/gNMbW3NwSYq_9WD34ngK5F8vR8T0PVyW9itPaWE.woff2, SIL Open Font License 1.1) |
-| `scripts/` | The script that derives the icons from the logo files, the one that draws the star chart, the one that renders the pictures of the closed book, the one that paints the day's clouds and their still picture (`draw-clouds.mts`), the two that render the stickers and their contact sheets, the one that cuts the plates still in use (`cut-plates.mts`), and `start.mjs`, which runs the built application for the end-to-end and performance tests |
+| `scripts/` | The script that derives the icons from the logo files, the one that draws the star chart, the one that renders the pictures of the closed book, the one that paints the day's clouds and their still picture (`draw-clouds.mts`), the two that render the stickers and their contact sheets, and `start.mjs`, which runs the built application for the end-to-end and performance tests |
 | `docs/` | These documents and the research behind them |
 
 Textures are made in code first. A texture code cannot make is CC0. Each such file is listed here with its address and its licence when the Engineer adds it.
