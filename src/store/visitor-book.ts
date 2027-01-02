@@ -40,6 +40,9 @@ export type Session = {
   /** The ink and the typeface last used, as an earlier visit kept them. */
   writing: unknown;
   keepWriting(writing: unknown): void;
+  /** What the drawing tools were set to at an earlier visit. */
+  tools: unknown;
+  keepTools(tools: unknown): void;
   /** It is opened: now is the last time it was. */
   opened(): void;
   /** The page it lies open at. */
@@ -190,7 +193,7 @@ export function createVisitorBook({
     letGo();
   };
 
-  function take(book: Book, stored: Book | null, release: Release, into: Storage, writing?: unknown) {
+  function take(book: Book, stored: Book | null, release: Release, into: Storage, writing?: unknown, tools?: unknown) {
     const store = createBookStore();
     store.open(book);
     const saver = createSaver({ storage: into, book, stored, ended });
@@ -258,6 +261,10 @@ export function createVisitorBook({
         keepWriting(next: unknown) {
           void into.saveWriting(next).then((result) => void (result.ok || fail(result.failure)));
         },
+        tools,
+        keepTools(next: unknown) {
+          void into.saveTools(next).then((result) => void (result.ok || fail(result.failure)));
+        },
         opened: () => store.open({ ...store.book()!, openedAt: now() }),
         see(page: number) {
           seen = page;
@@ -296,18 +303,19 @@ export function createVisitorBook({
       return "elsewhere";
     }
     here();
-    const [result, writing] = await Promise.all([storage.loadBook(), storage.loadWriting()]);
+    const [result, writing, tools] = await Promise.all([storage.loadBook(), storage.loadWriting(), storage.loadTools()]);
     if (result.ok) {
       readable(result.value);
-      // Where they cannot be read, writing begins as it did the first time.
-      return take(result.value ?? fresh(), result.value, release, storage, writing.ok ? writing.value : undefined);
+      // Where they cannot be read, writing and drawing begin as they did the first time.
+      const kept = (setting: typeof writing) => (setting.ok ? setting.value : undefined);
+      return take(result.value ?? fresh(), result.value, release, storage, kept(writing), kept(tools));
     }
     if (result.failure === "refused" && !answered) {
       // A browser that never let itself be read: the book lasts as long as the tab, and is never
       // written, since there may be a book there that was not seen.
       fail("refused");
       const nowhere = async () => failed("refused");
-      const unkept = { saveBook: nowhere, savePage: nowhere, saveWriting: nowhere, putPhoto: nowhere, deleteUnused: nowhere };
+      const unkept = { saveBook: nowhere, savePage: nowhere, saveWriting: nowhere, saveTools: nowhere, putPhoto: nowhere, deleteUnused: nowhere };
       return take(known ?? fresh(), null, release, { ...storage, ...unkept });
     }
     release();

@@ -7,7 +7,7 @@ import { FIGURE_MAX, FIGURE_MIN, SQUARE, type Constellation, type Line, type Poi
 import type { BookRecord } from "./record";
 import { TYPEFACES } from "./typefaces";
 import { MAX_CUT_POINTS } from "./cut-line";
-import { ALIGNMENTS, DRAWING_POINTS, DRAWING_STROKES, LINE_WIDTHS, METALS, PAGE_POINTS, PLANE, STROKE_POINTS, strideOf, TENTHS, type Drawing, type Stroke, CUTOUT_NAME, MAX_CUTOUTS, DESCRIPTION, FINISHES, LETTER_SPACING, LINE_SPACING, MAX_PAGES, MOUNTS, NAMED_COLOURS, PAGE_HEIGHT, PAGE_WIDTH, PAPER_KINDS, PAPER_TONES, PAPER_INK, PHOTO_EDGE, SCHEMA_VERSION, type Book, type Colour, type Crop, type Cutout, type Item, type Page, type Paper, type Photo, type Sticker, type TextBox, SIZE } from "./types";
+import { ALIGNMENTS, DRAWING_POINTS, DRAWING_STROKES, LINE_WIDTHS, METALS, PAGE_POINTS, PLANE, STROKE_POINTS, strideOf, TENTHS, type Drawing, type Stroke, CUTOUT_NAME, MAX_CUTOUTS, DESCRIPTION, FINISHES, LETTER_SPACING, LINE_SPACING, MAX_PAGES, MOUNTS, NAMED_COLOURS, PAGE_HEIGHT, PAGE_WIDTH, PAPER_KINDS, PAPER_TONES, PAPER_INK, PHOTO_EDGE, SCHEMA_VERSION, PAGE_ITEMS, placesOf, type Book, type Colour, type Crop, type Cutout, type Item, type Page, type Paper, type Photo, type Sticker, type TextBox, SIZE } from "./types";
 
 export type Read<T> = { ok: true; value: T } | { ok: false; at: string };
 
@@ -200,7 +200,6 @@ const stroke: Reader<Stroke> = (value, at) => {
 };
 
 /** How many places its strokes hold. */
-const placesOf = (strokes: Stroke[]) => strokes.reduce((sum, one) => sum + one.points.length / strideOf(one.tool), 0);
 
 const across = number(-PLANE, PLANE);
 const span = number(0.1, PLANE * 2);
@@ -252,7 +251,7 @@ const distinct = (entries: { id: string }[], at: string) => {
 };
 
 const page: Reader<Page> = (value, at) => {
-  const read = record<Page>({ id, bookId: id, paper, items: list(item, 500) })(value, at);
+  const read = record<Page>({ id, bookId: id, paper, items: list(item, PAGE_ITEMS) })(value, at);
   distinct(read.items, join(at, "items"));
   const drawn = read.items.reduce((sum, one) => sum + (one.kind === "drawing" ? placesOf(one.strokes) : 0), 0);
   refuseUnless(drawn <= PAGE_POINTS, join(at, "items"));

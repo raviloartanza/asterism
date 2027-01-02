@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand, pagesTouched, type Command } from "./commands";
+import { drawingOf } from "./drawing";
 import { filledPages } from "./filled";
 import { newBook, newPage, newTextBox } from "./new";
 import { inkOn, MAX_PAGES, PAPER_TONES, type Book, type Cutout, type Item, type Paper } from "./types";
@@ -363,5 +364,35 @@ describe("cut-outs", () => {
     const back = applyCommand(done.book, done.undo!);
     expect(back.book.pages).toEqual(start.pages);
     expect(back.book.cutouts).toEqual([]);
+  });
+});
+
+describe("what a page may hold", () => {
+  const line = { tool: "marker" as const, width: 40, colour: "ochre" as const, points: Array.from({ length: 8000 }, (_, at) => 1000 + (at % 100)) };
+  const drawing = (id: string, strokes: number): Item => drawingOf(id, Array(strokes).fill(line));
+
+  it("is never passed by a change, so that what is written can be read again", () => {
+    let start = book();
+    const pageId = start.pages[0].id;
+    const add = (on: Book, item: Item) => applyCommand(on, { type: "add-item", pageId, item });
+    // 200,000 places of ink are the most of a page; 40,000 more are the eraser's.
+    for (const [id, strokes] of [["a", 15], ["b", 15], ["c", 15], ["d", 5]] as const) start = add(start, drawing(id, strokes)).book;
+    expect(start.pages[0].items).toHaveLength(4);
+    expect(add(start, drawing("e", 1))).toEqual({ book: start, undo: null });
+    const rubbed = { ...drawingOf("d", Array(5).fill(line)), strokes: [...Array(5).fill(line), ...Array(10).fill({ tool: "eraser", width: 48, points: line.points })] };
+    const full = applyCommand(start, { type: "change-item", pageId, item: rubbed });
+    expect(full.undo).not.toBeNull();
+    // Past the eraser's room too, nothing is added; what takes away is always taken.
+    const over = { ...rubbed, strokes: [...rubbed.strokes, rubbed.strokes.at(-1)!] };
+    expect(applyCommand(full.book, { type: "change-item", pageId, item: over }).undo).toBeNull();
+    expect(applyCommand(full.book, { type: "change-item", pageId, item: drawing("a", 1) }).undo).not.toBeNull();
+    expect(applyCommand(full.book, full.undo!).book.pages).toEqual(start.pages);
+  });
+
+  it("holds no more items than its reader takes", () => {
+    let start = book();
+    const pageId = start.pages[0].id;
+    start = { ...start, pages: start.pages.with(0, { ...start.pages[0], items: Array.from({ length: 500 }, (_, at) => box(`i${at}`)) }) };
+    expect(applyCommand(start, { type: "add-item", pageId, item: box("more") }).undo).toBeNull();
   });
 });

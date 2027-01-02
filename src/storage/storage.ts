@@ -52,6 +52,9 @@ export type Storage = {
   /** The ink and the typeface last used, as they were kept: whoever asks reads them strictly. */
   loadWriting(): Promise<Result<unknown>>;
   saveWriting(writing: unknown): Promise<Result>;
+  /** What the drawing tools are set to, kept and read as the writing is. */
+  loadTools(): Promise<Result<unknown>>;
+  saveTools(tools: unknown): Promise<Result>;
   /**
    * The book in the place of the visitor's: its record, its pages, and its name written, and
    * the old record and its pages deleted, all or none. What "My stickers" keeps stays, with
@@ -77,6 +80,8 @@ export type Storage = {
 export const NAMED = "book";
 /** The setting that holds the ink and the typeface last used. */
 export const WRITING = "writing";
+/** The setting that holds what the drawing tools are set to. */
+export const TOOLS = "tools";
 export type Setting = { name: string; value: unknown };
 
 /** The id the setting gives; null where nothing is named. */

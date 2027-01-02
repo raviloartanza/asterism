@@ -6,7 +6,7 @@
  */
 import { recordOf } from "@/book/record";
 import type { Page } from "@/book/types";
-import { carried, done, failed, loaded, NAMED, NO_BOOK, spent, namedBook, newestFirst, readPhoto, WRITING, type Failure, type Result, type Setting, type Storage, type StoredPhoto } from "./storage";
+import { carried, done, failed, loaded, NAMED, NO_BOOK, spent, namedBook, newestFirst, readPhoto, TOOLS, WRITING, type Failure, type Result, type Setting, type Storage, type StoredPhoto } from "./storage";
 
 const NAME = "asterism";
 const VERSION = 1;
@@ -145,6 +145,14 @@ export function createIndexedStorage(): Storage {
     return result.ok ? done : result;
   };
 
+  const setting = (name: string) =>
+    run(["settings"], "readonly", (stores) => {
+      const asked = stores("settings").get(name);
+      return () => (asked.result as Setting | undefined)?.value;
+    });
+  const keepSetting = (name: string, value: unknown) =>
+    write(["settings"], (stores) => void stores("settings").put({ name, value }));
+
   return {
     async loadBook() {
       const result = await run(["settings", "books", "pages", "cutouts"], "readonly", (stores) => {
@@ -180,13 +188,10 @@ export function createIndexedStorage(): Storage {
 
     savePage: (page) => write(["pages"], (stores) => void stores("pages").put(page)),
 
-    loadWriting: () =>
-      run(["settings"], "readonly", (stores) => {
-        const setting = stores("settings").get(WRITING);
-        return () => (setting.result as Setting | undefined)?.value;
-      }),
-
-    saveWriting: (value) => write(["settings"], (stores) => void stores("settings").put({ name: WRITING, value })),
+    loadWriting: () => setting(WRITING),
+    saveWriting: (value) => keepSetting(WRITING, value),
+    loadTools: () => setting(TOOLS),
+    saveTools: (value) => keepSetting(TOOLS, value),
 
     replaceBook: (book) =>
       write(

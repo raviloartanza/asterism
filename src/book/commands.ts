@@ -5,7 +5,7 @@
 import type { Constellation } from "./constellation";
 import { readConstellation, readCutout, readItem, readPage, readPaper } from "./schema";
 import { cleanTitle } from "./title";
-import { MAX_CUTOUTS, MAX_PAGES, type Book, type Cutout, type Item, type Page, type Paper } from "./types";
+import { MAX_CUTOUTS, MAX_PAGES, PAGE_INK_POINTS, PAGE_ITEMS, PAGE_POINTS, placesOf, type Book, type Cutout, type Item, type Page, type Paper } from "./types";
 
 export type Command =
   | { type: "set-title"; title: string }
@@ -70,6 +70,27 @@ export function pagesTouched(command: Command, before: Book, after: Book): numbe
     const was = before.pages.findIndex((page) => page.id === id);
     return was < 0 ? [] : [Math.min(was, after.pages.length - 1)];
   });
+}
+
+/** The places drawn on a page: all of them, and those of ink. */
+function placesOn(items: Item[]) {
+  let all = 0;
+  let ink = 0;
+  for (const item of items) {
+    if (item.kind !== "drawing") continue;
+    all += placesOf(item.strokes);
+    ink += placesOf(item.strokes.filter((stroke) => stroke.tool !== "eraser"));
+  }
+  return { all, ink };
+}
+
+/** Whether a page with these items is still one the schema reads back. */
+function holds(before: Item[], after: Item[]) {
+  if (after.length > PAGE_ITEMS) return false;
+  // Only a change that adds drawing is counted: every other leaves the page as it was.
+  if (after.every((item) => item.kind !== "drawing" || before.includes(item))) return true;
+  const [was, now] = [placesOn(before), placesOn(after)];
+  return now.all <= PAGE_POINTS && (now.ink <= was.ink || now.ink <= PAGE_INK_POINTS);
 }
 
 const inRange = (index: number, last: number) => Number.isInteger(index) && index >= 0 && index <= last;
@@ -150,9 +171,10 @@ function change(book: Book, command: Exclude<Command, { type: "batch" }>): Made 
         inRange(index, page.items.length) &&
         !page.items.some((item) => item.id === command.item.id) &&
         readItem(command.item).ok;
-      if (!fits) return null;
+      const items = page.items.toSpliced(index, 0, command.item);
+      if (!fits || !holds(page.items, items)) return null;
       return {
-        pages: withPage({ ...page, items: page.items.toSpliced(index, 0, command.item) }),
+        pages: withPage({ ...page, items }),
         undo: { type: "remove-item", pageId: page.id, itemId: command.item.id },
       };
     }
@@ -160,8 +182,10 @@ function change(book: Book, command: Exclude<Command, { type: "batch" }>): Made 
     case "change-item": {
       const index = page.items.findIndex((item) => item.id === command.item.id);
       if (index < 0 || !readItem(command.item).ok) return null;
+      const items = page.items.with(index, command.item);
+      if (!holds(page.items, items)) return null;
       return {
-        pages: withPage({ ...page, items: page.items.with(index, command.item) }),
+        pages: withPage({ ...page, items }),
         undo: { type: "change-item", pageId: page.id, item: page.items[index] },
       };
     }

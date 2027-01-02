@@ -58,6 +58,8 @@ function open(change: (book: Book) => void = () => {}) {
     opened: vi.fn(),
     writing: undefined,
     keepWriting: vi.fn<Session["keepWriting"]>(),
+    tools: undefined,
+    keepTools: () => {},
     see: vi.fn<Session["see"]>(),
     sketch: vi.fn<Session["sketch"]>(),
     close: vi.fn(async () => {}),

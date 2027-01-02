@@ -10,6 +10,8 @@ export const PAGE_WIDTH = 1080;
 export const PAGE_HEIGHT = 1440;
 export const NEW_BOOK_PAGES = 12;
 export const MAX_PAGES = 60;
+/** The most items a page holds. */
+export const PAGE_ITEMS = 500;
 
 /** The five papers and their four colours (PRD FR-16). */
 export const PAPER_KINDS = ["plain", "textured", "lined", "squared", "dotted"] as const;
@@ -184,6 +186,9 @@ export const STROKE_POINTS = 4000;
 export const DRAWING_STROKES = 2000;
 export const DRAWING_POINTS = 60_000;
 export const PAGE_POINTS = 240_000;
+/** Of a page's places, the most that are ink: the rest is left for the eraser, which must
+    never be refused on a full page. */
+export const PAGE_INK_POINTS = 200_000;
 /** How far a drawing's plane reaches from its middle, in units, and how wide a line of it may be. */
 export const PLANE = 100_000;
 export const LINE_WIDTHS = { min: 0.1, max: 2000 } as const;
@@ -201,6 +206,9 @@ export type Stroke =
   | { tool: "eraser"; width: number; points: number[] };
 
 export const strideOf = (tool: Stroke["tool"]) => (tool === "pen" || tool === "gold" ? 3 : 2);
+/** How many places some strokes have, which a drawing and a page may hold only so many of. */
+export const placesOf = (strokes: readonly Stroke[]) =>
+  strokes.reduce((sum, one) => sum + one.points.length / strideOf(one.tool), 0);
 
 /** What was drawn on one page from taking up Draw until "Done" (GLOSSARY.md, Drawing). */
 export type Drawing = ItemBase & {

@@ -502,6 +502,18 @@ describe("the last ink and typeface (docs/ARCHITECTURE.md, Data Model)", () => {
     expect((await hold(await tab())).writing).toEqual({ typeface: "lora" });
   });
 
+  it("keeps what the drawing tools are set to beside them", async () => {
+    const { tab } = await browser();
+    const first = await hold(await tab());
+    expect(first.tools).toBeUndefined();
+    first.keepTools({ tool: "marker" });
+    await settle();
+    await first.close();
+    const second = await hold(await tab());
+    expect(second.tools).toEqual({ tool: "marker" });
+    expect(second.writing).toBeUndefined();
+  });
+
   it("that cannot be kept are said, as a book that cannot", async () => {
     const { storage, tab } = await browser();
     const visitor = await tab();
