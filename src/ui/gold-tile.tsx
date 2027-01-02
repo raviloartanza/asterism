@@ -52,7 +52,6 @@ function follow(tile: HTMLElement) {
     });
   };
 
-  lay(false);
   const changes = new MutationObserver(() => lay(true));
   changes.observe(group, {
     subtree: true,
@@ -64,6 +63,8 @@ function follow(tile: HTMLElement) {
   group.addEventListener("change", chosen);
   const sizes = window.ResizeObserver ? new ResizeObserver(() => lay(false)) : null;
   sizes?.observe(group);
+  // It tells of the group before the first frame: asking now would lay the page out once more.
+  if (!sizes) lay(false);
   return () => {
     changes.disconnect();
     sizes?.disconnect();

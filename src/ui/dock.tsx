@@ -131,7 +131,6 @@ function play(dock: HTMLElement, plate: HTMLElement, body: HTMLElement, ghosts: 
     read();
   };
 
-  read();
   const changes = new MutationObserver(change);
   changes.observe(body, {
     subtree: true,
@@ -145,6 +144,8 @@ function play(dock: HTMLElement, plate: HTMLElement, body: HTMLElement, ghosts: 
   // A window of another size is another layout: nothing is eased into it.
   const sizes = window.ResizeObserver ? new ResizeObserver(read) : null;
   sizes?.observe(document.documentElement);
+  // It tells of the page as soon as that is laid out: asking now would lay it out a second time.
+  if (!sizes) read();
   return () => {
     changes.disconnect();
     sizes?.disconnect();
