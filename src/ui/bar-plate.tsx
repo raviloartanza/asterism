@@ -37,6 +37,31 @@ export function placeFor({ bar, item, height, wanted }: { bar: Edges; item?: Edg
   return full[0].room >= full[1].room ? full[0] : full[1];
 }
 
+/**
+ * Beside a bar that stands upright, as the dock of a low window does: at its left, level with
+ * the piece it belongs to, and inside the window. `room` is how high it may be.
+ */
+export function besideFor({
+  bar,
+  piece,
+  plate,
+  window,
+}: {
+  bar: { left: number };
+  piece: Edges;
+  plate: { width: number; height: number };
+  window: { width: number; height: number };
+}) {
+  const room = window.height - GAP * 2;
+  const height = Math.min(plate.height, room);
+  const level = (piece.top + piece.bottom - height) / 2;
+  return {
+    left: Math.max(GAP, bar.left - GAP - plate.width),
+    top: Math.max(GAP, Math.min(level, window.height - GAP - height)),
+    room,
+  };
+}
+
 export function BarPlate({
   kind,
   item,
@@ -66,6 +91,16 @@ export function BarPlate({
     const at = piece.current!.getBoundingClientRect();
     const beside = document.querySelector(`[data-item="${item}"]`)?.getBoundingClientRect();
     element.style.maxHeight = "";
+    if (bar.height > bar.width) {
+      const { offsetWidth: width, offsetHeight: height } = element;
+      const size = { width: window.innerWidth, height: window.visualViewport?.height ?? window.innerHeight };
+      const to = besideFor({ bar, piece: at, plate: { width, height }, window: size });
+      element.style.top = `${to.top}px`;
+      element.style.bottom = "";
+      element.style.maxHeight = `${to.room}px`;
+      element.style.left = `${to.left}px`;
+      return;
+    }
     const wanted = Math.min(element.offsetHeight, ENOUGH);
     const middle = at.left + at.width / 2 - element.offsetWidth / 2;
     const left = Math.max(GAP, Math.min(middle, window.innerWidth - element.offsetWidth - GAP));

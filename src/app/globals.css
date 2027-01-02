@@ -236,7 +236,9 @@
     width: max-content;
     max-width: calc(100% - 1rem);
     margin-inline: auto;
-    transition: translate var(--duration-panel-open) var(--ease-panel-open);
+    transition:
+      left var(--duration-panel-open) var(--ease-panel-open),
+      right var(--duration-panel-open) var(--ease-panel-open);
   }
 
   /* The plate is drawn by itself, under the pieces, so that its width can ease while they are
@@ -416,9 +418,11 @@
 
   /* ——— The dock of an open book: under the book, in the middle of the book's room ——— */
 
+  /* Never by a transform: the plate a piece opens (bar-plate.tsx) is placed against the window. */
   .dock[data-state="open"] {
+    right: var(--room-right, 0px);
+    left: var(--room-left, 0px);
     max-width: calc(100% - var(--room-left, 0px) - var(--room-right, 0px) - 1rem);
-    translate: calc((var(--room-left, 0px) - var(--room-right, 0px)) / 2) 0;
   }
 
   .dock[data-state="open"] .dock-plate {
@@ -457,7 +461,6 @@
       left: 0 !important;
       width: auto;
       max-width: none;
-      translate: none;
     }
 
     .dock[data-state="open"] .dock-plate {
@@ -497,6 +500,12 @@
       line-height: 1rem;
       white-space: nowrap;
     }
+
+    /* "Done" shares the row with the six tools of drawing, no wider than they are. */
+    .dock[data-state="open"] .piece[data-variant="primary"] {
+      flex-grow: 1;
+      min-width: 2.75rem;
+    }
   }
 
   /* A window lower than 500 px: icons without names, which the tooltip then says. */
@@ -525,13 +534,14 @@
 
     /* In the middle of the room under the button of the properties panel. */
     .dock[data-state="open"] {
-      top: calc(50% + 1.625rem);
+      top: 3.25rem;
       right: calc(var(--panel-right, 0px) + max(0.25rem, env(safe-area-inset-right)));
-      bottom: auto;
+      bottom: max(0.25rem, env(safe-area-inset-bottom));
       left: auto !important;
       width: max-content;
+      height: max-content;
       max-width: none;
-      translate: 0 -50%;
+      margin-block: auto;
       transition: right var(--duration-panel-open) var(--ease-panel-open);
     }
 

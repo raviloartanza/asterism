@@ -4,7 +4,7 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { newTextBox } from "@/book/new";
 import type { TextBox } from "@/book/types";
-import { placeFor } from "./bar-plate";
+import { besideFor, placeFor } from "./bar-plate";
 import { ItemBar } from "./item-bar";
 import type { ItemActions } from "./offers";
 import { PlateContent } from "./plate-content";
@@ -158,5 +158,18 @@ describe("where the plate stands", () => {
       edge: 292,
       room: 284,
     });
+  });
+
+  it("stands beside a bar that is upright, as the dock of a low window is, level with its piece", () => {
+    const window = { width: 844, height: 390 };
+    // The plate's right side keeps off the dock; its middle is level with the piece, inside the window.
+    expect(besideFor({ bar: { left: 744 }, piece: { top: 188, bottom: 228 }, plate: { width: 296, height: 200 }, window })).toEqual({
+      left: 440,
+      top: 108,
+      room: 374,
+    });
+    expect(besideFor({ bar: { left: 744 }, piece: { top: 340, bottom: 380 }, plate: { width: 296, height: 200 }, window }).top).toBe(182);
+    // Higher than the window, it begins at the top and scrolls.
+    expect(besideFor({ bar: { left: 744 }, piece: { top: 188, bottom: 228 }, plate: { width: 296, height: 500 }, window }).top).toBe(8);
   });
 });

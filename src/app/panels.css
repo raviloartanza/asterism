@@ -97,18 +97,18 @@
     }
   }
 
-  /* Where the book lies open: a gold ring with a dark edge. */
+  /* Where the book lies open: a gold ring with a dark edge. It is drawn as shadows, so that
+     the focus ring, which is an outline, goes round it. */
   .thumbnail[aria-current] {
-    outline: 2px solid var(--color-gold);
-    outline-offset: 3px;
     box-shadow:
+      0 0 0 3px var(--color-text),
+      0 0 0 5px var(--color-gold),
       0 0 0 6px var(--color-text),
       var(--shadow-1);
   }
 
-  /* The focus ring is not the ring of where the book lies, and goes round it. */
-  .thumbnail[aria-current]:focus-visible::after {
-    inset: -11px;
+  .thumbnail[aria-current]:focus-visible {
+    outline-offset: 8px;
   }
 
   .thumbnail-holder {
@@ -341,6 +341,11 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
+  }
+
+  /* A panel at a side is narrow: a figure and its two steps stay in one row. */
+  .side-panel:not([data-side="bottom"]) .place-row {
+    gap: 0.25rem 0.375rem;
   }
 
   .place-name {
