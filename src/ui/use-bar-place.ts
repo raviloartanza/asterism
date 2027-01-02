@@ -6,10 +6,11 @@ export type Stand = (size: { width: number; height: number }) => { x: number; y:
 
 /**
  * Puts the bar it gives a ref for where `stand` says for its size; or, on a phone, at its one
- * place above what is at the foot of the window: the dock, or the keyboard. A bar taken away
- * goes softly, and so does one that moves to another place as the room changes (`layout`).
+ * place above what is at the foot of the window: the dock, or the keyboard. One that takes the
+ * dock's place (`over`) stands at the foot itself. A bar taken away goes softly, and so does
+ * one that moves to another place as the room changes (`layout`).
  */
-export function useBarPlace(stand: Stand | null, layout = "") {
+export function useBarPlace(stand: Stand | null, layout = "", over = false) {
   const bar = useRef<HTMLDivElement>(null);
   const laid = useRef(layout);
   useGhost(bar);
@@ -33,7 +34,7 @@ export function useBarPlace(stand: Stand | null, layout = "") {
     const view = window.visualViewport;
     const place = () => {
       const keyboard = view ? window.innerHeight - view.height - view.offsetTop : 0;
-      const dock = document.querySelector(".dock")?.getBoundingClientRect().top ?? window.innerHeight;
+      const dock = (!over && document.querySelector(".dock")?.getBoundingClientRect().top) || window.innerHeight;
       element.style.left = element.style.top = "";
       element.style.bottom = `${(keyboard > 80 ? keyboard : window.innerHeight - dock) + 8}px`;
     };

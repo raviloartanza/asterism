@@ -41,7 +41,9 @@ export function CropPlate({
   onCancel: () => void;
   onDone: () => void;
 }) {
-  const plate = useBarPlace(stand);
+  // On a phone it takes the dock's place (editor.css puts the dock away): it never covers
+  // the picture.
+  const plate = useBarPlace(stand, "", true);
   return (
     <div
       ref={plate}

@@ -58,3 +58,29 @@ describe("the bar by an item", () => {
     expect(screen.getByRole("toolbar").style.left).toBe("200px");
   });
 });
+
+function Docked({ over }: { over?: boolean }) {
+  const bar = useBarPlace(null, "", over);
+  return <div ref={bar} role="toolbar" aria-label="Crop" />;
+}
+
+describe("a bar at a phone's foot", () => {
+  const dock = () => {
+    const element = Object.assign(document.createElement("div"), { className: "dock" });
+    element.getBoundingClientRect = () => DOMRect.fromRect({ y: window.innerHeight - 112 });
+    document.body.append(element);
+  };
+
+  it("stands over the dock", () => {
+    dock();
+    render(<Docked />);
+    expect(screen.getByRole("toolbar").style.bottom).toBe("120px");
+  });
+
+  // DESIGN.md, Crop: the plate stands in the place of the bar, and never over the picture.
+  it("stands in the dock's place where it is asked to", () => {
+    dock();
+    render(<Docked over />);
+    expect(screen.getByRole("toolbar").style.bottom).toBe("8px");
+  });
+});

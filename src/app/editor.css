@@ -759,6 +759,24 @@
     }
   }
 
+  /* While a photo is cropped on a phone, the crop's plate stands in the dock's place
+     (ui/crop-plate.tsx): its pieces have nothing to do meanwhile. */
+  .dock-plate,
+  .dock-body {
+    transition:
+      opacity var(--duration-pop) var(--ease-panel-open),
+      visibility var(--duration-pop);
+  }
+
+  /* The dock itself takes no press at once; its parts are seen to go. */
+  .open-book:has([data-crop-plate][data-docked]:not([data-ghost])) ~ section > .dock {
+    visibility: hidden;
+
+    & > :is(.dock-plate, .dock-body) {
+      opacity: 0;
+    }
+  }
+
   /* One of the two open pages: as the other segmented groups. */
   .page-choice {
     display: flex;
@@ -1006,6 +1024,11 @@
   /* Nothing yet: one large, pale icon. */
   .state-sign {
     color: color-mix(in oklab, var(--color-text) 28%, transparent);
+  }
+
+  /* Thin light lines on black are seen less than dark ones on white at the same strength. */
+  :root[data-theme="dark"] .state-sign {
+    color: color-mix(in oklab, var(--color-text) 40%, transparent);
   }
 
   @media (forced-colors: active) {

@@ -257,6 +257,31 @@ test("a photo is cropped on its page, and one undo gives it back", engines, asyn
   await expect.poll(async () => (await shares(page)).width).toBeCloseTo(before.width, 2);
 });
 
+// DESIGN.md, Crop: the plate stands in the place of the bar, and never over the picture.
+test("on a phone the crop's plate takes the bar's place, off the page at every width", engines, async ({ page }, info) => {
+  test.skip(info.project.name !== "phone");
+  await choose(page, jpeg("crop.jpg", await drawn(page, 900, 1200)));
+  await expect(items(page)).toHaveCount(1);
+  await page.getByRole("button", { name: "Close photos" }).click();
+  await expect(catalogue(page)).toHaveCount(0);
+  const write = page.getByRole("button", { name: "Write", exact: true });
+  for (const size of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+    await page.setViewportSize(size);
+    await page.getByRole("button", { name: "Crop", exact: true }).click();
+    const plate = page.getByRole("group", { name: "Crop", exact: true });
+    await expect(plate).toBeVisible();
+    await expect(write).toBeHidden();
+    await expect
+      .poll(async () => {
+        const [over, sheet] = [(await plate.boundingBox())!, (await openBook(page).locator("[data-page]").first().boundingBox())!];
+        return sheet.y + sheet.height <= over.y + 1 && over.y + over.height >= size.height - 9;
+      })
+      .toBe(true);
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(write).toBeVisible();
+  }
+});
+
 test("an empty page says nothing of photos until one is there", async ({ page }) => {
   await expect(emptyPage(page)).toBeVisible();
   await showCatalogue(page);
