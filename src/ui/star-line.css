@@ -40,7 +40,7 @@
 
   .star-line-star[data-gold] {
     fill: var(--color-gold);
-    stroke: var(--color-action-edge);
+    stroke: var(--color-text-muted);
     scale: 1.25;
   }
 

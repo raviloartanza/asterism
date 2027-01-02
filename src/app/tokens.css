@@ -59,22 +59,23 @@
   --color-day-dim: oklch(0.88 0.03 85);
   --color-night-dim: oklch(0.17 0.04 245);
 
-  /* Roles, by day. The dark mode overrides them below. */
-  --color-surface: var(--color-ivory);
+  /* Roles, by day: black and white with gold as the accent (DESIGN.md, Colour). The dark mode
+     overrides them below. Gold is always a filled surface with black on it, never a thin line or
+     a word on white. */
+  --color-surface: oklch(0.99 0.002 85);
   --color-surface-dim: var(--color-day-dim);
-  --color-surface-raised: oklch(0.955 0.018 85);
+  --color-surface-raised: oklch(0.955 0.003 85);
+  --color-hairline: oklch(0.9 0.004 85);
   --color-text: var(--color-black);
-  --color-text-muted: oklch(0.42 0.03 60);
-  --color-border: oklch(0.55 0.04 75);
+  --color-text-muted: oklch(0.45 0.006 60);
+  --color-border: oklch(0.6 0.006 60);
   --color-action: var(--color-gold);
   --color-on-action: var(--color-black);
-  /* Gold on ivory is always a filled surface with a brass edge. */
-  --color-action-edge: var(--color-brass);
   --color-danger: oklch(0.5 0.17 28);
   --color-success: oklch(0.44 0.08 165);
-  --color-focus: oklch(0.45 0.1 250);
-  /* The cover's leather is darker than the ring in either mode, so a ring on it keeps the night value. */
-  --color-focus-on-leather: oklch(0.86 0.09 220);
+  --color-focus: var(--color-black);
+  /* The cover's leather is darker than a black ring can be seen on, in either mode. */
+  --color-focus-on-leather: var(--color-white);
 
   /* The papers, their fibre in shade and light, and what is printed on them (DESIGN.md,
      Papers). A page looks the same in either mode. */
@@ -95,29 +96,51 @@
   --color-paper-rule-grey: oklch(0.47 0.055 238);
   --color-paper-rule-black: oklch(0.76 0.03 235);
 
-  /* Typography. The families are loaded by next/font in layout.tsx. */
+  /* Typography. The families are loaded by next/font in layout.tsx. The old letters are for
+     the book's title and the line in the sky; what the interface says is in Instrument Sans. */
   --font-*: initial;
   --font-title: var(--font-fell-title);
   --font-field: var(--font-fell-field);
   --font-text: var(--font-instrument);
   --default-font-family: var(--font-instrument);
   --text-*: initial;
-  --text-label: 0.875rem;
-  --text-label--line-height: 1.25rem;
-  --text-label--font-weight: 600;
-  --text-body: 1rem;
-  --text-body--line-height: 1.5rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
   --text-body--font-weight: 500;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.125rem;
+  --text-label--font-weight: 500;
+  /* Under an icon of the phone's bar: never smaller. */
+  --text-mini: 0.75rem;
+  --text-mini--line-height: 1rem;
+  --text-mini--font-weight: 500;
+  /* The names of panels and of their parts. */
+  --text-name: 0.875rem;
+  --text-name--line-height: 1.25rem;
+  --text-name--font-weight: 600;
+  /* The title of a dialog. */
+  --text-heading: 1.125rem;
+  --text-heading--line-height: 1.5rem;
+  --text-heading--font-weight: 600;
+  /* The title field of the book. */
   --text-field: 1.125rem;
   --text-field--line-height: 1.5rem;
+  --text-field--font-weight: 400;
 
-  /* Layout and spacing: steps of 4 px; flat plates with small corners. */
+  /* Layout and spacing: steps of 4 px. Corners are gentle and flow into their sides
+     (`corner-shape`, ui/material.css); only swatches are round. */
   --spacing: 0.25rem;
   --radius-*: initial;
-  --radius-control: 4px;
-  --radius-panel: 8px;
+  --radius-control: 8px;
+  --radius-piece: 10px; /* the pieces of the dock and the rail */
+  --radius-float: 12px; /* dialogs, menus, notices */
+  --radius-dock: 16px; /* the dock and the item bar */
+  --radius-panel: 8px; /* the light round the closed book (sky.css) */
+  /* The height of a control, and of a piece of the dock and the rail. */
+  --size-control: 2rem;
+  --size-piece: 2.5rem;
 
-  /* Depth: one soft shadow, deeper for panels and for what is dragged. */
+  /* Depth: a panel is flat; what floats has one soft shadow; what is dragged lies highest. */
   --shadow-*: initial;
   --shadow-1: 0 2px 6px oklch(0.1 0.03 245 / 0.22);
   --shadow-2: 0 6px 18px oklch(0.1 0.03 245 / 0.28);
@@ -128,12 +151,21 @@
   --duration-feedback: 120ms;
   --ease-feedback: cubic-bezier(0.2, 0, 0, 1);
   --duration-panel-change: 160ms; /* what a panel holds changes */
+  /* What a panel holds comes in one after another when it opens, the first eight alone. */
+  --duration-content: 160ms;
+  --duration-stagger: 24ms;
+  --duration-glide: 200ms; /* the gold tile goes over to another piece */
+  --duration-dock: 240ms; /* the dock changes what it holds, and its width eases */
+  --duration-pop: 140ms; /* the item bar, a menu, a tooltip: out of what it belongs to */
+  --duration-pop-out: 100ms;
+  --duration-icon: 160ms; /* the one small movement of a pressed piece's icon */
   --duration-press: 160ms; /* a photo put on a page is pressed flat */
   --duration-guide: 80ms; /* a guide line comes */
-  --duration-panel-open: 280ms;
+  --duration-panel-open: 240ms;
   --ease-panel-open: cubic-bezier(0.2, 0, 0, 1);
   --duration-panel-close: 200ms;
   --ease-panel-close: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-glide: cubic-bezier(0.22, 1, 0.36, 1); /* a long soft end, and never past it */
   --duration-page-turn: 700ms;
   --ease-page-turn: cubic-bezier(0.22, 0.7, 0.25, 1); /* eases out */
   --duration-reduced: 150ms;
@@ -191,16 +223,28 @@
 
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --color-surface: var(--color-midnight);
+    --color-surface: var(--color-black);
     --color-surface-dim: var(--color-night-dim);
-    --color-surface-raised: oklch(0.3 0.055 245);
+    --color-surface-raised: oklch(0.24 0.005 60);
+    --color-hairline: oklch(0.3 0.005 60);
     --color-text: var(--color-white);
-    --color-text-muted: oklch(0.78 0.03 245);
-    --color-border: oklch(0.6 0.05 245);
-    --color-action-edge: var(--color-gold);
+    --color-text-muted: oklch(0.73 0.006 85);
+    --color-border: oklch(0.57 0.006 60);
     --color-danger: oklch(0.75 0.14 28);
     --color-success: oklch(0.79 0.1 165);
-    --color-focus: oklch(0.86 0.09 220);
+    --color-focus: var(--color-white);
+  }
+
+  /* Under a finger everything is larger: words, controls, and pieces. */
+  @media (pointer: coarse) {
+    :root {
+      --text-body: 1rem;
+      --text-body--line-height: 1.5rem;
+      --text-label: 0.875rem;
+      --text-label--line-height: 1.25rem;
+      --size-control: 2.75rem;
+      --size-piece: 2.75rem;
+    }
   }
 }
 

@@ -356,8 +356,8 @@
     height: calc(var(--book-h) * 0.4);
     background: radial-gradient(
       closest-side,
-      color-mix(in oklab, var(--color-surface) 58%, transparent) 30%,
-      color-mix(in oklab, var(--color-surface) 30%, transparent) 66%,
+      color-mix(in oklab, var(--color-midnight) 58%, transparent) 30%,
+      color-mix(in oklab, var(--color-midnight) 30%, transparent) 66%,
       transparent
     );
   }
@@ -384,8 +384,13 @@
 
   /* While the sun moves the plate is already the new one and the sky not yet: the name
      carries its ground with it. */
+  :root[data-theme="light"] .sky[data-sun] ~ .sky-name {
+    --sky-halo: var(--color-ivory);
+  }
+
   .sky[data-sun] ~ .sky-name {
-    filter: drop-shadow(0 0 0.3em var(--color-surface)) drop-shadow(0 0 0.15em var(--color-surface));
+    --sky-halo: var(--color-midnight);
+    filter: drop-shadow(0 0 0.3em var(--sky-halo)) drop-shadow(0 0 0.15em var(--sky-halo));
   }
 
   /* The name in Antonio 700, as the outlines of its letters (wordmark.ts). */

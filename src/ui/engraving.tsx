@@ -16,9 +16,9 @@ export function PinnedLeaf() {
     <path strokeWidth="0.5" d="M59.6 58.6C62.6 56.4 66 55.6 69.8 55.6M60.2 60.8C62.6 59 64.8 58.2 67.4 57.8M60.5 63C62 61.8 63.4 61 65 60.4M60.6 65.2C61.4 64.4 62 64 62.8 63.6"/>
     <path strokeWidth="1.3" d="M47.4 14.2L51.6 21.6" />
     <path strokeWidth="0.6" opacity="0.6" d="M52 22.4C54.6 23 56.8 24.6 57.8 27"/>
-    <path fill="var(--color-gold)" stroke="var(--color-action-edge)" strokeWidth="0.7" d="M45.6 2.2C46.6 7.2 48.6 9.2 54 10.4C48.8 11.8 47 13.8 46.2 19C45 14 43 12.2 38 11.2C43.2 10 45 8 45.6 2.2Z"/>
-    <path stroke="var(--color-action-edge)" strokeWidth="0.45" d="M46 6.6C46.2 8.4 46.4 9.4 46.6 10.4C48 10.6 49.4 10.6 50.8 10.6"/>
-    <circle cx="46.2" cy="10.6" r="1.4" fill="var(--engraving-sheet)" stroke="var(--color-action-edge)" strokeWidth="0.6"/>
+    <path fill="var(--color-gold)" stroke="var(--color-text-muted)" strokeWidth="0.7" d="M45.6 2.2C46.6 7.2 48.6 9.2 54 10.4C48.8 11.8 47 13.8 46.2 19C45 14 43 12.2 38 11.2C43.2 10 45 8 45.6 2.2Z"/>
+    <path stroke="var(--color-text-muted)" strokeWidth="0.45" d="M46 6.6C46.2 8.4 46.4 9.4 46.6 10.4C48 10.6 49.4 10.6 50.8 10.6"/>
+    <circle cx="46.2" cy="10.6" r="1.4" fill="var(--engraving-sheet)" stroke="var(--color-text-muted)" strokeWidth="0.6"/>
     <path strokeWidth="0.55" opacity="0.85" d="M23 72.4C34 71 47 72 59 71M27 74C37 73.2 46 73.8 56.6 73M38 75.6C44 75.4 49 75.6 54 75"/>
     <path strokeWidth="0.55" opacity="0.85" d="M73.8 24C74.6 34 74 44 74.9 53M75.4 31C75.9 38 75.6 46 76.4 51M76.9 39L77.4 48"/>
     <path strokeWidth="0.5" d="M61.6 69.8C65 66.6 68.6 61.8 74.4 57.2M63.4 71C66.8 68.2 70 63.6 74.8 60M66 71.4C68.6 69.4 71 66 73.8 63.8"/>
@@ -26,7 +26,7 @@ export function PinnedLeaf() {
     <path strokeWidth="0.35" opacity="0.55" d="M68.8 16C69.8 26 69 36 70 49M66.8 30C67.4 36 67.2 42 68 50M64.8 41C65.2 44 65.2 47 65.6 51"/>
     <path strokeWidth="0.4" opacity="0.5" d="M22.6 15.4C24.4 14.8 26 15 27.6 14.6M22.4 17.6C23.4 17.4 24 17.4 24.8 17.2"/>
     <g transform="translate(-2.6 -3.4)">
-    <g stroke="var(--color-action-edge)" strokeWidth="0.6" fill="var(--color-gold)">
+    <g stroke="var(--color-text-muted)" strokeWidth="0.6" fill="var(--color-gold)">
     <path d="M28.6 31.4L36 30.8L29 38.4C28.6 36 28.8 33.8 28.6 31.4Z"/>
     <path d="M60.4 30.2L62.6 30.2C62.8 32.6 63 35 62.8 37.6L55.6 30.4Z"/>
     <path d="M28.8 53L36.4 60.2C33.8 60.4 31.6 60.2 29.4 60.6C29.4 58 28.8 55.6 28.8 53Z"/>

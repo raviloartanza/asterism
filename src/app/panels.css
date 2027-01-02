@@ -99,12 +99,12 @@
     }
   }
 
-  /* Where the book lies open: a gold ring with a brass edge. */
+  /* Where the book lies open: a gold ring with a dark edge. */
   .thumbnail[aria-current] {
     outline: 2px solid var(--color-gold);
     outline-offset: 3px;
     box-shadow:
-      0 0 0 6px var(--color-action-edge),
+      0 0 0 6px var(--color-text),
       var(--shadow-1);
   }
 
@@ -266,7 +266,7 @@
     box-shadow:
       0 0 0 2px var(--color-surface),
       0 0 0 5px var(--color-gold),
-      0 0 0 6px var(--color-action-edge);
+      0 0 0 6px var(--color-text);
   }
 
   .paper-chosen {
@@ -409,7 +409,7 @@
   }
 
   .scrap[aria-pressed="true"] {
-    box-shadow: inset 0 0 0 2px var(--color-action-edge);
+    box-shadow: inset 0 0 0 2px var(--color-text);
     background-color: color-mix(in oklab, var(--color-gold) 28%, transparent);
   }
 
@@ -672,7 +672,7 @@
     box-shadow:
       inset 0 2px 2px color-mix(in oklab, var(--color-white) 38%, transparent),
       0 0 0 2px var(--color-surface),
-      0 0 0 4px var(--color-action-edge);
+      0 0 0 4px var(--color-text);
   }
 
   /* The paper's own: its ink, on a piece of that paper. */
@@ -1207,7 +1207,7 @@
     width: 1.25rem;
     height: 1.25rem;
     border-radius: 3px;
-    box-shadow: inset 0 0 0 1.5px var(--color-action-edge);
+    box-shadow: inset 0 0 0 1.5px var(--color-text);
   }
 
   .keep-mark .icon {
@@ -1395,11 +1395,11 @@
     }
   }
 
-  /* The one in use: a ring of gold with a brass edge, and a tick. */
+  /* The one in use: a ring of gold with a dark edge, and a tick. */
   .mount-tile[aria-pressed="true"] {
     box-shadow:
       0 0 0 2px var(--color-gold),
-      0 0 0 3px var(--color-action-edge);
+      0 0 0 3px var(--color-text);
   }
 
   /* ——— A photo's part of the panel ——— */
