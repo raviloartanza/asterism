@@ -167,15 +167,16 @@ describe("writing on a page", () => {
       const group = screen.getByRole("group", { name: text });
       group.focus();
       key(group, "Enter");
-      const sides = ["--spare-left", "--spare-right"].map((side) => field().style.getPropertyValue(side));
+      const sides = [field().style.paddingLeft, field().style.paddingRight];
       key(field(), "Escape");
       return sides;
     });
+    // Round the words, the field's own room: the type's size, here 44 px.
     expect(spare).toEqual([
-      ["0px", "11px"],
-      ["5.5px", "5.5px"],
-      ["11px", "0px"],
-      ["0px", "0px"],
+      ["44px", "33px"],
+      ["38.5px", "38.5px"],
+      ["33px", "44px"],
+      ["44px", "44px"],
     ]);
   });
 

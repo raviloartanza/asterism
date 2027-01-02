@@ -383,6 +383,16 @@
     @apply text-label;
   }
 
+  /* The gold tile of a segmented group (ui/gold-tile.tsx) has the corners of a control, and the
+     piece it lies under lays no ground of its own. */
+  :is(.segments, .finishes, .page-choice, .crop-shapes) > .gold-tile {
+    border-radius: var(--radius-control);
+  }
+
+  [data-tiled] > .gold-tile ~ :is(.key, .finish)[aria-pressed="true"] {
+    background: transparent;
+  }
+
   /* Controls that belong together share one track, all of one height. */
   .segments {
     display: flex;

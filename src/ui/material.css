@@ -215,17 +215,12 @@
     position: relative;
   }
 
-  :is(.segments, .finishes, .page-choice, .crop-shapes) > .gold-tile {
-    border-radius: var(--radius-control);
-  }
-
   /* The pieces stand over it; the one it is under lays no ground of its own. */
   [data-tiled] > .gold-tile ~ * {
     z-index: 1;
   }
 
-  [data-tiled] :is(.piece, .rail-piece):is([aria-pressed="true"]),
-  [data-tiled] > .gold-tile ~ :is(.key, .finish)[aria-pressed="true"] {
+  [data-tiled] :is(.piece, .rail-piece):is([aria-pressed="true"]) {
     background: transparent;
   }
 

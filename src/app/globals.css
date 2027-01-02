@@ -708,11 +708,9 @@
      rest of the open book. */
   .page-field {
     /* Room round the words: a tall capital or a swash reaches past its box, and a field cuts
-       off what reaches past its own edge. Where the box follows its words, some of it on the
-       side they grow to is the words' own to use (flat-page.tsx, `spareFor`). */
+       off what reaches past its own edge. */
     margin: calc(-1 * var(--field-room));
-    padding: var(--field-room) calc(var(--field-room) - var(--spare-right, 0px)) var(--field-room)
-      calc(var(--field-room) - var(--spare-left, 0px));
+    padding: var(--field-room);
     width: calc(var(--field-width) + 2 * var(--field-room));
     -webkit-user-select: text;
     user-select: text;
