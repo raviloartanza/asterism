@@ -3,7 +3,7 @@
 /** Taking a change back and doing it again (PRD FR-20). */
 import { Button } from "./button";
 import { Icon } from "./icons/icon";
-import { redo, undo } from "./icons/open";
+import * as icons from "./icons/meanings";
 
 /** The key as this machine writes it. */
 const keys = (key: string) => (typeof navigator !== "undefined" && /Mac|iP(ad|hone)/.test(navigator.userAgent) ? `⌘${key.replace("Shift+", "⇧")}` : `Ctrl+${key}`);
@@ -30,7 +30,7 @@ export function HistoryControls({
         disabled={!canUndo}
         onClick={onUndo}
       >
-        <Icon cut={undo} />
+        <Icon of={icons.undo} />
       </Button>
       <Button
         variant="quiet"
@@ -41,7 +41,7 @@ export function HistoryControls({
         disabled={!canRedo}
         onClick={onRedo}
       >
-        <Icon cut={redo} />
+        <Icon of={icons.redo} />
       </Button>
     </div>
   );

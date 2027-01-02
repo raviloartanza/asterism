@@ -1,16 +1,14 @@
 /**
- * One of Asterism's own icons (DESIGN.md, Icons): its lines as they rest, and apart from them
- * the one stroke that is drawn anew when its piece is pressed or comes into use (material.css).
- * The name of the piece is beside it or is said for it, so the drawing is never read out.
+ * An icon as Lucide draws it (DESIGN.md, Interface Components: Icons): 18 px, and 20 in the rail
+ * and the dock, a line of 1.75 that keeps its weight at either size, in the colour of the piece
+ * it stands in. The piece's name is beside it or is said for it, so it is never read out.
  */
-import type { Cut } from "./burin.mts";
+import type { LucideIcon } from "lucide-react";
+import type { Meaning } from "./meanings";
 
-export function Icon({ cut, size = 20 }: { cut: Cut; size?: number }) {
-  const [rest, anew, way] = cut;
+export function Icon({ of, size = 18 }: { of: Meaning; size?: number }) {
+  const Drawn: LucideIcon = of.drawn;
   return (
-    <svg className="icon" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false">
-      <path d={rest} />
-      <path className="icon-anew" data-way={way} d={anew} />
-    </svg>
+    <Drawn className="icon" data-move={of.move ?? "dip"} size={size} strokeWidth={1.75} nonScalingStroke aria-hidden="true" focusable="false" />
   );
 }

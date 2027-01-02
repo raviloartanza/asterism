@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { CLOSED_BOOK } from "@/book/closed-book";
 import { WORDMARK } from "@/sky/wordmark";
 import { Icon } from "@/ui/icons/icon";
-import { report } from "@/ui/icons/closed";
+import * as icons from "@/ui/icons/meanings";
 
 /** The closed book's measure, for the styles: the book and the sky are both placed by it. */
 export const MEASURE = {
@@ -20,7 +20,7 @@ const CONTACT = "https://piloo.site/#contacts";
 export function ReportPiece() {
   return (
     <a href={CONTACT} className="piece" data-piece="report" data-tip="Report a problem" aria-label="Report a problem">
-      <Icon cut={report} size={22} />
+      <Icon of={icons.report} size={20} />
       <span className="piece-name">Report</span>
     </a>
   );

@@ -3,8 +3,8 @@
 /** The Paper panel (PRD FR-16): five papers in four colours, shown as pieces of the real paper. */
 import { PAPER_KINDS, PAPER_TONES, type Paper } from "@/book/types";
 import { Button } from "./button";
-import { done } from "./icons/closed";
 import { Icon } from "./icons/icon";
+import * as icons from "./icons/meanings";
 import { PaperPiece } from "./paper-piece";
 
 const KINDS: Record<Paper["kind"], string> = {
@@ -23,7 +23,7 @@ function Piece(props: { name: string; paper: Paper; chosen: boolean; tall?: bool
       <PaperPiece paper={paper} tall={tall} />
       {chosen && (
         <span className="paper-chosen" aria-hidden="true">
-          <Icon cut={done} size={16} />
+          <Icon of={icons.done} size={16} />
         </span>
       )}
     </button>

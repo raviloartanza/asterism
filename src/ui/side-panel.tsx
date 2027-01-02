@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Button } from "./button";
 import { durationOf } from "./dock";
 import { Icon } from "./icons/icon";
-import { cross } from "./icons/open";
+import * as icons from "./icons/meanings";
 
 /**
  * The piece of a panel the keyboard goes to, so that its ring is never round the whole plate:
@@ -105,7 +105,7 @@ export function SidePanel({
           className="size-11"
           onClick={onClose}
         >
-          <Icon cut={cross} />
+          <Icon of={icons.cross} />
         </Button>
       </div>
       <div ref={body} className="side-panel-body">

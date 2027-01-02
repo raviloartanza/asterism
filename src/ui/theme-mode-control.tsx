@@ -10,15 +10,15 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { durationOf } from "./dock";
-import { dark, light, system, theme } from "./icons/closed";
 import { Icon } from "./icons/icon";
+import * as icons from "./icons/meanings";
 import { swallowClick } from "./swallow-click";
 import { setThemeMode } from "./theme-mode";
 
 const MODES = [
-  { mode: "light", name: "Light", cut: light },
-  { mode: "dark", name: "Dark", cut: dark },
-  { mode: "system", name: "System", cut: system },
+  { mode: "light", name: "Light", icon: icons.lightMode },
+  { mode: "dark", name: "Dark", icon: icons.darkMode },
+  { mode: "system", name: "System", icon: icons.systemMode },
 ] as const;
 
 /** Whether a press was made on one of `labels`. */
@@ -112,7 +112,7 @@ export function ThemeModeControl({
           setOpen(true);
         }}
       >
-        <Icon cut={theme} size={22} />
+        <Icon of={icons.theme} size={20} />
         <span className="piece-name">Theme</span>
       </button>
     );
@@ -128,7 +128,7 @@ export function ThemeModeControl({
       }}
     >
       <legend className="sr-only">Theme mode</legend>
-      {MODES.map(({ mode, name, cut }) => (
+      {MODES.map(({ mode, name, icon }) => (
         <label key={mode} className="piece" data-piece={`theme-${mode}`} data-tip={name}>
           <input
             type="radio"
@@ -146,7 +146,7 @@ export function ThemeModeControl({
               taken();
             }}
           />
-          <Icon cut={cut} size={22} />
+          <Icon of={icon} size={20} />
           <span className="piece-name">{name}</span>
         </label>
       ))}

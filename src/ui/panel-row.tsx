@@ -1,15 +1,15 @@
 /** What the named parts of the properties panel are built of. */
 import type { ReactNode } from "react";
 import { Button } from "./button";
-import type { Cut } from "./icons/burin.mts";
 import { Icon } from "./icons/icon";
+import type { Meaning } from "./icons/meanings";
 import { useHold, type Held } from "./use-hold";
 
 /** A button that steps, again and again while it is held. */
-export function Stepper({ name, cut, off, step }: { name: string; cut: Cut; off?: boolean; step: Held }) {
+export function Stepper({ name, icon, off, step }: { name: string; icon: Meaning; off?: boolean; step: Held }) {
   return (
     <Button aria-label={name} data-tip={name} className="size-11" disabled={off} {...useHold(step)}>
-      <Icon cut={cut} />
+      <Icon of={icon} />
     </Button>
   );
 }
@@ -17,13 +17,13 @@ export function Stepper({ name, cut, off, step }: { name: string; cut: Cut; off?
 /** One button of a part: the press keeps the writing where it is. */
 export function Act({
   name,
-  cut,
+  icon,
   off = false,
   pressed,
   press,
 }: {
   name: string;
-  cut: Cut;
+  icon: Meaning;
   off?: boolean;
   /** Given where it is a setting that is on or off. */
   pressed?: boolean;
@@ -40,7 +40,7 @@ export function Act({
       onPointerDown={(event) => event.preventDefault()}
       onClick={press}
     >
-      <Icon cut={cut} />
+      <Icon of={icon} />
     </Button>
   );
 }

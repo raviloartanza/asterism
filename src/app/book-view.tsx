@@ -32,7 +32,7 @@ import { Piece } from "@/ui/dock";
 import { FlatBookFrame } from "@/ui/flat-book-frame";
 import { HistoryControls } from "@/ui/history-controls";
 import { Icon } from "@/ui/icons/icon";
-import { closeBook, draw as drawCut, pages as pagesCut, paper, photos as photosCut, stickers as stickersCut, write } from "@/ui/icons/open";
+import * as icons from "@/ui/icons/meanings";
 import { ItemBar } from "@/ui/item-bar";
 import { DrawTools } from "@/ui/draw-tools";
 import { OFFERS, type ItemActions, type TextActions } from "@/ui/offers";
@@ -546,7 +546,7 @@ export function BookView({
       {/* Over the open book: the way back, its title, and whether it is saved. */}
       <div data-chrome data-keep-clear data-solid className="book-top plate">
         <Button variant="quiet" aria-label="Close the book" data-tip="Close the book" className="size-11" onClick={onClose}>
-          <Icon cut={closeBook} />
+          <Icon of={icons.back} />
         </Button>
         <TitleField
           title={book.title}
@@ -699,7 +699,7 @@ export function BookView({
             <Piece
               id="write"
               data-tool="write"
-              cut={write}
+              icon={icons.write}
               name="Write"
               aria-pressed={tools.tool === "write"}
               // A press with no pointer is the keyboard's, or a screen reader's.
@@ -708,7 +708,7 @@ export function BookView({
             <Piece
               id="stickers"
               data-tool="stickers"
-              cut={stickersCut}
+              icon={icons.stickers}
               name="Stickers"
               aria-pressed={panel === "stickers"}
               onClick={() => {
@@ -722,7 +722,7 @@ export function BookView({
             <Piece
               id="photos"
               data-tool="photos"
-              cut={photosCut}
+              icon={icons.photos}
               name="Photos"
               aria-pressed={panel === "photos"}
               onClick={() => {
@@ -736,7 +736,7 @@ export function BookView({
             <Piece
               id="draw"
               data-tool="draw"
-              cut={drawCut}
+              icon={icons.draw}
               name="Draw"
               onClick={() => {
                 turns.finish();
@@ -754,7 +754,7 @@ export function BookView({
             <Piece
               id="paper"
               data-tool="paper"
-              cut={paper}
+              icon={icons.paper}
               name="Paper"
               aria-pressed={panel === "properties" && !editing.selection}
               onClick={() => {
@@ -767,7 +767,7 @@ export function BookView({
             <Piece
               id="pages"
               data-tool="pages"
-              cut={pagesCut}
+              icon={icons.pages}
               name="Pages"
               aria-pressed={panel === "pages"}
               onClick={() => {

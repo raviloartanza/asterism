@@ -5,6 +5,8 @@
  * stars are joined there (PRD FR-38); once it has its figure it waits to be opened, and the open
  * book comes over it.
  */
+import * as icons from "@/ui/icons/meanings";
+import { watchPresses } from "@/ui/icons/press";
 import {
   useCallback,
   useEffect,
@@ -27,7 +29,6 @@ import { createIndexedStorage } from "@/storage/indexed-db";
 import { createLocks } from "@/store/locks";
 import { createVisitorBook } from "@/store/visitor-book";
 import { Dock, durationOf, Piece } from "@/ui/dock";
-import { newBook as newBookCut } from "@/ui/icons/closed";
 import { Tooltip } from "@/ui/tooltip";
 import { SkyHoldControl } from "@/ui/sky-hold-control";
 import { keepFocus } from "@/ui/keep-focus";
@@ -142,6 +143,8 @@ export function Stage({ nonce }: { nonce?: string }) {
 
   // Everywhere in the interface, a button that disables itself hands the keyboard on.
   useEffect(() => keepFocus(), []);
+  // A pressed piece's icon moves once (DESIGN.md, Interface Components: Icons).
+  useEffect(() => watchPresses(), []);
 
   useEffect(() => {
     const made = createSky(skyHost.current!, undefined, (said) => readout("sky", said));
@@ -313,7 +316,7 @@ export function Stage({ nonce }: { nonce?: string }) {
         {away === "damaged" && (
           <Piece
             id="start-new"
-            cut={newBookCut}
+            icon={icons.newBook}
             name="Start a new one"
             variant="primary"
             onClick={() => {
@@ -333,7 +336,7 @@ export function Stage({ nonce }: { nonce?: string }) {
             <Groove />
             <Piece
               id="new-book"
-              cut={newBookCut}
+              icon={icons.newBook}
               name="New"
               aria-label="Start a new book"
               onClick={() => {

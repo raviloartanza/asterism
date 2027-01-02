@@ -20,9 +20,9 @@ import { inkOn, SIZE, type Colour, type Finish, type Paper } from "@/book/types"
 import { fontOf } from "@/page/typefaces";
 import { BarPlate, type Plate } from "./bar-plate";
 import { Button } from "./button";
-import type { Cut } from "./icons/burin.mts";
 import { Icon } from "./icons/icon";
-import { add, bold, bringForward, crop, cutOut, details, duplicate, italic, minus, mount as mountCut, remove, sendBack } from "./icons/open";
+import * as icons from "./icons/meanings";
+import type { Meaning } from "./icons/meanings";
 import { MOUNT_NAMES } from "./mount-choice";
 import { weighing } from "./drawing-part";
 import { OFFERS, type BarPiece, type DrawingActions, type ItemActions, type PhotoActions, type StickerActions, type TextActions } from "./offers";
@@ -36,14 +36,14 @@ const STEP = 8;
 
 function Press({
   name,
-  cut,
+  icon,
   pressed,
   off,
   press,
   ...more
 }: {
   name: string;
-  cut: Cut;
+  icon: Meaning;
   pressed?: boolean;
   off?: boolean;
   press: () => void;
@@ -62,15 +62,15 @@ function Press({
       onClick={press}
       {...more}
     >
-      <Icon cut={cut} />
+      <Icon of={icon} />
     </Button>
   );
 }
 
-function Stepper({ name, cut, off, step }: { name: string; cut: Cut; off: boolean; step: Held }) {
+function Stepper({ name, icon, off, step }: { name: string; icon: Meaning; off: boolean; step: Held }) {
   return (
     <Button aria-label={name} data-tip={name} variant="quiet" className="size-11" disabled={off} {...useHold(step)}>
-      <Icon cut={cut} />
+      <Icon of={icon} />
     </Button>
   );
 }
@@ -200,21 +200,21 @@ export function ItemBar({
   const its = item.kind === "text" ? item.text : item.kind === "sticker" ? (actions as StickerActions).name : item.description;
   const words = its.trim().replace(/\s+/g, " ").slice(0, 40);
   const common: Partial<Record<BarPiece, ReactNode>> = {
-    copy: <Press key="copy" name="Duplicate" cut={duplicate} press={actions.duplicate} />,
-    remove: <Press key="remove" name="Remove" cut={remove} press={actions.remove} />,
-    details: <Press key="details" name="Details" cut={details} pressed={detailed} press={onDetails} data-details />,
+    copy: <Press key="copy" name="Duplicate" icon={icons.duplicate} press={actions.duplicate} />,
+    remove: <Press key="remove" name="Remove" icon={icons.remove} press={actions.remove} />,
+    details: <Press key="details" name="Details" icon={icons.details} pressed={detailed} press={onDetails} data-details />,
   };
 
   const pieces: Partial<Record<BarPiece, ReactNode>> = { ...common };
   if (item.kind === "photo") {
     const photo = actions as PhotoActions;
-    pieces.crop = <Press key="crop" name="Crop" cut={crop} press={photo.crop} />;
+    pieces.crop = <Press key="crop" name="Crop" icon={icons.crop} press={photo.crop} />;
     pieces.mount = (
       <Opener key="mount" ref={mount} kind="mount" label={`Mount: ${MOUNT_NAMES[item.mount]}`} open={open?.kind === "mount"} press={press("mount")}>
-        <Icon cut={mountCut} />
+        <Icon of={icons.mount} />
       </Opener>
     );
-    pieces.cut = <Press key="cut" name="Cut out" cut={cutOut} press={photo.cut} />;
+    pieces.cut = <Press key="cut" name="Cut out" icon={icons.cutOut} press={photo.cut} />;
   } else if (item.kind === "drawing") {
     const drawing = actions as DrawingActions;
     const ink = inkOf(item);
@@ -232,13 +232,13 @@ export function ItemBar({
     );
     pieces.width = (
       <span key="width" className="bar-size">
-        <Stepper name="Thinner lines" cut={minus} off={false} step={weighing(drawing.weigh, -1)} />
-        <Stepper name="Thicker lines" cut={add} off={false} step={weighing(drawing.weigh, 1)} />
+        <Stepper name="Thinner lines" icon={icons.minus} off={false} step={weighing(drawing.weigh, -1)} />
+        <Stepper name="Thicker lines" icon={icons.add} off={false} step={weighing(drawing.weigh, 1)} />
       </span>
     );
   } else if (item.kind === "sticker") {
-    pieces.forward = <Press key="forward" name="Bring forward" cut={bringForward} off={actions.last} press={() => actions.order(1)} />;
-    pieces.back = <Press key="back" name="Send back" cut={sendBack} off={actions.first} press={() => actions.order(-1)} />;
+    pieces.forward = <Press key="forward" name="Bring forward" icon={icons.bringForward} off={actions.last} press={() => actions.order(1)} />;
+    pieces.back = <Press key="back" name="Send back" icon={icons.sendBack} off={actions.first} press={() => actions.order(-1)} />;
   } else {
     const text = actions as TextActions;
     const faces = facesOf(item.typeface);
@@ -268,15 +268,15 @@ export function ItemBar({
     );
     pieces.size = (
       <span key="size" className="bar-size">
-        <Stepper name="Smaller" cut={minus} off={item.size <= SIZE.min} step={size(-1)} />
+        <Stepper name="Smaller" icon={icons.minus} off={item.size <= SIZE.min} step={size(-1)} />
         <output className="bar-figure" aria-label={`Size ${Math.round(item.size)}`}>
           {Math.round(item.size)}
         </output>
-        <Stepper name="Larger" cut={add} off={item.size >= SIZE.max} step={size(1)} />
+        <Stepper name="Larger" icon={icons.add} off={item.size >= SIZE.max} step={size(1)} />
       </span>
     );
-    pieces.bold = faces.bold && <Press key="bold" name="Bold" cut={bold} pressed={item.weight >= 600} press={text.bold} />;
-    pieces.italic = faces.italic && <Press key="italic" name="Italic" cut={italic} pressed={item.italic} press={text.italic} />;
+    pieces.bold = faces.bold && <Press key="bold" name="Bold" icon={icons.bold} pressed={item.weight >= 600} press={text.bold} />;
+    pieces.italic = faces.italic && <Press key="italic" name="Italic" icon={icons.italic} pressed={item.italic} press={text.italic} />;
   }
   const openers = { typeface, colour, mount };
 

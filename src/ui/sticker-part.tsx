@@ -5,7 +5,7 @@ import { useState } from "react";
 import { CUTOUT_NAME } from "@/book/types";
 import { Button } from "./button";
 import { Icon } from "./icons/icon";
-import { done } from "./icons/closed";
+import * as icons from "./icons/meanings";
 import type { StickerActions } from "./offers";
 import { Part } from "./panel-row";
 
@@ -29,7 +29,7 @@ export function StickerPart({ actions }: { actions: StickerActions }) {
       </label>
       <Button className="keep-piece px-3" aria-pressed={kept} onClick={() => keep(!kept)}>
         <span className="keep-mark" aria-hidden="true">
-          {kept && <Icon cut={done} />}
+          {kept && <Icon of={icons.done} />}
         </span>
         Keep in My stickers
       </Button>

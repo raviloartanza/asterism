@@ -5,7 +5,7 @@ import { useRef } from "react";
 import { Button } from "./button";
 import { DescriptionField } from "./description-field";
 import { Icon } from "./icons/icon";
-import { crop, cutOut, replace } from "./icons/open";
+import * as icons from "./icons/meanings";
 import type { PhotoActions } from "./offers";
 import { Part } from "./panel-row";
 import { ErrorState } from "./states";
@@ -20,15 +20,15 @@ export function PhotoPart({ actions }: { actions: PhotoActions }) {
     <Part id="photo">
       <div className="place-row">
         <Button className="px-3" onClick={actions.crop}>
-          <Icon cut={crop} />
+          <Icon of={icons.crop} />
           Crop
         </Button>
         <Button className="px-3" onClick={actions.cut}>
-          <Icon cut={cutOut} />
+          <Icon of={icons.cutOut} />
           Cut out
         </Button>
         <Button className="px-3" busy={actions.replacing} onClick={() => chooser.current?.click()}>
-          <Icon cut={replace} />
+          <Icon of={icons.replace} />
           Replace
         </Button>
         <input

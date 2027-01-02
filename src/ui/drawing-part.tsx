@@ -1,13 +1,13 @@
 "use client";
 
 /** *Line* in the properties panel: the colour, width, and finish of a drawing's lines. */
+import * as icons from "./icons/meanings";
 import { useState } from "react";
 import { HUES } from "@/book/colour";
 import { inkOf } from "@/book/drawing";
 import { Button } from "./button";
 import { ColourPicker } from "./colour-picker";
 import { DescriptionField } from "./description-field";
-import { add, minus } from "./icons/open";
 import type { DrawingActions } from "./offers";
 import { Part, Row, Stepper } from "./panel-row";
 import { Finishes, Inks } from "./swatches";
@@ -53,8 +53,8 @@ export function DrawingPart({ actions }: { actions: DrawingActions }) {
         </div>
       )}
       <Row name="Width">
-        <Stepper name="Thinner lines" cut={minus} step={weighing(weigh, -1)} />
-        <Stepper name="Thicker lines" cut={add} step={weighing(weigh, 1)} />
+        <Stepper name="Thinner lines" icon={icons.minus} step={weighing(weigh, -1)} />
+        <Stepper name="Thicker lines" icon={icons.add} step={weighing(weigh, 1)} />
       </Row>
       {ink?.pen && <Finishes item={ink} paper={paper} onPick={finish} />}
       <div className="place-row">

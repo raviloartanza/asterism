@@ -5,6 +5,8 @@
  * tools, width and colour, the page buttons where they stand, and "Done". Width and colour
  * open a small plate, whose code comes with the panels'.
  */
+import * as icons from "./icons/meanings";
+import type { Meaning } from "./icons/meanings";
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { Draw } from "@/app/use-draw";
 import { inkOn, type DrawTool, type Paper } from "@/book/types";
@@ -12,16 +14,13 @@ import { readyFoil } from "@/page/foil";
 import { whenIdle } from "@/page/when-idle";
 import { BarPlate } from "./bar-plate";
 import { Piece } from "./dock";
-import { done } from "./icons/closed";
-import type { Cut } from "./icons/burin.mts";
-import { eraser, gold, marker, pen, widths } from "./icons/open";
 import { swatchName } from "./swatches";
 
-const TOOLS: { tool: DrawTool; name: string; cut: Cut }[] = [
-  { tool: "pen", name: "Pen", cut: pen },
-  { tool: "marker", name: "Marker", cut: marker },
-  { tool: "gold", name: "Gold", cut: gold },
-  { tool: "eraser", name: "Eraser", cut: eraser },
+const TOOLS: { tool: DrawTool; name: string; icon: Meaning }[] = [
+  { tool: "pen", name: "Pen", icon: icons.pen },
+  { tool: "marker", name: "Marker", icon: icons.marker },
+  { tool: "gold", name: "Gold", icon: icons.goldPen },
+  { tool: "eraser", name: "Eraser", icon: icons.eraser },
 ];
 
 export type DrawPlate = "width" | "colour";
@@ -87,11 +86,11 @@ export function DrawTools({
     settings.tool === "gold" ? `${settings.metal === "gold" ? "Gold" : "Silver"} foil` : ink && swatchName(ink);
   return (
     <>
-      {TOOLS.map(({ tool, name, cut }) => (
+      {TOOLS.map(({ tool, name, icon }) => (
         <Piece
           key={tool}
           id={`tool-${tool}`}
-          cut={cut}
+          icon={icon}
           name={name}
           aria-pressed={settings.tool === tool}
           onClick={() => {
@@ -104,7 +103,7 @@ export function DrawTools({
       <Piece
         ref={width}
         id="width"
-        cut={widths}
+        icon={icons.lineWidth}
         name="Width"
         aria-haspopup="dialog"
         aria-expanded={open?.kind === "width"}
@@ -133,7 +132,7 @@ export function DrawTools({
         </>
       )}
       <span className="groove dock-groove-nav" data-piece="groove-done" aria-hidden="true" />
-      <Piece id="done" data-draw-tools cut={done} name="Done" variant="primary" onClick={(event) => onDone(event.detail === 0)} />
+      <Piece id="done" data-draw-tools icon={icons.done} name="Done" variant="primary" onClick={(event) => onDone(event.detail === 0)} />
       {open && (
         <BarPlate kind={open.kind} byKey={open.byKey} item="" piece={open.kind === "width" ? width : colour} onClose={close}>
           {unreached ||

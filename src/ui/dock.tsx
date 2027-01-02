@@ -9,8 +9,8 @@
  * piece that goes, or is no longer to be used, hands it to a neighbour.
  */
 import { useEffect, useRef, type ComponentPropsWithRef, type KeyboardEvent, type ReactNode } from "react";
-import type { Cut } from "./icons/burin.mts";
 import { Icon } from "./icons/icon";
+import type { Meaning } from "./icons/meanings";
 
 /** What moves as a whole: a piece, or a line cut between pieces. */
 const PART = "[data-piece]";
@@ -282,13 +282,13 @@ export function Dock({
 /** One piece of the dock: its icon, and its name under it. */
 export function Piece({
   id,
-  cut,
+  icon,
   name,
   variant,
   className = "",
   children,
   ...rest
-}: ComponentPropsWithRef<"button"> & { id: string; cut?: Cut; name: string; variant?: "primary" }) {
+}: ComponentPropsWithRef<"button"> & { id: string; icon?: Meaning; name: string; variant?: "primary" }) {
   return (
     <button
       type="button"
@@ -298,7 +298,7 @@ export function Piece({
       data-variant={variant}
       className={`piece ${className}`}
     >
-      {cut && <Icon cut={cut} size={22} />}
+      {icon && <Icon of={icon} size={20} />}
       {children}
       <span className="piece-name">{name}</span>
     </button>

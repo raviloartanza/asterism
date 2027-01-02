@@ -14,7 +14,7 @@ import { edgeOf } from "@/stickers/edge";
 import { Button } from "./button";
 import { CutoutArt, paperOn } from "./cutout-art";
 import { Icon } from "./icons/icon";
-import { details, photos as photosCut } from "./icons/open";
+import * as icons from "./icons/meanings";
 import { Packed } from "./packed";
 import { peeled } from "./peel";
 import { EmptyState } from "./states";
@@ -161,7 +161,7 @@ export function StickerCatalogue({
           <>
             <EmptyState>Cut one out of a photo: choose the photo, then Cut out.</EmptyState>
             <Button variant="primary" className="px-4" data-first onClick={onChoosePhoto}>
-              <Icon cut={photosCut} />
+              <Icon of={icons.photos} />
               Choose a photo
             </Button>
           </>
@@ -222,7 +222,7 @@ export function StickerCatalogue({
                         aria-expanded={edited === cutout.id}
                         onClick={() => setEdited(edited === cutout.id ? null : cutout.id)}
                       >
-                        <Icon cut={details} />
+                        <Icon of={icons.details} />
                       </button>
                     </>
                   ),

@@ -7,12 +7,11 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "./button";
-import { done, openBook } from "./icons/closed";
 import { Icon } from "./icons/icon";
-import { cross, failed } from "./icons/open";
+import * as icons from "./icons/meanings";
 import { useGhost } from "./use-ghost";
 
-const SIGNS = { success: done, warning: openBook, error: failed } as const;
+const SIGNS = { success: icons.done, warning: icons.openBook, error: icons.failed } as const;
 /** How long what went well is said. */
 const SAID_FOR = 5000;
 
@@ -56,7 +55,7 @@ export function Notice({
       onBlur={(event) => setWithin(event.currentTarget.contains(event.relatedTarget))}
     >
       <span className="notice-sign">
-        <Icon cut={SIGNS[tone]} />
+        <Icon of={SIGNS[tone]} />
       </span>
       <p role={tone === "success" ? "status" : "alert"}>{children}</p>
       {action && (
@@ -75,7 +74,7 @@ export function Notice({
           onDismiss();
         }}
       >
-        <Icon cut={cross} />
+        <Icon of={icons.cross} />
       </Button>
     </div>
   );

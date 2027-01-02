@@ -11,7 +11,7 @@ import { MAX_PAGES, type Page } from "@/book/types";
 import { Button } from "./button";
 import { durationOf } from "./dock";
 import { Icon } from "./icons/icon";
-import { add, moveLeft, moveRight, remove as removeCut } from "./icons/open";
+import * as icons from "./icons/meanings";
 import { Notice } from "./notice";
 import { createPainter, PageThumbnail, thumbnailsOf } from "./page-thumbnail";
 
@@ -414,7 +414,7 @@ export function PageOverview({
           disabled={at === 0}
           onClick={() => move(at - 1, "earlier")}
         >
-          <Icon cut={moveLeft} />
+          <Icon of={icons.moveLeft} />
         </Button>
         {/* Says what the two arrows do: they move the page, they do not turn it. */}
         <span className="pages-move" aria-hidden="true">
@@ -429,7 +429,7 @@ export function PageOverview({
           disabled={at === pages.length - 1}
           onClick={() => move(at + 1, "later")}
         >
-          <Icon cut={moveRight} />
+          <Icon of={icons.moveRight} />
         </Button>
         <Button
           variant="quiet"
@@ -439,7 +439,7 @@ export function PageOverview({
           disabled={pages.length === 1}
           onClick={() => remove(at)}
         >
-          <Icon cut={removeCut} />
+          <Icon of={icons.remove} />
         </Button>
         <Button
           className="pages-add gap-1.5 px-2"
@@ -451,7 +451,7 @@ export function PageOverview({
             if (made) setChosen(made);
           }}
         >
-          <Icon cut={add} />
+          <Icon of={icons.add} />
           Add
         </Button>
         {pages.length >= MAX_PAGES && <p className="pages-full">A book holds {MAX_PAGES} pages.</p>}

@@ -10,7 +10,7 @@ import { useId, useLayoutEffect, useRef } from "react";
 import { Button } from "./button";
 import { Packed } from "./packed";
 import { Icon } from "./icons/icon";
-import { photos as photosCut } from "./icons/open";
+import * as icons from "./icons/meanings";
 import { PICTURES } from "./photo-part";
 import { EmptyState, ErrorState } from "./states";
 import { useTileDrag } from "./use-tile-drag";
@@ -82,7 +82,7 @@ export function PhotoCatalogue({
   return (
     <div className="catalogue">
       <Button variant="primary" className="px-4" onClick={choose}>
-        <Icon cut={photosCut} />
+        <Icon of={icons.photos} />
         Choose photos
       </Button>
       <input

@@ -1,8 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { skyMove, skyStill as skyStillCut } from "./icons/closed";
 import { Icon } from "./icons/icon";
+import * as icons from "./icons/meanings";
 import { setSkyStill, skyStill, watchSkyStill } from "./sky-still";
 
 const onTheServer = () => false;
@@ -27,10 +27,10 @@ export function SkyHoldControl({ inMenu = false }: { inMenu?: boolean }) {
     >
       {/* Both marks: the styles show the right one before the page is taken over. */}
       <span className="sky-hold-pause">
-        <Icon cut={skyStillCut} size={inMenu ? 20 : 22} />
+        <Icon of={icons.skyHold} size={inMenu ? 18 : 20} />
       </span>
       <span className="sky-hold-play">
-        <Icon cut={skyMove} size={inMenu ? 20 : 22} />
+        <Icon of={icons.skyMove} size={inMenu ? 18 : 20} />
       </span>
       {inMenu ? says : <span className="piece-name">Sky</span>}
     </button>

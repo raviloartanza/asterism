@@ -1,17 +1,18 @@
 "use client";
 
 /** *Lines*: alignment, letter spacing, line spacing (DESIGN.md, Layout). */
+import * as icons from "./icons/meanings";
+import type { Meaning } from "./icons/meanings";
 import { TEXT_DEFAULTS } from "@/book/new";
 import { LETTER_SPACING, LINE_SPACING, type TextBox } from "@/book/types";
-import { alignCentre, alignLeft, alignRight } from "./icons/open";
 import type { TextActions } from "./offers";
 import { Act, Part } from "./panel-row";
 import { Slider } from "./slider";
 
-const ALIGNS: [TextBox["align"], string, typeof alignLeft][] = [
-  ["left", "Align left", alignLeft],
-  ["centre", "Align centre", alignCentre],
-  ["right", "Align right", alignRight],
+const ALIGNS: [TextBox["align"], string, Meaning][] = [
+  ["left", "Align left", icons.alignLeft],
+  ["centre", "Align centre", icons.alignCentre],
+  ["right", "Align right", icons.alignRight],
 ];
 
 export function LinesPart({ actions }: { actions: TextActions }) {
@@ -19,8 +20,8 @@ export function LinesPart({ actions }: { actions: TextActions }) {
   return (
     <Part id="lines" name="Lines">
       <div role="group" aria-label="Alignment" className="place-row">
-        {ALIGNS.map(([align, name, cut]) => (
-          <Act key={align} name={name} cut={cut} pressed={item.align === align} press={() => look({ align })} />
+        {ALIGNS.map(([align, name, icon]) => (
+          <Act key={align} name={name} icon={icon} pressed={item.align === align} press={() => look({ align })} />
         ))}
       </div>
       <Slider

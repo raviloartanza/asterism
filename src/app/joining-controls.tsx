@@ -5,11 +5,11 @@
  * what to do, and in the dock "Take back" from the first star joined, and before it, from the
  * third, "Open". With no star joined the dock holds nothing of joining.
  */
+import * as icons from "@/ui/icons/meanings";
 import { type Ref } from "react";
 import { FIGURE_MIN } from "@/book/constellation";
 import { UNJOINED, type Joining } from "@/cover/joining";
 import { Piece } from "@/ui/dock";
-import { openBook, takeBack } from "@/ui/icons/closed";
 
 const LINES = ["Join the stars to open it.", "Two more stars.", "One more star."];
 
@@ -51,7 +51,7 @@ export function OpenPiece({ describedBy, ref, onClick }: { describedBy?: string;
       id="open"
       ref={ref}
       variant="primary"
-      cut={openBook}
+      icon={icons.openBook}
       name="Open"
       aria-label="Open the book"
       aria-describedby={describedBy}
@@ -76,7 +76,7 @@ export function JoiningPieces({
   return (
     <>
       {count >= FIGURE_MIN && <OpenPiece ref={openRef} onClick={onOpen} />}
-      <Piece id="take-back" cut={takeBack} name="Take back" onClick={onTake} />
+      <Piece id="take-back" icon={icons.takeBack} name="Take back" onClick={onTake} />
       <Groove />
     </>
   );

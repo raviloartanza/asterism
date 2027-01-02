@@ -2,7 +2,7 @@
 
 import { Button } from "./button";
 import { Icon } from "./icons/icon";
-import { nextPage, previousPage } from "./icons/open";
+import * as icons from "./icons/meanings";
 
 /** Turning by a button, and which pages of how many lie open (PRD FR-18). */
 export function TurnControls({
@@ -35,7 +35,7 @@ export function TurnControls({
         disabled={first <= 1}
         onClick={() => onTurn(-1)}
       >
-        <Icon cut={previousPage} />
+        <Icon of={icons.previousPage} />
       </Button>
       <p role="status" data-piece="count" aria-label={`Page ${range} of ${count}`} className="page-count">
         {range} of {count}
@@ -50,7 +50,7 @@ export function TurnControls({
         disabled={first + shown > count}
         onClick={() => onTurn(1)}
       >
-        <Icon cut={nextPage} />
+        <Icon of={icons.nextPage} />
       </Button>
     </nav>
   );

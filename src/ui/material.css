@@ -1,7 +1,7 @@
 /*
  * The controls as pieces of one instrument (DESIGN.md, Interface Components): plates of
  * midnight or ivory with an engraved edge of brass, the piece in use a piece of gold let into
- * them, one focus ring with its star, and the icons' stroke drawn anew. The drawings of the
+ * them, and one focus ring with its star. The drawings of the
  * plates are cut from the tokens (plates.css). Nothing here blurs or moves by itself, so that
  * a plate costs the sky behind it nothing.
  */
@@ -245,77 +245,6 @@
 
   .icon {
     flex: none;
-    fill: currentColor;
-  }
-
-  .icon-anew[data-way="r"] {
-    --anew: anew-r;
-  }
-
-  .icon-anew[data-way="l"] {
-    --anew: anew-l;
-  }
-
-  .icon-anew[data-way="u"] {
-    --anew: anew-u;
-  }
-
-  .icon-anew[data-way="d"] {
-    --anew: anew-d;
-  }
-
-  /* Pressed, or come into use: one stroke is drawn again. */
-  @media (prefers-reduced-motion: no-preference) {
-    :is(button, a, label):active .icon-anew,
-    :is([aria-pressed="true"], [aria-expanded="true"]) > .icon > .icon-anew,
-    input:checked ~ .icon > .icon-anew {
-      animation: var(--anew) var(--duration-feedback) var(--ease-feedback);
-    }
-
-    /* A copy that fades where its piece stood has not just come into use. */
-    .dock-ghosts .piece > .icon > .icon-anew {
-      animation: none;
-    }
-  }
-
-  @keyframes anew-r {
-    from {
-      clip-path: inset(0 100% 0 0) fill-box;
-    }
-
-    to {
-      clip-path: inset(0) fill-box;
-    }
-  }
-
-  @keyframes anew-l {
-    from {
-      clip-path: inset(0 0 0 100%) fill-box;
-    }
-
-    to {
-      clip-path: inset(0) fill-box;
-    }
-  }
-
-  @keyframes anew-u {
-    from {
-      clip-path: inset(100% 0 0 0) fill-box;
-    }
-
-    to {
-      clip-path: inset(0) fill-box;
-    }
-  }
-
-  @keyframes anew-d {
-    from {
-      clip-path: inset(0 0 100% 0) fill-box;
-    }
-
-    to {
-      clip-path: inset(0) fill-box;
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {
