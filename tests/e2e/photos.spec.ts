@@ -283,7 +283,10 @@ test("each mount is shown on a piece at least 56 px wide, at the bar and in the 
   await page.getByRole("button", { name: /^Mount:/ }).click();
   await page.getByRole("button", { name: "Details" }).press("Enter");
   await expect.poll(async () => (await widths()).least).toBeGreaterThanOrEqual(56);
-  await expect.poll(async () => (await widths()).rows).toBe(1);
+  // One row, unless the panel scrolls behind a scrollbar that takes of its width: then three and two.
+  const body = page.getByRole("complementary", { name: "Photo" }).locator(".side-panel-body");
+  const taken = await body.evaluate((element: HTMLElement) => element.offsetWidth - element.clientWidth);
+  await expect.poll(async () => (await widths()).rows).toBe(taken ? 2 : 1);
   // The ring of the keyboard is a piece's, never the panel's.
   await expect(page.getByRole("complementary", { name: "Photo" }).locator(":focus")).toHaveAttribute("aria-pressed", "true");
 });

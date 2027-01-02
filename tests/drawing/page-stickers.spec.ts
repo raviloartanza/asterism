@@ -2,7 +2,7 @@
 // small. Their paper, its edge, and its shadow are painted by one piece of code for both
 // (docs/ARCHITECTURE.md, Testing Strategy; PRD NFR-05).
 import { expect, test } from "@playwright/test";
-import { apart, HEIGHT, WIDTH } from "./apart";
+import { apart, HEIGHT, WIDTH } from "../apart";
 
 test.use({ viewport: { width: WIDTH * 2, height: HEIGHT }, deviceScaleFactor: 1 });
 

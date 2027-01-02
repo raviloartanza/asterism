@@ -2,7 +2,7 @@
 // pictures, mounts, and places in every engine (docs/ARCHITECTURE.md, Testing Strategy; PRD
 // NFR-05).
 import { expect, test } from "@playwright/test";
-import { apart, HEIGHT, WIDTH } from "./apart";
+import { apart, HEIGHT, WIDTH } from "../apart";
 
 test.use({ viewport: { width: WIDTH * 2, height: HEIGHT }, deviceScaleFactor: 1 });
 
