@@ -246,16 +246,18 @@ function corner(context: Context, box: Box, sx: -1 | 1, sy: -1 | 1, size: number
   const from = on(short);
   const to = on(1 - short);
   const leaf = context.createLinearGradient(from[0], from[1], to[0], to[1]);
-  const gold = tone === "black" ? between(pageColour("brass"), black, 0.24) : pageColour("gold");
-  leaf.addColorStop(0, between(gold, black, 0.16));
-  leaf.addColorStop(0.42, tone === "black" ? pageColour("brass") : pageColour("gold-day"));
-  leaf.addColorStop(0.55, between(pageColour("gold-day"), white, tone === "black" ? 0.15 : 0.5));
+  // Warmed toward ochre: a yellow gold mixes with the blue of the corner into green.
+  const warm = (gold: string) => between(gold, pageColour("ochre"), 0.35);
+  const gold = tone === "black" ? between(pageColour("brass"), black, 0.24) : warm(pageColour("gold"));
+  leaf.addColorStop(0, between(gold, black, 0.08));
+  leaf.addColorStop(0.42, tone === "black" ? pageColour("brass") : warm(pageColour("gold-day")));
+  leaf.addColorStop(0.55, between(warm(pageColour("gold-day")), white, tone === "black" ? 0.15 : 0.35));
   leaf.addColorStop(1, gold);
   context.beginPath();
   context.moveTo(...from);
   context.lineTo(...to);
   context.strokeStyle = leaf;
-  context.lineWidth = clamp(size * 0.03, 1.5, 2.8);
+  context.lineWidth = clamp(size * 0.046, 2.3, 4);
   context.lineCap = "round";
   context.stroke();
   context.lineCap = "butt";
@@ -301,15 +303,16 @@ function tape(context: Context, random: Random, at: Point, angle: number, short:
     ...torn(random, -half, high, -high, width * 0.17, 1),
   ];
   const ochre = pageColour("ochre");
-  const pale = between(ochre, pageColour("ivory"), 0.62);
+  // Pale, and yet seen on cream paper, which is nearly its colour.
+  const pale = between(ochre, pageColour("ivory"), 0.3);
   const dark = between(ochre, pageColour("black"), 0.35);
   const white = pageColour("paper-glint");
 
   context.save();
   context.translate(...at);
   context.rotate(angle);
-  cast(context, points, faded(pale, 0.16), pixels, 4, 0.8, 2, 0.3);
-  context.fillStyle = faded(pale, 0.74);
+  cast(context, points, faded(pale, 0.16), pixels, 4, 0.8, 2, 0.48);
+  context.fillStyle = faded(pale, 0.83);
   trace(context, points);
   context.fill();
   trace(context, points);
