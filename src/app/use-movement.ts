@@ -295,6 +295,7 @@ export function useWarmUp(
           width: document.documentElement.clientWidth,
           height: window.innerHeight,
           dpr: window.devicePixelRatio || 1,
+          touch: window.matchMedia?.("(pointer: coarse)").matches,
         };
         // As the book will lie: with the panels the browser remembers.
         const layout = openBookLayout(viewport, panelsOf(recall(viewport)));

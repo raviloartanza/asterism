@@ -226,6 +226,7 @@ export function BookView({
         width: element.clientWidth,
         height: element.clientHeight,
         dpr: window.devicePixelRatio || 1,
+        touch: window.matchMedia?.("(pointer: coarse)").matches,
       };
       setViewport((was) => {
         if (was && was.width === next.width && was.dpr === next.dpr) {

@@ -379,3 +379,27 @@ describe("the way from one layout to another", () => {
     }
   });
 });
+
+describe("the buttons in the upper right corner (DESIGN.md, Layout)", () => {
+  // Two pieces of a control with their gap, 8 px in from the top and the right: the button that
+  // opens the properties panel, and room for one more beside it.
+  const buttons = ({ width }: Viewport, size: number) => ({ left: width - 8 - (size * 2 + 4), top: 8, bottom: 8 + size });
+
+  it.each([
+    ["a laptop", { width: 1440, height: 900, dpr: 1 }, false],
+    ["a laptop beside the left panel", { width: 1440, height: 900, dpr: 1 }, true],
+    ["a laptop below 1280", { width: 1100, height: 800, dpr: 1 }, false],
+    ["a wide, short window", { width: 1600, height: 640, dpr: 1 }, true],
+    ["a tablet lying down", { width: 1180, height: 820, dpr: 2, touch: true }, true],
+    ["a tablet upright", { width: 820, height: 1180, dpr: 2, touch: true }, false],
+  ])("never lie over the open book: %s", (_, viewport: Viewport, left) => {
+    const book = coverRect(openBookLayout(viewport, { left, right: false }));
+    const at = buttons(viewport, viewport.touch ? 44 : 32);
+    expect(book.x + book.width <= at.left || book.y >= at.bottom).toBe(true);
+  });
+
+  it("take no room from a book that does not reach them", () => {
+    const upright = { width: 820, height: 1180, dpr: 2 };
+    expect(openBookLayout({ ...upright, touch: true }).right).toEqual(openBookLayout(upright).right);
+  });
+});

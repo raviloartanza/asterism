@@ -5,7 +5,8 @@
  */
 import { PAGE_HEIGHT, PAGE_WIDTH } from "./types";
 
-export type Viewport = { width: number; height: number; dpr: number };
+/** The window, and whether a finger works it, which makes its buttons larger. */
+export type Viewport = { width: number; height: number; dpr: number; touch?: boolean };
 export type Rect = { x: number; y: number; width: number; height: number };
 
 /** In page units: the channel on each side of the spine, the page block's and the cover's rim. */
@@ -55,6 +56,13 @@ export const DOCK = 84;
 export const DOCK_BESIDE = 112;
 /** Free round the book's room. */
 const FREE = 12;
+/** The buttons in the upper right corner, where the properties panel is folded: two pieces of a
+    control, 32 px and 44 for a finger, 4 px apart and 8 px in from the edges. The book stays 4 px
+    clear of them. */
+const buttonsOf = ({ touch }: Viewport) => {
+  const size = touch ? 44 : 32;
+  return { width: 8 + size * 2 + 4 + 4, height: 8 + size + 4 };
+};
 /** What of the page stays in view above a panel from below, at the least. */
 const KEPT = 180;
 
@@ -114,7 +122,20 @@ export function openBookLayout(viewport: Viewport, panels: Panels = NO_PANELS, s
   // Sky is seen on every side of a phone's page; elsewhere 12 px stand free beside the book.
   const margin = phone ? width * 0.05 : FREE;
   const room = viewport.height - inside.top - inside.bottom;
-  const fit = Math.min((width - margin * 2) / bookWidth, room / (PAGE_HEIGHT + rim * 2));
+  const bookHeight = PAGE_HEIGHT + rim * 2;
+  let fit = Math.min((width - margin * 2) / bookWidth, room / bookHeight);
+  // Where the book would reach under the corner's buttons it is made smaller, by its height or
+  // by its width, whichever leaves it larger.
+  if (shapeOf(viewport) === "wide" && !panels.right) {
+    const corner = buttonsOf(viewport);
+    const right = from + (width + bookWidth * fit) / 2;
+    const top = inside.top + (room - bookHeight * fit) / 2;
+    if (right > viewport.width - corner.width && top < corner.height) {
+      const under = (room - 2 * (corner.height - inside.top)) / bookHeight;
+      const beside = (2 * (viewport.width - corner.width - from) - width) / bookWidth;
+      fit = Math.min(fit, Math.max(under, beside));
+    }
+  }
 
   // A page is 3k by 4k device pixels, so that both sides are whole and the shape is exact.
   const across = Math.max(3, Math.floor((PAGE_WIDTH * fit * dpr) / 3) * 3);
