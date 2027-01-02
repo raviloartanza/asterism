@@ -13,3 +13,4 @@ export { StickerCatalogue } from "@/ui/sticker-catalogue";
 export { Cropper } from "@/page/cropper";
 export { CropPlate } from "@/ui/crop-plate";
 export { CuttingTable } from "@/ui/cutting-table";
+export { DrawLinePart, DrawPlateContent } from "@/ui/draw-plates";

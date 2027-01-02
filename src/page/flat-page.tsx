@@ -24,9 +24,11 @@ import { ratioOf } from "@/book/photo";
 import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Item, type Page, type Paper, type Photo, type Sticker, type TextBox } from "@/book/types";
 import { pageColour } from "./colours";
 import { DrawingHit, DrawingSheet } from "./drawing-item";
+import { PenSurface } from "./pen-surface";
 import { cutoutOf, outlineData, shapeFor } from "./cutouts";
 import { foilFrame, paintFoil, type Metal } from "./foil";
 import { sheetsOf, soaks } from "./ink";
+import type { Draw } from "@/app/use-draw";
 import { layoutLines, ruledUnder, tilted, topLeft, turned, type Point } from "./geometry";
 import { FREE, guideMove, guidesOf, guideTilt, lean, PULL, type Held } from "./guides";
 import { frameOf, GRIPS, pinched, scaled, turnedToward, widened, type Grip } from "./handles";
@@ -61,6 +63,8 @@ export type FlatPageProps = {
   Cropper?: ComponentType<CropperProps>;
   /** Takes up Draw again in a drawing of this page. */
   onDrawOn?: (itemId: string) => void;
+  /** Draw is in use: the hand draws on the page, and its items are not taken. */
+  draw?: Draw;
 };
 
 /** A pointer that travels less than this, in CSS pixels, has tapped. */
@@ -251,7 +255,7 @@ type Gesture = {
   fingers?: [Point, Point];
 };
 
-export function FlatPage({ page, number, rect, pixels, spine, editing, invite = false, tool = false, Cropper, onDrawOn }: FlatPageProps) {
+export function FlatPage({ page, number, rect, pixels, spine, editing, invite = false, tool = false, Cropper, onDrawOn, draw }: FlatPageProps) {
   const fonts = useFonts();
   const section = useRef<HTMLElement>(null);
   const paper = useRef<HTMLCanvasElement>(null);
@@ -263,6 +267,9 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
   /** The drag that gives a new box its width. */
   const reach = useRef<{ pointer: number; from: Point; to: number; moved: boolean } | null>(null);
   const reachLine = useRef<HTMLDivElement>(null);
+  /** The canvases a line is painted on while it is drawn. */
+  const liveUnder = useRef<HTMLCanvasElement>(null);
+  const liveOver = useRef<HTMLCanvasElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const [dragged, setDragged] = useState<Item | null>(null);
   /** The last tap on a selected photo, for a double one, which crops it. */
@@ -287,6 +294,11 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
   /** The crop under way on this page, once the code that shows it is here. */
   const cropping = Cropper ? selection?.crop : undefined;
   const cropped = cropping?.item.id;
+  // An item's place among the others, two steps to each: a live line lies between them.
+  const stack = (id: string) => (boxes.findIndex((box) => box.id === id) + 1) * 2;
+  /** The level of the drawing the next line joins; over everything where it begins one. */
+  const into = draw?.target(page.id);
+  const liveAt = into ? stack(into.id) : 2000;
   /** The print whose mount comes back, just after its crop. */
   const [wasCropped, setWasCropped] = useState(cropped);
   const [returning, setReturning] = useState<string>();
@@ -466,6 +478,8 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
   const crop = (item: Photo) => void naturalSize(item.photo).then((natural) => natural && editing.startCrop(page.id, item.id, natural));
 
   const onBoxKey = (event: KeyboardEvent, box: Item) => {
+    // While Draw is in use no key moves or removes what is on the page.
+    if (draw) return;
     if (event.target !== event.currentTarget || (box.kind === "text" && faceKey(event, box))) return;
     const remove = () => {
       section.current?.focus();
@@ -742,7 +756,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     <section
       ref={section}
       role="group"
-      aria-label={`Page ${number}. Press Enter to write.`}
+      aria-label={draw ? `Page ${number}` : `Page ${number}. Press Enter to write.`}
       tabIndex={0}
       data-page={page.id}
       data-writes={tool || undefined}
@@ -788,7 +802,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
               data-under={box.id}
               data-soaks={soaks(page.paper.tone) || undefined}
               className="page-under"
-              style={{ ...at(box), zIndex: boxes.findIndex((other) => other.id === box.id) + 1 }}
+              style={{ ...at(box), zIndex: stack(box.id) - 1 }}
               aria-hidden="true"
             >
               <DrawingSheet drawing={box} sheet="marker" tone={page.paper.tone} density={density} />
@@ -803,11 +817,12 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
             // A small one keeps a finger's reach round it (editor.css).
             data-sticker={box.kind === "sticker" ? (Math.min(box.width, box.height) * scale < 44 ? "small" : "true") : undefined}
             data-drawing={box.kind === "drawing" || undefined}
-            tabIndex={0}
+            // While Draw is in use no item is taken, by the keyboard either.
+            tabIndex={draw ? -1 : 0}
             className="page-box cursor-move touch-none outline-none"
             style={{
               ...at(box),
-              zIndex: boxes.findIndex((other) => other.id === box.id) + 1,
+              zIndex: stack(box.id),
               // The crop stands where it stood.
               visibility: box.id === cropped ? "hidden" : undefined,
             }}
@@ -906,6 +921,20 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
           </div>
           </Fragment>
         ))}
+        {draw && (
+          <>
+            <canvas
+              ref={liveUnder}
+              width={pixels.width}
+              height={pixels.height}
+              className="page-live page-under"
+              data-soaks={soaks(page.paper.tone) || undefined}
+              style={{ zIndex: liveAt - 1 }}
+              aria-hidden="true"
+            />
+            <canvas ref={liveOver} width={pixels.width} height={pixels.height} className="page-live" style={{ zIndex: liveAt }} aria-hidden="true" />
+          </>
+        )}
         {Cropper && cropping && (
           <Cropper
             item={cropping.item}
@@ -940,6 +969,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
         aria-hidden="true"
       />
       {tool && <div ref={reachLine} aria-hidden="true" className="write-reach" hidden />}
+      {draw && <PenSurface page={page} scale={scale} density={density} draw={draw} under={liveUnder} over={liveOver} />}
       {chosen && (
         <>
           <div aria-hidden="true" data-guide="x" className="guide" />

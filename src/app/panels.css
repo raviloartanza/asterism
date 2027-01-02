@@ -1708,3 +1708,18 @@
     flex: 1 1 11rem;
   }
 }
+
+/* ——— Draw in use: the width plate's sample, and the way to any colour (ui/draw-plates.tsx) ——— */
+
+@layer components {
+  .draw-sample {
+    max-width: 100%;
+    margin-inline: auto;
+    border-radius: var(--radius-control);
+  }
+
+  .more-colours {
+    flex: none;
+    align-self: flex-start;
+  }
+}

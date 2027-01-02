@@ -1,15 +1,15 @@
 "use client";
 
 /**
- * The small plate at the item bar, for the typeface or the colour (DESIGN.md, The three
- * places): what is changed most, without opening the panel. It stands over the bar, under it
+ * The small plate at the item bar, or at the dock while Draw is in use (DESIGN.md, The three
+ * places; Drawing): what is changed most, without opening the panel. It stands over the bar, under it
  * where there is no room, and on a phone over the docked bar with the item left in view. The
  * plate stands at once; what it holds (plate-content.tsx) may still be on its way.
  */
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 
-export type Plate = "typeface" | "colour" | "mount";
-const NAMES: Record<Plate, string> = { typeface: "Typeface", colour: "Colour", mount: "Mount" };
+export type Plate = "typeface" | "colour" | "mount" | "width";
+const NAMES: Record<Plate, string> = { typeface: "Typeface", colour: "Colour", mount: "Mount", width: "Width" };
 /** Between the plate and the bar, and the window's edge. */
 const GAP = 8;
 /** As high as a plate needs to be to be of use; what does not fit in it scrolls. */
@@ -84,7 +84,7 @@ export function BarPlate({
     const element = plate.current!;
     // Until what it holds is here, the plate itself has the keyboard.
     if (waiting) return element.focus({ preventScroll: true });
-    (element.querySelector<HTMLElement>("[aria-pressed=true]") ?? element.querySelector("button"))?.focus();
+    (element.querySelector<HTMLElement>("[aria-pressed=true]") ?? element.querySelector<HTMLElement>("button, input"))?.focus();
   }, [byKey, waiting]);
   useLayoutEffect(() => {
     const away = (event: Event) => {

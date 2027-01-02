@@ -12,12 +12,13 @@ import { MAX_PAGES, type Book, type Page, type Paper } from "@/book/types";
 import type { Editing } from "@/page/use-editing";
 import type { BookStore } from "@/store/book-store";
 import { markUsed, wasUsed } from "@/ui/tool-used";
+import type { Draw } from "./use-draw";
 
 export type Panel = "properties" | "pages" | "photos" | "stickers" | null;
 /** The page overview, the photos, and the stickers are catalogues (DESIGN.md, Layout). */
 export const kindOf = (panel: Panel) => (panel === null ? null : panel === "properties" ? "properties" : "catalogue");
-/** A tool that waits for the page. */
-export type Tool = "write" | null;
+/** A tool that waits for the page: Write for one text box, Draw until "Done". */
+export type Tool = "write" | "draw" | null;
 
 /** Makes a change the view has taken in when this returns, so that it can go to a page of it. */
 function taken<T>(change: () => T): T {
@@ -42,6 +43,7 @@ export function useTools({
   live,
   tool,
   setTool,
+  draw,
 }: {
   store: BookStore;
   book: Book;
@@ -55,11 +57,19 @@ export function useTools({
   /** The tool in use, held by the view: the turning of the pages is told of it too. */
   tool: Tool;
   setTool: (tool: Tool) => void;
+  /** What the drawing tools do. */
+  draw: Draw;
 }) {
   const [panel, openPanel] = useState<Panel>(null);
   /** Taken by the keyboard, which the line above the dock then speaks to. */
   const [keyed, setKeyed] = useState(false);
   const [used, setWritten] = useState(() => wasUsed("write"));
+  /** Whether Draw was used before: its line is then not said again. */
+  const [drew, setDrew] = useState(() => wasUsed("draw"));
+  if (tool === "draw" && !drew && draw.made()) setDrew(true);
+  useEffect(() => {
+    if (drew) markUsed("draw");
+  }, [drew]);
   /** A box that has just been begun: it ends the tool's one use. */
   const began = editing.selection?.fresh ? editing.selection.itemId : null;
   const [seenBegun, setSeenBegun] = useState(began);
@@ -73,17 +83,32 @@ export function useTools({
   useEffect(() => {
     if (used) markUsed("write");
   }, [used]);
+  /** "Done": Draw is put away, and what it made is selected. */
+  const { made: drawingMade, end: endDrawing } = draw;
+  const doneDrawing = useCallback(() => {
+    const made = drawingMade();
+    flushSync(() => {
+      setTool(null);
+      // *Line*, opened for the tool, goes with it.
+      openPanel(null);
+    });
+    endDrawing();
+    // Its focus selects it; where its page is not in view, the keyboard goes back to Draw.
+    const item = made && document.querySelector<HTMLElement>(`[data-item="${made.itemId}"]`);
+    (item ?? document.querySelector<HTMLElement>('[data-tool="draw"]'))?.focus({ preventScroll: true });
+  }, [drawingMade, endDrawing, setTool]);
   useEffect(() => {
     if (!tool) return;
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (tool === "draw") return doneDrawing();
       setTool(null);
       // From the page the keyboard was sent to, back to the piece it came from.
       if (document.activeElement?.closest("[data-page]")) document.querySelector<HTMLElement>('[data-tool="write"]')?.focus();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [tool, setTool]);
+  }, [tool, setTool, doneDrawing]);
   /** The page last written on, chosen, or picked in a panel. */
   const [last, setLast] = useState<string | null>(null);
   /** A page just taken out, to be put back from the notice. */
@@ -152,7 +177,14 @@ export function useTools({
 
     tool,
     /** What the tool in use waits for, until it was used once; else nothing. */
-    waiting: tool && !used ? (keyed ? ("keys" as const) : ("pointer" as const)) : null,
+    waiting:
+      tool === "write" && !used
+        ? keyed
+          ? ("keys" as const)
+          : ("pointer" as const)
+        : tool === "draw" && !drew
+          ? ("draw" as const)
+          : null,
     putDown: () => setTool(null),
 
     /**
@@ -160,12 +192,28 @@ export function useTools({
      * where Enter writes.
      */
     write(byKeys: boolean) {
-      if (tool) return setTool(null);
+      if (tool === "write") return setTool(null);
       flushSync(() => latest.current.editing.finish());
       setKeyed(byKeys);
       flushSync(() => setTool("write"));
       if (byKeys) document.querySelector<HTMLElement>(`[data-page="${pageNow().id}"]`)?.focus();
     },
+
+    /**
+     * Takes Draw up, for a drawing of its own or for one there is, and hands the keyboard to
+     * the tool in use.
+     */
+    takeDraw(into?: { pageId: string; itemId: string }) {
+      flushSync(() => latest.current.editing.finish());
+      draw.begin();
+      if (into) draw.resume(into.pageId, into.itemId);
+      flushSync(() => {
+        setPanel(null);
+        setTool("draw");
+      });
+      document.querySelector<HTMLElement>(`[data-piece="tool-${draw.settings.tool}"]`)?.focus({ preventScroll: true });
+    },
+    doneDrawing,
 
     setPaper(paper: Paper) {
       store.apply({ type: "set-paper", pageId: pageNow().id, paper });

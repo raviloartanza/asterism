@@ -184,13 +184,13 @@ export function ItemBar({
   onPlate?: () => void;
 }) {
   const { item, paper } = actions;
-  const [open, setOpen] = useState<{ kind: Plate; byKey: boolean } | null>(null);
+  const [open, setOpen] = useState<{ kind: keyof typeof openers; byKey: boolean } | null>(null);
   const close = useCallback(() => setOpen(null), []);
   const typeface = useRef<HTMLButtonElement>(null);
   const colour = useRef<HTMLButtonElement>(null);
   const mount = useRef<HTMLButtonElement>(null);
   /** A press of a piece that has a plate: it is asked for, or put away again. */
-  const press = (kind: Plate) => (byKey: boolean) => {
+  const press = (kind: keyof typeof openers) => (byKey: boolean) => {
     onPlate?.();
     setOpen(open?.kind === kind ? null : { kind, byKey });
   };

@@ -86,6 +86,28 @@ export const OPEN = {
     { d: "M8.6 15.4 C7.8 10 11.8 4.3 20.6 3.4 C20.3 8.1 18 11.1 14.6 12.2 L16.7 12.7 C14.8 14.7 12 15.7 8.6 15.4" },
     { d: "M3.4 20.8 C6.6 17.2 11.2 12.4 17.2 7", anew: true },
   ],
+  /* Draw and its tools: plain signs of one line each, on the grid. */
+  draw: [{ d: "M3.5 16.5 C6 8.5 9.5 6.5 11 9.5 C12.5 12.5 9.5 17.5 13 18 C16 18.4 18 13 20.5 7.5", anew: true }],
+  pen: [
+    { d: "M12 3.5 L17 13 L14.6 17.5 L9.4 17.5 L7 13 Z" },
+    { d: "M12 5 L12 12", anew: true },
+    { d: "M9.4 20.5 L14.6 20.4" },
+  ],
+  marker: [
+    { d: "M5 14 L14.5 4.5 L19.5 9.5 L10 19 Z" },
+    { d: "M4 21 L11 20.9", anew: true, weight: 1.6 },
+  ],
+  gold: [{ star: [12, 12, 8.5], anew: true }],
+  eraser: [
+    { d: "M4 15.5 L13.5 6 L19.5 12 L11.5 20 L8.5 20 Z" },
+    { d: "M8.5 11 L14.5 17", anew: true },
+    { d: "M12 20.3 L20 20.2" },
+  ],
+  widths: [
+    { d: "M4 6 L20 5.9", weight: 0.7 },
+    { d: "M4 11.5 L20 11.4", weight: 1.2 },
+    { d: "M4 18 L20 17.9", weight: 2, anew: true },
+  ],
   /** "Paper": a leaf with its corner turned. */
   paper: [
     { d: "M14.4 3.5 L5.6 3.6 L5.7 20.5 L18.5 20.4 L18.4 7.5 Z" },

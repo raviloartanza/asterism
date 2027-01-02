@@ -155,6 +155,40 @@
     mix-blend-mode: multiply;
   }
 
+  /* The canvases of the line being drawn cover the page, at the page's own pixels. */
+  .page-live {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  /* Where the hand draws: over the page and all that lies on it. */
+  .pen-surface {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    overflow: hidden;
+    cursor: none;
+    touch-action: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* As wide as the line will be: a light edge and a dark one, seen on every paper. */
+  .pen-ring {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border: 1px solid var(--color-white);
+    border-radius: 50%;
+    box-shadow:
+      0 0 0 1px var(--color-black),
+      inset 0 0 0 1px var(--color-black);
+    pointer-events: none;
+  }
+
   /* A sticker is taken by its paper alone: a press beside it goes to what lies below. */
   .page-box[data-sticker] {
     pointer-events: none;

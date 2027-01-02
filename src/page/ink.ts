@@ -171,15 +171,35 @@ export function paintOwn(
   paintSheet(context, drawing.strokes, sheet, tone, across, drawing.id);
 }
 
+/** Turns a context in its page's units into one in a drawing's plane: the units of that plane to one. */
+function intoItsPlane(context: Context, { x, y, width, tilt, frame }: Drawing) {
+  const share = width / frame.width;
+  context.translate(x, y);
+  context.rotate((tilt * Math.PI) / 180);
+  context.scale(share, share);
+  context.translate(-(frame.x + frame.width / 2), -(frame.y + frame.height / 2));
+  return share;
+}
+
+/**
+ * Paints one sheet of the lines being drawn on a canvas that shows the whole page at `density`
+ * pixels to a unit, lying where the drawing they join lies, as they will lie once kept.
+ */
+export function paintLive(canvas: HTMLCanvasElement, drawing: Drawing, sheet: Sheet, tone: Tone, density: number) {
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.setTransform(density, 0, 0, density, 0, 0);
+  const share = intoItsPlane(context, drawing);
+  paintSheet(context, drawing.strokes, sheet, tone, density * share, drawing.id);
+}
+
 /** Lays a drawing on a canvas whose units are its page's, as drawPage does. */
 export function paintDrawing(context: Context, drawing: Drawing, tone: Tone) {
   const { frame, strokes } = drawing;
-  const share = drawing.width / frame.width;
   context.save();
-  context.translate(drawing.x, drawing.y);
-  context.rotate((drawing.tilt * Math.PI) / 180);
-  context.scale(share, share);
-  context.translate(-(frame.x + frame.width / 2), -(frame.y + frame.height / 2));
+  intoItsPlane(context, drawing);
   const { a = 1, b = 0 } = context.getTransform?.() ?? {};
   const pixels = Math.hypot(a, b);
   const erasing = strokes.some((stroke) => stroke.tool === "eraser");

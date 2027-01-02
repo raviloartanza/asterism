@@ -85,7 +85,8 @@ export function useTurnInput({
       }
       dragged.current = false;
       if (!layout || !event.isPrimary || event.button !== 0 || grab.current) return;
-      if ((event.target as Element).closest("[data-item], [data-chrome], [data-controls]")) return;
+      // Where the hand draws, no corner and no swipe turns the sheet.
+      if ((event.target as Element).closest("[data-item], [data-chrome], [data-controls], [data-draws]")) return;
       // Something being waited for can be cut short: the sheet lands.
       if (turning) return finish();
 
@@ -111,7 +112,7 @@ export function useTurnInput({
       const held = grab.current;
       if (!layout) return;
       if (!held) {
-        const over = !turning && cornerAt(layout, pointOf(event)) && !(event.target as Element).closest("[data-item]");
+        const over = !turning && cornerAt(layout, pointOf(event)) && !(event.target as Element).closest("[data-item], [data-draws]");
         (event.currentTarget as HTMLElement).style.cursor = over ? "grab" : "";
         return;
       }

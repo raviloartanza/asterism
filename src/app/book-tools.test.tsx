@@ -90,7 +90,7 @@ describe("the tools in the dock (DESIGN.md, Layout)", () => {
     const names = within(dock)
       .getAllByRole("button")
       .map((tool) => tool.getAttribute("aria-label") ?? tool.textContent);
-    expect(names).toEqual(["Write", "Stickers", "Photos", "Previous page", "Next page", "Paper", "Pages"]);
+    expect(names).toEqual(["Write", "Stickers", "Photos", "Draw", "Previous page", "Next page", "Paper", "Pages"]);
   });
 });
 

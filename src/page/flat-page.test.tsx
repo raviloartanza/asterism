@@ -209,8 +209,8 @@ describe("a text box by keyboard (DESIGN.md, Accessibility)", () => {
     open(box("below", 540, 900), box("above", 540, 200), box("beside", 900, 200));
     const names = screen.getAllByRole("group").slice(1).map((element) => element.getAttribute("aria-label"));
     expect(names).toEqual(["above", "beside", "below"]);
-    expect((screen.getByRole("group", { name: "below" }) as HTMLElement).style.zIndex).toBe("1");
-    expect((screen.getByRole("group", { name: "above" }) as HTMLElement).style.zIndex).toBe("2");
+    expect((screen.getByRole("group", { name: "below" }) as HTMLElement).style.zIndex).toBe("2");
+    expect((screen.getByRole("group", { name: "above" }) as HTMLElement).style.zIndex).toBe("4");
   });
 });
 

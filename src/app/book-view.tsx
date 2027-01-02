@@ -43,8 +43,9 @@ import { Piece } from "@/ui/dock";
 import { FlatBookFrame } from "@/ui/flat-book-frame";
 import { HistoryControls } from "@/ui/history-controls";
 import { Icon } from "@/ui/icons/icon";
-import { closeBook, pages as pagesCut, paper, photos as photosCut, stickers as stickersCut, write } from "@/ui/icons/open";
+import { closeBook, draw as drawCut, pages as pagesCut, paper, photos as photosCut, stickers as stickersCut, write } from "@/ui/icons/open";
 import { ItemBar } from "@/ui/item-bar";
+import { DrawTools } from "@/ui/draw-tools";
 import { OFFERS, type ItemActions, type TextActions } from "@/ui/offers";
 import { SkyHoldControl } from "@/ui/sky-hold-control";
 import { SaveStatus } from "@/ui/save-status";
@@ -57,6 +58,7 @@ import { useMovement, type ClosedSide } from "./use-movement";
 import { pointOn, refusalOf, useArrivals, usePhotos } from "./use-photos";
 import { land } from "./land";
 import type { Graphics } from "./use-scene";
+import { useDraw } from "./use-draw";
 import { useTurnInput } from "./use-turn-input";
 import { kindOf, useTools, type Tool } from "./use-tools";
 import { useTurning } from "./use-turning";
@@ -287,7 +289,9 @@ export function BookView({
 
   const seen = layout ? viewOf(turns.first, layout.shown, count) : null;
   const inView = [seen?.left, seen?.right].filter((index) => index !== null && index !== undefined);
+  const draw = useDraw({ store, kept: session.tools, keep: session.keepTools });
   const tools = useTools({
+    draw,
     store,
     book,
     editing,
@@ -300,6 +304,9 @@ export function BookView({
   });
   const { panel, setPanel } = tools;
   const pageNow = () => store.book()!.pages[tools.current].id;
+  // Turning the page ends the drawing: the next stroke begins another.
+  const { end: endDrawing } = draw;
+  useEffect(() => endDrawing(), [turns.first, endDrawing]);
   const photos = usePhotos({
     session,
     editing,
@@ -349,7 +356,8 @@ export function BookView({
     const was = panel;
     setPanel(null);
     // To the piece that opens it again.
-    const opener = was !== "properties" ? `[data-tool="${was}"]` : chosen ? "[data-details]" : '[data-tool="paper"]';
+    const opener =
+      was !== "properties" ? `[data-tool="${was}"]` : drawing ? '[data-piece="colour"]' : chosen ? "[data-details]" : '[data-tool="paper"]';
     document.querySelector<HTMLElement>(opener)?.focus();
   };
 
@@ -441,11 +449,9 @@ export function BookView({
     // The keyboard goes back to what was cut.
     requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-item="${id}"]`)?.focus());
   };
-  /** Takes Draw up again in a drawing: filled in with the tool (use-draw.ts). */
-  const drawOn = (pageId: string, itemId: string) => {
-    void pageId;
-    void itemId;
-  };
+  /** Takes Draw up again in a drawing. */
+  const drawOn = (pageId: string, itemId: string) => tools.takeDraw({ pageId, itemId });
+  const drawing = tools.tool === "draw";
   const actionsOf = (pageId: string, item: Item): ItemActions => {
     const common = {
       paper: book.pages.find((page) => page.id === pageId)!.paper,
@@ -592,6 +598,8 @@ export function BookView({
                         editing={editing}
                         invite={!inUse && invited(book, index)}
                         tool={tools.tool === "write"}
+                        draw={drawing && !age ? draw : undefined}
+                        onDrawOn={(itemId) => drawOn(book.pages[index].id, itemId)}
                         Cropper={panels?.Cropper}
                       />
                     </div>
@@ -662,17 +670,37 @@ export function BookView({
       </p>
       {/* What the tool in use waits for, one line above the dock. */}
       <p role="status" aria-label="Tool" className="tool-line" style={{ bottom: layout ? keptUnder(layout.viewport, place) : 0 }}>
-        {tools.waiting && (
+        {(tools.waiting || (drawing && draw.full)) && (
           <span className="plate">
-            {tools.waiting === "keys"
-              ? "Press Enter to write on this page."
-              : `${touch ? "Tap" : "Click"} where you want to write.`}
+            {drawing && draw.full
+              ? "This page can hold no more drawing. Turn to another page."
+              : tools.waiting === "draw"
+                ? "Draw on the page."
+                : tools.waiting === "keys"
+                  ? "Press Enter to write on this page."
+                  : `${touch ? "Tap" : "Click"} where you want to write.`}
           </span>
         )}
       </p>
       {layout &&
         dock &&
         createPortal(
+          drawing ? (
+            <DrawTools
+              draw={draw}
+              paper={book.pages[tools.current].paper}
+              scale={layout.scale}
+              nav={!(aside && fromBelow) && <div className="dock-nav">{turnControls(false)}</div>}
+              Content={panels?.DrawPlateContent}
+              unreached={unreached}
+              onPlate={() => setPlates(true)}
+              onMore={() => {
+                turns.finish();
+                setPanel("properties");
+              }}
+              onDone={tools.doneDrawing}
+            />
+          ) : (
           <>
             {/* What is added, the page buttons, and what belongs to the book. */}
             <Piece
@@ -712,6 +740,16 @@ export function BookView({
                 setPanel("photos");
               }}
             />
+            <Piece
+              id="draw"
+              data-tool="draw"
+              cut={drawCut}
+              name="Draw"
+              onClick={() => {
+                turns.finish();
+                tools.takeDraw();
+              }}
+            />
             {/* A panel from below holds the page buttons in its head. */}
             <span className="groove dock-groove-nav" data-piece="groove-write" aria-hidden="true" />
             {!(aside && fromBelow) && (
@@ -747,13 +785,14 @@ export function BookView({
                 setPanel("pages");
               }}
             />
-          </>,
+          </>
+          ),
           dock,
         )}
       {layout && propertiesLeaving !== null && propertiesPlace && (
         <SidePanel
-          title={item ? OFFERS[item.kind].name : "Paper"}
-          holds={item ? item.id : "paper"}
+          title={drawing ? OFFERS.drawing.name : item ? OFFERS[item.kind].name : "Paper"}
+          holds={drawing ? "line" : item ? item.id : "paper"}
           side={propertiesPlace.side}
           size={propertiesPlace.size}
           leaving={propertiesLeaving}
@@ -761,6 +800,7 @@ export function BookView({
           above={
             <>
               {!item &&
+                !drawing &&
                 (inView.length > 1 ? (
                   <div role="group" aria-label="Which page" className="page-choice">
                     {inView.map((index) => (
@@ -785,7 +825,9 @@ export function BookView({
         >
           {unreached}
           {panels &&
-            (actions ? (
+            (drawing ? (
+              <panels.DrawLinePart draw={draw} paper={book.pages[tools.current].paper} />
+            ) : actions ? (
               <panels.ItemParts kind={actions.item.kind} actions={actions} />
             ) : (
               <panels.PaperPanel
