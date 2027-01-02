@@ -488,22 +488,51 @@
     display: none;
   }
 
-  .piece-dab {
-    width: 1.375rem;
-    height: 1.375rem;
+  /* As high as an icon, so that the dock stays as high as it was. */
+  .piece .piece-dab {
+    width: 1.25rem;
+    height: 1.25rem;
   }
 
   /* A phone: the page buttons keep the upper row, and the seven tools share the lower one,
-     "Done" at its end; on the narrowest they take all the width there is. */
+     "Done" at its end and no wider than it must be, so that the dock stays as high as it was. */
+  @media (max-width: 47.999rem) {
+    .dock:has([data-draw-tools]) .dock-body {
+      column-gap: 0;
+      padding-inline: 0.125rem;
+    }
+
+    .dock .piece[data-variant="primary"][data-draw-tools] {
+      flex-grow: 1;
+      min-width: 2.75rem;
+    }
+  }
+
+  /* Narrower than 360 px the open book's row takes all the width there is; and the seven
+     drawing tools do not stand in it with their names, so their icons stand alone, as in a low
+     window. */
   @media (max-width: 22.4375rem) {
-    .dock:has([data-draw-tools]) {
+    .dock[data-state="open"] {
       right: 0.25rem;
       left: 0.25rem !important;
     }
 
-    .dock:has([data-draw-tools]) .dock-body {
+    .dock[data-state="open"] .dock-body {
       column-gap: 0;
       padding-inline: 0.125rem;
+    }
+
+    .dock:has([data-draw-tools]) .piece {
+      min-height: 2.75rem;
+    }
+
+    .dock:has([data-draw-tools]) .piece-name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
 
