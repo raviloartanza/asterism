@@ -49,7 +49,7 @@ test("a panel moves the book and takes none of it away, and the foot stays clear
     .toBe(true);
   // Every paper and colour is a target a finger can hit (DESIGN.md, Interface Components).
   // The two rows of choices; the panel's own close button is as large as a pointer asks.
-  for (const choice of await panel.getByRole("group").getByRole("button").all()) {
+  for (const choice of await panel.getByRole("group", { name: /^(Paper|Colour)$/ }).getByRole("button").all()) {
     const at = await box(choice);
     expect(Math.min(at.width, at.height)).toBeGreaterThanOrEqual(44);
   }
@@ -276,7 +276,8 @@ test("both panels stand from 1280 px, and one at a time below", async ({ page })
   await tool(page, "Paper").click();
   await expect(left("Paper")).toBeVisible();
   await expect(left("Stickers")).toHaveCount(0);
-  // On a phone the panel stands over the page buttons' bar, not over the bar.
+  // Once it has come in, it stands beside the rail, and on a phone above the bar.
+  await standing(left("Paper"));
   expect(shared(await box(left("Paper")), await box(tool(page, "Pages")))).toBe(0);
   await tool(page, "Pages").click();
   await expect(left("Pages")).toBeVisible();
