@@ -445,3 +445,37 @@ test("the plates at the item bar stay in the window and clear of the dock", asyn
     await expect(plate).toHaveCount(0);
   }
 });
+
+test("at 320 px the head of a panel from the bottom keeps name, page buttons, and close in one row", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "the narrowest phone");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await takeBook(page);
+  /** The head of the panel that stands, and how far its pieces lie off one line. */
+  const head = (name: string) =>
+    page.getByRole("complementary", { name, exact: true }).locator(".side-panel-head").evaluate((row) => {
+      const middles = [...row.querySelectorAll("h2, button")].map((piece) => {
+        const at = piece.getBoundingClientRect();
+        return at.top + at.height / 2;
+      });
+      const pieces = [...row.querySelectorAll("button")].map((piece) => piece.getBoundingClientRect());
+      return {
+        off: Math.max(...middles) - Math.min(...middles),
+        least: Math.min(...pieces.flatMap((at) => [at.width, at.height])),
+        past: Math.max(...pieces.map((at) => at.right)) - row.getBoundingClientRect().right,
+      };
+    });
+  // "Stickers" is the longest of the names; the others stand in the same row.
+  for (const [piece, name] of [["Paper", "Paper"], ["Pages", "Pages"], ["Photos", "Photos"], ["Stickers", "Stickers"]]) {
+    await tool(page, piece).click();
+    await expect.poll(async () => (await head(name)).off, { message: name }).toBeLessThan(2);
+    expect(await head(name)).toMatchObject({ least: 44, past: expect.any(Number) });
+    expect((await head(name)).past, name).toBeLessThanOrEqual(0);
+    await page.getByRole("button", { name: `Close ${name.toLowerCase()}` }).click();
+    await expect(page.getByRole("complementary", { name, exact: true })).toHaveCount(0);
+  }
+  // A selected item's panel has its item's name there.
+  await write(page, "Low water");
+  await page.getByRole("group", { name: "Low water" }).click();
+  await page.getByRole("button", { name: "Details" }).click();
+  await expect.poll(async () => (await head("Writing")).off).toBeLessThan(2);
+});

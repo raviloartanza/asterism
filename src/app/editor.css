@@ -448,6 +448,24 @@
     gap: 0.25rem;
   }
 
+  /* Narrower than 360 px, the name, the page buttons, and the way out still stand in one row:
+     nearer to one another, their targets as large as ever. */
+  @media (max-width: 22.4375rem) {
+    .side-panel-head {
+      gap: 0.25rem;
+      padding-inline: 0.75rem 0.5rem;
+    }
+
+    .side-panel-head .turn-controls {
+      gap: 0;
+    }
+
+    .side-panel-head .turn-controls[data-compact] .page-count {
+      min-width: 3.25rem;
+      padding-inline: 0.25rem;
+    }
+  }
+
   .side-panel-body {
     display: flex;
     flex: 1;
