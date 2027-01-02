@@ -257,6 +257,19 @@ type Gesture = {
   fingers?: [Point, Point];
 };
 
+/**
+ * The room a field has to spare beside a box's words (globals.css, `.page-field`). Chromium sets
+ * words typed into a field a hair wider than the page measures them, and a box that follows its
+ * words is only as wide as that measure: its last word would go under while it is written. Where
+ * the page breaks no line of such a box the field has room on the side the words grow to, so that
+ * it breaks none either, and no letter moves for it.
+ */
+function spareFor({ follows, align, size, lines, text }: TextBox) {
+  const spare = follows && lines.length === text.split("\n").length ? size / 4 : 0;
+  const right = align === "left" ? spare : align === "centre" ? spare / 2 : 0;
+  return { "--spare-left": `${spare - right}px`, "--spare-right": `${right}px` };
+}
+
 export function FlatPage({ page, number, rect, pixels, spine, editing, invite = false, tool = false, Cropper, onDrawOn, draw }: FlatPageProps) {
   const fonts = useFonts();
   const section = useRef<HTMLElement>(null);
@@ -894,6 +907,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
                       ...textStyle(box),
                       "--field-width": `${box.width}px`,
                       "--field-room": `${box.size}px`,
+                      ...spareFor(box),
                       // A line to spare below, so that the field never scrolls what it holds.
                       height: box.height + box.size * (box.lineSpacing + 2),
                       color: box.finish === "ink" ? pageColour(inkOn(box.colour, page.paper.tone)) : "transparent",

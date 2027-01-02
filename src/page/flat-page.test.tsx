@@ -153,6 +153,32 @@ describe("writing on a page", () => {
     expect(items(store)).toHaveLength(0);
   });
 
+  // Chromium sets words typed into a field a hair wider than the page measures them. A box that
+  // follows its words is as wide as that measure: without room to spare its last word goes under.
+  // A box of a set width keeps its own, so that its lines break where the drawing's do.
+  it("spares a field room on the side its words grow to, only where the box follows them", () => {
+    const boxes = (["left", "centre", "right", "set"] as const).map((name, at) => ({
+      ...box(name, 540, 300 + 150 * at),
+      follows: name !== "set",
+      align: name === "set" ? ("left" as const) : name,
+    }));
+    open(...boxes);
+    const spare = boxes.map(({ text }) => {
+      const group = screen.getByRole("group", { name: text });
+      group.focus();
+      key(group, "Enter");
+      const sides = ["--spare-left", "--spare-right"].map((side) => field().style.getPropertyValue(side));
+      key(field(), "Escape");
+      return sides;
+    });
+    expect(spare).toEqual([
+      ["0px", "11px"],
+      ["5.5px", "5.5px"],
+      ["11px", "0px"],
+      ["0px", "0px"],
+    ]);
+  });
+
   it("changes the text of a box that is there, in one step to undo", () => {
     const store = open(box("a", 540, 300, "first"));
     screen.getByRole("group", { name: "first" }).focus();
