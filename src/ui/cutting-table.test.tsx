@@ -183,6 +183,18 @@ describe("the cutting table", () => {
     expect(document.activeElement).toBe(button("Cancel"));
   });
 
+  it("shows no layer it has nothing on: each is composited anew for every frame", async () => {
+    const table = await shown();
+    const on = () => [...table.querySelectorAll("canvas:not([hidden])")].map((canvas) => canvas.className.split(" ")[0]);
+    expect(on()).toEqual(["cutting-photo"]);
+    stroke(table, ROUND.slice(0, 3));
+    expect(on()).toEqual(["cutting-photo", "cutting-ink"]);
+    fireEvent.click(button("Close it")!);
+    expect(on()).toEqual(["cutting-photo", "cutting-dim", "cutting-piece"]);
+    fireEvent.click(button("Again")!);
+    expect(on()).toEqual(["cutting-photo"]);
+  });
+
   it("takes back the stroke a first finger had only begun when a second comes to enlarge", async () => {
     const table = await shown();
     pointer(table, "pointerdown", 140, 140, { pointerType: "touch" });

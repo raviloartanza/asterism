@@ -32,6 +32,12 @@ const ZOOM = 5;
 const LOUPE = { size: 120, by: 2.2, above: 96 };
 /** A second finger this soon after the first took no stroke: it meant to enlarge. */
 const MEANT = 220;
+/**
+ * The density the line and the dimming are drawn at, at most: a layer's pixels are composited
+ * for every frame, and neither is seen to be softer. The dimming is one flat shade, whose edge
+ * along the piece lies under the piece's paper.
+ */
+const DENSITY = { ink: 2, dim: 1 };
 const DASH = [7, 5];
 const SOLID: number[] = [];
 
@@ -48,8 +54,8 @@ const moveTo = (element: Element | null, frames: Keyframe[], duration: string, e
   element?.animate?.(frames, { duration: durationOf(duration), easing: ease(easing), fill: "both" });
 
 /** A canvas as large as its box at the screen's density, cleared, and drawn in screen pixels. */
-function sheet(canvas: HTMLCanvasElement, width: number, height: number) {
-  const dpr = window.devicePixelRatio || 1;
+function sheet(canvas: HTMLCanvasElement, width: number, height: number, most = Infinity) {
+  const dpr = Math.min(window.devicePixelRatio || 1, most);
   if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
@@ -89,6 +95,8 @@ export function CuttingTable({
   const [said, setSaid] = useState<"" | "small" | "end">("");
   const [held, setHeld] = useState<Held | null>(null);
   const [leaving, setLeaving] = useState(false);
+  /** Whether a line has been begun, and so is there to be seen. */
+  const [inked, setInked] = useState(false);
   const touch = useRef(false);
 
   /** All that a pointer changes many times a second is kept here, and drawn once a frame. */
@@ -187,10 +195,11 @@ export function CuttingTable({
     // Over the finger, or under it where there is no room above.
     const top = y - LOUPE.above - half;
     canvas.style.translate = `${clamp(x - half, 4, size.width - LOUPE.size - 4)}px ${top < 4 ? y + LOUPE.above - half : top}px`;
-    const { context, dpr } = sheet(canvas, LOUPE.size, LOUPE.size);
+    const { context } = sheet(canvas, LOUPE.size, LOUPE.size);
     const from = LOUPE.size / LOUPE.by;
     for (const layer of [photo.current!, ink.current!]) {
-      context.drawImage(layer, (x - from / 2) * dpr, (y - from / 2) * dpr, from * dpr, from * dpr, 0, 0, LOUPE.size, LOUPE.size);
+      const own = layer.width / size.width;
+      context.drawImage(layer, (x - from / 2) * own, (y - from / 2) * own, from * own, from * own, 0, 0, LOUPE.size, LOUPE.size);
     }
     context.strokeStyle = faded(pageColour("black"), 0.7);
     context.lineWidth = 3;
@@ -217,7 +226,7 @@ export function CuttingTable({
     context.translate(wide / 2, high / 2);
     paintPiece(context, shape, decoded, { x: view.k, y: view.k }, dpr * 1.4);
 
-    const { context: over } = sheet(shade, size.width, size.height);
+    const { context: over } = sheet(shade, size.width, size.height, DENSITY.dim);
     const all = new Path2D();
     all.rect(view.x, view.y, crop.width * view.k, crop.height * view.k);
     over.fillStyle = faded(pageColour("black"), 0.72);
@@ -235,7 +244,7 @@ export function CuttingTable({
     const { size, dirty } = state;
     if (dirty.photo) drawPhoto();
     if (dirty.ink && ink.current) {
-      const { context } = sheet(ink.current, size.width, size.height);
+      const { context } = sheet(ink.current, size.width, size.height, DENSITY.ink);
       if (!state.shape) drawLine(context);
     }
     if ((dirty.photo || dirty.ink) && state.shape) drawPiece();
@@ -326,6 +335,7 @@ export function CuttingTable({
     for (const canvas of [dim.current, piece.current]) canvas?.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
     for (const canvas of [dim.current, piece.current]) canvas?.getAnimations?.().forEach((one) => one.cancel());
     setPhase("ready");
+    setInked(false);
     setSaid("");
     ask("ink");
   };
@@ -420,6 +430,7 @@ export function CuttingTable({
     state.drawing = event.pointerId;
     state.since = event.timeStamp;
     state.at = at;
+    setInked(true);
     setSaid("");
     ask("ink");
   };
@@ -567,10 +578,11 @@ export function CuttingTable({
         onPointerUp={release}
         onPointerCancel={release}
       >
-        <canvas ref={photo} className="cutting-layer" aria-hidden="true" />
-        <canvas ref={dim} className="cutting-layer" aria-hidden="true" />
-        <canvas ref={ink} className="cutting-layer" aria-hidden="true" />
-        <canvas ref={piece} className="cutting-piece" aria-hidden="true" />
+        {/* A layer with nothing on it is not shown: each one is composited anew for every frame. */}
+        <canvas ref={photo} className="cutting-photo cutting-layer" aria-hidden="true" />
+        <canvas ref={dim} className="cutting-dim cutting-layer" aria-hidden="true" hidden={phase !== "closed"} />
+        <canvas ref={ink} className="cutting-ink cutting-layer" aria-hidden="true" hidden={phase === "closed" || !inked} />
+        <canvas ref={piece} className="cutting-piece" aria-hidden="true" hidden={phase !== "closed"} />
         <canvas ref={loupe} className="cutting-loupe" width={LOUPE.size} height={LOUPE.size} aria-hidden="true" hidden />
       </div>
       <div ref={plate} className="cutting-plate plate" role="group" aria-label="Cutting">
