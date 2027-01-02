@@ -14,50 +14,58 @@ const FAR = 1e9;
 
 type Grid = { nx: number; ny: number; x: number; y: number; cell: number };
 
-/** For every node within `reach` of a segment, how far the nearest segment is. */
+/**
+ * For every node within `reach` of a segment, how far the nearest segment is. It runs over
+ * millions of nodes for one edge: squares are compared, and roots are taken once at the end.
+ */
 function distances(grid: Grid, segments: readonly (readonly [Point, Point])[], reach: number) {
   const { nx, ny, x, y, cell } = grid;
   const out = new Float32Array(nx * ny).fill(FAR);
   for (const [[ax, ay], [bx, by]] of segments) {
     const dx = bx - ax;
     const dy = by - ay;
-    const length = dx * dx + dy * dy || 1;
+    const share = 1 / (dx * dx + dy * dy || 1);
     const left = Math.max(0, Math.floor((Math.min(ax, bx) - reach - x) / cell));
     const right = Math.min(nx - 1, Math.ceil((Math.max(ax, bx) + reach - x) / cell));
     const top = Math.max(0, Math.floor((Math.min(ay, by) - reach - y) / cell));
     const bottom = Math.min(ny - 1, Math.ceil((Math.max(ay, by) + reach - y) / cell));
     for (let j = top; j <= bottom; j++) {
-      const py = y + j * cell;
-      for (let i = left; i <= right; i++) {
-        const px = x + i * cell;
-        const along = Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / length));
-        const off = Math.hypot(px - ax - along * dx, py - ay - along * dy);
-        const at = j * nx + i;
+      const py = y + j * cell - ay;
+      for (let i = left, at = j * nx + left; i <= right; i++, at++) {
+        const px = x + i * cell - ax;
+        let along = (px * dx + py * dy) * share;
+        along = along < 0 ? 0 : along > 1 ? 1 : along;
+        const u = px - along * dx;
+        const v = py - along * dy;
+        const off = u * u + v * v;
         if (off < out[at]) out[at] = off;
       }
     }
   }
+  for (let at = 0; at < out.length; at++) if (out[at] < FAR) out[at] = Math.sqrt(out[at]);
   return out;
 }
 
-/** The nodes inside a closed line. */
+/** The nodes inside a closed line: each of its sides tells the rows it crosses, and no other. */
 function insides({ nx, ny, x, y, cell }: Grid, line: readonly Point[]) {
   const out = new Uint8Array(nx * ny);
-  const crossings: number[] = [];
-  for (let j = 0; j < ny; j++) {
-    const py = y + j * cell;
-    crossings.length = 0;
-    line.forEach(([ax, ay], at) => {
-      const [bx, by] = line[(at + 1) % line.length];
-      if (ay > py !== by > py) crossings.push(ax + ((py - ay) / (by - ay)) * (bx - ax));
-    });
-    crossings.sort((a, b) => a - b);
-    for (let pair = 0; pair + 1 < crossings.length; pair += 2) {
-      const from = Math.max(0, Math.ceil((crossings[pair] - x) / cell));
-      const to = Math.min(nx - 1, Math.floor((crossings[pair + 1] - x) / cell));
+  const crossings: number[][] = Array.from({ length: ny }, () => []);
+  line.forEach(([ax, ay], at) => {
+    const [bx, by] = line[(at + 1) % line.length];
+    const last = Math.min(ny - 1, Math.ceil((Math.max(ay, by) - y) / cell));
+    for (let j = Math.max(0, Math.floor((Math.min(ay, by) - y) / cell)); j <= last; j++) {
+      const py = y + j * cell;
+      if (ay > py !== by > py) crossings[j].push(ax + ((py - ay) / (by - ay)) * (bx - ax));
+    }
+  });
+  crossings.forEach((row, j) => {
+    row.sort((a, b) => a - b);
+    for (let pair = 0; pair + 1 < row.length; pair += 2) {
+      const from = Math.max(0, Math.ceil((row[pair] - x) / cell));
+      const to = Math.min(nx - 1, Math.floor((row[pair + 1] - x) / cell));
       for (let i = from; i <= to; i++) out[j * nx + i] = 1;
     }
-  }
+  });
   return out;
 }
 
