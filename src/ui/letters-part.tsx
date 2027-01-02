@@ -7,6 +7,7 @@ import { facesOf, TYPEFACES, type TypefaceId } from "@/book/typefaces";
 import { SIZE } from "@/book/types";
 import { Button } from "./button";
 import { FigureField } from "./figure-field";
+import { Icon } from "./icons/icon";
 import type { TextActions } from "./offers";
 import { Act, Part, Row, Stepper } from "./panel-row";
 import { Slider } from "./slider";
@@ -48,6 +49,7 @@ export function LettersPart({ actions }: { actions: TextActions }) {
           onClick={() => setListed(!listed)}
         >
           <TypeName id={item.typeface} />
+          <Icon of={icons.menu} />
         </Button>
         {missing && (
           <p role="alert" className="panel-note">
@@ -61,7 +63,7 @@ export function LettersPart({ actions }: { actions: TextActions }) {
         <FigureField name="Size" value={item.size} take={(figure) => set({ size: figure })} />
         <Stepper name="Larger" icon={icons.add} off={item.size >= SIZE.max} step={(hold, fine) => size(fine ? 1 : STEP, hold)} />
       </Row>
-      <div role="group" aria-label="Face" className="place-row">
+      <div role="group" aria-label="Face" className="segments">
         {faces.bold && <Act name="Bold" icon={icons.bold} pressed={item.weight >= 600} press={actions.bold} />}
         {faces.italic && <Act name="Italic" icon={icons.italic} pressed={item.italic} press={actions.italic} />}
         <Act name="Underline" icon={icons.underline} pressed={item.underline} press={() => look({ underline: !item.underline })} />

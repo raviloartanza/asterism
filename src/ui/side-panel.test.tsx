@@ -83,6 +83,21 @@ describe("a panel", () => {
     delete (HTMLElement.prototype as { offsetTop?: number }).offsetTop;
   });
 
+  it("lets its head scroll away with what it holds in a low window, its name and the way out staying", () => {
+    const head = (
+      <button type="button">Undo</button>
+    );
+    const { container } = render(panel(mounts, { panel: "left", side: "left", head, low: true }));
+    const body = container.querySelector(".side-panel-body")!;
+    const stays = body.querySelector(".side-panel-top")!;
+    expect(body.contains(screen.getByRole("button", { name: "Undo" }))).toBe(true);
+    expect(stays.contains(screen.getByRole("heading", { name: "Photo" }))).toBe(true);
+    expect(stays.contains(screen.getByRole("button", { name: "Close photo" }))).toBe(true);
+    expect(stays.contains(screen.getByRole("button", { name: "Undo" }))).toBe(false);
+    // The keyboard goes past the head, to the piece in use of what is held.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "White border" }));
+  });
+
   it("is pulled down by its handle on a phone, and folds once pulled far enough", () => {
     const onFold = vi.fn();
     const { container } = render(panel(mounts, { side: "bottom", panel: "left", onFold }));

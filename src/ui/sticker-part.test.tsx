@@ -27,8 +27,8 @@ describe("Sticker, in the panel", () => {
   it("says whether My stickers keeps it, and changes that at a press", () => {
     const made = actions(true);
     render(<StickerPart actions={made} />);
-    const keep = screen.getByRole("button", { name: "Keep in My stickers" });
-    expect(keep.getAttribute("aria-pressed")).toBe("true");
+    const keep = screen.getByRole("switch", { name: "Keep in My stickers" });
+    expect(keep.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(keep);
     expect(made.keep).toHaveBeenCalledWith(false);
   });

@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   Bold,
   BringToFront,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleDashed,
@@ -76,6 +77,8 @@ export const nextPage: Meaning = { drawn: ChevronRight, move: "right" };
 export const foldLeft: Meaning = { drawn: PanelLeftClose, move: "left" };
 export const foldRight: Meaning = { drawn: PanelRightClose, move: "right" };
 export const openRight: Meaning = { drawn: PanelRightOpen, move: "left" };
+/** That a field opens a list of choices. */
+export const menu: Meaning = { drawn: ChevronDown };
 export const saving: Meaning = { drawn: CircleDashed };
 
 /* What is done to an item. */

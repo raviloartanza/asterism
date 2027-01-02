@@ -5,7 +5,7 @@
  * Backspace (DESIGN.md, Interface Components: Slider). One drag, or one press of a key, is
  * one step to undo.
  */
-import { useRef } from "react";
+import { useRef, type CSSProperties } from "react";
 
 export function Slider({
   name,
@@ -44,6 +44,8 @@ export function Slider({
         max={max}
         step={step}
         value={value}
+        // How far along the track is filled.
+        style={{ "--at": `${max > min ? ((value - min) / (max - min)) * 100 : 0}%` } as CSSProperties}
         onPointerDown={() => (hold.current = {})}
         onKeyDown={(event) => {
           if (!event.repeat) hold.current = {};

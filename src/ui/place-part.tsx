@@ -55,16 +55,12 @@ export function PlacePart({ actions }: { actions: ItemActions }) {
         <Act name="Bring forward" icon={icons.bringForward} off={actions.last} press={() => order(1)} />
         <Act name="Send back" icon={icons.sendBack} off={actions.first} press={() => order(-1)} />
       </Row>
-      <div className="place-row place-last">
-        <Button
-          className="px-3"
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={actions.duplicate}
-        >
+      <div className="actions">
+        <Button onPointerDown={(event) => event.preventDefault()} onClick={actions.duplicate}>
           <Icon of={icons.duplicate} />
           Duplicate
         </Button>
-        <Button className="px-3" onPointerDown={(event) => event.preventDefault()} onClick={actions.remove}>
+        <Button onPointerDown={(event) => event.preventDefault()} onClick={actions.remove}>
           <Icon of={icons.remove} />
           Remove
         </Button>

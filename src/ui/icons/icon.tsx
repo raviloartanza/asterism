@@ -6,9 +6,9 @@
 import type { LucideIcon } from "lucide-react";
 import type { Meaning } from "./meanings";
 
-export function Icon({ of, size = 18 }: { of: Meaning; size?: number }) {
+export function Icon({ of, size = 18, className }: { of: Meaning; size?: number; className?: string }) {
   const Drawn: LucideIcon = of.drawn;
   return (
-    <Drawn className="icon" data-move={of.move ?? "dip"} size={size} strokeWidth={1.75} nonScalingStroke aria-hidden="true" focusable="false" />
+    <Drawn className={className ? `icon ${className}` : "icon"} data-move={of.move ?? "dip"} size={size} strokeWidth={1.75} nonScalingStroke aria-hidden="true" focusable="false" />
   );
 }

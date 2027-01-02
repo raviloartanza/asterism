@@ -407,7 +407,7 @@ export function PageOverview({
         </span>
         <Button
           variant="quiet"
-          className="size-11"
+          className="icon-key"
           aria-label={`Move page ${number} earlier`}
           data-tip="Move earlier"
           data-action="earlier"
@@ -422,7 +422,7 @@ export function PageOverview({
         </span>
         <Button
           variant="quiet"
-          className="size-11"
+          className="icon-key"
           aria-label={`Move page ${number} later`}
           data-tip="Move later"
           data-action="later"
@@ -433,7 +433,7 @@ export function PageOverview({
         </Button>
         <Button
           variant="quiet"
-          className="size-11"
+          className="icon-key"
           aria-label={`Remove page ${number}`}
           data-tip="Remove page"
           disabled={pages.length === 1}

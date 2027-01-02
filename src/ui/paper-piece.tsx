@@ -11,7 +11,7 @@ import { whenIdle } from "@/page/when-idle";
 
 /** The piece shown, in page units, and its width in CSS pixels, square or as tall as a page. */
 const CUT = { x: 56, y: 84, size: 250 };
-const SHOWN = { square: 64, tall: 88 };
+const SHOWN = { square: 64, tall: 104 };
 
 export function PaperPiece({ paper: { kind, tone }, tall = false }: { paper: Paper; tall?: boolean }) {
   const [width, height] = tall ? [SHOWN.tall, (SHOWN.tall * 4) / 3] : [SHOWN.square, SHOWN.square];

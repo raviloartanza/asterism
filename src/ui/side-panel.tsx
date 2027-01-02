@@ -22,7 +22,10 @@ const PULL = 64;
  * the one in use among the first pieces, else the first of them, else the way out.
  */
 function pieceOf(panel: HTMLElement) {
-  const first = panel.querySelector<HTMLElement>('.side-panel-body button:not([disabled], [tabindex="-1"])');
+  // Past the head, which in a low window stands in what scrolls.
+  const first = [...panel.querySelectorAll<HTMLElement>('.side-panel-body button:not([disabled], [tabindex="-1"])')].find(
+    (button) => !button.closest(".side-panel-lead, .side-panel-top"),
+  );
   const chosen = first?.parentElement?.querySelector<HTMLElement>(':scope > [aria-pressed="true"]');
   return chosen ?? first ?? panel.querySelector<HTMLElement>("[data-close]")!;
 }
@@ -40,6 +43,7 @@ export function SidePanel({
   head,
   above,
   waiting,
+  low = false,
   onFold,
   children,
 }: {
@@ -61,6 +65,8 @@ export function SidePanel({
   above?: ReactNode;
   /** What it holds is not here yet: the panel stands, and a light runs round its edge. */
   waiting?: boolean;
+  /** A low window: the row over the name scrolls away with what is held, and the name stays. */
+  low?: boolean;
   onFold: () => void;
   children: ReactNode;
 }) {
@@ -135,6 +141,26 @@ export function SidePanel({
         }
       : {};
 
+  const name = (
+    <div className="side-panel-row side-panel-name">
+      <h2>{label}</h2>
+      {above}
+    </div>
+  );
+  const fold = (
+    <Button
+      variant="quiet"
+      aria-label={`Close ${label.toLowerCase()}`}
+      data-close
+      data-tip={`Close ${label.toLowerCase()}`}
+      data-key="Esc"
+      className="icon-key side-panel-fold"
+      onClick={onFold}
+    >
+      <Icon of={side === "bottom" ? icons.cross : panel === "left" ? icons.foldLeft : icons.foldRight} />
+    </Button>
+  );
+
   return (
     <aside
       ref={own}
@@ -158,32 +184,29 @@ export function SidePanel({
         onFold();
       }}
     >
-      {leaving !== null && (
-        <>
-          <div className="side-panel-head" {...handle}>
-            {side === "bottom" && <span className="sheet-handle" aria-hidden="true" />}
-            {head && <div className="side-panel-row">{head}</div>}
-            <div className="side-panel-row side-panel-name">
-              <h2>{label}</h2>
-              {above}
-            </div>
-            <Button
-              variant="quiet"
-              aria-label={`Close ${label.toLowerCase()}`}
-              data-close
-              data-tip={`Close ${label.toLowerCase()}`}
-              data-key="Esc"
-              className="icon-key side-panel-fold"
-              onClick={onFold}
-            >
-              <Icon of={side === "bottom" ? icons.cross : panel === "left" ? icons.foldLeft : icons.foldRight} />
-            </Button>
-          </div>
+      {leaving !== null &&
+        (low ? (
           <div ref={body} className="side-panel-body" onScroll={scrolled}>
+            {head && <div className="side-panel-row side-panel-lead">{head}</div>}
+            <div className="side-panel-top">
+              {name}
+              {fold}
+            </div>
             {children}
           </div>
-        </>
-      )}
+        ) : (
+          <>
+            <div className="side-panel-head" {...handle}>
+              {side === "bottom" && <span className="sheet-handle" aria-hidden="true" />}
+              {head && <div className="side-panel-row">{head}</div>}
+              {name}
+              {fold}
+            </div>
+            <div ref={body} className="side-panel-body" onScroll={scrolled}>
+              {children}
+            </div>
+          </>
+        ))}
     </aside>
   );
 }

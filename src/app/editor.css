@@ -598,10 +598,12 @@
     min-height: var(--size-control);
   }
 
-  /* Under the title's row, the section's name has the whole width. */
+  /* Under the title's row, the section's name has the whole width, parted by a hairline. */
   .side-panel-row + .side-panel-name {
     grid-column: 1 / -1;
-    padding-top: 0.5rem;
+    margin: 0.25rem -0.5rem 0 -1rem;
+    padding: 0.5rem 0.5rem 0 1rem;
+    border-top: 1px solid var(--color-hairline);
   }
 
   .side-panel-name h2 {
@@ -772,8 +774,33 @@
       left: 3rem;
     }
 
-    .side-panel-head {
-      padding-top: 0.25rem;
+    /* The row over the name scrolls away with what the panel holds; the name and the way out
+       stay at the top of it. */
+    .side-panel:not([data-side="bottom"]) .side-panel-body {
+      padding-top: max(0.25rem, env(safe-area-inset-top));
+    }
+
+    .side-panel-lead {
+      flex-wrap: wrap;
+      margin-inline: -0.5rem -0.5rem;
+    }
+
+    .side-panel-top {
+      position: sticky;
+      top: calc(-1 * max(0.25rem, env(safe-area-inset-top)));
+      z-index: 3;
+      display: flex;
+      flex: none;
+      align-items: center;
+      gap: 0.25rem;
+      margin: -0.25rem -1rem 0;
+      padding: 0.25rem 0.5rem 0.25rem 1rem;
+      border-bottom: 1px solid var(--color-hairline);
+      background: var(--color-surface);
+    }
+
+    .side-panel-top .side-panel-name {
+      flex: 1;
     }
   }
 

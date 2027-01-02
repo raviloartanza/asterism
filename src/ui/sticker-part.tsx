@@ -3,9 +3,6 @@
 /** *Sticker* in the properties panel: the name of a cut-out, and whether "My stickers" keeps it. */
 import { useState } from "react";
 import { CUTOUT_NAME } from "@/book/types";
-import { Button } from "./button";
-import { Icon } from "./icons/icon";
-import * as icons from "./icons/editor-meanings";
 import type { StickerActions } from "./offers";
 import { Part } from "./panel-row";
 
@@ -27,12 +24,9 @@ export function StickerPart({ actions }: { actions: StickerActions }) {
           onBlur={() => setHold({})}
         />
       </label>
-      <Button className="keep-piece px-3" aria-pressed={kept} onClick={() => keep(!kept)}>
-        <span className="keep-mark" aria-hidden="true">
-          {kept && <Icon of={icons.done} />}
-        </span>
+      <button type="button" role="switch" aria-checked={kept} className="switch" onClick={() => keep(!kept)}>
         Keep in My stickers
-      </Button>
+      </button>
     </Part>
   );
 }

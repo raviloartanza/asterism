@@ -18,16 +18,16 @@ export function PhotoPart({ actions }: { actions: PhotoActions }) {
   const chooser = useRef<HTMLInputElement>(null);
   return (
     <Part id="photo">
-      <div className="place-row">
-        <Button className="px-3" onClick={actions.crop}>
+      <div className="actions">
+        <Button onClick={actions.crop}>
           <Icon of={icons.crop} />
           Crop
         </Button>
-        <Button className="px-3" onClick={actions.cut}>
+        <Button onClick={actions.cut}>
           <Icon of={icons.cutOut} />
           Cut out
         </Button>
-        <Button className="px-3" busy={actions.replacing} onClick={() => chooser.current?.click()}>
+        <Button busy={actions.replacing} onClick={() => chooser.current?.click()}>
           <Icon of={icons.replace} />
           Replace
         </Button>

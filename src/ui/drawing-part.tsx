@@ -57,10 +57,8 @@ export function DrawingPart({ actions }: { actions: DrawingActions }) {
         <Stepper name="Thicker lines" icon={icons.add} step={weighing(weigh, 1)} />
       </Row>
       {ink?.pen && <Finishes item={ink} paper={paper} onPick={finish} />}
-      <div className="place-row">
-        <Button className="px-3" onClick={actions.drawOn}>
-          Draw on
-        </Button>
+      <div className="actions">
+        <Button onClick={actions.drawOn}>Draw on</Button>
       </div>
       <DescriptionField value={item.description} describe={actions.describe} />
     </Part>

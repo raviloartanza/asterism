@@ -28,7 +28,7 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 0 0.5rem 0.5rem;
+    padding: 0.25rem 0.25rem 0.5rem;
   }
 
   .pages-book {
@@ -82,7 +82,8 @@
     padding: 0;
     border: 0;
     background: var(--color-surface-raised);
-    box-shadow: var(--shadow-1);
+    /* A hairline round it, so that a white page is seen by day. */
+    box-shadow: 0 0 0 1px var(--color-hairline);
     cursor: pointer;
     user-select: none;
     -webkit-touch-callout: none;
@@ -93,22 +94,20 @@
 
   @media (hover: hover) {
     .thumbnail:hover {
-      box-shadow: var(--shadow-2);
+      box-shadow: 0 0 0 1px var(--color-border);
     }
   }
 
-  /* Where the book lies open: a gold ring with a dark edge. It is drawn as shadows, so that
-     the focus ring, which is an outline, goes round it. */
+  /* Where the book lies open: a ring. It is drawn as shadows, so that the focus ring, which is
+     an outline, goes round it. */
   .thumbnail[aria-current] {
     box-shadow:
-      0 0 0 3px var(--color-text),
-      0 0 0 5px var(--color-gold),
-      0 0 0 6px var(--color-text),
-      var(--shadow-1);
+      0 0 0 2px var(--color-surface),
+      0 0 0 4px var(--color-text);
   }
 
   .thumbnail[aria-current]:focus-visible {
-    outline-offset: 8px;
+    outline-offset: 6px;
   }
 
   .thumbnail-holder {
@@ -139,10 +138,8 @@
 
   /* The page in use, which the buttons under the list act on: its number on gold. */
   .thumbnail-number[data-chosen] {
-    padding-inline: 0;
-    border: 0 solid transparent;
-    border-width: 0 0.375rem;
-    border-image: var(--cut-inlay) 10 fill / 6px / 0 stretch;
+    border-radius: 6px;
+    background: var(--color-action);
     color: var(--color-on-action);
   }
 
@@ -173,17 +170,17 @@
   }
 
   .pages-notice {
-    padding: 0 0.5rem 0.25rem;
+    padding: 0 1rem 0.25rem;
   }
 
-  /* Under the list, cut off by an engraved line: what is done with the page in use. */
+  /* Under the list, parted by a hairline: what is done with the page in use. */
   .pages-foot {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: 0.125rem;
-    padding: 0.375rem 0.25rem 0;
+    padding: 0.5rem 1rem;
     border-top: 1px solid var(--color-hairline);
   }
 
@@ -191,12 +188,11 @@
   .side-panel[data-side="left"] .pages-add {
     flex-basis: 100%;
     justify-content: center;
-    margin-bottom: 0.25rem;
+    margin-top: 0.375rem;
   }
 
   .pages-chosen {
     margin-right: auto;
-    padding-left: 0.25rem;
     font-variant-numeric: tabular-nums;
     @apply text-label;
   }
@@ -219,7 +215,6 @@
     }
 
     .thumbnail-number[data-chosen] {
-      border-image-source: none;
       background: Highlight;
       color: HighlightText;
       forced-color-adjust: none;
@@ -234,29 +229,48 @@
     }
   }
 
-  /* Five pieces to a row, so that the five papers lie in one; the four colours under them. */
+  /* ——— Paper: pieces of the real paper, upright as a page, three in a row, and the colours in one
+     row under them; both rows from edge to edge ——— */
+
   .paper-choices {
-    display: flex;
-    justify-content: center;
-    gap: 0.625rem;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    flex: none;
+    gap: 0.75rem;
+    width: 100%;
   }
 
-  /* A small piece of the real paper, lying on the plate. */
+  .paper-tones {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .paper-choice {
     position: relative;
-    width: min(4rem, (100% - 2.5rem) / 5);
-    aspect-ratio: 1;
+    aspect-ratio: 3 / 4;
     padding: 0;
     border: 0;
     border-radius: var(--radius-control);
     background: var(--color-surface-raised);
-    box-shadow: var(--shadow-1);
+    /* A line round it: white paper is seen by day, and black by night. */
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-text) 18%, transparent);
     cursor: pointer;
-    transition: box-shadow var(--duration-feedback) var(--ease-feedback);
+    transition:
+      box-shadow var(--duration-feedback) var(--ease-feedback),
+      scale var(--duration-feedback) var(--ease-feedback);
   }
 
-  .paper-choice:hover {
-    box-shadow: var(--shadow-2);
+  .paper-tones .paper-choice {
+    aspect-ratio: 1;
+  }
+
+  @media (hover: hover) {
+    .paper-choice:hover {
+      box-shadow: 0 0 0 1px var(--color-border);
+    }
+  }
+
+  .paper-choice:active {
+    scale: 0.98;
   }
 
   .paper-piece {
@@ -264,71 +278,68 @@
     width: 100%;
     height: 100%;
     border-radius: inherit;
+    object-fit: cover;
   }
 
-  /* The one chosen: a ring of gold with a brass edge, and a tick. */
+  /* The one chosen: a ring, and a tick. */
   .paper-choice[aria-pressed="true"] {
     box-shadow:
       0 0 0 2px var(--color-surface),
-      0 0 0 5px var(--color-gold),
-      0 0 0 6px var(--color-text);
+      0 0 0 4px var(--color-text);
   }
 
   .paper-chosen {
     position: absolute;
-    right: -0.375rem;
-    bottom: -0.375rem;
+    right: 0.25rem;
+    bottom: 0.25rem;
     display: grid;
     place-items: center;
-    width: 1.375rem;
-    height: 1.375rem;
-    border: 1px solid var(--color-brass);
+    width: 1.125rem;
+    height: 1.125rem;
     border-radius: 50%;
-    background: var(--color-gold);
-    color: var(--color-black);
+    background: var(--color-action);
+    color: var(--color-on-action);
+  }
+
+  .paper-chosen .icon {
+    width: 0.75rem;
+    height: 0.75rem;
   }
 
   .paper-all {
-    align-self: center;
+    flex: none;
+    align-self: stretch;
   }
 
-  /* From the bottom: both rows as wide as five pieces, so that the four colours begin and end
-     where the papers do. */
+  /* From the bottom the pieces are not larger than the sheet has room for. */
   .side-panel[data-side="bottom"] .paper-choices {
-    align-self: center;
+    grid-template-columns: repeat(3, minmax(0, 6.5rem));
     justify-content: space-between;
-    width: min(100%, 22.5rem);
   }
 
-  /* In a panel at the side: the papers upright, three in a row, the colours under them in
-     one row, both rows from edge to edge. */
-  .side-panel[data-side="left"] .paper-choices[data-upright],
-  .side-panel[data-side="left"] .paper-tones {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .side-panel[data-side="left"] .paper-tones {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .side-panel[data-side="left"] .paper-choice {
-    width: 100%;
-  }
-
-  .side-panel[data-side="left"] .paper-choices[data-upright] .paper-choice {
-    aspect-ratio: 3 / 4;
+  .side-panel[data-side="bottom"] .paper-tones {
+    grid-template-columns: repeat(4, minmax(0, 4rem));
   }
 
   /* ——— The named parts of the properties panel ——— */
 
-  /* Its rows stand one under another at a side, and two by two where the panel is wide. */
+  /* One rhythm: 16 px from either edge, 8 px between the rows of a part, and a hairline with
+     12 px on either side between parts. Rows stand one under another at a side, and two by two
+     where the panel is wide. */
   .panel-part {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+    flex: none;
     align-content: start;
-    gap: 0.625rem 2rem;
+    gap: 0.5rem 2rem;
     width: 100%;
+  }
+
+  .side-panel-body > .panel-part ~ .panel-part {
+    width: calc(100% + 2rem);
+    margin-inline: -1rem;
+    padding: 0.75rem 1rem 0;
+    border-top: 1px solid var(--color-hairline);
   }
 
   .panel-part h3 {
@@ -336,39 +347,79 @@
     @apply text-name;
   }
 
+  /* A row: its name, and its controls to the right edge. */
   .place-row {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr);
     align-items: center;
-    gap: 0.5rem;
-  }
-
-  /* A panel at a side is narrow: a figure and its two steps stay in one row. */
-  .side-panel:not([data-side="bottom"]) .place-row {
-    gap: 0.25rem 0.375rem;
+    gap: 0.25rem 0.5rem;
   }
 
   .place-name {
-    width: 3rem;
+    color: var(--color-text-muted);
     @apply text-label;
   }
 
-  /* A copy and the removal, apart from what moves. */
-  .place-last {
-    margin-top: 0.25rem;
+  /* Controls that belong together share one track, all of one height. */
+  .segments {
+    display: flex;
+    min-width: 0;
+    height: var(--size-control);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
   }
 
-  /* A figure cut into the plate, to be read and typed. */
+  .segments > .key {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    padding-inline: 0.25rem;
+    background: transparent;
+  }
+
+  @media (hover: hover) {
+    .segments > .key:enabled:hover {
+      background: color-mix(in oklab, var(--color-surface-raised), var(--color-text) 8%);
+    }
+  }
+
+  .segments > .key[aria-pressed="true"] {
+    background: var(--color-action);
+  }
+
+  .segments > .figure-field {
+    flex: 1.5;
+    min-width: 0;
+    background: transparent;
+  }
+
+  /* Four 44 px targets have no room beside a name. */
+  @media (pointer: coarse) {
+    .place-row > .segments:has(> :nth-child(4)) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* Actions by name: a row of plain buttons of one width. */
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .actions > .key {
+    flex: 1 0 auto;
+    padding-inline: 0.5rem;
+  }
+
+  /* A figure, to be read and typed. */
   .figure-field {
     width: 4rem;
-    height: 2.75rem;
+    height: var(--size-control);
     padding: 0;
-    border: 0;
+    border: 1px solid transparent;
     border-radius: var(--radius-control);
-    background: transparent;
-    box-shadow:
-      inset 0 1px 2px color-mix(in oklab, var(--color-black) 35%, transparent),
-      inset 0 0 0 1px color-mix(in oklab, var(--color-brass) 70%, transparent);
+    background: var(--color-surface-raised);
     color: inherit;
     text-align: center;
     font-variant-numeric: tabular-nums;
@@ -392,8 +443,8 @@
   .scraps {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(8.25rem, 100%), 1fr));
-    gap: 0.25rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(6rem, 100%), 1fr));
+    gap: 0.5rem;
   }
 
   .scrap {
@@ -416,14 +467,15 @@
   }
 
   .scrap[aria-pressed="true"] {
-    box-shadow: inset 0 0 0 2px var(--color-text);
-    background-color: color-mix(in oklab, var(--color-gold) 28%, transparent);
+    box-shadow:
+      0 0 0 2px var(--color-surface),
+      0 0 0 4px var(--color-text);
   }
 
   /* From the bottom they run on in one row, so that the letters are not far below. */
   .side-panel[data-side="bottom"] .scraps {
     display: flex;
-    /* Room inside the row that scrolls for the focus ring, which would else be cut. */
+    /* Room inside the row that scrolls for the rings, which would else be cut. */
     margin: -0.25rem;
     padding: 0.25rem;
     overflow-x: auto;
@@ -466,11 +518,28 @@
     }
   }
 
+  /* The typeface in use, as a menu: its name, and that it opens. */
   .typeface-open {
     width: 100%;
-    justify-content: flex-start;
-    padding: 0.125rem 0.5rem;
+    height: var(--size-control);
+    justify-content: space-between;
+    gap: 0.25rem;
+    padding: 0 0.5rem;
     overflow: hidden;
+  }
+
+  .typeface-open .type-name {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .typeface-open .icon {
+    color: var(--color-text-muted);
+    transition: rotate var(--duration-feedback) var(--ease-feedback);
+  }
+
+  .typeface-open[aria-expanded="true"] .icon {
+    rotate: 180deg;
   }
 
   .typeface-list {
@@ -487,8 +556,7 @@
   }
 
   .typeface-group p {
-    padding-block: 0.375rem 0.125rem;
-    border-bottom: 1px solid color-mix(in oklab, var(--color-brass) 55%, transparent);
+    padding-block: 0.25rem;
     color: var(--color-text-muted);
     @apply text-label;
   }
@@ -496,9 +564,10 @@
   .typeface-choice {
     display: flex;
     align-items: center;
-    min-height: 2.75rem;
+    flex: none;
+    height: var(--size-control);
     overflow: hidden;
-    padding-inline: 0.375rem;
+    padding-inline: 0.5rem;
     border: 0;
     border-radius: var(--radius-control);
     background: transparent;
@@ -512,17 +581,16 @@
 
   @media (hover: hover) {
     .typeface-choice:hover {
-      background: color-mix(in oklab, var(--color-brass) 18%, transparent);
+      background: var(--color-surface-raised);
     }
   }
 
   .typeface-choice[aria-pressed="true"] {
-    background: var(--color-gold);
-    box-shadow: inset 0 0 0 1px var(--color-brass);
+    background: var(--color-action);
     color: var(--color-on-action);
   }
 
-  /* ——— A slider: a groove cut into the plate, and a brass knob on it ——— */
+  /* ——— A slider: a thin track, filled up to a round knob ——— */
 
   .slider {
     display: grid;
@@ -530,17 +598,23 @@
     align-items: baseline;
     gap: 0 0.5rem;
     min-width: 0;
+    color: var(--color-text-muted);
     @apply text-label;
   }
 
   .slider output {
+    color: var(--color-text);
     font-variant-numeric: tabular-nums;
   }
 
   .slider input {
+    --knob: 1rem;
+    --track: 0.25rem;
+    --empty: color-mix(in oklab, var(--color-text) 20%, transparent);
+    --filled: linear-gradient(90deg, var(--color-text) var(--at, 0%), var(--empty) var(--at, 0%));
     grid-column: 1 / -1;
     width: 100%;
-    height: 2.75rem;
+    height: var(--size-control);
     margin: 0;
     appearance: none;
     background: transparent;
@@ -548,45 +622,45 @@
     touch-action: pan-y;
   }
 
+  @media (pointer: coarse) {
+    .slider input {
+      --knob: 1.5rem;
+    }
+  }
+
   .slider input::-webkit-slider-runnable-track {
-    height: 0.5rem;
-    border-radius: 0.25rem;
-    background: var(--groove, color-mix(in oklab, var(--color-text) 24%, transparent));
-    box-shadow:
-      inset 0 1px 2px color-mix(in oklab, var(--color-black) 45%, transparent),
-      0 1px 0 color-mix(in oklab, var(--color-gold) 30%, transparent);
+    height: var(--track);
+    border-radius: 1rem;
+    background: var(--groove, var(--filled));
   }
 
   .slider input::-moz-range-track {
-    height: 0.5rem;
-    border-radius: 0.25rem;
-    background: var(--groove, color-mix(in oklab, var(--color-text) 24%, transparent));
-    box-shadow:
-      inset 0 1px 2px color-mix(in oklab, var(--color-black) 45%, transparent),
-      0 1px 0 color-mix(in oklab, var(--color-gold) 30%, transparent);
+    height: var(--track);
+    border-radius: 1rem;
+    background: var(--groove, var(--filled));
   }
 
   .slider input::-webkit-slider-thumb {
-    width: 1.5rem;
-    height: 1.5rem;
-    margin-top: -0.5rem;
+    width: var(--knob);
+    height: var(--knob);
+    margin-top: calc((var(--track) - var(--knob)) / 2);
     appearance: none;
-    border: 1px solid var(--color-brass);
+    border: 0;
     border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, var(--color-gold-day), var(--color-gold) 45%, var(--color-brass));
-    box-shadow: var(--shadow-1);
+    background: var(--color-text);
+    box-shadow: 0 0 0 2px var(--color-surface);
   }
 
   .slider input::-moz-range-thumb {
-    width: 1.5rem;
-    height: 1.5rem;
-    border: 1px solid var(--color-brass);
+    width: var(--knob);
+    height: var(--knob);
+    border: 0;
     border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, var(--color-gold-day), var(--color-gold) 45%, var(--color-brass));
-    box-shadow: var(--shadow-1);
+    background: var(--color-text);
+    box-shadow: 0 0 0 2px var(--color-surface);
   }
 
-  /* The system's colours take the gradients and shadows away: what is left is drawn in them.
+  /* The system's colours take the shadows and tracks away: what is left is drawn in them.
      A colour to be chosen stays what it is. */
   @media (forced-colors: active) {
     .swatch,
@@ -623,7 +697,7 @@
     }
   }
 
-  /* ——— Inks: dabs on the plate ——— */
+  /* ——— Inks: round dabs, the one chosen ringed and ticked ——— */
 
   .inks {
     display: flex;
@@ -631,23 +705,26 @@
     gap: 0.25rem;
   }
 
-  .inks-plain {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-  }
-
+  /* A dab lies in the middle of what is pressed: the rows reach out by that room, so that
+     the dabs begin and end with the panel's other rows. */
+  .inks-plain,
   .inks-map {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 2.75rem));
+    justify-content: space-between;
+    margin-inline: -0.375rem;
   }
 
   /* A panel at a side has no room for six dabs that a finger can hit: each hue takes a row, with
      its light, plain, and deep ink side by side. */
   @media (pointer: coarse) {
+    .side-panel:not([data-side="bottom"]) :is(.inks-plain, .inks-map) {
+      grid-template-columns: repeat(3, 2.75rem);
+      margin-inline: -0.5rem;
+    }
+
     .side-panel:not([data-side="bottom"]) .inks-map {
       grid-auto-flow: column;
-      grid-template-columns: repeat(3, 2.75rem);
       grid-template-rows: repeat(6, 2.75rem);
     }
   }
@@ -658,29 +735,28 @@
     place-items: center;
     min-width: 0;
     aspect-ratio: 1;
+    padding: 0;
     border: 0;
     border-radius: 50%;
     background: transparent;
     cursor: pointer;
   }
 
-  .inks-plain .swatch {
-    width: 2.75rem;
-  }
-
-  /* A dab: wet ink stands a little proud of the paper, lit from the upper left. */
   .swatch::before {
     content: "";
-    width: 68%;
+    width: 1.5rem;
     aspect-ratio: 1;
-    border-radius: 50% 48% 52% 49% / 49% 52% 48% 51%;
+    border-radius: 50%;
     background: var(--ink);
-    box-shadow:
-      inset 0 2px 2px color-mix(in oklab, var(--color-white) 38%, transparent),
-      inset 0 -2px 3px color-mix(in oklab, var(--color-black) 30%, transparent),
-      0 0 0 1.5px var(--color-brass),
-      0 2px 3px color-mix(in oklab, var(--color-black) 30%, transparent);
+    /* A hairline, so that a pale dab is seen by day and a black one by night. */
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-text) 22%, transparent);
     transition: scale var(--duration-feedback) var(--ease-feedback);
+  }
+
+  @media (pointer: coarse) {
+    .swatch::before {
+      width: 1.75rem;
+    }
   }
 
   @media (hover: hover) {
@@ -691,15 +767,14 @@
 
   .swatch[aria-pressed="true"]::before {
     box-shadow:
-      inset 0 2px 2px color-mix(in oklab, var(--color-white) 38%, transparent),
+      inset 0 0 0 1px color-mix(in oklab, var(--color-text) 22%, transparent),
       0 0 0 2px var(--color-surface),
       0 0 0 4px var(--color-text);
   }
 
   /* The paper's own: its ink, on a piece of that paper. */
   .swatch[data-own]::before {
-    width: 76%;
-    border-radius: 4px;
+    border-radius: 6px;
     background: radial-gradient(circle, var(--ink) 0 38%, var(--on) 42%);
   }
 
@@ -716,13 +791,17 @@
     bottom: 0;
     display: grid;
     place-items: center;
-    width: 1.125rem;
-    height: 1.125rem;
-    border: 1px solid var(--color-brass);
+    width: 0.875rem;
+    height: 0.875rem;
     border-radius: 50%;
-    background: var(--color-gold);
-    color: var(--color-black);
+    background: var(--color-action);
+    color: var(--color-on-action);
     pointer-events: none;
+  }
+
+  .chosen-mark .icon {
+    width: 0.625rem;
+    height: 0.625rem;
   }
 
   /* ——— Finishes ——— */
@@ -736,51 +815,57 @@
 
   .finish {
     display: inline-flex;
+    flex: 1 0 auto;
     align-items: center;
-    gap: 0.5rem;
-    min-height: 2.75rem;
-    padding-inline: 0.625rem 0.875rem;
-    border: 0 solid transparent;
-    border-radius: 4px;
-    border-image: var(--cut-piece) 10 fill / 10px / 0 stretch;
-    background: none;
+    justify-content: center;
+    gap: 0.375rem;
+    min-height: var(--size-control);
+    padding-inline: 0.5rem;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
     color: inherit;
     cursor: pointer;
+    transition:
+      background-color var(--duration-feedback) var(--ease-feedback),
+      scale var(--duration-feedback) var(--ease-feedback);
     @apply text-label;
   }
 
+  @media (hover: hover) {
+    .finish:hover {
+      background: color-mix(in oklab, var(--color-surface-raised), var(--color-text) 8%);
+    }
+  }
+
+  .finish:active {
+    scale: 0.98;
+  }
+
   .finish[aria-pressed="true"] {
-    border-image: var(--cut-inlay) 10 fill / 10px / 0 stretch;
+    background: var(--color-action);
     color: var(--color-on-action);
   }
 
   .finish-dab {
-    width: 1.25rem;
-    height: 1.25rem;
+    width: 0.875rem;
+    height: 0.875rem;
     border-radius: 50%;
-    background: var(--color-text);
-    box-shadow:
-      inset 0 2px 2px color-mix(in oklab, var(--color-white) 45%, transparent),
-      inset 0 -2px 3px color-mix(in oklab, var(--color-black) 35%, transparent),
-      0 0 0 1px var(--color-brass);
-  }
-
-  .finish[aria-pressed="true"] .finish-dab {
-    background: var(--color-black);
+    background: currentColor;
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-black) 30%, transparent);
   }
 
   .finish[data-finish="gold"] .finish-dab {
-    background: linear-gradient(135deg, var(--color-brass), var(--color-gold-day) 38%, var(--color-gold) 55%, var(--color-brass) 78%, var(--color-gold));
+    background: var(--color-gold);
   }
 
   .finish[data-finish="silver"] .finish-dab {
-    background: linear-gradient(135deg, var(--color-text-muted), var(--color-white) 38%, var(--color-silver) 55%, var(--color-text-muted) 78%, var(--color-silver));
+    background: var(--color-silver);
   }
 
   @media (forced-colors: active) {
     .finish {
       border: 1px solid CanvasText;
-      border-image-source: none;
     }
 
     .finish[aria-pressed="true"] {
@@ -807,6 +892,27 @@
     --groove: linear-gradient(90deg, var(--pale), var(--full) 55%, var(--deep));
   }
 
+  /* On a colour the knob is a ring that shows what lies under it. */
+  .picker .slider input {
+    --track: 0.5rem;
+  }
+
+  .picker .slider input::-webkit-slider-thumb {
+    border: 2px solid var(--color-white);
+    background: transparent;
+    box-shadow:
+      0 0 0 1px var(--color-black),
+      inset 0 0 0 1px var(--color-black);
+  }
+
+  .picker .slider input::-moz-range-thumb {
+    border: 2px solid var(--color-white);
+    background: transparent;
+    box-shadow:
+      0 0 0 1px var(--color-black),
+      inset 0 0 0 1px var(--color-black);
+  }
+
   .picker-code {
     display: flex;
     align-items: center;
@@ -814,17 +920,17 @@
   }
 
   .picker-code .figure-field {
-    width: 7rem;
+    flex: 1;
+    min-width: 0;
   }
 
   .picker-drop {
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: 50%;
+    flex: none;
+    width: var(--size-control);
+    height: var(--size-control);
+    border-radius: var(--radius-control);
     background: var(--shown);
-    box-shadow:
-      inset 0 2px 3px color-mix(in oklab, var(--color-white) 38%, transparent),
-      0 0 0 1px var(--color-brass);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-text) 22%, transparent);
   }
 
   /* ——— The small plate at the item bar ——— */
@@ -851,6 +957,13 @@
     align-items: center;
     gap: 0.5rem;
     width: 100%;
+  }
+
+  /* Its one action, from edge to edge. */
+  .catalogue > .key,
+  .sheet-group > .key {
+    flex: none;
+    align-self: stretch;
   }
 
   .hint {
@@ -898,7 +1011,7 @@
     }
   }
 
-  /* A small print lying on the plate, in its own shape. */
+  /* A small print, in its own shape. */
   .photo-tile {
     position: relative;
     display: block;
@@ -906,9 +1019,8 @@
     height: 100%;
     padding: 0;
     border: 0;
-    border-radius: 1px;
-    background: color-mix(in oklab, var(--color-brass) 14%, transparent);
-    box-shadow: var(--shadow-1);
+    border-radius: 4px;
+    background: var(--color-surface-raised);
     cursor: grab;
     -webkit-touch-callout: none;
     user-select: none;
@@ -921,6 +1033,7 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
+    border-radius: inherit;
     animation: fade-in var(--duration-panel-change) var(--ease-panel-open);
   }
 
@@ -950,7 +1063,7 @@
     position: absolute;
     inset: 0;
     padding: 2px;
-    border-radius: 2px;
+    border-radius: inherit;
     background: conic-gradient(from var(--lap), transparent 0 62%, var(--color-focus) 84%, transparent);
     mask:
       linear-gradient(#000 0 0) content-box exclude,
@@ -973,13 +1086,13 @@
   /* An empty star: on no page yet. */
   .photo-new {
     position: absolute;
-    top: -0.375rem;
-    right: -0.375rem;
+    top: 0.25rem;
+    right: 0.25rem;
     width: 1.125rem;
     height: 1.125rem;
-    fill: var(--color-surface-raised);
-    stroke: var(--color-gold);
-    stroke-width: 1.6;
+    fill: var(--color-surface);
+    stroke: var(--color-text);
+    stroke-width: 1.5;
     stroke-linejoin: round;
     filter: drop-shadow(0 1px 1px color-mix(in oklab, var(--color-black) 45%, transparent));
   }
@@ -998,7 +1111,7 @@
     box-shadow: none;
   }
 
-  /* ——— The catalogue "Stickers": each group a sheet of waxed paper its stickers lie on ——— */
+  /* ——— The catalogue "Stickers": each group a flat ground its stickers lie on ——— */
 
   .sheet {
     gap: 0.75rem;
@@ -1013,13 +1126,13 @@
   }
 
   /* The way to a first sticker is seen without a scroll: the group's own name already stands
-     over the engraving, and on a phone held sideways, or a short one, the engraving makes room. */
+     over the icon, and on a phone held sideways, or a short one, the icon makes room. */
   .sheet .empty-state {
     padding-block: 0.25rem;
   }
 
   @media (height < 600px) {
-    .sheet .empty-state .engraving {
+    .sheet .empty-state .state-sign {
       display: none;
     }
   }
@@ -1029,28 +1142,16 @@
     @apply text-name;
   }
 
+  /* Deeper than a surface, so that the white rim of a sticker is seen by day. */
   .sheet-paper {
     width: 100%;
-    padding: 0.625rem;
+    padding: 0.5rem;
     border-radius: var(--radius-control);
-    background: linear-gradient(
-      135deg,
-      color-mix(in oklab, var(--color-ivory) 88%, var(--color-brass)),
-      color-mix(in oklab, var(--color-ivory) 76%, var(--color-brass))
-    );
-    box-shadow:
-      inset 0 0 0 1px color-mix(in oklab, var(--color-brass) 55%, transparent),
-      var(--shadow-1);
+    background: color-mix(in oklab, var(--color-surface-raised), var(--color-text) 10%);
   }
 
   .sheet-paper .photo-grid {
     margin-block: 0;
-  }
-
-  /* The ring of the night is pale, and the sheet is too: a dark line goes round it there. */
-  [data-theme="dark"] .sheet-paper button:focus-visible {
-    outline: 2px solid var(--color-midnight);
-    outline-offset: 5px;
   }
 
   .sheet-tile {
@@ -1085,10 +1186,10 @@
     opacity: 0;
   }
 
-  /* What a peeled sticker leaves behind: its outline, pressed into the sheet. */
+  /* What a peeled sticker leaves behind: its outline. */
   .sheet-peeled {
-    fill: color-mix(in oklab, var(--color-brass) 16%, transparent);
-    stroke: color-mix(in oklab, var(--color-brass) 75%, transparent);
+    fill: color-mix(in oklab, var(--color-text) 6%, transparent);
+    stroke: var(--color-text-muted);
     stroke-width: 1.25;
     stroke-dasharray: 5 4;
     opacity: 0;
@@ -1118,8 +1219,8 @@
     translate: 0 1px;
   }
 
-  /* Rename or take out: a small seal of the sheet's own paper at the corner, quiet among the
-     stickers, with a finger's room about it. */
+  /* Rename or take out: a small round button at the corner, quiet among the stickers, with a
+     finger's room about it. */
   .sheet-edit {
     position: absolute;
     top: -0.25rem;
@@ -1128,13 +1229,14 @@
     place-items: center;
     width: 1.75rem;
     height: 1.75rem;
-    border: 0;
+    border: 1px solid var(--color-hairline);
     border-radius: 50%;
-    background: color-mix(in oklab, var(--color-white) 55%, transparent);
-    color: color-mix(in oklab, var(--color-black) 78%, var(--color-brass));
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-brass) 65%, transparent);
+    background: var(--color-surface);
+    color: var(--color-text-muted);
     cursor: pointer;
-    transition: background-color var(--duration-feedback) var(--ease-feedback);
+    transition:
+      background-color var(--duration-feedback) var(--ease-feedback),
+      color var(--duration-feedback) var(--ease-feedback);
   }
 
   .sheet-edit::before {
@@ -1150,13 +1252,14 @@
 
   @media (hover: hover) {
     .sheet-edit:hover {
-      background: var(--color-white);
+      color: var(--color-text);
     }
   }
 
   .sheet-edit[aria-expanded="true"] {
-    background: var(--color-gold);
-    color: var(--color-black);
+    border-color: var(--color-action);
+    background: var(--color-action);
+    color: var(--color-on-action);
   }
 
   .sheet-editing {
@@ -1164,9 +1267,8 @@
     flex-direction: column;
     gap: 0.5rem;
     width: 100%;
-    padding: 0.625rem;
-    border-radius: var(--radius-control);
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-brass) 70%, transparent);
+    padding: 0.75rem 0;
+    border-block: 1px solid var(--color-hairline);
     animation: fade-in var(--duration-panel-change) var(--ease-panel-open);
   }
 
@@ -1174,6 +1276,11 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
+  }
+
+  .sheet-editing-actions > .key {
+    flex: 1 0 auto;
+    padding-inline: 0.5rem;
   }
 
   .sticker-ghost {
@@ -1185,34 +1292,79 @@
 
   .text-field {
     width: 100%;
-    height: 2.75rem;
-    padding: 0 0.625rem;
-    border: 0;
+    height: var(--size-control);
+    padding: 0 0.5rem;
+    border: 1px solid transparent;
     border-radius: var(--radius-control);
-    background: transparent;
-    box-shadow:
-      inset 0 1px 2px color-mix(in oklab, var(--color-black) 35%, transparent),
-      inset 0 0 0 1px color-mix(in oklab, var(--color-brass) 70%, transparent);
+    background: var(--color-surface-raised);
     color: inherit;
     @apply text-body;
   }
 
-  .keep-piece {
-    justify-self: start;
+  @media (hover: hover) {
+    :is(.figure-field, .text-field, .description textarea):hover {
+      border-color: var(--color-hairline);
+    }
+
+    .segments > .figure-field:hover {
+      border-color: transparent;
+    }
   }
 
-  .keep-mark {
-    display: grid;
-    place-items: center;
-    width: 1.25rem;
+  /* A switch: what it turns on, by name, and the knob at the right edge. */
+  .switch {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: var(--size-control);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
+    @apply text-body;
+  }
+
+  .switch::after {
+    content: "";
+    flex: none;
+    width: 2rem;
     height: 1.25rem;
-    border-radius: 3px;
-    box-shadow: inset 0 0 0 1.5px var(--color-text);
+    border-radius: 1rem;
+    /* The knob, a dot that slides along the track. */
+    background:
+      radial-gradient(circle closest-side, var(--color-surface) 0 72%, transparent 76%) left / 1.25rem 100% no-repeat,
+      var(--color-border);
+    transition:
+      background-position var(--duration-feedback) var(--ease-feedback),
+      background-color var(--duration-feedback) var(--ease-feedback);
   }
 
-  .keep-mark .icon {
-    width: 1rem;
-    height: 1rem;
+  .switch[aria-checked="true"]::after {
+    background:
+      radial-gradient(circle closest-side, var(--color-on-action) 0 72%, transparent 76%) right / 1.25rem 100% no-repeat,
+      var(--color-action);
+  }
+
+  @media (forced-colors: active) {
+    .switch::after {
+      forced-color-adjust: none;
+      background:
+        radial-gradient(circle closest-side, CanvasText 0 72%, transparent 76%) left / 1.25rem 100% no-repeat,
+        Canvas;
+      outline: 1px solid CanvasText;
+    }
+
+    .switch[aria-checked="true"]::after {
+      background:
+        radial-gradient(circle closest-side, HighlightText 0 72%, transparent 76%) right / 1.25rem 100% no-repeat,
+        Highlight;
+    }
   }
 
   /* ——— The cutting table: the photo held up over the dimmed book ——— */
@@ -1395,11 +1547,11 @@
     }
   }
 
-  /* The one in use: a ring of gold with a dark edge, and a tick. */
+  /* The one in use: a ring, and a tick. */
   .mount-tile[aria-pressed="true"] {
     box-shadow:
-      0 0 0 2px var(--color-gold),
-      0 0 0 3px var(--color-text);
+      0 0 0 2px var(--color-surface),
+      0 0 0 4px var(--color-text);
   }
 
   /* ——— A photo's part of the panel ——— */
@@ -1415,13 +1567,10 @@
 
   .description textarea {
     width: 100%;
-    padding: 0.5rem 0.625rem;
-    border: 0;
+    padding: 0.5rem;
+    border: 1px solid transparent;
     border-radius: var(--radius-control);
-    background: transparent;
-    box-shadow:
-      inset 0 1px 2px color-mix(in oklab, var(--color-black) 35%, transparent),
-      inset 0 0 0 1px color-mix(in oklab, var(--color-brass) 70%, transparent);
+    background: var(--color-surface-raised);
     color: inherit;
     resize: vertical;
     @apply text-body;
@@ -1556,7 +1705,8 @@
     pointer-events: auto;
   }
 
-  /* A bracket at each corner and a bar on each side, gold with a dark edge. */
+  /* A bracket at each corner and a bar on each side: white with a gold rim and a dark edge, as
+     the handles of a selection. */
   .crop-handle::after {
     content: "";
     position: absolute;
@@ -1565,21 +1715,23 @@
     width: calc(var(--reach) * 0.5);
     height: calc(var(--reach) / 8);
     translate: -50% -50%;
-    border-radius: var(--hair);
-    background: var(--color-gold);
-    box-shadow: 0 0 0 var(--hair) color-mix(in oklab, var(--color-black) 60%, transparent);
+    border-radius: 1000px;
+    background: var(--color-white);
+    box-shadow:
+      0 0 0 var(--hair) var(--color-gold),
+      0 0 0 calc(var(--hair) * 2) color-mix(in oklab, var(--color-black) 60%, transparent);
   }
 
   .crop-handle:is([data-side="nw"], [data-side="ne"], [data-side="se"], [data-side="sw"])::after {
     width: calc(var(--reach) * 0.42);
     height: calc(var(--reach) * 0.42);
     translate: -15% -15%;
-    border: solid var(--color-gold);
+    border: solid var(--color-white);
     border-width: calc(var(--reach) / 8) 0 0 calc(var(--reach) / 8);
-    border-radius: 0;
+    border-radius: calc(var(--reach) / 10) 0 0 0;
     background: none;
     box-shadow: none;
-    filter: drop-shadow(0 0 var(--hair) var(--color-black));
+    filter: drop-shadow(0 0 var(--hair) var(--color-gold)) drop-shadow(0 0 var(--hair) var(--color-black));
     transform-origin: 15% 15%;
   }
 
@@ -1721,7 +1873,7 @@
   /* A swatch has no size of its own but what its grid gives it. */
   .more-colours {
     flex: none;
-    align-self: flex-start;
+    align-self: center;
     width: 2.75rem;
   }
 }

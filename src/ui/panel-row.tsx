@@ -8,7 +8,7 @@ import { useHold, type Held } from "./use-hold";
 /** A button that steps, again and again while it is held. */
 export function Stepper({ name, icon, off, step }: { name: string; icon: Meaning; off?: boolean; step: Held }) {
   return (
-    <Button aria-label={name} data-tip={name} className="size-11" disabled={off} {...useHold(step)}>
+    <Button aria-label={name} data-tip={name} disabled={off} {...useHold(step)}>
       <Icon of={icon} />
     </Button>
   );
@@ -34,7 +34,6 @@ export function Act({
       aria-label={name}
       data-tip={name}
       aria-pressed={pressed}
-      className="size-11"
       disabled={off}
       // What is being written keeps the keyboard.
       onPointerDown={(event) => event.preventDefault()}
@@ -45,14 +44,14 @@ export function Act({
   );
 }
 
-/** A row of a part, named at its left. */
+/** A row of a part, named at its left, its controls on one track to the right edge. */
 export function Row({ name, children }: { name: string; children: ReactNode }) {
   return (
     <div role="group" aria-label={name} className="place-row">
       <span aria-hidden="true" className="place-name">
         {name}
       </span>
-      {children}
+      <div className="segments">{children}</div>
     </div>
   );
 }

@@ -684,6 +684,7 @@ export function BookView({
           open={stands.properties}
           asked={asked.right}
           waiting={Boolean(properties) && !panels && !failed}
+          low={shape === "low"}
           onFold={foldRight}
         >
           {properties ? unreached : null}
@@ -767,6 +768,7 @@ export function BookView({
             )
           }
           above={pageChoice}
+          low={shape === "low"}
           onFold={foldLeft}
         >
           {unreached}
@@ -788,7 +790,7 @@ export function BookView({
             </panels.PageOverview>
           )}
           {panels && section === "paper" && (
-            <panels.PaperPanel paper={book.pages[tools.current].paper} upright={!phone} onPaper={tools.setPaper} onAll={tools.paperAll} />
+            <panels.PaperPanel paper={book.pages[tools.current].paper} onPaper={tools.setPaper} onAll={tools.paperAll} />
           )}
           {panels && section === "stickers" && (
             <panels.StickerCatalogue

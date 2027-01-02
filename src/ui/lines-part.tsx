@@ -19,7 +19,7 @@ export function LinesPart({ actions }: { actions: TextActions }) {
   const { item, paper, look } = actions;
   return (
     <Part id="lines" name="Lines">
-      <div role="group" aria-label="Alignment" className="place-row">
+      <div role="group" aria-label="Alignment" className="segments">
         {ALIGNS.map(([align, name, icon]) => (
           <Act key={align} name={name} icon={icon} pressed={item.align === align} press={() => look({ align })} />
         ))}
