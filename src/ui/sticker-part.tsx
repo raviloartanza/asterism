@@ -5,7 +5,7 @@ import { useState } from "react";
 import { CUTOUT_NAME } from "@/book/types";
 import { Button } from "./button";
 import { Icon } from "./icons/icon";
-import * as icons from "./icons/meanings";
+import * as icons from "./icons/editor-meanings";
 import type { StickerActions } from "./offers";
 import { Part } from "./panel-row";
 

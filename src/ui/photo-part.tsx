@@ -5,7 +5,7 @@ import { useRef } from "react";
 import { Button } from "./button";
 import { DescriptionField } from "./description-field";
 import { Icon } from "./icons/icon";
-import * as icons from "./icons/meanings";
+import * as icons from "./icons/editor-meanings";
 import type { PhotoActions } from "./offers";
 import { Part } from "./panel-row";
 import { ErrorState } from "./states";

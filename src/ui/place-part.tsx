@@ -9,7 +9,7 @@ import { PAGE_WIDTH } from "@/book/types";
 import { Button } from "./button";
 import { FigureField } from "./figure-field";
 import { Icon } from "./icons/icon";
-import * as icons from "./icons/meanings";
+import * as icons from "./icons/editor-meanings";
 import type { ItemActions } from "./offers";
 import { Act, Part, Row, Stepper } from "./panel-row";
 import type { Held } from "./use-hold";

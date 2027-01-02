@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 /**
- * The icons (DESIGN.md, Interface Components: Icons): Lucide's, as it draws them, named in one
- * module by what they mean here, with the notices its licences ask for.
+ * The icons (DESIGN.md, Interface Components: Icons): Lucide's, as it draws them, named by what
+ * they mean here in two modules, the first load's and the editor's, with the notices its licences
+ * ask for.
  */
 import { cleanup, render } from "@testing-library/react";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Icon } from "./icon";
-import * as meanings from "./meanings";
+import * as meanings from "./editor-meanings";
 import type { Meaning } from "./meanings";
 import { watchPresses } from "./press";
 
@@ -89,11 +90,11 @@ describe("a pressed piece", () => {
 });
 
 describe("the set", () => {
-  it("is named in one module and nowhere else", () => {
+  it("is named in two modules, the first load's and the editor's, and nowhere else", () => {
     const borrowed = sources("src")
       .filter((file) => !/\.test\.tsx?$/.test(file))
       .filter((file) => /from "lucide/.test(readFileSync(file, "utf8")));
-    expect(borrowed.toSorted()).toEqual(["src/ui/icons/icon.tsx", "src/ui/icons/meanings.ts"]);
+    expect(borrowed.toSorted()).toEqual(["src/ui/icons/editor-meanings.ts", "src/ui/icons/icon.tsx", "src/ui/icons/meanings.ts"]);
     // The component only takes the type of a drawing from it.
     expect(readFileSync("src/ui/icons/icon.tsx", "utf8")).toContain('import type { LucideIcon } from "lucide-react";');
   });

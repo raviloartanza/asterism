@@ -4,7 +4,7 @@
 import { PAPER_KINDS, PAPER_TONES, type Paper } from "@/book/types";
 import { Button } from "./button";
 import { Icon } from "./icons/icon";
-import * as icons from "./icons/meanings";
+import * as icons from "./icons/editor-meanings";
 import { PaperPiece } from "./paper-piece";
 
 const KINDS: Record<Paper["kind"], string> = {

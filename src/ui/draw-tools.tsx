@@ -5,8 +5,8 @@
  * tools, width and colour, the page buttons where they stand, and "Done". Width and colour
  * open a small plate, whose code comes with the panels'.
  */
-import * as icons from "./icons/meanings";
-import type { Meaning } from "./icons/meanings";
+import * as icons from "./icons/editor-meanings";
+import type { Meaning } from "./icons/editor-meanings";
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { Draw } from "@/app/use-draw";
 import { inkOn, type DrawTool, type Paper } from "@/book/types";

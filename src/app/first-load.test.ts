@@ -49,4 +49,16 @@ describe("the first load", () => {
   it("brings none of the typefaces a page is written in, whose styles would hold up the first paint", () => {
     expect([...first.keys()]).not.toContain(resolve(source, "page/typefaces.ts"));
   });
+
+  it("brings the icons of the closed book and of the views in its place, and none of the editor's", () => {
+    // The two views are fetched when one is shown, on a page that never had an editor.
+    const views = ["app/error-view.tsx", "app/not-found-view.tsx"].map((file) => reached(resolve(source, file)));
+    const shown = [...new Set([first, ...views].flatMap((one) => [...one.keys()]))];
+    expect(shown).not.toContain(resolve(source, "ui/icons/editor-meanings.ts"));
+    // And nothing stands in their module that none of them shows.
+    const used = shown.map((file) => readFileSync(file, "utf8")).join("\n");
+    const named = [...readFileSync(resolve(source, "ui/icons/meanings.ts"), "utf8").matchAll(/^export const (\w+)/gm)];
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.map(([, name]) => name).filter((name) => !used.includes(`icons.${name}`))).toEqual([]);
+  });
 });

@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { Button } from "./button";
 import { PinnedLeaf } from "./engraving";
 import { Icon } from "./icons/icon";
-import * as icons from "./icons/meanings";
+import * as icons from "./icons/editor-meanings";
 
 /** One sentence that says what happened, and the one action that helps. */
 export function ErrorState({ action, children }: { action: { label: string; onPress: () => void }; children: ReactNode }) {

@@ -1,7 +1,7 @@
 /** Whether the last change is saved (PRD FR-22): announced without taking the focus. */
 import type { SaveState } from "@/store/saver";
 import { Icon } from "./icons/icon";
-import * as icons from "./icons/meanings";
+import * as icons from "./icons/editor-meanings";
 
 const SAID = {
   saving: { icon: icons.saving, words: "Saving" },

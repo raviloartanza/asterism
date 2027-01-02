@@ -32,7 +32,7 @@ import { Piece } from "@/ui/dock";
 import { FlatBookFrame } from "@/ui/flat-book-frame";
 import { HistoryControls } from "@/ui/history-controls";
 import { Icon } from "@/ui/icons/icon";
-import * as icons from "@/ui/icons/meanings";
+import * as icons from "@/ui/icons/editor-meanings";
 import { Rail } from "@/ui/rail";
 import { ItemBar } from "@/ui/item-bar";
 import { DrawTools } from "@/ui/draw-tools";

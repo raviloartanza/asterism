@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode }
 import { Button } from "./button";
 import { durationOf } from "./duration";
 import { Icon } from "./icons/icon";
-import * as icons from "./icons/meanings";
+import * as icons from "./icons/editor-meanings";
 import { useLeaving } from "./use-leaving";
 
 /** Pulled down further than this, a panel from below goes. */

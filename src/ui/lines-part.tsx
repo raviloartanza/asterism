@@ -1,8 +1,8 @@
 "use client";
 
 /** *Lines*: alignment, letter spacing, line spacing (DESIGN.md, Layout). */
-import * as icons from "./icons/meanings";
-import type { Meaning } from "./icons/meanings";
+import * as icons from "./icons/editor-meanings";
+import type { Meaning } from "./icons/editor-meanings";
 import { TEXT_DEFAULTS } from "@/book/new";
 import { LETTER_SPACING, LINE_SPACING, type TextBox } from "@/book/types";
 import type { TextActions } from "./offers";

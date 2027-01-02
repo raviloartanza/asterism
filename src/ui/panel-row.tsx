@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { Button } from "./button";
 import { Icon } from "./icons/icon";
-import type { Meaning } from "./icons/meanings";
+import type { Meaning } from "./icons/editor-meanings";
 import { useHold, type Held } from "./use-hold";
 
 /** A button that steps, again and again while it is held. */

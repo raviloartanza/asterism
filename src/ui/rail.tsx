@@ -11,7 +11,7 @@ import { Button } from "./button";
 import { along } from "./dock";
 import { GoldTile } from "./gold-tile";
 import { Icon } from "./icons/icon";
-import * as icons from "./icons/meanings";
+import * as icons from "./icons/editor-meanings";
 import { rove } from "./rove";
 import { SkyHoldControl } from "./sky-hold-control";
 

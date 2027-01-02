@@ -10,7 +10,7 @@ import { useId, useLayoutEffect, useRef } from "react";
 import { Button } from "./button";
 import { Packed } from "./packed";
 import { Icon } from "./icons/icon";
-import * as icons from "./icons/meanings";
+import * as icons from "./icons/editor-meanings";
 import { PICTURES } from "./photo-part";
 import { EmptyState, ErrorState } from "./states";
 import { useTileDrag } from "./use-tile-drag";

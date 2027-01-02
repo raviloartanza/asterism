@@ -3,7 +3,7 @@
 /** Taking a change back and doing it again (PRD FR-20). */
 import { Button } from "./button";
 import { Icon } from "./icons/icon";
-import * as icons from "./icons/meanings";
+import * as icons from "./icons/editor-meanings";
 
 /** The key as this machine writes it. */
 const keys = (key: string) => (typeof navigator !== "undefined" && /Mac|iP(ad|hone)/.test(navigator.userAgent) ? `⌘${key.replace("Shift+", "⇧")}` : `Ctrl+${key}`);

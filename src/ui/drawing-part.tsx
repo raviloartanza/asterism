@@ -1,7 +1,7 @@
 "use client";
 
 /** *Line* in the properties panel: the colour, width, and finish of a drawing's lines. */
-import * as icons from "./icons/meanings";
+import * as icons from "./icons/editor-meanings";
 import { useState } from "react";
 import { HUES } from "@/book/colour";
 import { inkOf } from "@/book/drawing";

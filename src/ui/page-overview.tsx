@@ -11,7 +11,7 @@ import { MAX_PAGES, type Page } from "@/book/types";
 import { Button } from "./button";
 import { durationOf } from "./dock";
 import { Icon } from "./icons/icon";
-import * as icons from "./icons/meanings";
+import * as icons from "./icons/editor-meanings";
 import { Notice } from "./notice";
 import { createPainter, PageThumbnail, thumbnailsOf } from "./page-thumbnail";
 

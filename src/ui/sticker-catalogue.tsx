@@ -14,7 +14,7 @@ import { edgeOf } from "@/stickers/edge";
 import { Button } from "./button";
 import { CutoutArt, paperOn } from "./cutout-art";
 import { Icon } from "./icons/icon";
-import * as icons from "./icons/meanings";
+import * as icons from "./icons/editor-meanings";
 import { Packed } from "./packed";
 import { peeled } from "./peel";
 import { EmptyState } from "./states";

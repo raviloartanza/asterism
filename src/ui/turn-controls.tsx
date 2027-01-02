@@ -2,7 +2,7 @@
 
 import { Button } from "./button";
 import { Icon } from "./icons/icon";
-import * as icons from "./icons/meanings";
+import * as icons from "./icons/editor-meanings";
 
 /** Turning by a button, and which pages of how many lie open (PRD FR-18). */
 export function TurnControls({

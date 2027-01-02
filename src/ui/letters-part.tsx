@@ -1,7 +1,7 @@
 "use client";
 
 /** *Letters*: typeface, weight, size, bold, italic, underline (DESIGN.md, Layout). */
-import * as icons from "./icons/meanings";
+import * as icons from "./icons/editor-meanings";
 import { useState } from "react";
 import { facesOf, TYPEFACES, type TypefaceId } from "@/book/typefaces";
 import { SIZE } from "@/book/types";

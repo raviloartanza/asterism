@@ -6,7 +6,7 @@
 import { TONES } from "@/book/colour";
 import { inkOn, PAPER_INK, type Colour, type Finish, type Paper, type TextBox } from "@/book/types";
 import { Icon } from "./icons/icon";
-import * as icons from "./icons/meanings";
+import * as icons from "./icons/editor-meanings";
 
 /** The mark of the one chosen, as on a paper. */
 export const Chosen = () => (
