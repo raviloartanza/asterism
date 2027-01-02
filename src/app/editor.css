@@ -308,9 +308,10 @@
       opacity var(--duration-panel-open) var(--ease-panel-open);
   }
 
-  .side-panel:focus-visible {
-    outline-color: var(--color-focus);
-    outline-width: 2px;
+  /* A plate holds the keyboard only while what it holds is on its way (side-panel.tsx,
+     bar-plate.tsx): the ring is a piece's, and the light round the plate's edge says it waits. */
+  :is(.side-panel, .bar-plate):focus-visible {
+    outline: none;
   }
 
   .side-panel:is([data-side="left"], [data-side="right"]) {

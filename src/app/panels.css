@@ -1039,6 +1039,28 @@
     translate: 0 1px;
   }
 
+  /* In a panel five of 56 px need most of the plate's own margins too; where even that is not
+     room enough, three and two. */
+  .panel-part:has(> .mounts) {
+    container: mounts / inline-size;
+  }
+
+  .panel-part > .mounts {
+    grid-column: 1 / -1;
+    width: calc(100% + 1.25rem);
+    margin-inline: -0.625rem;
+    padding-inline: 0;
+    gap: 0.1875rem;
+  }
+
+  @container mounts (max-width: 16.9rem) {
+    .panel-part > .mounts {
+      width: 15rem;
+      margin-inline: auto;
+      gap: 0.375rem;
+    }
+  }
+
   /* The one in use: a ring of gold with a brass edge, and a tick. */
   .mount-tile[aria-pressed="true"] {
     box-shadow:

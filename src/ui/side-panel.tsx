@@ -11,6 +11,16 @@ import { durationOf } from "./dock";
 import { Icon } from "./icons/icon";
 import { cross } from "./icons/open";
 
+/**
+ * The piece of a panel the keyboard goes to, so that its ring is never round the whole plate:
+ * the one in use among the first pieces, else the first of them, else the way out.
+ */
+function pieceOf(panel: HTMLElement) {
+  const first = panel.querySelector<HTMLElement>(".side-panel-body button:not([disabled])");
+  const chosen = first?.parentElement?.querySelector<HTMLElement>(':scope > [aria-pressed="true"]');
+  return chosen ?? first ?? panel.querySelector<HTMLElement>("[data-close]")!;
+}
+
 export function SidePanel({
   title,
   holds,
@@ -38,17 +48,26 @@ export function SidePanel({
   children: ReactNode;
 }) {
   const panel = useRef<HTMLElement>(null);
+  /** It has come, so the visitor may have taken the keyboard elsewhere since. */
+  const came = useRef(false);
   useEffect(() => {
-    // Unless what it holds has taken the keyboard already.
-    if (!leaving && !panel.current?.contains(document.activeElement)) panel.current?.focus({ preventScroll: true });
-  }, [leaving]);
+    if (leaving) return void (came.current = false);
+    const own = panel.current!;
+    const at = document.activeElement;
+    // Unless what it holds has taken the keyboard already, or the visitor has taken it away.
+    const within = at !== own && own.contains(at);
+    const away = came.current && at !== own && at !== document.body;
+    came.current = true;
+    // While what it holds is still on its way, the plate itself waits with the keyboard.
+    if (!within && !away) (waiting ? own : pieceOf(own)).focus({ preventScroll: true });
+  }, [leaving, waiting]);
   const body = useRef<HTMLDivElement>(null);
   const held = useRef(holds);
   useLayoutEffect(() => {
     if (held.current === holds) return;
     held.current = holds;
     // A control that had the keyboard went with what was held: the panel keeps it.
-    if (document.activeElement === document.body) panel.current?.focus({ preventScroll: true });
+    if (document.activeElement === document.body) pieceOf(panel.current!).focus({ preventScroll: true });
     body.current?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: durationOf("--duration-panel-change") });
   }, [holds]);
   return (

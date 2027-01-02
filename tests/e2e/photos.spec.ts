@@ -274,14 +274,18 @@ test("each mount is shown on a piece at least 56 px wide, at the bar and in the 
   const widths = async () => {
     await expect(pieces).toHaveCount(5);
     const boxes = await Promise.all([0, 1, 2, 3, 4].map((at) => pieces.nth(at).boundingBox()));
-    return { least: Math.min(...boxes.map((box) => box!.width)), rows: new Set(boxes.map((box) => Math.round(box!.y))).size };
+    // The one lifted by the pointer over it is still in its row.
+    return { least: Math.min(...boxes.map((box) => box!.width)), rows: new Set(boxes.map((box) => Math.round(box!.y / 8))).size };
   };
   await page.getByRole("button", { name: /^Mount:/ }).click();
   expect(await widths()).toMatchObject({ rows: 1 });
   expect((await widths()).least).toBeGreaterThanOrEqual(56);
   await page.getByRole("button", { name: /^Mount:/ }).click();
-  await page.getByRole("button", { name: "Details" }).click();
+  await page.getByRole("button", { name: "Details" }).press("Enter");
   await expect.poll(async () => (await widths()).least).toBeGreaterThanOrEqual(56);
+  await expect.poll(async () => (await widths()).rows).toBe(1);
+  // The ring of the keyboard is a piece's, never the panel's.
+  await expect(page.getByRole("complementary", { name: "Photo" }).locator(":focus")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("the catalogue is packed: no gap under a wide picture, and the newest stays first", async ({ page }) => {
