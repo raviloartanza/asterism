@@ -19,7 +19,7 @@ export function PhotoPart({ actions }: { actions: PhotoActions }) {
   /** One step to take back for all that is typed without leaving the field. */
   const [hold, setHold] = useState<object>({});
   return (
-    <Part id="photo" name="Photo">
+    <Part id="photo">
       <div className="place-row">
         <Button className="px-3" onClick={actions.crop}>
           <Icon cut={crop} />

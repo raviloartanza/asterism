@@ -14,7 +14,7 @@ export function StickerPart({ actions }: { actions: StickerActions }) {
   /** One step to take back for all that is typed without leaving the field. */
   const [hold, setHold] = useState<object>({});
   return (
-    <Part id="sticker" name="Sticker">
+    <Part id="sticker">
       <label className="description">
         <span>Name</span>
         <input

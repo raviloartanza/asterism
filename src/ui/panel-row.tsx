@@ -57,8 +57,12 @@ export function Row({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-/** A named part, its name over what it holds. */
-export function Part({ id, name, children }: { id: string; name: string; children: ReactNode }) {
+/**
+ * A named part, its name over what it holds. One that would be named as its panel is (the
+ * part *Photo* of a photo) is not: the name at the panel's head says it already.
+ */
+export function Part({ id, name, children }: { id: string; name?: string; children: ReactNode }) {
+  if (!name) return <div className={`panel-part part-${id}`}>{children}</div>;
   return (
     <section aria-labelledby={`part-${id}`} className={`panel-part part-${id}`}>
       <h3 id={`part-${id}`}>{name}</h3>
