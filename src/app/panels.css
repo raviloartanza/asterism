@@ -1062,6 +1062,11 @@
     transition: opacity var(--duration-press) var(--ease-feedback);
   }
 
+  /* Painted in its turn, and comes softly. */
+  .sheet-art:not([data-unit]) {
+    opacity: 0;
+  }
+
   /* What a peeled sticker leaves behind: its outline, pressed into the sheet. */
   .sheet-peeled {
     fill: color-mix(in oklab, var(--color-brass) 16%, transparent);

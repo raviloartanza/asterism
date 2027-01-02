@@ -1,7 +1,7 @@
 "use client";
 
 /** A cut-out as a sticker lies on its sheet: on its paper, painted as the page paints it. */
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { Cutout, Sticker } from "@/book/types";
 import { shapeOf, type Shape } from "@/page/cutouts";
 import { holdPhotos, type Decoded } from "@/page/photos";
@@ -39,6 +39,64 @@ export function paperOn(canvas: HTMLElement, cutout: Cutout): DOMRect {
 }
 
 /**
+ * Tiles waiting to be painted, one at a time: those seen, one a frame; the rest when there is
+ * nothing else to do, so that a scroll finds them there.
+ */
+const seen: (() => void)[] = [];
+const rest: (() => void)[] = [];
+let frame = 0;
+let idle: ReturnType<typeof whenIdle> | 0 = 0;
+
+/** Safari cannot say when it is idle, and a busy page never is: then it is done after a while. */
+const canWait = () => typeof requestIdleCallback === "function";
+const whenIdle = (work: () => void) => (canWait() ? requestIdleCallback(work, { timeout: 600 }) : window.setTimeout(work, 120));
+const forget = () => {
+  if (idle) (canWait() ? cancelIdleCallback : window.clearTimeout)(idle);
+  idle = 0;
+};
+
+function next() {
+  frame = 0;
+  idle = 0;
+  (seen.shift() ?? rest.shift())?.();
+  book();
+}
+
+function book() {
+  if (frame) return;
+  if (seen.length) {
+    forget();
+    frame = requestAnimationFrame(next);
+  } else if (rest.length) idle ||= whenIdle(next);
+}
+
+/** Puts `work` in its line; what it gives takes it out again. */
+function inTurn(work: () => void, line: (() => void)[]) {
+  line.push(work);
+  book();
+  return () => {
+    const at = line.indexOf(work);
+    if (at >= 0) line.splice(at, 1);
+    if (seen.length || rest.length) return;
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    forget();
+  };
+}
+
+/** Whether the tile has come near what is seen of its sheet; once so, it stays so. */
+function useNear(element: RefObject<HTMLElement | null>) {
+  const [near, setNear] = useState(() => typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    if (near) return;
+    const watch = new IntersectionObserver((seen) => seen.some((one) => one.isIntersecting) && setNear(true), { rootMargin: "120px" });
+    watch.observe(element.current!.parentElement!);
+    return () => watch.disconnect();
+  }, [near, element]);
+  return near;
+}
+
+/**
  * The sticker and, under it, the outline it leaves behind when it is peeled off: both laid by
  * the same sums, so that the one lies exactly on the other.
  */
@@ -54,14 +112,23 @@ export function CutoutArt({ cutout }: { cutout: Cutout }) {
     watch?.observe(tile);
     return () => watch?.disconnect();
   }, []);
+  const near = useNear(canvas);
+  // Going round its line is the dear part, and done for one tile at a time, near ones only.
+  const [shape, setShape] = useState<Shape | null>(null);
+  useEffect(
+    () => inTurn(() => setShape(shapeOf(cutout)), near ? seen : rest),
+    // A new name changes nothing of the shape.
+    [near, cutout.line], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const [width, height] = room.split(" ").map(Number);
-  const shape = width && height ? shapeOf(cutout) : null;
-  const k = shape ? fitIn(shape, width, height) : 1;
+  const k = shape && width && height ? fitIn(shape, width, height) : 1;
   useLayoutEffect(() => {
     let gone = false;
     const element = canvas.current!;
-    if (!shape) return;
-    const dpr = window.devicePixelRatio || 1;
+    if (!shape || !width || !height) return;
+    // A sticker on its sheet is small: two pixels to one are as sharp as the eye takes them,
+    // and a full sheet of them is painted in half the time.
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     element.width = Math.round(width * dpr);
     element.height = Math.round(height * dpr);
     const item: Sticker = { id: cutout.id, kind: "sticker", cutout: cutout.id, x: 0, y: 0, tilt: 0, width: shape.box.width * k, height: shape.box.height * k };
@@ -87,7 +154,7 @@ export function CutoutArt({ cutout }: { cutout: Cutout }) {
       gone = true;
     };
     // A new name changes nothing of the picture.
-  }, [cutout.line, cutout.photo, cutout.id, room]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [shape, cutout.photo, cutout.id, room]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <canvas ref={canvas} className="sheet-art" aria-hidden="true" />

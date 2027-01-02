@@ -9,9 +9,10 @@
 import { useEffect, useRef, useState } from "react";
 import { CUTOUT_NAME, type Cutout } from "@/book/types";
 import { faded, pageColour } from "@/page/colours";
-import { shapeOf } from "@/page/cutouts";
+import { boundsOf } from "@/book/cut-line";
+import { edgeOf } from "@/stickers/edge";
 import { Button } from "./button";
-import { CutoutArt, paperOn, reachOf } from "./cutout-art";
+import { CutoutArt, paperOn } from "./cutout-art";
 import { Icon } from "./icons/icon";
 import { details, photos as photosCut } from "./icons/open";
 import { Packed } from "./packed";
@@ -24,11 +25,11 @@ const HIGHEST = 176;
 /** How long a pressed sticker's corner lifts before it is on its way. */
 const PEEL = 180;
 
+/** The shape of its paper's box, from its line alone: going round it waits until it is seen. */
 const ratioOf = (cutout: Cutout) => {
-  const shape = shapeOf(cutout);
-  if (!shape) return 1;
-  const [wide, high] = reachOf(shape);
-  return high / wide;
+  const { width, height } = boundsOf(cutout.line);
+  const edge = edgeOf(width, height);
+  return (height / 2 + edge) / (width / 2 + edge) || 1;
 };
 
 /** The sticker on its way off the sheet: the paper's back is the page's pale paper. */
