@@ -73,7 +73,7 @@ const star = (number: number) =>
   screen.getByRole("button", { name: (name) => name.startsWith(`Star ${number},`) });
 const join = (...numbers: number[]) => numbers.forEach((number) => fireEvent.click(star(number)));
 const onCover = () => document.querySelector(".closed-book-title")!.textContent;
-/** The engraved lines and the pieces to be seen, in their order: "|" for a line. */
+/** The hairlines and the pieces to be seen, in their order: "|" for a line. */
 const laid = () =>
   [...dock().querySelectorAll<HTMLElement>("[data-piece]")]
     .filter((part) => !part.closest("[hidden]"))

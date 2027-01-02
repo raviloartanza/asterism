@@ -41,7 +41,7 @@ export function JoiningLine({
   );
 }
 
-/** The engraved line that parts what is done with the book from the rest of the dock. */
+/** The hairline that parts what is done with the book from the rest of the dock. */
 export const Groove = () => <span className="groove" data-piece="groove" aria-hidden="true" />;
 
 /** The dock's "Open", said as the closed book says itself (DESIGN.md, Accessibility). */
