@@ -5,7 +5,7 @@
  * painted by the code that paints it everywhere (ink.ts) and anew only when it changes, and
  * the lines of it that are still there, where a press takes it.
  */
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { memo, useLayoutEffect, useMemo, useRef } from "react";
 import { linesLeft } from "@/book/drawing";
 import type { Drawing, Paper } from "@/book/types";
 import { paintOwn, type Sheet } from "./ink";
@@ -38,22 +38,21 @@ export function DrawingSheet({
   );
 }
 
+/** One line as a press meets it, built only when it is another. */
+const Way = memo(function Way({ line, across }: { line: ReturnType<typeof linesLeft>[number]; across: number }) {
+  let d = `M${line.points[0]} ${line.points[1]}`;
+  // A dot has no way of its own.
+  if (line.points.length === 2) d += "h0.1";
+  for (let at = 2; at < line.points.length; at += 2) d += `L${line.points[at]} ${line.points[at + 1]}`;
+  return <path d={d} strokeWidth={across} />;
+});
+
 /** Where a press takes the drawing: on its lines, never in the empty room between them. */
 export function DrawingHit({ drawing, scale, touch }: { drawing: Drawing; scale: number; touch: boolean }) {
   const { strokes, frame, width, height } = drawing;
   const lines = useMemo(() => linesLeft({ strokes }), [strokes]);
   const share = width / frame.width;
   const reach = Math.max(REACH.mouse, touch ? REACH.finger / scale : 0) * 2;
-  // The lines of one width are one path.
-  const paths = new Map<number, string>();
-  for (const line of lines) {
-    const across = Math.round(Math.max(line.width, reach / share));
-    let d = `M${line.points[0]} ${line.points[1]}`;
-    // A dot has no way of its own.
-    if (line.points.length === 2) d += "h0.1";
-    for (let at = 2; at < line.points.length; at += 2) d += `L${line.points[at]} ${line.points[at + 1]}`;
-    paths.set(across, (paths.get(across) ?? "") + d);
-  }
   return (
     <svg
       className="drawing-hit"
@@ -64,8 +63,8 @@ export function DrawingHit({ drawing, scale, touch }: { drawing: Drawing; scale:
       aria-hidden="true"
       focusable="false"
     >
-      {[...paths].map(([across, d]) => (
-        <path key={across} d={d} strokeWidth={across} />
+      {lines.map((line, at) => (
+        <Way key={at} line={line} across={Math.round(Math.max(line.width, reach / share))} />
       ))}
     </svg>
   );

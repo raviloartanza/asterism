@@ -219,6 +219,42 @@ export function paintSheet(context: Context, strokes: readonly Stroke[], sheet: 
   context.restore();
 }
 
+/** What each canvas of the flat page shows: its strokes, and all else that went into it. */
+const shown = new WeakMap<HTMLCanvasElement, { strokes: readonly Stroke[]; as: string }>();
+
+/** A canvas that was painted on past what its drawing says, as by the eraser under the hand. */
+export const forgetPainted = (canvas: HTMLCanvasElement) => void shown.delete(canvas);
+
+const isFoil = (stroke: Stroke) => stroke.tool === "gold" || (stroke.tool === "pen" && stroke.finish !== "ink");
+
+/**
+ * How many of these strokes a canvas already shows in such a way that the rest can be painted
+ * over it, to the same picture as all anew: none, where anything else has changed, where the
+ * eraser has passed, or where a line of foil joins a leaf that lies there.
+ */
+function alreadyShown(canvas: HTMLCanvasElement, strokes: readonly Stroke[], as: string, pad: number) {
+  const was = shown.get(canvas);
+  if (!was || was.as !== as || was.strokes.some((stroke, at) => strokes[at] !== stroke)) return 0;
+  const count = was.strokes.length;
+  const added = strokes.slice(count);
+  if (added.some((stroke) => stroke.tool === "eraser")) return 0;
+  const foil = added.filter(isFoil).map(shapeOf);
+  const joins =
+    foil.length > 0 &&
+    was.strokes.some((stroke) => {
+      if (!isFoil(stroke)) return false;
+      const there = shapeOf(stroke);
+      return foil.some(
+        (one) =>
+          one.left - pad <= there.right + pad &&
+          there.left - pad <= one.right + pad &&
+          one.top - pad <= there.bottom + pad &&
+          there.top - pad <= one.bottom + pad,
+      );
+    });
+  return joins ? 0 : count;
+}
+
 /**
  * Paints one sheet of a drawing on a canvas that shows its frame, whatever the canvas's size:
  * the flat page's own, at `density` device pixels to a unit of the page.
@@ -232,14 +268,18 @@ export function paintOwn(
 ) {
   const context = canvas.getContext("2d");
   if (!context) return;
-  const { frame } = drawing;
+  const { frame, strokes } = drawing;
   const across = canvas.width / frame.width;
   const down = canvas.height / frame.height;
-  context.setTransform(1, 0, 0, 1, 0, 0);
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  context.setTransform(across, 0, 0, down, -frame.x * across, -frame.y * down);
   // The same however large the frame has grown, which the canvas's own pixels are not quite.
-  paintSheet(context, drawing.strokes, sheet, tone, across, drawing.id, (density * drawing.width) / frame.width);
+  const grain = (density * drawing.width) / frame.width;
+  const as = [drawing.id, sheet, tone, canvas.width, canvas.height, frame.x, frame.y, frame.width, frame.height, grain].join();
+  const from = alreadyShown(canvas, strokes, as, 3 / Math.min(1, grain));
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  if (!from) context.clearRect(0, 0, canvas.width, canvas.height);
+  context.setTransform(across, 0, 0, down, -frame.x * across, -frame.y * down);
+  paintSheet(context, from ? strokes.slice(from) : strokes, sheet, tone, across, drawing.id, grain);
+  shown.set(canvas, { strokes, as });
 }
 
 /** Turns a context in its page's units into one in a drawing's plane: the units of that plane to one. */

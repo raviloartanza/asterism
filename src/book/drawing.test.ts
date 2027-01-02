@@ -171,6 +171,30 @@ describe("the eraser", () => {
   });
 });
 
+describe("the pieces a press is met by", () => {
+  const first = () => drawingOf("d", [pen([[100, 100], [200, 100]]), pen([[100, 300], [200, 300]])]);
+
+  // The flat page draws one path for each, and builds anew only those that are new.
+  it("are the very ones of before for a line that nothing has taken from since", () => {
+    const before = linesLeft(first());
+    const drawing = first();
+    const pieces = linesLeft(drawing);
+    const more = linesLeft(withStrokes(drawing, [pen([[100, 500], [200, 500]])]));
+    expect(more).toHaveLength(3);
+    expect(more[0]).toBe(pieces[0]);
+    expect(more[1]).toBe(pieces[1]);
+    expect(before[0]).not.toBe(pieces[0]);
+  });
+
+  it("are found anew for a line an eraser has since passed over", () => {
+    const drawing = first();
+    const pieces = linesLeft(drawing);
+    const left = linesLeft(erased(drawing, eraser([[150, 50], [150, 150]]))!);
+    expect(left).toHaveLength(3);
+    expect(left[0]).not.toBe(pieces[0]);
+  });
+});
+
 describe("a drawing afterwards", () => {
   const all = () =>
     withStrokes(drawingOf("d", [pen([[100, 100], [200, 100]])]), [

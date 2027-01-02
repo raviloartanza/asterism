@@ -102,13 +102,14 @@ function bounds() {
 }
 
 /** What an eraser takes: whether a place lies within it. */
-function taking(eraser: Pick<Stroke, "width" | "points">) {
+function taking<T extends Pick<Stroke, "width" | "points">>(eraser: T) {
   const reach = eraser.width / 2;
   const points = eraser.points.map((value) => value / TENTHS);
   const round = bounds();
   for (let at = 0; at < points.length; at += 2) round.take(points[at], points[at + 1], reach);
   const box = round.frame()!;
   return {
+    of: eraser,
     box,
     takes(x: number, y: number) {
       if (x < box.x || x > box.x + box.width || y < box.y || y > box.y + box.height) return false;
@@ -325,31 +326,46 @@ export function erased(drawing: Drawing, eraser: Stroke): Drawing | null | undef
   return boxed(drawing, kept, frameOf(kept)!);
 }
 
-/** What is left of each line of a drawing, in its plane's units: where a press on it counts. */
-export function linesLeft(drawing: Pick<Drawing, "strokes">): { width: number; points: number[] }[] {
-  const lines: { width: number; points: number[] }[] = [];
-  for (const { stroke, erasers } of inked(drawing.strokes)) {
-    const stride = strideOf(stroke.tool);
-    if (!erasers.length) {
-      const points: number[] = [];
-      for (let at = 0; at < stroke.points.length; at += stride) points.push(stroke.points[at] / TENTHS, stroke.points[at + 1] / TENTHS);
-      lines.push({ width: stroke.width, points });
-      continue;
-    }
-    // The stations along the line that have ink still, and where that ink's middle is.
-    const stations = new Map<number, [number, number]>();
-    walk(stroke, (x, y, middleX, middleY, station) => {
-      if (!stations.has(station) && !gone(erasers, x, y)) stations.set(station, [middleX, middleY]);
-    });
-    let run: { width: number; points: number[] } | null = null;
-    let before = -2;
-    for (const station of [...stations.keys()].sort((a, b) => a - b)) {
-      if (station !== before + 1 || !run) lines.push((run = { width: stroke.width, points: [] }));
-      run.points.push(...stations.get(station)!);
-      before = station;
-    }
+type Piece = { width: number; points: number[] };
+
+/** The pieces each stroke was last found to have, and under which erasers it was. */
+const found = new WeakMap<Stroke, { under: Stroke[]; pieces: Piece[] }>();
+
+function piecesOf(stroke: Ink, erasers: Taking[]): Piece[] {
+  const stride = strideOf(stroke.tool);
+  if (!erasers.length) {
+    const points: number[] = [];
+    for (let at = 0; at < stroke.points.length; at += stride) points.push(stroke.points[at] / TENTHS, stroke.points[at + 1] / TENTHS);
+    return [{ width: stroke.width, points }];
   }
-  return lines;
+  // The stations along the line that have ink still, and where that ink's middle is.
+  const stations = new Map<number, [number, number]>();
+  walk(stroke, (x, y, middleX, middleY, station) => {
+    if (!stations.has(station) && !gone(erasers, x, y)) stations.set(station, [middleX, middleY]);
+  });
+  const pieces: Piece[] = [];
+  let run: Piece | null = null;
+  let before = -2;
+  for (const station of [...stations.keys()].sort((a, b) => a - b)) {
+    if (station !== before + 1 || !run) pieces.push((run = { width: stroke.width, points: [] }));
+    run.points.push(...stations.get(station)!);
+    before = station;
+  }
+  return pieces;
+}
+
+/**
+ * What is left of each line of a drawing, in its plane's units: where a press on it counts. A
+ * line nothing has taken from since it was last asked gives the very pieces it gave then.
+ */
+export function linesLeft(drawing: Pick<Drawing, "strokes">): Piece[] {
+  return inked(drawing.strokes).flatMap(({ stroke, erasers }) => {
+    const was = found.get(stroke);
+    if (was && was.under.length === erasers.length && was.under.every((one, at) => one === erasers[at].of)) return was.pieces;
+    const pieces = piecesOf(stroke, erasers);
+    found.set(stroke, { under: erasers.map((eraser) => eraser.of as Stroke), pieces });
+    return pieces;
+  });
 }
 
 /** A drawing of some other strokes in the same plane: its box fits them. */

@@ -14,7 +14,7 @@ import { strokeStart, type Start } from "@/book/draw-settings";
 import { takeUp, type Hand, type Reading } from "@/book/hand";
 import { PAGE_HEIGHT, PAGE_WIDTH, strideOf, TENTHS, type Drawing, type Page, type Stroke } from "@/book/types";
 import { pageColour } from "./colours";
-import { paintLive, paintOwn, SHEETS } from "./ink";
+import { forgetPainted, paintLive, paintOwn, SHEETS } from "./ink";
 
 /** A stroke a second finger comes to within this long was no stroke yet. */
 const JUST_BEGUN = 500;
@@ -110,6 +110,7 @@ export function PenSurface({
         const canvas = sheetOf(drawing.id, sheet);
         const context = canvas?.getContext("2d");
         if (!canvas || !context) continue;
+        forgetPainted(canvas);
         const across = canvas.width / drawing.frame.width;
         const down = canvas.height / drawing.frame.height;
         context.save();
