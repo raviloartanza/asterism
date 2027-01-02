@@ -1003,6 +1003,18 @@
     width: 100%;
   }
 
+  /* A phone held sideways, or a short one: the way to a first sticker is seen without a
+     scroll, and the engraving makes room for it. */
+  @media (height < 600px) {
+    .sheet .empty-state {
+      padding-block: 0;
+    }
+
+    .sheet .empty-state .engraving {
+      display: none;
+    }
+  }
+
   .sheet-group h3 {
     align-self: flex-start;
     font-family: var(--font-title);
