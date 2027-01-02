@@ -131,12 +131,21 @@ describe("the dock", () => {
     await open();
   });
 
-  it("holds, for an open book, the tools that work, the page buttons, and the sky", async () => {
+  it("holds, for an open book, the tools of the hand and the page buttons; Sky is at the foot of the rail", async () => {
     await gold();
     await open();
     await waitFor(() => expect(pieces()).toContain("Write"));
-    expect(pieces()).toEqual(["Write", "Stickers", "Photos", "Draw", "Previous page", "Next page", "Paper", "Pages", "Hold the sky still"]);
+    expect(pieces()).toEqual(["Select", "Write", "Draw", "Previous page", "Next page"]);
     expect(within(dock()).getByRole("status").textContent).toMatch(/of 12/);
+    expect(within(screen.getByRole("toolbar", { name: "Sections" })).getByRole("button", { name: "Hold the sky still" })).toBeDefined();
+  });
+
+  it("is one stop for the Tab key, at the piece in use", async () => {
+    await gold();
+    await open();
+    await waitFor(() => expect(pieces()).toContain("Write"));
+    const stops = () => within(dock()).getAllByRole("button").filter((one) => one.tabIndex === 0);
+    await waitFor(() => expect(stops()).toEqual([piece("Select")]));
   });
 
   it("goes back to the closed book's pieces as the book is closed", async () => {

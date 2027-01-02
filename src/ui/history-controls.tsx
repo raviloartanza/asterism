@@ -13,36 +13,33 @@ export function HistoryControls({
   canRedo,
   onUndo,
   onRedo,
+  inRail = false,
 }: {
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  /** In the rail, as two of its pieces; else side by side at the head of a panel or a row. */
+  inRail?: boolean;
 }) {
+  const piece = (name: "Undo" | "Redo", key: string, off: boolean, press: () => void) => (
+    <Button
+      variant="quiet"
+      aria-label={name}
+      data-tip={name}
+      data-key={keys(key)}
+      data-piece={inRail ? name.toLowerCase() : undefined}
+      className={inRail ? "rail-piece" : "icon-key"}
+      disabled={off}
+      onClick={press}
+    >
+      <Icon of={name === "Undo" ? icons.undo : icons.redo} size={inRail ? 20 : 18} />
+    </Button>
+  );
   return (
     <div className="history-controls">
-      <Button
-        variant="quiet"
-        aria-label="Undo"
-        data-tip="Undo"
-        data-key={keys("Z")}
-        className="size-11"
-        disabled={!canUndo}
-        onClick={onUndo}
-      >
-        <Icon of={icons.undo} />
-      </Button>
-      <Button
-        variant="quiet"
-        aria-label="Redo"
-        data-tip="Redo"
-        data-key={keys("Shift+Z")}
-        className="size-11"
-        disabled={!canRedo}
-        onClick={onRedo}
-      >
-        <Icon of={icons.redo} />
-      </Button>
+      {piece("Undo", "Z", !canUndo, onUndo)}
+      {piece("Redo", "Shift+Z", !canRedo, onRedo)}
     </div>
   );
 }

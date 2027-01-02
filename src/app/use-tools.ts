@@ -12,11 +12,9 @@ import { MAX_PAGES, type Book, type Page, type Paper } from "@/book/types";
 import type { Editing } from "@/page/use-editing";
 import type { BookStore } from "@/store/book-store";
 import { markUsed, wasUsed } from "@/ui/tool-used";
+import type { Section } from "./regions";
 import type { Draw } from "./use-draw";
 
-export type Panel = "properties" | "pages" | "photos" | "stickers" | null;
-/** The page overview, the photos, and the stickers are catalogues (DESIGN.md, Layout). */
-export const kindOf = (panel: Panel) => (panel === null ? null : panel === "properties" ? "properties" : "catalogue");
 /** A tool that waits for the page: Write for one text box, Draw until "Done". */
 export type Tool = "write" | "draw" | null;
 
@@ -44,6 +42,8 @@ export function useTools({
   tool,
   setTool,
   draw,
+  section,
+  taking,
 }: {
   store: BookStore;
   book: Book;
@@ -59,8 +59,11 @@ export function useTools({
   setTool: (tool: Tool) => void;
   /** What the drawing tools do. */
   draw: Draw;
+  /** The section whose panel stands open, if one does. */
+  section: Section | null;
+  /** A tool has been taken up: a panel from below makes way for the page (a phone). */
+  taking: () => void;
 }) {
-  const [panel, openPanel] = useState<Panel>(null);
   /** Taken by the keyboard, which the line above the dock then speaks to. */
   const [keyed, setKeyed] = useState(false);
   const [used, setWritten] = useState(() => wasUsed("write"));
@@ -87,11 +90,8 @@ export function useTools({
   const { made: drawingMade, end: endDrawing } = draw;
   const doneDrawing = useCallback(() => {
     const made = drawingMade();
-    flushSync(() => {
-      setTool(null);
-      // *Line*, opened for the tool, goes with it.
-      openPanel(null);
-    });
+    // *Line*, if it was opened for the tool, stays until it is folded.
+    flushSync(() => setTool(null));
     endDrawing();
     // Its focus selects it; where its page is not in view, the keyboard goes back to Draw.
     const item = made && document.querySelector<HTMLElement>(`[data-item="${made.itemId}"]`);
@@ -113,11 +113,8 @@ export function useTools({
   const [last, setLast] = useState<string | null>(null);
   /** A page just taken out, to be put back from the notice. */
   const [removed, setRemoved] = useState<{ page: Page; index: number } | null>(null);
-  /** What the notice says is over with the panel it stood in. */
-  const setPanel = useCallback((next: Panel) => {
-    openPanel(next);
-    if (next !== "pages") setRemoved(null);
-  }, []);
+  // What the notice says is over with the panel it stood in.
+  if (removed && section !== "pages") setRemoved(null);
   const selected = editing.selection?.pageId ?? null;
   const [lastSelected, setLastSelected] = useState(selected);
   if (selected !== lastSelected) {
@@ -128,9 +125,9 @@ export function useTools({
   /** The page a tool acts on: the one last used, while it is in view, else the first in view. */
   const current = inView.find((index) => book.pages[index].id === last) ?? inView[0];
 
-  const latest = useRef({ editing, inView, show, jump, current });
+  const latest = useRef({ editing, inView, show, jump, current, taking });
   useLayoutEffect(() => {
-    latest.current = { editing, inView, show, jump, current };
+    latest.current = { editing, inView, show, jump, current, taking };
   });
 
   /** Takes the latest change back, or does it again, and goes where it can be seen. */
@@ -169,8 +166,6 @@ export function useTools({
   const pageNow = () => store.book()!.pages[latest.current.current];
 
   return {
-    panel,
-    setPanel,
     current,
     choose: (index: number) => setLast(book.pages[index].id),
     travel,
@@ -195,6 +190,7 @@ export function useTools({
       if (tool === "write") return setTool(null);
       flushSync(() => latest.current.editing.finish());
       setKeyed(byKeys);
+      latest.current.taking();
       flushSync(() => setTool("write"));
       if (byKeys) document.querySelector<HTMLElement>(`[data-page="${pageNow().id}"]`)?.focus();
     },
@@ -207,10 +203,8 @@ export function useTools({
       flushSync(() => latest.current.editing.finish());
       draw.begin();
       if (into) draw.resume(into.pageId, into.itemId);
-      flushSync(() => {
-        setPanel(null);
-        setTool("draw");
-      });
+      latest.current.taking();
+      flushSync(() => setTool("draw"));
       document.querySelector<HTMLElement>(`[data-piece="tool-${draw.settings.tool}"]`)?.focus({ preventScroll: true });
     },
     doneDrawing,

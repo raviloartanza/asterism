@@ -236,9 +236,7 @@
     width: max-content;
     max-width: calc(100% - 1rem);
     margin-inline: auto;
-    transition:
-      left var(--duration-panel-open) var(--ease-panel-open),
-      right var(--duration-panel-open) var(--ease-panel-open);
+    transition: translate var(--duration-panel-open) var(--ease-panel-open);
   }
 
   /* The plate is drawn by itself, under the pieces, so that its width can ease while they are
@@ -286,10 +284,10 @@
     transition: opacity var(--duration-panel-close) var(--ease-panel-close);
   }
 
-  /* Groups are parted by the engraved line with 16 px free on each side of it, the row's own
-     gap among them. */
+  /* Groups are parted by a hairline with 12 px free on each side of it, the row's own gap
+     among them. */
   .dock .groove {
-    margin-inline: 0.875rem;
+    margin-inline: 0.625rem;
   }
 
   .dock-nav {
@@ -310,21 +308,12 @@
     gap: 0.25rem;
   }
 
-  /* The page number, in a small window cut into the plate. */
+  /* The page number, between the page buttons. */
   .page-count {
-    min-width: 5.5rem;
-    padding: 0.25rem 0.5rem;
-    border-radius: var(--radius-control);
-    box-shadow:
-      inset 0 1px 2px color-mix(in oklab, var(--color-black) 35%, transparent),
-      inset 0 0 0 1px color-mix(in oklab, var(--color-brass) 45%, transparent);
+    min-width: 4.75rem;
     text-align: center;
     font-variant-numeric: tabular-nums;
     @apply text-label;
-  }
-
-  .turn-controls[data-compact] .page-count {
-    min-width: 4rem;
   }
 
   /* A phone: as wide as the window less 8 px on each side. */
@@ -425,11 +414,64 @@
     }
   }
 
-  /* The open book on a phone held upright: the page buttons are the plate's upper row, and the
-     sky's control stands in the overview of pages. */
-  @media (max-width: 47.999rem) and (min-height: 31.25rem), (max-width: 37.499rem) {
+  /* ——— The dock of an open book: under the book, in the middle of the book's room ——— */
+
+  .dock[data-state="open"] {
+    max-width: calc(100% - var(--room-left, 0px) - var(--room-right, 0px) - 1rem);
+    translate: calc((var(--room-left, 0px) - var(--room-right, 0px)) / 2) 0;
+  }
+
+  .dock[data-state="open"] .dock-plate {
+    border-radius: var(--radius-dock);
+  }
+
+  .dock[data-state="open"] .dock-body {
+    gap: 0.125rem;
+    padding: 0.375rem;
+  }
+
+  .dock[data-state="open"] .piece {
+    min-width: var(--size-piece);
+    min-height: var(--size-piece);
+    padding: 0.25rem;
+  }
+
+  /* On a laptop and a tablet a piece shows its icon alone, and its tooltip says its name. */
+  @media (min-width: 48rem), (max-height: 31.249rem) {
+    .dock[data-state="open"] .piece-name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* A phone: a bar over the whole width down to the system bar, in two rows, the page buttons
+     above and under them what adds to the page, each an icon with its name. */
+  @media (max-width: 47.999rem) and (min-height: 31.25rem) {
+    .dock[data-state="open"] {
+      right: 0;
+      bottom: 0;
+      left: 0 !important;
+      width: auto;
+      max-width: none;
+      translate: none;
+    }
+
+    .dock[data-state="open"] .dock-plate {
+      border-width: 1px 0 0;
+      border-radius: 0;
+    }
+
+    /* As high as the panels from below reckon with (open-book.ts, BAR). */
     .dock[data-state="open"] .dock-body {
       flex-wrap: wrap;
+      align-content: center;
+      gap: 0;
+      min-height: calc(7rem + env(safe-area-inset-bottom));
+      padding: 0.25rem 0.125rem max(0.25rem, env(safe-area-inset-bottom));
     }
 
     .dock[data-state="open"] .dock-nav {
@@ -437,32 +479,23 @@
       flex-basis: 100%;
     }
 
-    .dock[data-state="open"] :is(.groove, .sky-hold) {
+    .dock[data-state="open"] .groove {
       display: none;
     }
-  }
 
-  /* A panel at the left of a low window leaves too little for one row: the same two rows, in
-     the room beside it and not in the window's. Narrower than 768 px the dock stays as wide as
-     the window, and the panel ends above it. */
-  @media (min-width: 48rem) {
-    .dock[data-state="open"][data-narrowed] {
-      width: fit-content;
-      max-width: none;
-      margin-inline: auto;
+    .dock[data-state="open"] .piece {
+      /* A basis of its least width: the row of page buttons has no room for one beside it. */
+      flex: 1 1 2.75rem;
+      gap: 0.125rem;
+      min-width: 0;
+      min-height: 3.5rem;
+      padding: 0.25rem 0;
+      @apply text-mini;
     }
 
-    .dock[data-state="open"][data-narrowed] .dock-body {
-      flex-wrap: wrap;
-    }
-
-    .dock[data-state="open"][data-narrowed] .dock-nav {
-      order: -1;
-      flex-basis: 100%;
-    }
-
-    .dock[data-state="open"][data-narrowed] :is(.groove, .sky-hold) {
-      display: none;
+    .dock[data-state="open"] .piece-name {
+      line-height: 1rem;
+      white-space: nowrap;
     }
   }
 
@@ -490,6 +523,66 @@
       white-space: nowrap;
     }
 
+    /* In the middle of the room under the button of the properties panel. */
+    .dock[data-state="open"] {
+      top: calc(50% + 1.625rem);
+      right: calc(var(--panel-right, 0px) + max(0.25rem, env(safe-area-inset-right)));
+      bottom: auto;
+      left: auto !important;
+      width: max-content;
+      max-width: none;
+      translate: 0 -50%;
+      transition: right var(--duration-panel-open) var(--ease-panel-open);
+    }
+
+    .dock[data-state="open"] .dock-body {
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+      padding: 0.25rem;
+    }
+
+    .dock[data-state="open"] :is(.dock-nav, .turn-controls) {
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .dock[data-state="open"] .piece {
+      min-width: var(--size-piece);
+      min-height: var(--size-piece);
+    }
+
+    .dock[data-state="open"] .groove {
+      width: 1.5rem;
+      height: 1px;
+      margin: 0.25rem 0;
+    }
+
+    /* The tools of drawing are too many for one line: two, side by side. */
+    .dock[data-state="open"] .dock-body:has([data-draw-tools]) {
+      display: grid;
+      grid-template-columns: repeat(2, auto);
+      justify-items: center;
+    }
+
+    .dock[data-state="open"] .dock-body:has([data-draw-tools]) .groove {
+      display: none;
+    }
+
+    .dock[data-state="open"] .dock-body:has([data-draw-tools]) :is(.dock-nav, [data-draw-tools][data-variant="primary"]) {
+      grid-column: 1 / -1;
+    }
+
+    /* Both page buttons in one row, so that the dock is no higher than it was. */
+    .dock[data-state="open"] .dock-body:has([data-draw-tools]) .turn-controls {
+      display: grid;
+      grid-template-columns: repeat(2, auto);
+    }
+
+    .dock[data-state="open"] .dock-body:has([data-draw-tools]) .page-count {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
   }
 
   /* Too tall to lie under a closed book (ui/dock.tsx): after the page, where a scroll finds it. */
@@ -508,7 +601,7 @@
 
   /* ——— Draw in use: the dock holds the tools of drawing, and nothing else ——— */
 
-  .dock-body:has([data-draw-tools]) > :not(.dock-open) {
+  .dock-body:has([data-draw-tools]) > :not(.dock-open, .gold-tile) {
     display: none;
   }
 
@@ -518,34 +611,9 @@
     height: 1.25rem;
   }
 
-  /* A phone: the page buttons keep the upper row, and the seven tools share the lower one,
-     "Done" at its end and no wider than it must be, so that the dock stays as high as it was. */
-  @media (max-width: 47.999rem) {
-    .dock:has([data-draw-tools]) .dock-body {
-      column-gap: 0;
-      padding-inline: 0.125rem;
-    }
-
-    .dock .piece[data-variant="primary"][data-draw-tools] {
-      flex-grow: 1;
-      min-width: 2.75rem;
-    }
-  }
-
-  /* Narrower than 360 px the open book's row takes all the width there is; and the seven
-     drawing tools do not stand in it with their names, so their icons stand alone, as in a low
-     window. */
+  /* Narrower than 360 px the seven drawing tools do not stand in one row with their names,
+     so their icons stand alone, as in a low window. */
   @media (max-width: 22.4375rem) {
-    .dock[data-state="open"] {
-      right: 0.25rem;
-      left: 0.25rem !important;
-    }
-
-    .dock[data-state="open"] .dock-body {
-      column-gap: 0;
-      padding-inline: 0.125rem;
-    }
-
     .dock:has([data-draw-tools]) .piece {
       min-height: 2.75rem;
     }
@@ -847,19 +915,21 @@
     }
   }
 
-  /* Over the open book: the way back, its title, and whether it is saved, on a thin plate. */
+  /* A phone's thin row over the open book: back, the title, the saved sign, undo, and redo. */
   .book-top {
     position: absolute;
-    top: max(0.5rem, env(safe-area-inset-top));
-    left: 50%;
+    top: 0;
+    right: 0;
+    left: 0;
     z-index: 20;
     display: flex;
     align-items: center;
-    gap: 0.25rem;
-    width: min(42rem, 100vw - 1rem);
-    height: 3.25rem;
-    padding-inline: 0.25rem;
-    translate: -50% 0;
+    gap: 0.125rem;
+    height: calc(3.5rem + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 0.25rem 0;
+    border-bottom: 1px solid var(--color-hairline);
+    background: var(--color-surface);
+    color: var(--color-text);
   }
 
   .book-top > .title-field {
@@ -869,16 +939,15 @@
 
   /* The title, written where it is. */
   .title-field {
-    height: 2.75rem;
+    width: 100%;
+    height: var(--size-control);
     padding-inline: 0.5rem;
-    border: 0;
-    border-bottom: 1px solid var(--color-border);
-    border-radius: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
     background: transparent;
     color: var(--color-text);
     font-family: var(--font-field);
     font-style: italic;
-    text-align: center;
     text-overflow: ellipsis;
     @apply text-field;
   }
@@ -888,12 +957,11 @@
   }
 
   .title-field:hover:enabled {
-    border-bottom-color: var(--color-text);
+    border-color: var(--color-border);
   }
 
   .title-field:focus-visible {
-    outline: 3px solid var(--color-focus);
-    outline-offset: 1px;
+    outline-offset: 0;
   }
 
   .title-field:disabled {
@@ -925,16 +993,15 @@
     color: var(--color-danger);
   }
 
-  /* On a phone the saved state is its sign alone; it is still said as it changes. */
-  @media (max-width: 47.999rem) {
-    .book-top .save-words {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
+  /* In a phone's row and in the rail the saved state is its sign alone; it is still said as it
+     changes. */
+  :is(.book-top, .rail) .save-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .notices {

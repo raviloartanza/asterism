@@ -34,82 +34,86 @@ export type Layout = {
   right: Rect;
 };
 
-/**
- * The rows of the dock under the open book: on a phone held upright the page buttons are its
- * upper row (app/globals.css has the same rule).
+/*
+ * The editor round the book (DESIGN.md, Layout and Spacing), in CSS pixels: the rail at the left
+ * edge, the left panel beside it and the properties panel at the right edge, and the dock under
+ * the book. A phone has a thin row over the book, the bar of two rows under it, and its panels
+ * from below; in a low window the dock stands upright at the right and there is neither row.
+ * The styles hold the same sizes (app/editor.css).
  */
-export function dockRows(width: number, height: number): 1 | 2 {
-  return (width < 768 && height >= 500) || width < 600 ? 2 : 1;
+export const RAIL = 56;
+export const LOW_RAIL = 48;
+export const LEFT_PANEL = 248;
+export const RIGHT_PANEL = 256;
+/** The phone's thin row over the book. */
+export const TOP_ROW = 56;
+/** The phone's bar: the page buttons, and under them the tools. */
+export const BAR = 112;
+/** Under the book: the dock, and what stands free above and below it. */
+export const DOCK = 84;
+/** Beside it where the dock stands upright, two pieces wide at most. */
+export const DOCK_BESIDE = 112;
+/** Free round the book's room. */
+const FREE = 12;
+/** What of the page stays in view above a panel from below, at the least. */
+const KEPT = 180;
+
+/** How the editor is laid: side by side, as a phone has it, or in a window under 500 px high. */
+export type Shape = "wide" | "phone" | "low";
+export const shapeOf = ({ width, height }: Pick<Viewport, "width" | "height">): Shape =>
+  height < 500 ? "low" : width < 768 ? "phone" : "wide";
+
+/** Whether both panels can stand open; else opening one folds the other. */
+export const fitsBoth = (viewport: Viewport) => viewport.width >= 1280 && shapeOf(viewport) === "wide";
+
+export const railWidth = (viewport: Viewport) => ({ wide: RAIL, low: LOW_RAIL, phone: 0 })[shapeOf(viewport)];
+
+/** Which panels stand: the left one and the properties panel. */
+export type Panels = { left: boolean; right: boolean };
+export const NO_PANELS: Panels = { left: false, right: false };
+
+/** How high a phone's panel rises over the bar: a share of the window, less where the page would
+    otherwise be lost above it. */
+export const sheetHeight = ({ height }: Viewport, side: "left" | "right") =>
+  Math.max(0, Math.min(Math.round(height * (side === "left" ? 0.55 : 0.45)), height - TOP_ROW - BAR - KEPT));
+
+/** What the interface takes of the window on each side: the book lies in what is left. */
+export type Room = { left: number; right: number; top: number; bottom: number };
+export function roomOf(viewport: Viewport, panels: Panels): Room {
+  const shape = shapeOf(viewport);
+  if (shape === "phone") {
+    const up = panels.left ? "left" : panels.right ? "right" : null;
+    return { left: 0, right: 0, top: TOP_ROW, bottom: BAR + (up ? sheetHeight(viewport, up) : 0) };
+  }
+  const low = shape === "low";
+  return {
+    left: railWidth(viewport) + (panels.left ? LEFT_PANEL : 0),
+    right: (panels.right ? RIGHT_PANEL : 0) + (low ? DOCK_BESIDE : 0),
+    top: FREE,
+    bottom: low ? FREE : DOCK,
+  };
 }
 
-/** An edge of the window a panel stands at, and how much of the window it takes. */
-export type PanelPlace = { side: "left" | "right" | "bottom"; size: number };
-
 /**
- * Where the properties panel stands (DESIGN.md, Layout): a plate at the right edge of a laptop
- * and of a tablet held sideways, from the bottom of an upright tablet and of a phone, and at the
- * left of a window too low to give it the bottom.
+ * The book lies in the room the panels leave, in its middle and whole, and moves only as one of
+ * them comes or goes. On a phone, where something is selected with the properties panel up,
+ * `stands` is how far down its page, in page units: the page then keeps its size and moves up
+ * behind the panel, far enough that the place is in view above it.
  */
-export function panelPlace({ width, height }: Viewport): PanelPlace {
-  if (width > height && height < 500) return { side: "left", size: Math.min(340, Math.round(width * 0.45)) };
-  if (width >= 1024) return { side: "right", size: 320 };
-  if (width >= 768 && width > height) return { side: "right", size: 300 };
-  return { side: "bottom", size: Math.round(height * (width >= 768 ? 0.4 : 0.45)) };
-}
-
-/**
- * Where a catalogue stands, such as the page overview (DESIGN.md, Layout): a plate at the left
- * edge of a laptop and of a window too low to give it the bottom, and from the bottom of a
- * tablet, 45% high, and of a phone, 55% high.
- */
-export function cataloguePlace({ width, height }: Viewport): PanelPlace {
-  if (width > height && height < 500) return { side: "left", size: Math.min(340, Math.round(width * 0.45)) };
-  if (width >= 1024) return { side: "left", size: 340 };
-  return { side: "bottom", size: Math.round(height * (width >= 768 ? 0.45 : 0.55)) };
-}
-
-/** The two kinds of panel the book makes way for; one stands at a time. */
-export type PanelKind = "properties" | "catalogue";
-export const placeOf = (viewport: Viewport, panel: PanelKind) =>
-  panel === "catalogue" ? cataloguePlace(viewport) : panelPlace(viewport);
-
-/** What is kept free under the book: for the dock, or for a panel that comes from below. */
-export function keptUnder({ width, height }: Viewport, place: PanelPlace | null): number {
-  if (place?.side === "bottom") return place.size + 8;
-  // The dock takes its second row by the window's width; a plate at the right leaves it room.
-  const beside = place?.side === "left" ? place.size : 0;
-  return dockRows(width - beside, height) === 2 ? 136 : height < 500 ? 76 : 88;
-}
-
-/** What is kept free above the book: the row with the way back and the title. */
-export const TOP_ROW = 60;
-
-/**
- * `panel`: the one that is open, if any. The book moves aside, or up, and stays whole. Where
- * something is selected on a phone with the properties panel, `stands` is how far down its
- * page, in page units: the page then keeps its size and moves up behind a panel from below,
- * far enough that the place is in view above it.
- */
-export function openBookLayout(viewport: Viewport, panel: PanelKind | null = null, stands: number | null = null): Layout {
+export function openBookLayout(viewport: Viewport, panels: Panels = NO_PANELS, stands: number | null = null): Layout {
   const { dpr } = viewport;
   const shown = pagesShown(viewport);
-  const asked = panel ? placeOf(viewport, panel) : null;
-  const over =
-    panel === "properties" && asked?.side === "bottom" && viewport.width < 768 && stands !== null ? asked : null;
-  const place = over ? null : asked;
-  const beside = place && place.side !== "bottom" ? place.size : 0;
-  const from = place?.side === "left" ? beside : 0;
-  const width = viewport.width - beside;
-  // A panel from the bottom holds the page buttons itself.
-  const { height } = viewport;
-  const under = keptUnder(viewport, place);
+  const phone = shapeOf(viewport) === "phone";
+  const over = phone && panels.right && !panels.left && stands !== null;
+  const inside = roomOf(viewport, over ? NO_PANELS : panels);
+  const from = inside.left;
+  const width = viewport.width - inside.left - inside.right;
   const rim = BINDING.block + BINDING.cover;
   const half = BINDING.gutter + PAGE_WIDTH + rim;
   const bookWidth = shown === 2 ? half * 2 : half + BINDING.sliver;
-  // Sky is seen on every side (DESIGN.md, Layout): beside two pages 3% of the width, and beside
-  // one page 4% on a tablet and 5% on a phone.
-  const margin = shown === 2 ? Math.max(16, width * 0.03) : width * (width < 768 ? 0.05 : 0.04);
-  const room = height - TOP_ROW - under;
+  // Sky is seen on every side of a phone's page; elsewhere 12 px stand free beside the book.
+  const margin = phone ? width * 0.05 : FREE;
+  const room = viewport.height - inside.top - inside.bottom;
   const fit = Math.min((width - margin * 2) / bookWidth, room / (PAGE_HEIGHT + rim * 2));
 
   // A page is 3k by 4k device pixels, so that both sides are whole and the shape is exact.
@@ -122,19 +126,13 @@ export function openBookLayout(viewport: Viewport, panel: PanelKind | null = nul
     shown === 2
       ? Math.round((from + width / 2) * dpr)
       : Math.round((from + (width - bookWidth * scale) / 2 + BINDING.sliver * scale) * dpr);
-  const rest = TOP_ROW + (room - page.height / dpr) / 2;
+  const rest = inside.top + (room - page.height / dpr) / 2;
   // Up until the place is in the middle of what is left in view: never down, and never so far
   // that the foot of the page passes above the panel.
-  const lift =
-    over && stands !== null
-      ? Math.max(
-          0,
-          Math.min(
-            rest + stands * scale - (TOP_ROW + height - over.size) / 2,
-            rest + page.height / dpr - (height - over.size - 8),
-          ),
-        )
-      : 0;
+  const foot = viewport.height - BAR - sheetHeight(viewport, "right");
+  const lift = over
+    ? Math.max(0, Math.min(rest + stands * scale - (TOP_ROW + foot) / 2, rest + page.height / dpr - (foot - 8)))
+    : 0;
   const top = Math.round((rest - lift) * dpr);
   const at = (x: number): Rect => ({
     x: x / dpr,
@@ -285,5 +283,6 @@ export function cornerOf(layout: Layout, direction: 1 | -1, held: Held) {
  */
 export function glide(was: Layout, now: Layout) {
   const scale = was.right.width / now.right.width;
-  return { x: was.right.x - now.right.x * scale, y: was.right.y - now.right.y * scale, scale };
+  // Round the spine, so that what the gutter's rounding leaves is shared by the two pages.
+  return { x: was.spine - now.spine * scale, y: was.right.y - now.right.y * scale, scale };
 }

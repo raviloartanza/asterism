@@ -1,116 +1,189 @@
 "use client";
 
 /**
- * A panel beside the open book (DESIGN.md, Layout): a plate at the right of a laptop, from
- * the bottom of an upright tablet and a phone. It takes nothing away from the book: pages
- * turn, are written on, and the book closes with it open.
+ * A panel of the editor (DESIGN.md, Layout and Spacing; Interface Components: Panel): the left
+ * one beside the rail and the properties panel at the right edge, from the top of the window to
+ * its foot; on a phone either comes from below over the bar, and can be pulled down again. It
+ * takes nothing away from the book: pages turn, are written on, and the book closes with it open.
+ * Folded it stays where it slid to, out of reach.
  */
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode } from "react";
 import { Button } from "./button";
-import { durationOf } from "./dock";
+import { durationOf } from "./duration";
 import { Icon } from "./icons/icon";
 import * as icons from "./icons/meanings";
+import { useLeaving } from "./use-leaving";
+
+/** Pulled down further than this, a panel from below goes. */
+const PULL = 64;
 
 /**
- * The piece of a panel the keyboard goes to, so that its ring is never round the whole plate:
+ * The piece of a panel the keyboard goes to, so that its ring is never round the whole panel:
  * the one in use among the first pieces, else the first of them, else the way out.
  */
 function pieceOf(panel: HTMLElement) {
-  const first = panel.querySelector<HTMLElement>(".side-panel-body button:not([disabled])");
+  const first = panel.querySelector<HTMLElement>('.side-panel-body button:not([disabled], [tabindex="-1"])');
   const chosen = first?.parentElement?.querySelector<HTMLElement>(':scope > [aria-pressed="true"]');
   return chosen ?? first ?? panel.querySelector<HTMLElement>("[data-close]")!;
 }
 
+const partsOf = (body: HTMLElement) => [...body.querySelectorAll<HTMLElement>(".panel-part[aria-labelledby]")];
+
 export function SidePanel({
-  title,
-  holds,
+  label,
+  panel,
   side,
   size,
-  leaving,
+  holds,
+  open,
+  asked = 0,
+  head,
   above,
   waiting,
-  onClose,
+  onFold,
   children,
 }: {
-  title: string;
+  /** What it holds, by name: at its head, at the button that folds it, and to a screen reader. */
+  label: string;
+  panel: "left" | "right";
+  /** Where it stands: at its side, or from below on a phone. */
+  side: "left" | "right" | "bottom";
+  /** How high it rises from below, in CSS pixels. */
+  size?: number;
   /** What it holds: as this changes the panel stands still, and what is in it changes. */
   holds: string;
-  side: "left" | "right" | "bottom";
-  /** How wide it is at a side, or how high from the bottom, in CSS pixels. */
-  size: number;
-  /** It has been put away and is on its way out: out of reach and unsaid. */
-  leaving: boolean;
-  /** What stands at its head beside the title. */
+  open: boolean;
+  /** How often the visitor has asked for it: then the keyboard goes into it as it comes. */
+  asked?: number;
+  /** A row over the name: at the left, the title with the saved state, undo, and redo. */
+  head?: ReactNode;
+  /** What stands beside the name. */
   above?: ReactNode;
-  /** What it holds is not here yet: the plate stands, and a light runs round its edge. */
+  /** What it holds is not here yet: the panel stands, and a light runs round its edge. */
   waiting?: boolean;
-  onClose: () => void;
+  onFold: () => void;
   children: ReactNode;
 }) {
-  const panel = useRef<HTMLElement>(null);
-  /** It has come, so the visitor may have taken the keyboard elsewhere since. */
-  const came = useRef(false);
+  const own = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const leaving = useLeaving(open);
+
+  /** The keyboard is owed to the panel, and waits on the panel itself until it can have it. */
+  const owed = useRef({ asked: 0, due: false, on: false });
   useEffect(() => {
-    if (leaving) return void (came.current = false);
-    const own = panel.current!;
+    const due = owed.current;
+    if (due.asked !== asked) Object.assign(due, { asked, due: true });
+    if (!open) return void Object.assign(due, { due: false, on: false });
+    if (!due.due) return;
+    const panel = own.current!;
     const at = document.activeElement;
     // Unless what it holds has taken the keyboard already, or the visitor has taken it away.
-    const within = at !== own && own.contains(at);
-    const away = came.current && at !== own && at !== document.body;
-    came.current = true;
-    // While what it holds is still on its way, the plate itself waits with the keyboard.
-    if (!within && !away) (waiting ? own : pieceOf(own)).focus({ preventScroll: true });
-  }, [leaving, waiting]);
-  const body = useRef<HTMLDivElement>(null);
+    const inside = at !== panel && panel.contains(at);
+    const away = due.on && at !== panel && at !== document.body;
+    if (!inside && !away) (waiting ? panel : pieceOf(panel)).focus({ preventScroll: true });
+    Object.assign(due, { due: Boolean(waiting), on: Boolean(waiting) });
+  }, [asked, open, waiting]);
+
+  /** The part at the top of what is scrolled, and how far into it: kept for what comes. */
+  const place = useRef<{ part: string; into: number } | null>(null);
+  const scrolled = () => {
+    const list = body.current!;
+    const top = partsOf(list).filter((part) => part.offsetTop <= list.scrollTop).at(-1);
+    place.current = top ? { part: top.getAttribute("aria-labelledby")!, into: list.scrollTop - top.offsetTop } : null;
+  };
   const held = useRef(holds);
   useLayoutEffect(() => {
     if (held.current === holds) return;
     held.current = holds;
+    const list = body.current;
+    if (!list) return;
+    const kept = place.current;
+    const same = kept && partsOf(list).find((part) => part.getAttribute("aria-labelledby") === kept.part);
+    list.scrollTop = same ? same.offsetTop + kept.into : 0;
     // A control that had the keyboard went with what was held: the panel keeps it.
-    if (document.activeElement === document.body) pieceOf(panel.current!).focus({ preventScroll: true });
-    body.current?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: durationOf("--duration-panel-change") });
+    if (document.activeElement === document.body && !own.current!.inert) pieceOf(own.current!).focus({ preventScroll: true });
+    list.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: durationOf("--duration-content") });
   }, [holds]);
+
+  /** A panel from below follows the finger that pulls it down. */
+  const pull = useRef<{ id: number; from: number } | null>(null);
+  const pulled = (event: PointerEvent) => (pull.current?.id === event.pointerId ? Math.max(0, event.clientY - pull.current.from) : null);
+  const handle =
+    side === "bottom"
+      ? {
+          onPointerDown(event: PointerEvent) {
+            if ((event.target as Element).closest("button, input, a")) return;
+            pull.current = { id: event.pointerId, from: event.clientY };
+            (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
+          },
+          onPointerMove(event: PointerEvent) {
+            const down = pulled(event);
+            if (down === null) return;
+            Object.assign(own.current!.style, { translate: `0px ${down}px`, transition: "none" });
+          },
+          onPointerUp(event: PointerEvent) {
+            const down = pulled(event);
+            if (down === null) return;
+            pull.current = null;
+            Object.assign(own.current!.style, { translate: "", transition: "" });
+            if (down > PULL) onFold();
+          },
+          onPointerCancel() {
+            pull.current = null;
+            Object.assign(own.current!.style, { translate: "", transition: "" });
+          },
+        }
+      : {};
+
   return (
     <aside
-      ref={panel}
-      aria-label={title}
-      aria-hidden={leaving || undefined}
-      inert={leaving}
+      ref={own}
+      aria-label={label}
+      aria-hidden={!open || undefined}
+      inert={!open}
       tabIndex={-1}
       data-chrome
       data-controls
+      data-panel={panel}
       data-side={side}
-      data-leaving={leaving || undefined}
+      data-folded={!open || undefined}
       data-holds={holds}
-      data-waiting={waiting || undefined}
-      aria-busy={waiting || undefined}
-      className="side-panel plate"
-      // Inside the room the layout leaves it: at a side, its margins; below, the tool strip too.
-      style={side === "bottom" ? { height: size - 84 } : { width: size - 16 }}
+      data-waiting={(open && waiting) || undefined}
+      aria-busy={(open && waiting) || undefined}
+      className="side-panel"
+      style={side === "bottom" && size ? { height: size } : undefined}
       onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
+        if (event.key !== "Escape" || event.defaultPrevented) return;
         event.stopPropagation();
-        onClose();
+        onFold();
       }}
     >
-      <div className="side-panel-head">
-        <h2>{title}</h2>
-        {above}
-        <Button
-          variant="quiet"
-          aria-label={`Close ${title.toLowerCase()}`}
-          data-close
-          data-tip={`Close ${title.toLowerCase()}`}
-          data-key="Esc"
-          className="size-11"
-          onClick={onClose}
-        >
-          <Icon of={icons.cross} />
-        </Button>
-      </div>
-      <div ref={body} className="side-panel-body">
-        {children}
-      </div>
+      {leaving !== null && (
+        <>
+          <div className="side-panel-head" {...handle}>
+            {side === "bottom" && <span className="sheet-handle" aria-hidden="true" />}
+            {head && <div className="side-panel-row">{head}</div>}
+            <div className="side-panel-row side-panel-name">
+              <h2>{label}</h2>
+              {above}
+            </div>
+            <Button
+              variant="quiet"
+              aria-label={`Close ${label.toLowerCase()}`}
+              data-close
+              data-tip={`Close ${label.toLowerCase()}`}
+              data-key="Esc"
+              className="icon-key side-panel-fold"
+              onClick={onFold}
+            >
+              <Icon of={side === "bottom" ? icons.cross : panel === "left" ? icons.foldLeft : icons.foldRight} />
+            </Button>
+          </div>
+          <div ref={body} className="side-panel-body" onScroll={scrolled}>
+            {children}
+          </div>
+        </>
+      )}
     </aside>
   );
 }

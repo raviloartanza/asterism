@@ -8,17 +8,17 @@ import { setSkyStill, skyStill, watchSkyStill } from "./sky-still";
 const onTheServer = () => false;
 
 /**
- * The control that holds the sky still (PRD FR-48): "Sky" in the dock, and on a phone with the
- * book open a line in the overview of pages. Where the sky stands of itself (reduced motion,
+ * The control that holds the sky still (PRD FR-48): "Sky" in the dock of a closed book and at the
+ * foot of the rail, and on a phone with the book open a line in the overview of pages. Where the sky stands of itself (reduced motion,
  * no WebGL 2) the styles leave it out.
  */
-export function SkyHoldControl({ inMenu = false }: { inMenu?: boolean }) {
+export function SkyHoldControl({ inMenu = false, inRail = false }: { inMenu?: boolean; inRail?: boolean }) {
   const still = useSyncExternalStore(watchSkyStill, skyStill, onTheServer);
   const says = still ? "Let the sky move" : "Hold the sky still";
   return (
     <button
       type="button"
-      className={inMenu ? "key sky-hold gap-2 px-3" : "piece sky-hold"}
+      className={inMenu ? "key sky-hold gap-2 px-3" : inRail ? "rail-piece sky-hold" : "piece sky-hold"}
       data-variant={inMenu ? "plain" : undefined}
       data-piece={inMenu ? undefined : "sky"}
       data-tip={inMenu ? undefined : says}
@@ -32,7 +32,7 @@ export function SkyHoldControl({ inMenu = false }: { inMenu?: boolean }) {
       <span className="sky-hold-play">
         <Icon of={icons.skyMove} size={inMenu ? 18 : 20} />
       </span>
-      {inMenu ? says : <span className="piece-name">Sky</span>}
+      {inMenu ? says : !inRail && <span className="piece-name">Sky</span>}
     </button>
   );
 }

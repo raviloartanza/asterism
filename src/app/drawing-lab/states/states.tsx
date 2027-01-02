@@ -31,7 +31,7 @@ export function States() {
       <h1 className="text-title">States</h1>
       <Part name="Waiting">
         <div className="relative h-64">
-          <SidePanel title="Paper" holds="paper" side="left" size={300} leaving={false} waiting onClose={() => {}}>
+          <SidePanel label="Paper" holds="paper" panel="left" side="left" open waiting onFold={() => {}}>
             {null}
           </SidePanel>
         </div>

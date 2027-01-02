@@ -10,6 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { flushSync } from "react-dom";
 import type { Constellation } from "@/book/constellation";
 import { openBookLayout, type Layout } from "@/book/open-book";
+import { panelsOf, recall } from "./regions";
 import type { Book } from "@/book/types";
 import type { ClosedBookHandle } from "@/cover/closed-book";
 import type { Pictures } from "@/page/pictures";
@@ -47,6 +48,7 @@ export function useMovement({
   first,
   pictures,
   root,
+  beside,
   open,
   ended,
 }: {
@@ -61,6 +63,8 @@ export function useMovement({
   first: RefObject<number>;
   pictures: Pictures;
   root: RefObject<HTMLDivElement | null>;
+  /** What of the open book stands outside it, and gives way with it. */
+  beside?: RefObject<HTMLElement | null>;
   /** Puts the scene into the open book. */
   open: () => void;
   /** The movement is over, at this book. */
@@ -123,6 +127,7 @@ export function useMovement({
             closed!.sky.current?.wave(true);
           }
           element.style.setProperty("--arrive", String(arrive));
+          beside?.current?.style.setProperty("--arrive", String(arrive));
           stage.style.setProperty("--leave", String(leave));
           closed!.sky.current?.dim(dim);
           // The figure has turned to gold: light goes out from the book over all the stars.
@@ -171,7 +176,7 @@ export function useMovement({
     return () => {
       gone = true;
     };
-  }, [due, layout, scene, pictures, first, root, unmark]);
+  }, [due, layout, scene, pictures, first, root, beside, unmark]);
 
   // The scene is lost, or the view goes: nothing of a movement is left behind.
   useEffect(
@@ -291,7 +296,8 @@ export function useWarmUp(
           height: window.innerHeight,
           dpr: window.devicePixelRatio || 1,
         };
-        const layout = openBookLayout(viewport);
+        // As the book will lie: with the panels the browser remembers.
+        const layout = openBookLayout(viewport, panelsOf(recall(viewport)));
         const { movementView } = await painting();
         const view = await movementView(pictures, {
           book,

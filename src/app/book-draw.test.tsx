@@ -94,9 +94,9 @@ describe("Draw, a tool (DESIGN.md, Drawing: Draw in use)", () => {
     await waitFor(() => expect(readyFoil).toHaveBeenCalled());
   });
 
-  it("stands in the dock after Photos, and the dock holds the tools of drawing while it is in use", async () => {
+  it("stands in the dock after Write, and the dock holds the tools of drawing while it is in use", async () => {
     open();
-    expect(inDock()).toEqual(["Write", "Stickers", "Photos", "Draw", "Previous page", "Next page", "Paper", "Pages"]);
+    expect(inDock()).toEqual(["Select", "Write", "Draw", "Previous page", "Next page"]);
     await press("Draw");
     expect(inDock()).toEqual(TOOLS);
     expect(button("Pen").getAttribute("aria-pressed")).toBe("true");
@@ -104,7 +104,7 @@ describe("Draw, a tool (DESIGN.md, Drawing: Draw in use)", () => {
     expect(surfaces()).toHaveLength(2);
     expect(screen.queryByText("Write, stick, draw. It's yours.")).toBeNull();
     await press("Done");
-    expect(inDock()[3]).toBe("Draw");
+    expect(inDock()[2]).toBe("Draw");
     expect(surfaces()).toHaveLength(0);
   });
 
@@ -123,7 +123,7 @@ describe("Draw, a tool (DESIGN.md, Drawing: Draw in use)", () => {
     expect(screen.queryByText("Draw on the page.")).toBeNull();
     await draw(0, 300);
     await key("Escape");
-    expect(inDock()[3]).toBe("Draw");
+    expect(inDock()[2]).toBe("Draw");
     expect(drawings()).toHaveLength(2);
     expect(document.activeElement).toBe(screen.getAllByRole("group", { name: "Drawing" })[1]);
   });
@@ -156,7 +156,7 @@ describe("Draw, a tool (DESIGN.md, Drawing: Draw in use)", () => {
     expect(screen.queryByRole("dialog", { name: "Width" })).toBeNull();
     expect(inDock()).toEqual(TOOLS);
     await key("Escape", button("Width"));
-    expect(inDock()[3]).toBe("Draw");
+    expect(inDock()[2]).toBe("Draw");
   });
 
   it("keeps each tool's width, set in a small plate with a line of the tool", async () => {

@@ -8,23 +8,22 @@
  * when the next change comes before the last is over. And the keyboard is never dropped: a
  * piece that goes, or is no longer to be used, hands it to a neighbour.
  */
-import { useEffect, useRef, type ComponentPropsWithRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, type ComponentPropsWithRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { durationOf, token } from "./duration";
+import { GoldTile } from "./gold-tile";
 import { Icon } from "./icons/icon";
 import type { Meaning } from "./icons/meanings";
+import { rove } from "./rove";
 
 /** What moves as a whole: a piece, or a line cut between pieces. */
 const PART = "[data-piece]";
+export { durationOf };
+
 /** What goes has gone by the first share of the change, and what comes begins after the second:
     the two overlap for a moment only, so that one name is not read through another. */
 const GONE = 0.35;
 const COMES = 0.25;
 
-/** A token of tokens.css as the page has it; the built page writes "280ms" as ".28s". */
-const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-export const durationOf = (name: string) => {
-  const value = token(name);
-  return parseFloat(value) * (value.endsWith("ms") ? 1 : 1000) || 0;
-};
 
 const parts = (in_: HTMLElement) => [...in_.querySelectorAll<HTMLElement>(PART)];
 /** Laid out and there to be seen. */
@@ -200,27 +199,30 @@ const TALL = 0.2;
  * The arrows go along a toolbar as well as the Tab key (WAI-ARIA, Toolbar); on the page buttons
  * they turn the page, as they do everywhere else in an open book (use-turn-input.ts).
  */
-function along(event: KeyboardEvent<HTMLDivElement>) {
-  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-  if (event.key.startsWith("Arrow") && (event.target as Element).closest("[data-turns]")) return;
+export function along(event: KeyboardEvent<HTMLElement>) {
+  const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+  if (!by && event.key !== "Home" && event.key !== "End") return;
+  // Left and right turn the page there; up and down still go along.
+  if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && (event.target as Element).closest("[data-turns]")) return;
   const pieces = parts(event.currentTarget).filter(usable);
   const at = pieces.indexOf(event.target as HTMLElement);
   if (at < 0) return;
   event.preventDefault();
-  const to = event.key === "Home" ? 0 : event.key === "End" ? pieces.length - 1 : at + (event.key === "ArrowLeft" ? -1 : 1);
+  const to = event.key === "Home" ? 0 : event.key === "End" ? pieces.length - 1 : at + by!;
   pieces[(to + pieces.length) % pieces.length].focus();
 }
 
 export function Dock({
   state,
-  aside,
+  room,
   children,
   onKeyDown,
 }: {
   /** What is before the visitor: the styles lay the plate out by it. */
   state: string;
-  /** What a panel beside the book takes of the window, and whether that leaves two rows only. */
-  aside?: { side: "left" | "right"; width: number; narrowed?: boolean };
+  /** What of the window stands beside the open book, at each side, and how wide the properties
+      panel is there: the dock keeps under the book's room (app/globals.css). */
+  room?: { left: number; right: number; panel: number };
   children: ReactNode;
   onKeyDown?: (event: KeyboardEvent) => void;
 }) {
@@ -230,7 +232,7 @@ export function Dock({
   const ghosts = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const stop = [play(dock.current!, plate.current!, body.current!, ghosts.current!), keep(dock.current!)];
+    const stop = [play(dock.current!, plate.current!, body.current!, ghosts.current!), keep(dock.current!), rove(dock.current!)];
     // The closed book keeps room under it for the dock as it stands, however large the text is
     // set; where the dock would lie over the book, the styles lay it after the page, to be
     // scrolled to.
@@ -256,14 +258,13 @@ export function Dock({
         ref={dock}
         className="dock"
         data-state={state}
-        data-narrowed={aside?.narrowed || undefined}
         role="toolbar"
         aria-label="Tools"
         data-controls
         data-chrome
         data-keep-clear
         data-solid
-        style={aside?.width ? { [aside.side]: aside.width } : undefined}
+        style={room && ({ "--room-left": `${room.left}px`, "--room-right": `${room.right}px`, "--panel-right": `${room.panel}px` } as CSSProperties)}
         onKeyDown={(event) => {
           along(event);
           onKeyDown?.(event);
@@ -271,6 +272,7 @@ export function Dock({
       >
         <span ref={plate} className="dock-plate plate" aria-hidden="true" />
         <div ref={body} className="dock-body">
+          <GoldTile />
           {children}
         </div>
         <div ref={ghosts} className="dock-ghosts" aria-hidden="true" />

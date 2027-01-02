@@ -87,13 +87,12 @@ export function Stage({ nonce }: { nonce?: string }) {
   const [joining, setJoining] = useState<Joining>(UNJOINED);
   /** The cover's lettering, by which the dock's "Open" says which book it opens. */
   const titleId = useId();
-  /** Where the open book's tools go in the dock, and what a panel beside it takes of the window. */
+  /** Where the open book's tools go in the dock, where its properties panel stands, after the
+      dock, and what of the window stands beside it, so that the dock keeps under the book. */
   const [tools, setTools] = useState<HTMLDivElement | null>(null);
-  const [aside, setAside] = useState<{ side: "left" | "right"; width: number; narrowed: boolean }>({ side: "left", width: 0, narrowed: false });
-  const makeWay = useCallback(
-    (side: "left" | "right", width: number, narrowed: boolean) => setAside({ side, width, narrowed }),
-    [],
-  );
+  const [beside, setBeside] = useState<HTMLDivElement | null>(null);
+  const [room, setRoom] = useState({ left: 0, right: 0, panel: 0 });
+  const makeRoom = useCallback((left: number, right: number, panel: number) => setRoom({ left, right, panel }), []);
   const cover = useRef<ClosedBookHandle>(null);
   const openFigure = useRef<HTMLButtonElement>(null);
   /** A figure could not be kept: the keyboard goes back to the button that ends it. */
@@ -297,7 +296,8 @@ export function Stage({ nonce }: { nonce?: string }) {
       {opened && (
         <opened.View
           dock={tools}
-          onAside={makeWay}
+          beside={beside}
+          onRoom={makeRoom}
           scene={scene}
           graphics={graphics}
           ref={openBook}
@@ -310,7 +310,7 @@ export function Stage({ nonce }: { nonce?: string }) {
           onGone={gone}
         />
       )}
-      <Dock state={before} aside={before === "open" ? aside : undefined} onKeyDown={takeBack}>
+      <Dock state={before} room={before === "open" ? room : undefined} onKeyDown={takeBack}>
         {/* Until the book is read both are there: the styles show the one the first paint does. */}
         {/* The way on, where the book cannot be had. "Open a book file" will stand here too. */}
         {away === "damaged" && (
@@ -349,14 +349,17 @@ export function Stage({ nonce }: { nonce?: string }) {
         )}
         {/* The open book puts its tools here (book-view.tsx). */}
         <div ref={setTools} className="dock-open" hidden={before !== "open"} inert={at !== "open"} />
-        <SkyHoldControl />
+        {/* With the book open, Sky is at the foot of the rail, and on a phone in Pages. */}
         {before !== "open" && (
           <>
+            <SkyHoldControl />
             <ThemeModeControl onShow={() => cover.current?.readyOther()} />
             <ReportPiece />
           </>
         )}
       </Dock>
+      {/* The open book's properties panel and its button (book-view.tsx). */}
+      <div ref={setBeside} className="beside-book" inert={at !== "open"} />
       <Notices visitor={visitor} stalled={stalled} onDismissStalled={unstall} onRetry={() => void open()} />
       <div ref={flight} className="new-book-flight" aria-hidden="true" />
       <Tooltip />

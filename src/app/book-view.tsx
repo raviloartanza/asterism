@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type Ref } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { cataloguePlace, coverRect, dockRows, keptUnder, panelPlace, placeOf, TOP_ROW, viewOf, type Layout, type PanelKind, type Viewport } from "@/book/open-book";
+import { coverRect, LEFT_PANEL, RIGHT_PANEL, roomOf, shapeOf, sheetHeight, viewOf, type Layout, type Viewport } from "@/book/open-book";
 import { serveCutouts } from "@/page/cutouts";
 import { createPictures, type Pictures } from "@/page/pictures";
 import { cleanTitle } from "@/book/title";
@@ -33,6 +33,7 @@ import { FlatBookFrame } from "@/ui/flat-book-frame";
 import { HistoryControls } from "@/ui/history-controls";
 import { Icon } from "@/ui/icons/icon";
 import * as icons from "@/ui/icons/meanings";
+import { Rail } from "@/ui/rail";
 import { ItemBar } from "@/ui/item-bar";
 import { DrawTools } from "@/ui/draw-tools";
 import { OFFERS, type ItemActions, type TextActions } from "@/ui/offers";
@@ -49,12 +50,12 @@ import { land } from "./land";
 import type { Graphics } from "./use-scene";
 import { useDraw } from "./use-draw";
 import { useTurnInput } from "./use-turn-input";
-import { kindOf, useTools, type Tool } from "./use-tools";
+import { useTools, type Tool } from "./use-tools";
 import { useTurning } from "./use-turning";
 import { useGlide, useGlidingLayout } from "./use-glide";
-import { useLeaving } from "@/ui/use-leaving";
 import { barPlace } from "./bar-place";
 import { usePanels } from "./use-panels";
+import { panelsOf, SECTION_NAMES, SECTIONS, useRegions, type Section } from "./regions";
 import "./editor.css";
 
 export type BookHandle = {
@@ -65,9 +66,6 @@ export type BookHandle = {
   /** The movement under way goes toward the open book, or back to the closed one. */
   turn(way: Way): void;
 };
-
-/** What a catalogue is called at its head. */
-const CATALOGUES = { pages: "Pages", photos: "Photos", stickers: "Stickers" };
 
 export function BookView({
   scene,
@@ -80,7 +78,8 @@ export function BookView({
   onClose,
   onGone,
   dock,
-  onAside,
+  beside,
+  onRoom,
   ref,
 }: {
   /** The one scene, closed book and open, once it is there; and what it draws with. */
@@ -102,9 +101,11 @@ export function BookView({
   onGone?: () => void;
   /** Where its tools stand: its part of the dock. */
   dock?: HTMLElement | null;
-  /** What a panel beside the book takes of one side of the window, so that the dock makes way,
-      and whether what that leaves holds the dock in two rows only. */
-  onAside?: (side: "left" | "right", width: number, narrowed: boolean) => void;
+  /** Where the properties panel stands: after the dock, as the Tab key goes. In place where none
+      is given. */
+  beside?: HTMLElement | null;
+  /** What of the window stands beside the book, so that the dock keeps under its room. */
+  onRoom?: (left: number, right: number, panel: number) => void;
   ref?: Ref<BookHandle>;
 }) {
   const { store, saver } = session;
@@ -122,12 +123,27 @@ export function BookView({
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<Viewport | null>(null);
-  /** The kind of panel that is open, for which the book moves aside or up. */
-  const [aside, setAside] = useState<PanelKind | null>(null);
+  /** Which panels stand, for which the book moves aside or up, and for nothing else. */
+  const { shown: stands, toSection, toProperties, foldAll } = useRegions(viewport);
+  const standing = panelsOf(stands);
+  const shape = viewport ? shapeOf(viewport) : "wide";
+  const phone = shape === "phone";
+  /** The selected item as it stands, being written or not. */
+  const item =
+    editing.selection &&
+    (editing.selection.draft ??
+      book.pages.find((page) => page.id === editing.selection!.pageId)?.items.find((one) => one.id === editing.selection!.itemId));
   /** How far down its page what was selected stood when the panel came: chosen once. */
   const [stood, setStood] = useState<number | null>(null);
-  const [layout, setLayout] = useGlidingLayout(viewport, aside, stood);
+  const [hadProperties, setHadProperties] = useState(false);
+  if (stands.properties !== hadProperties) {
+    setHadProperties(stands.properties);
+    setStood(stands.properties && item ? item.y : null);
+  }
+  const [layout, setLayout] = useGlidingLayout(viewport, standing, stood);
   const flat = useRef<HTMLDivElement>(null);
+  /** What stands outside the open book and gives way with it. */
+  const besideBook = useRef<HTMLDivElement>(null);
   const [painted] = useState(() => pictures ?? createPictures(16));
 
   /** The scene whose canvas is here. */
@@ -146,7 +162,7 @@ export function BookView({
     },
     [onReady, onGone],
   );
-  const movement = useMovement({ scene, closed, live, layout, book, first, pictures: painted, root, open: bring, ended });
+  const movement = useMovement({ scene, closed, live, layout, book, first, pictures: painted, root, beside: besideBook, open: bring, ended });
   const { moves, playing, due, underway, turn: turnBack } = movement;
   // The scene's canvas comes over from the closed book: before anything asks it to show. A
   // movement brings it itself, in the frame it begins with.
@@ -162,10 +178,10 @@ export function BookView({
     start,
     pictures: painted,
     held: due !== null,
-    quiet: aside !== null || tool !== null,
+    quiet: tool !== null,
     covered: tool === "draw",
   });
-  useGlide({ layout, setLayout, aside, at: stood, prepare: turns.prepare, layers: [host, flat], stage: root });
+  useGlide({ layout, setLayout, panels: standing, at: stood, prepare: turns.prepare, layers: [host, flat], stage: root });
   // The sky gives way while the book moves: an opening, a closing, a sheet in the air.
   const bookMoves = playing || turns.turning !== null;
   const sky = closed?.sky;
@@ -271,11 +287,6 @@ export function BookView({
 
   const count = book.pages.length;
   const chosen = editing.selection;
-  /** The selected item as it stands, being written or not. */
-  const item =
-    editing.selection &&
-    (editing.selection.draft ??
-      book.pages.find((page) => page.id === editing.selection!.pageId)?.items.find((one) => one.id === editing.selection!.itemId));
   const views = [turns.first, ...(turns.leaving === null ? [] : [turns.leaving])];
 
   const seen = layout ? viewOf(turns.first, layout.shown, count) : null;
@@ -292,8 +303,10 @@ export function BookView({
     live,
     tool,
     setTool,
+    section: stands.section,
+    // On a phone a panel from below would stand over the page the tool is for.
+    taking: () => phone && foldAll(),
   });
-  const { panel, setPanel } = tools;
   const pageNow = () => store.book()!.pages[tools.current].id;
   // Turning the page ends the drawing: the next stroke begins another.
   const { end: endDrawing } = draw;
@@ -302,14 +315,14 @@ export function BookView({
     session,
     editing,
     stage: root,
-    wanted: panel === "photos",
+    wanted: stands.section === "photos",
     pixels: () => (layout?.scale ?? 1) * (viewport?.dpr ?? 1),
     pageNow,
   });
   /** Dropped or pasted: what could not be read is said in the catalogue, which comes for it. */
   const lay = (files: readonly File[], pageId: string, at?: { x: number; y: number }) => {
     editing.finish();
-    void photos.lay(files, pageId, at).then((all) => all || setPanel("photos"));
+    void photos.lay(files, pageId, at).then((all) => all || openSection("photos"));
   };
   useArrivals({ live, stage: root, lay, pageNow });
   // The bar's small plates come with the panels' code, once one is asked for.
@@ -317,42 +330,58 @@ export function BookView({
   /** The photo on the cutting table, with where its print was seen. */
   const [cutting, setCutting] = useState<{ pageId: string; item: Photo; seen: Seen } | null>(null);
   const { panels, failed, retry } = usePanels(
-    panel !== null || plates || cutting !== null || editing.selection?.crop !== undefined,
+    // Not while the cover moves: the movement is not to share a frame with what comes after it.
+    (stands.section !== null || stands.properties || plates || cutting !== null || editing.selection?.crop !== undefined) &&
+      !playing &&
+      due === null,
   );
   /** Said in the plate that asked, where that code cannot be had. */
   const unreached = failed && (
     <ErrorState action={{ label: "Try again", onPress: retry }}>This didn&apos;t load. Check your connection.</ErrorState>
   );
-  // The panel's plate stands at once, and the book makes way for it at once.
-  const kind = kindOf(panel);
-  if (aside !== kind) {
-    setAside(kind);
-    // While the panel stands, the choice of another item does not move the book again.
-    setStood(kind === "properties" && item ? item.y : null);
+  /** How often the visitor has asked for each panel: the keyboard goes into what they asked for. */
+  const [asked, setAsked] = useState({ left: 0, right: 0 });
+  function openSection(section: Section) {
+    setAsked((was) => ({ ...was, left: was.left + 1 }));
+    toSection(section);
   }
-  const propertiesLeaving = useLeaving(panel === "properties");
-  /** The catalogue that is open, or that is on its way out. */
-  const catalogueOpen = panel === "pages" || panel === "photos" || panel === "stickers";
-  const [catalogue, setCatalogue] = useState<keyof typeof CATALOGUES>("pages");
-  if (catalogueOpen && panel !== catalogue) setCatalogue(panel);
-  const catalogueLeaving = useLeaving(catalogueOpen);
-  /** Where the panel that is open stands. */
-  const place = viewport && aside ? placeOf(viewport, aside) : null;
-  const inUse = panel !== null || tools.tool !== null || editing.selection !== null;
-  const narrow = (viewport?.width ?? 1024) < 768;
-  const side = place?.side === "right" ? "right" : "left";
-  const taken = place && place.side !== "bottom" ? place.size : 0;
-  // As the layout keeps room for it under the book (open-book.ts, keptUnder).
-  const narrowed = Boolean(viewport && side === "left" && taken && dockRows(viewport.width - taken, viewport.height) === 2);
-  useLayoutEffect(() => onAside?.(side, taken, narrowed), [side, taken, narrowed, onAside]);
-  const closePanel = () => {
-    const was = panel;
-    setPanel(null);
-    // To the piece that opens it again.
-    const opener =
-      was !== "properties" ? `[data-tool="${was}"]` : drawing ? '[data-piece="colour"]' : chosen ? "[data-details]" : '[data-tool="paper"]';
-    document.querySelector<HTMLElement>(opener)?.focus();
+  /** A press on a piece of the rail, or of a phone's bar: its section, or none to fold. */
+  const pickSection = (section: Section | null) => {
+    if (section === null) return toSection(null);
+    turns.finish();
+    // What is being written is put into the book; what is selected stays selected.
+    editing.finish(true);
+    // What adds to the page puts the drawing away; the paper and the pages are part of it.
+    if (tools.tool === "write" || section === "stickers" || section === "photos") tools.putDown();
+    openSection(section);
   };
+  /** What the properties panel was opened by, which the keyboard goes back to. */
+  const openedBy = useRef("[data-details]");
+  const openProperties = (from: string) => {
+    openedBy.current = from;
+    setAsked((was) => ({ ...was, right: was.right + 1 }));
+    toProperties(true);
+  };
+  /** A panel is folded: the keyboard goes to what opens it again. */
+  const foldLeft = () => {
+    const was = stands.section;
+    flushSync(() => toSection(null));
+    document.querySelector<HTMLElement>(`[data-tool="${was}"]`)?.focus({ preventScroll: true });
+  };
+  const foldRight = () => {
+    flushSync(() => toProperties(false));
+    const openers = [openedBy.current, "[data-details]", "[data-open-properties]"];
+    const opener = openers.map((selector) => document.querySelector<HTMLElement>(selector)).find(Boolean);
+    (opener ?? root.current)?.focus({ preventScroll: true });
+  };
+  /** The section whose panel stands, or last stood: it leaves with what it held. */
+  const [section, setSection] = useState<Section>("stickers");
+  if (stands.section && stands.section !== section) setSection(stands.section);
+  const inUse = tools.tool !== null || editing.selection !== null;
+  /** What the window leaves the book, which the dock and the plates over it keep to. */
+  const room = viewport ? roomOf(viewport, standing) : { left: 0, right: 0, top: 0, bottom: 0 };
+  const panelWidth = !phone && standing.right ? RIGHT_PANEL : 0;
+  useLayoutEffect(() => onRoom?.(room.left, room.right, panelWidth), [room.left, room.right, panelWidth, onRoom]);
 
   /** Where something of a page's box lies on the screen, in CSS pixels. */
   const onScreen = () => {
@@ -383,26 +412,25 @@ export function BookView({
     };
   };
   const boxAt = onScreen();
-  const itemsThere = boxAt ? book.pages[boxAt.index].items : [];
+  // Also while its page is turned away: what the panel says of it stays.
+  const itemsThere = (chosen && book.pages.find((page) => page.id === chosen.pageId)?.items) || [];
   const order = itemsThere.findIndex((item) => item.id === editing.selection?.itemId);
-  /** A button of this width, about `x` where it fits the window. */
+  /** A button of this width, about `x` where it fits the book's room. */
   const within = (x: number, width: number) =>
-    Math.min(Math.max(x, width / 2 + 8), (viewport?.width ?? 0) - width / 2 - 8);
-  /** Where the item bar stands by the selected item: in the room the other plates leave. */
+    Math.min(Math.max(x, room.left + width / 2 + 8), (viewport?.width ?? 0) - room.right - width / 2 - 8);
+  /** Where the item bar stands by the selected item: always inside the book's room. */
   const byItem = (size: { width: number; height: number }) => {
     const { item, handles } = boxAt!;
-    const beside = place && place.side !== "bottom" ? place : null;
     return barPlace(item, handles, size, {
-      left: beside?.side === "left" ? beside.size : 0,
-      top: TOP_ROW,
-      right: viewport!.width - (beside?.side === "right" ? beside.size : 0),
-      // A plate at a side leaves the dock as it was; only one from below stands over more.
-      bottom: viewport!.height - keptUnder(viewport!, place?.side === "bottom" ? place : null),
+      left: room.left,
+      top: room.top,
+      right: viewport!.width - room.right,
+      bottom: viewport!.height - room.bottom,
     });
   };
   /** The crop needs the picture's own size, which storage knows. A panel from below gives it room. */
   const cropPhoto = (pageId: string, item: Photo) => {
-    if (place?.side === "bottom") setPanel(null);
+    if (phone) foldAll();
     void naturalSize(item.photo).then((natural) => natural && editing.startCrop(pageId, item.id, natural));
   };
   /**
@@ -422,7 +450,7 @@ export function BookView({
   /** Takes a photo to the cutting table: its print is lifted from where it is seen. */
   const cutOut = (pageId: string, item: Photo) => {
     editing.finish(true);
-    if (place?.side === "bottom") setPanel(null);
+    if (phone) foldAll();
     const print = document.querySelector<HTMLElement>(`[data-item="${item.id}"]`)?.getBoundingClientRect();
     if (!print || !layout) return;
     const seen = { x: print.x + print.width / 2, y: print.y + print.height / 2, width: item.width * layout.scale, tilt: item.tilt };
@@ -504,11 +532,10 @@ export function BookView({
       italic: () => editing.italic(pageId, item.id),
     };
   };
-  const actions = boxAt && chosen && item ? actionsOf(chosen.pageId, item) : null;
+  const actions = chosen && item ? actionsOf(chosen.pageId, item) : null;
 
-  const turnControls = (compact: boolean) => (
+  const turnControls = (
     <TurnControls
-      compact={compact}
       first={turns.first + 1}
       last={Math.min(count, turns.first + (layout?.shown ?? 1))}
       count={count}
@@ -516,11 +543,163 @@ export function BookView({
       onTurn={(direction) => void turns.begin(direction, "bottom", "play")}
     />
   );
-  const propertiesPlace = viewport && panelPlace(viewport);
-  const cataloguePlaced = viewport && cataloguePlace(viewport);
-  const fromBelow =
-    (propertiesLeaving !== null && propertiesPlace?.side === "bottom") ||
-    (catalogueLeaving !== null && cataloguePlaced?.side === "bottom");
+  const history = (inRail: boolean) => (
+    <HistoryControls
+      inRail={inRail}
+      canUndo={store.canUndo()}
+      canRedo={store.canRedo()}
+      onUndo={() => tools.travel(true)}
+      onRedo={() => tools.travel(false)}
+    />
+  );
+  /** The title, which is also its field: at the head of the left panel, or in a phone's row. */
+  const titleField = (
+    <TitleField
+      title={book.title}
+      onRename={(title) => store.apply({ type: "set-title", title: cleanTitle(title) })}
+      onDone={() => {}}
+    />
+  );
+  /** A piece of the bar or the dock that takes a tool up. */
+  const writePiece = (
+    <Piece
+      id="write"
+      data-tool="write"
+      icon={icons.write}
+      name="Write"
+      aria-pressed={tools.tool === "write"}
+      // A press with no pointer is the keyboard's, or a screen reader's.
+      onClick={(event) => tools.write(event.detail === 0)}
+    />
+  );
+  const drawPiece = (
+    <Piece
+      id="draw"
+      data-tool="draw"
+      icon={icons.draw}
+      name="Draw"
+      onClick={() => {
+        turns.finish();
+        tools.takeDraw();
+      }}
+    />
+  );
+  const inDock = drawing ? (
+    <DrawTools
+      draw={draw}
+      paper={book.pages[tools.current].paper}
+      scale={layout?.scale ?? 1}
+      nav={<div className="dock-nav">{turnControls}</div>}
+      Content={panels?.DrawPlateContent}
+      unreached={unreached}
+      onPlate={() => setPlates(true)}
+      onMore={() => {
+        turns.finish();
+        openProperties('[data-piece="colour"]');
+      }}
+      onDone={tools.doneDrawing}
+    />
+  ) : phone ? (
+    // The page buttons above, and under them what adds to the page and what belongs to the book.
+    <>
+      <div className="dock-nav">{turnControls}</div>
+      {writePiece}
+      {drawPiece}
+      {SECTIONS.map((one) => (
+        <Piece
+          key={one}
+          id={one}
+          data-tool={one}
+          icon={icons[one]}
+          name={SECTION_NAMES[one]}
+          aria-pressed={stands.section === one}
+          onClick={() => pickSection(stands.section === one ? null : one)}
+        />
+      ))}
+    </>
+  ) : (
+    <>
+      <Piece
+        id="select"
+        data-tool="select"
+        icon={icons.select}
+        name="Select"
+        aria-pressed={tools.tool === null}
+        onClick={tools.putDown}
+      />
+      {writePiece}
+      {drawPiece}
+      <span className="groove" data-piece="groove-nav" aria-hidden="true" />
+      <div className="dock-nav">{turnControls}</div>
+    </>
+  );
+  /** Which pages the Paper section acts on, where two lie open. */
+  const pageChoice =
+    section === "paper" &&
+    (inView.length > 1 ? (
+      <div role="group" aria-label="Which page" className="page-choice">
+        {inView.map((index) => (
+          <Button
+            key={index}
+            className="px-3"
+            variant={index === tools.current ? "primary" : "plain"}
+            aria-pressed={index === tools.current}
+            onClick={() => tools.choose(index)}
+          >
+            Page {index + 1}
+          </Button>
+        ))}
+      </div>
+    ) : (
+      <p className="text-label tabular-nums">Page {tools.current + 1}</p>
+    ));
+  const properties = drawing || actions;
+  const rightSide = (
+    <div ref={besideBook} className="beside" data-moving={playing} data-held={due === "close" && !playing} data-graphics={graphics}>
+      {layout && !phone && !stands.properties && (
+        <Button
+          variant="quiet"
+          className="icon-key open-properties"
+          data-chrome
+          data-controls
+          data-open-properties
+          aria-label="Open properties"
+          data-tip="Open properties"
+          onClick={() => {
+            editing.finish(true);
+            openProperties("[data-open-properties]");
+          }}
+        >
+          <Icon of={icons.openRight} />
+        </Button>
+      )}
+      {layout && viewport && (
+        <SidePanel
+          label={drawing ? OFFERS.drawing.name : item ? OFFERS[item.kind].name : "Properties"}
+          panel="right"
+          side={phone ? "bottom" : "right"}
+          size={phone ? sheetHeight(viewport, "right") : RIGHT_PANEL}
+          holds={drawing ? "line" : item ? item.id : "nothing"}
+          open={stands.properties}
+          asked={asked.right}
+          waiting={Boolean(properties) && !panels && !failed}
+          onFold={foldRight}
+        >
+          {properties ? unreached : null}
+          {properties ? (
+            panels &&
+            (drawing ? (
+              <panels.DrawLinePart draw={draw} paper={book.pages[tools.current].paper} />
+            ) : (
+              <panels.ItemParts kind={actions!.item.kind} actions={actions!} />
+            ))
+          ) : (
+            <p className="panel-empty">{touch ? "Tap" : "Click"} something on the page to change how it looks.</p>
+          )}
+        </SidePanel>
+      )}
+    </div>
+  );
   return (
     <div
       ref={root}
@@ -543,24 +722,109 @@ export function BookView({
       {...input}
     >
       <div ref={host} data-scene-host aria-hidden="true" className="absolute inset-0" />
-      {/* Over the open book: the way back, its title, and whether it is saved. */}
-      <div data-chrome data-keep-clear data-solid className="book-top plate">
-        <Button variant="quiet" aria-label="Close the book" data-tip="Close the book" className="size-11" onClick={onClose}>
-          <Icon of={icons.back} />
-        </Button>
-        <TitleField
-          title={book.title}
-          onRename={(title) => store.apply({ type: "set-title", title: cleanTitle(title) })}
-          onDone={() => {}}
-        />
-        <SaveStatus state={saved} />
-        <HistoryControls
-          canUndo={store.canUndo()}
-          canRedo={store.canRedo()}
-          onUndo={() => tools.travel(true)}
-          onRedo={() => tools.travel(false)}
-        />
-      </div>
+      {/* The rail first, then what the panel beside it holds, then the page (DESIGN.md,
+          Accessibility). A phone has no rail: the way back and the title are a row of its own. */}
+      {layout && !phone && (
+        <Rail section={stands.section} onSection={pickSection} onBack={onClose}>
+          {!stands.section && (
+            <>
+              {history(true)}
+              <SaveStatus state={saved} />
+            </>
+          )}
+        </Rail>
+      )}
+      {phone && (
+        <div data-chrome data-keep-clear data-solid className="book-top">
+          <Button variant="quiet" aria-label="Close the book" data-tip="Close the book" className="icon-key" onClick={onClose}>
+            <Icon of={icons.back} />
+          </Button>
+          {titleField}
+          <SaveStatus state={saved} />
+          {history(false)}
+        </div>
+      )}
+      {layout && viewport && (
+        <SidePanel
+          label={SECTION_NAMES[section]}
+          panel="left"
+          side={phone ? "bottom" : "left"}
+          size={phone ? sheetHeight(viewport, "left") : LEFT_PANEL}
+          holds={section}
+          open={stands.section !== null}
+          asked={asked.left}
+          waiting={!failed && (!panels || (section === "photos" && photos.photos === null))}
+          head={
+            !phone && (
+              <>
+                <div className="panel-book">
+                  {titleField}
+                  <SaveStatus state={saved} />
+                </div>
+                {history(false)}
+              </>
+            )
+          }
+          above={pageChoice}
+          onFold={foldLeft}
+        >
+          {unreached}
+          {panels && section === "pages" && (
+            <panels.PageOverview
+              book={store}
+              pages={book.pages}
+              current={tools.current}
+              inView={inView}
+              removed={tools.removedNumber}
+              onUndoRemoval={tools.putBack}
+              onDismissRemoval={tools.dismissRemoval}
+              onGo={tools.go}
+              onAdd={tools.add}
+              onMove={tools.move}
+              onRemove={tools.remove}
+            >
+              {phone && <SkyHoldControl inMenu />}
+            </panels.PageOverview>
+          )}
+          {panels && section === "paper" && (
+            <panels.PaperPanel paper={book.pages[tools.current].paper} upright={!phone} onPaper={tools.setPaper} onAll={tools.paperAll} />
+          )}
+          {panels && section === "stickers" && (
+            <panels.StickerCatalogue
+              mine={book.cutouts.filter((cutout) => cutout.kept).toSorted((a, b) => b.added - a.added)}
+              touch={touch}
+              onPut={(cutout, from) => void putSticker(cutout, pageNow(), undefined, from)}
+              onLetGo={(cutout, point, from) => {
+                const at = document.elementFromPoint(point.x, point.y);
+                const page = at?.closest("[data-chrome]") ? null : at?.closest<HTMLElement>("[data-page]");
+                if (!page) return false;
+                return putSticker(cutout, page.dataset.page!, pointOn(page, { clientX: point.x, clientY: point.y }), from);
+              }}
+              onRename={editing.rename}
+              onTakeOut={(id) => editing.keep(id, false)}
+              onChoosePhoto={() => openSection("photos")}
+            />
+          )}
+          {panels && section === "photos" && (
+            <panels.PhotoCatalogue
+              photos={photos.photos}
+              reading={photos.reading}
+              used={usedPhotos(book)}
+              trouble={photos.refused && refusalOf(photos.refused)}
+              touch={touch}
+              onChoose={(files) => void photos.choose(files)}
+              onPut={(photo) => void photos.put([photo], pageNow(), undefined, photos.tile(photo.id))}
+              onLetGo={(photo, point, from) => {
+                const at = document.elementFromPoint(point.x, point.y);
+                const page = at?.closest("[data-chrome]") ? null : at?.closest<HTMLElement>("[data-page]");
+                if (!page) return false;
+                const where = pointOn(page, { clientX: point.x, clientY: point.y });
+                return photos.put([photo], page.dataset.page!, where, () => from);
+              }}
+            />
+          )}
+        </SidePanel>
+      )}
       {/* The flat book and its pages, which travel with the canvas when a panel moves it. */}
       <div ref={flat} className="absolute inset-0">
         {layout && <BookPlace layout={layout} />}
@@ -602,7 +866,6 @@ export function BookView({
           </div>
         )}
       </div>
-      {/* On a phone a panel from below stands where the bar would. */}
       {/* While a photo is cropped, the crop's plate stands where the bar would. */}
       {cutting && panels && <panels.CuttingTable item={cutting.item} seen={cutting.seen} onUse={applyCut} onClose={endCutting} />}
       {boxAt && editing.selection?.crop && panels && (
@@ -610,7 +873,7 @@ export function BookView({
           shape={editing.selection.crop.shape}
           zoom={zoomOf(editing.selection.crop.item, editing.selection.crop.natural)}
           most={zoomRange(editing.selection.crop.item, editing.selection.crop.natural).max}
-          stand={narrow ? null : byItem}
+          stand={phone ? null : byItem}
           onShape={editing.shapeCrop}
           onZoom={(zoom) => {
             const { item: cropped, natural } = editing.selection!.crop!;
@@ -620,17 +883,18 @@ export function BookView({
           onDone={() => editing.finish(true)}
         />
       )}
-      {actions && !(narrow && fromBelow) && !(editing.selection?.crop && panels) && (
+      {/* On a phone a panel from below stands where the bar would. */}
+      {boxAt && actions && !(phone && (stands.section || stands.properties)) && !(editing.selection?.crop && panels) && (
         <ItemBar
           key={actions.item.id}
           actions={actions}
-          detailed={panel === "properties"}
+          detailed={stands.properties}
           onDetails={() => {
-            if (panel === "properties") return setPanel(null);
+            if (stands.properties) return toProperties(false);
             editing.finish(true);
-            setPanel("properties");
+            openProperties("[data-details]");
           }}
-          stand={narrow ? null : byItem}
+          stand={phone ? null : byItem}
           Content={panels?.PlateContent}
           unreached={unreached}
           onPlate={() => setPlates(true)}
@@ -662,7 +926,7 @@ export function BookView({
         {editing.said}
       </p>
       {/* What the tool in use waits for, one line above the dock. */}
-      <p role="status" aria-label="Tool" className="tool-line" style={{ bottom: layout ? keptUnder(layout.viewport, place) : 0 }}>
+      <p role="status" aria-label="Tool" className="tool-line" style={{ left: room.left, right: room.right, bottom: room.bottom }}>
         {(tools.waiting || (drawing && draw.full)) && (
           <span className="plate">
             {drawing && draw.full
@@ -675,228 +939,8 @@ export function BookView({
           </span>
         )}
       </p>
-      {layout &&
-        dock &&
-        createPortal(
-          drawing ? (
-            <DrawTools
-              draw={draw}
-              paper={book.pages[tools.current].paper}
-              scale={layout.scale}
-              nav={!(aside && fromBelow) && <div className="dock-nav">{turnControls(false)}</div>}
-              Content={panels?.DrawPlateContent}
-              unreached={unreached}
-              onPlate={() => setPlates(true)}
-              onMore={() => {
-                turns.finish();
-                setPanel("properties");
-              }}
-              onDone={tools.doneDrawing}
-            />
-          ) : (
-          <>
-            {/* What is added, the page buttons, and what belongs to the book. */}
-            <Piece
-              id="write"
-              data-tool="write"
-              icon={icons.write}
-              name="Write"
-              aria-pressed={tools.tool === "write"}
-              // A press with no pointer is the keyboard's, or a screen reader's.
-              onClick={(event) => tools.write(event.detail === 0)}
-            />
-            <Piece
-              id="stickers"
-              data-tool="stickers"
-              icon={icons.stickers}
-              name="Stickers"
-              aria-pressed={panel === "stickers"}
-              onClick={() => {
-                if (panel === "stickers") return setPanel(null);
-                turns.finish();
-                editing.finish();
-                tools.putDown();
-                setPanel("stickers");
-              }}
-            />
-            <Piece
-              id="photos"
-              data-tool="photos"
-              icon={icons.photos}
-              name="Photos"
-              aria-pressed={panel === "photos"}
-              onClick={() => {
-                if (panel === "photos") return setPanel(null);
-                turns.finish();
-                editing.finish();
-                tools.putDown();
-                setPanel("photos");
-              }}
-            />
-            <Piece
-              id="draw"
-              data-tool="draw"
-              icon={icons.draw}
-              name="Draw"
-              onClick={() => {
-                turns.finish();
-                tools.takeDraw();
-              }}
-            />
-            {/* A panel from below holds the page buttons in its head. */}
-            <span className="groove dock-groove-nav" data-piece="groove-write" aria-hidden="true" />
-            {!(aside && fromBelow) && (
-              <>
-                <div className="dock-nav">{turnControls(false)}</div>
-                <span className="groove dock-groove-nav" data-piece="groove-nav" aria-hidden="true" />
-              </>
-            )}
-            <Piece
-              id="paper"
-              data-tool="paper"
-              icon={icons.paper}
-              name="Paper"
-              aria-pressed={panel === "properties" && !editing.selection}
-              onClick={() => {
-                if (panel === "properties" && !editing.selection) return setPanel(null);
-                // The paper is what the panel holds while nothing is selected.
-                editing.finish();
-                setPanel("properties");
-              }}
-            />
-            <Piece
-              id="pages"
-              data-tool="pages"
-              icon={icons.pages}
-              name="Pages"
-              aria-pressed={panel === "pages"}
-              onClick={() => {
-                if (panel === "pages") return setPanel(null);
-                turns.finish();
-                editing.finish();
-                tools.putDown();
-                setPanel("pages");
-              }}
-            />
-          </>
-          ),
-          dock,
-        )}
-      {layout && propertiesLeaving !== null && propertiesPlace && (
-        <SidePanel
-          title={drawing ? OFFERS.drawing.name : item ? OFFERS[item.kind].name : "Paper"}
-          holds={drawing ? "line" : item ? item.id : "paper"}
-          side={propertiesPlace.side}
-          size={propertiesPlace.size}
-          leaving={propertiesLeaving}
-          waiting={!panels && !failed}
-          above={
-            <>
-              {!item &&
-                !drawing &&
-                (inView.length > 1 ? (
-                  <div role="group" aria-label="Which page" className="page-choice">
-                    {inView.map((index) => (
-                      <Button
-                        key={index}
-                        className="px-3"
-                        variant={index === tools.current ? "primary" : "plain"}
-                        aria-pressed={index === tools.current}
-                        onClick={() => tools.choose(index)}
-                      >
-                        Page {index + 1}
-                      </Button>
-                    ))}
-                  </div>
-                ) : (
-                  !fromBelow && <p className="text-label tabular-nums">Page {tools.current + 1}</p>
-                ))}
-              {fromBelow && turnControls(true)}
-            </>
-          }
-          onClose={closePanel}
-        >
-          {unreached}
-          {panels &&
-            (drawing ? (
-              <panels.DrawLinePart draw={draw} paper={book.pages[tools.current].paper} />
-            ) : actions ? (
-              <panels.ItemParts kind={actions.item.kind} actions={actions} />
-            ) : (
-              <panels.PaperPanel
-                paper={book.pages[tools.current].paper}
-                upright={propertiesPlace.side === "right"}
-                onPaper={tools.setPaper}
-                onAll={tools.paperAll}
-              />
-            ))}
-        </SidePanel>
-      )}
-      {layout && catalogueLeaving !== null && cataloguePlaced && (
-        <SidePanel
-          title={CATALOGUES[catalogue]}
-          holds={catalogue}
-          side={cataloguePlaced.side}
-          size={cataloguePlaced.size}
-          leaving={catalogueLeaving}
-          waiting={!failed && (!panels || (catalogue === "photos" && photos.photos === null))}
-          above={fromBelow && turnControls(true)}
-          onClose={closePanel}
-        >
-          {unreached}
-          {panels && catalogue === "pages" && (
-            <panels.PageOverview
-              book={store}
-              pages={book.pages}
-              current={tools.current}
-              inView={inView}
-              removed={tools.removedNumber}
-              onUndoRemoval={tools.putBack}
-              onDismissRemoval={tools.dismissRemoval}
-              onGo={tools.go}
-              onAdd={tools.add}
-              onMove={tools.move}
-              onRemove={tools.remove}
-            >
-              {narrow && <SkyHoldControl inMenu />}
-            </panels.PageOverview>
-          )}
-          {panels && catalogue === "stickers" && (
-            <panels.StickerCatalogue
-              mine={book.cutouts.filter((cutout) => cutout.kept).toSorted((a, b) => b.added - a.added)}
-              touch={touch}
-              onPut={(cutout, from) => void putSticker(cutout, pageNow(), undefined, from)}
-              onLetGo={(cutout, point, from) => {
-                const at = document.elementFromPoint(point.x, point.y);
-                const page = at?.closest("[data-chrome]") ? null : at?.closest<HTMLElement>("[data-page]");
-                if (!page) return false;
-                return putSticker(cutout, page.dataset.page!, pointOn(page, { clientX: point.x, clientY: point.y }), from);
-              }}
-              onRename={editing.rename}
-              onTakeOut={(id) => editing.keep(id, false)}
-              onChoosePhoto={() => setPanel("photos")}
-            />
-          )}
-          {panels && catalogue === "photos" && (
-            <panels.PhotoCatalogue
-              photos={photos.photos}
-              reading={photos.reading}
-              used={usedPhotos(book)}
-              trouble={photos.refused && refusalOf(photos.refused)}
-              touch={touch}
-              onChoose={(files) => void photos.choose(files)}
-              onPut={(photo) => void photos.put([photo], pageNow(), undefined, photos.tile(photo.id))}
-              onLetGo={(photo, point, from) => {
-                const at = document.elementFromPoint(point.x, point.y);
-                const page = at?.closest("[data-chrome]") ? null : at?.closest<HTMLElement>("[data-page]");
-                if (!page) return false;
-                const where = pointOn(page, { clientX: point.x, clientY: point.y });
-                return photos.put([photo], page.dataset.page!, where, () => from);
-              }}
-            />
-          )}
-        </SidePanel>
-      )}
+      {layout && dock && createPortal(inDock, dock)}
+      {beside ? createPortal(rightSide, beside) : rightSide}
     </div>
   );
 }

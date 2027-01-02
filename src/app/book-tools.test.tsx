@@ -43,6 +43,8 @@ beforeEach(() => void document.body.append(dock));
 afterEach(() => {
   cleanup();
   dock.remove();
+  // Which panels stood is remembered: each test opens its book for the first time.
+  localStorage.clear();
 });
 
 function open(change: (book: Book) => void = () => {}) {
@@ -84,13 +86,89 @@ const writeByKeys = async () => {
 };
 const INVITATION = "Write, stick, draw. It's yours.";
 
-describe("the tools in the dock (DESIGN.md, Layout)", () => {
-  it("holds what is added, the page buttons, and what belongs to the book, in that order", () => {
-    open();
-    const names = within(dock)
+describe("the editor (DESIGN.md, Layout and Spacing)", () => {
+  const named = (within_: HTMLElement) =>
+    within(within_)
       .getAllByRole("button")
       .map((tool) => tool.getAttribute("aria-label") ?? tool.textContent);
-    expect(names).toEqual(["Write", "Stickers", "Photos", "Draw", "Previous page", "Next page", "Paper", "Pages"]);
+
+  it("holds the tools of the hand and the page buttons in the dock, and the sections in the rail", () => {
+    open();
+    expect(named(dock)).toEqual(["Select", "Write", "Draw", "Previous page", "Next page"]);
+    expect(named(screen.getByRole("toolbar", { name: "Sections" }))).toEqual([
+      "Close the book",
+      "Stickers",
+      "Photos",
+      "Paper",
+      "Pages",
+      "Hold the sky still",
+    ]);
+  });
+
+  it("has the left panel open at Stickers at the first opening, with the title, undo, and redo at its head", () => {
+    open();
+    const left = screen.getByRole("complementary", { name: "Stickers" });
+    expect(within(left).getByRole("textbox", { name: "Title" })).toBeDefined();
+    expect(within(left).getByRole("button", { name: "Undo" })).toBeDefined();
+    expect(button("Stickers").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("complementary", { name: "Properties" })).toBeNull();
+    expect(button("Select").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("folds the panel by its button or by its piece, and stands undo and redo in the rail", async () => {
+    open();
+    await press("Close stickers");
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(document.activeElement).toBe(button("Stickers"));
+    const rail = within(screen.getByRole("toolbar", { name: "Sections" }));
+    expect(rail.getByRole("button", { name: "Undo" })).toBeDefined();
+    expect(rail.getByText("Saved")).toBeDefined();
+    await press("Paper");
+    expect(screen.getByRole("complementary", { name: "Paper" })).toBeDefined();
+    await press("Paper");
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
+
+  it("opens the properties panel by its button, with one sentence while nothing is selected", async () => {
+    open();
+    await press("Open properties");
+    const right = screen.getByRole("complementary", { name: "Properties" });
+    expect(right.textContent).toContain("Click something on the page to change how it looks.");
+    expect(screen.queryByRole("button", { name: "Open properties" })).toBeNull();
+    // Both stand at 1440 px.
+    expect(screen.getByRole("complementary", { name: "Stickers" })).toBeDefined();
+    await press("Close properties");
+    expect(document.activeElement).toBe(button("Open properties"));
+  });
+
+  it("sends the keyboard back to what opened the properties, with an item selected too", async () => {
+    open((book) => void book.pages[0].items.push(words("one", 540, 300)));
+    await act(async () => screen.getByRole("group", { name: "one" }).focus());
+    await press("Open properties");
+    await press("Close writing");
+    expect(document.activeElement).toBe(button("Open properties"));
+  });
+
+  it("remembers the panels for the next opening", async () => {
+    open();
+    await press("Pages");
+    await press("Open properties");
+    cleanup();
+    open();
+    expect(screen.getAllByRole("complementary").map((panel) => panel.getAttribute("aria-label"))).toEqual(["Pages", "Properties"]);
+    expect(document.activeElement).not.toBe(screen.getByRole("complementary", { name: "Pages" }));
+  });
+
+  it("stands one panel at a time below 1280 px: opening one folds the other", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1100);
+    onTestFinished(() => void width.mockReturnValue(1440));
+    open();
+    expect(screen.queryByRole("complementary")).toBeNull();
+    await press("Paper");
+    await press("Open properties");
+    expect(screen.getAllByRole("complementary").map((panel) => panel.getAttribute("aria-label"))).toEqual(["Properties"]);
+    await press("Pages");
+    expect(screen.getAllByRole("complementary").map((panel) => panel.getAttribute("aria-label"))).toEqual(["Pages"]);
   });
 });
 
@@ -197,13 +275,14 @@ describe("the properties panel (DESIGN.md, Layout: the three places)", () => {
   it("stands at the right, and opens with Details, never by itself", async () => {
     two();
     await select("one");
-    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(panel("Writing")).toBeNull();
+    expect(screen.getAllByRole("complementary").map((one) => one.getAttribute("aria-label"))).toEqual(["Stickers"]);
     await press("Details");
     expect(panel("Writing")!.getAttribute("data-side")).toBe("right");
     expect(within(panel("Writing")!).getByRole("heading", { name: "Place" })).toBeDefined();
     expect(button("Details").getAttribute("aria-pressed")).toBe("true");
     await press("Details");
-    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(panel("Writing")).toBeNull();
   });
 
   it("changes what it holds with the selection, and stays until it is closed", async () => {
@@ -214,28 +293,27 @@ describe("the properties panel (DESIGN.md, Layout: the three places)", () => {
     expect(panel("Writing")).not.toBeNull();
     await letGo();
     expect(panel("Writing")).toBeNull();
-    expect(panel("Paper")).not.toBeNull();
-    expect(button("Paper").getAttribute("aria-pressed")).toBe("true");
+    expect(panel("Properties")!.textContent).toContain("Click something on the page to change how it looks.");
     await select("two");
-    expect(button("Paper").getAttribute("aria-pressed")).toBe("false");
     await press("Close writing");
-    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(panel("Writing")).toBeNull();
   });
 
-  it("shows the paper at once where Paper is pressed with an item selected, letting go of it", async () => {
+  it("keeps the item selected while a section of the left panel is opened", async () => {
     two();
     await select("one");
     await press("Paper");
     expect(panel("Paper")).not.toBeNull();
-    expect(screen.queryByRole("button", { name: "Details" })).toBeNull();
+    expect(screen.getByRole("toolbar", { name: "Writing: one" })).toBeDefined();
   });
 
-  it("gives way to the pages, one panel at a time", async () => {
+  it("stays beside the left panel as that one changes its section", async () => {
     two();
-    await press("Paper");
+    await select("one");
+    await press("Details");
     await press("Pages");
     await act(() => new Promise((resolve) => setTimeout(resolve, 250)));
-    expect(screen.getAllByRole("complementary").map((panel) => panel.getAttribute("aria-label"))).toEqual(["Pages"]);
+    expect(screen.getAllByRole("complementary").map((panel) => panel.getAttribute("aria-label"))).toEqual(["Pages", "Writing"]);
   });
 
   it("leaves the dock as it is, whatever is selected", async () => {
@@ -245,7 +323,7 @@ describe("the properties panel (DESIGN.md, Layout: the three places)", () => {
     expect(inDock()).toEqual(before);
   });
 
-  it("holds the page buttons in its head where it comes from below, with an item selected too", async () => {
+  it("comes from below on a phone, over a bar that keeps the page buttons and in the item bar's place", async () => {
     const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(390);
     const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(844);
     onTestFinished(() => {
@@ -253,11 +331,22 @@ describe("the properties panel (DESIGN.md, Layout: the three places)", () => {
       height.mockReturnValue(900);
     });
     two();
+    expect(within(dock).getAllByRole("button").map((one) => one.textContent || one.getAttribute("aria-label"))).toEqual([
+      "Previous page",
+      "Next page",
+      "Write",
+      "Draw",
+      "Stickers",
+      "Photos",
+      "Paper",
+      "Pages",
+    ]);
     await select("one");
     await press("Details");
     expect(panel("Writing")!.getAttribute("data-side")).toBe("bottom");
-    expect(within(panel("Writing")!).getByRole("button", { name: "Next page" })).toBeDefined();
-    expect(within(dock).queryByRole("button", { name: "Next page" })).toBeNull();
+    expect(within(panel("Writing")!).queryByRole("button", { name: "Next page" })).toBeNull();
+    expect(within(dock).getByRole("button", { name: "Next page" })).toBeDefined();
+    expect(screen.queryByRole("toolbar", { name: /^Writing/ })).toBeNull();
   });
 });
 
@@ -554,7 +643,7 @@ describe("undo, while something is chosen", () => {
     await press("Undo");
     expect(items(0)).toHaveLength(2);
     expect(screen.queryByRole("toolbar", { name: /^Writing/ })).toBeNull();
-    expect(screen.queryByRole("complementary", { name: "Paper" })).not.toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Properties" })).not.toBeNull();
   });
 });
 
@@ -784,8 +873,7 @@ describe("the invitation (PRD FR-10)", () => {
     open();
     expect(within(page(1)).getByText(INVITATION)).toBeDefined();
     expect(within(page(2)).queryByText(INVITATION)).toBeNull();
-    await press("Paper");
-    expect(screen.queryByText(INVITATION)).toBeNull();
+    // A panel beside the book is no tool in use.
     await press("Paper");
     expect(screen.getByText(INVITATION)).toBeDefined();
     await writeByKeys();

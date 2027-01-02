@@ -419,7 +419,90 @@
     white-space: nowrap;
   }
 
-  /* ——— A panel beside the book, or below it ——— */
+  /* ——— The rail: at the left edge, from the top of the window to its foot ——— */
+
+  .rail {
+    position: absolute;
+    z-index: 35;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    width: 3.5rem;
+    padding: max(0.5rem, env(safe-area-inset-top)) 0 max(0.5rem, env(safe-area-inset-bottom));
+    /* Where a window is too low for all of it, it is scrolled; no bar is drawn down it. */
+    overflow: hidden auto;
+    scrollbar-width: none;
+    border-right: 1px solid var(--color-hairline);
+    background: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  .rail .rail-piece {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--size-piece);
+    height: var(--size-piece);
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-piece);
+    cursor: pointer;
+    transition:
+      background-color var(--duration-feedback) var(--ease-feedback),
+      scale var(--duration-feedback) var(--ease-feedback);
+  }
+
+  .rail button.rail-piece:not(.key, [aria-pressed="true"]) {
+    background: transparent;
+  }
+
+  @media (hover: hover) {
+    .rail button.rail-piece:enabled:not(.key, [aria-pressed="true"]):hover {
+      background: var(--color-surface-raised);
+    }
+  }
+
+  .rail .rail-piece:enabled:active {
+    scale: 0.98;
+  }
+
+  /* Without its tile, as where the colours are forced, the piece in use is still gold. */
+  .rail .rail-piece[aria-pressed="true"] {
+    background: var(--color-action);
+    color: var(--color-on-action);
+  }
+
+  .rail[data-tiled] .rail-piece[aria-pressed="true"] {
+    background: transparent;
+  }
+
+  .rail .history-controls {
+    display: contents;
+  }
+
+  .rail .save-status {
+    flex: none;
+    padding: 0;
+  }
+
+  .rail-line {
+    flex: none;
+    width: 1.5rem;
+    height: 1px;
+    margin-block: 0.25rem;
+    background: var(--color-hairline);
+  }
+
+  .rail-foot {
+    margin-top: auto;
+  }
+
+  /* ——— A panel: part of the window, flat, parted by a hairline ——— */
 
   .side-panel {
     position: absolute;
@@ -427,123 +510,163 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    /* What scrolls ends inside the plate's cut line, not under it. */
-    padding-bottom: 0.375rem;
+    background: var(--color-surface);
+    color: var(--color-text);
     transition:
       translate var(--duration-panel-open) var(--ease-panel-open),
-      opacity var(--duration-panel-open) var(--ease-panel-open);
+      visibility 0s;
   }
 
-  /* A plate holds the keyboard only while what it holds is on its way (side-panel.tsx,
-     bar-plate.tsx): the ring is a piece's, and the light round the plate's edge says it waits. */
+  .side-panel[data-side="left"] {
+    top: 0;
+    bottom: 0;
+    left: 3.5rem;
+    width: 15.5rem;
+    border-right: 1px solid var(--color-hairline);
+  }
+
+  .side-panel[data-side="right"] {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 16rem;
+    padding-right: env(safe-area-inset-right);
+    border-left: 1px solid var(--color-hairline);
+  }
+
+  /* On a phone a panel comes from below, over the whole width, and stands on the bar. */
+  .side-panel[data-side="bottom"] {
+    right: 0;
+    bottom: calc(7rem + env(safe-area-inset-bottom));
+    left: 0;
+    border-top: 1px solid var(--color-hairline);
+    box-shadow: var(--shadow-2);
+  }
+
+  /* Folded, it is where it slid to: the left one under the rail, the others off the window. */
+  .side-panel[data-folded] {
+    visibility: hidden;
+    transition:
+      translate var(--duration-panel-close) var(--ease-panel-close),
+      visibility 0s linear var(--duration-panel-close);
+  }
+
+  .side-panel[data-folded][data-side="left"] {
+    translate: -100% 0;
+  }
+
+  .side-panel[data-folded][data-side="right"] {
+    translate: 100% 0;
+  }
+
+  .side-panel[data-folded][data-side="bottom"] {
+    translate: 0 calc(100% + 7rem + env(safe-area-inset-bottom));
+  }
+
+  /* A panel holds the keyboard only while what it holds is on its way (side-panel.tsx,
+     bar-plate.tsx): the ring is a piece's, and the light round the edge says it waits. */
   :is(.side-panel, .bar-plate):focus-visible {
     outline: none;
   }
 
-  .side-panel:is([data-side="left"], [data-side="right"]) {
-    top: 3.75rem;
-    bottom: 0.5rem;
-  }
-
-  .side-panel[data-side="left"] {
-    left: 0.5rem;
-  }
-
-  /* On a small phone lying down the dock has no room beside the panel: the panel ends above it,
-     one row of icons, and two on the narrowest (globals.css). */
-  @media (max-width: 47.999rem) {
-    .side-panel[data-side="left"] {
-      bottom: calc(3.625rem + max(0.25rem, env(safe-area-inset-bottom)));
-    }
-  }
-
-  @media (max-width: 37.499rem) {
-    .side-panel[data-side="left"] {
-      bottom: calc(6.5rem + max(0.25rem, env(safe-area-inset-bottom)));
-    }
-  }
-
-  .side-panel[data-side="right"] {
-    right: 0.5rem;
-  }
-
-  .side-panel[data-side="bottom"] {
-    right: 0.5rem;
-    bottom: calc(5rem + env(safe-area-inset-bottom));
-    left: 0.5rem;
-  }
-
-  .side-panel[data-leaving] {
-    opacity: 0;
-    transition:
-      translate var(--duration-panel-close) var(--ease-panel-close),
-      opacity var(--duration-panel-close) var(--ease-panel-close);
-  }
-
-  .side-panel[data-leaving][data-side="left"] {
-    translate: -100% 0;
-  }
-
-  .side-panel[data-leaving][data-side="right"] {
-    translate: 100% 0;
-  }
-
-  .side-panel[data-leaving][data-side="bottom"] {
-    translate: 0 40%;
-  }
-
-  @starting-style {
-    .side-panel {
-      opacity: 0;
-    }
-
-    .side-panel[data-side="left"] {
-      translate: -100% 0;
-    }
-
-    .side-panel[data-side="right"] {
-      translate: 100% 0;
-    }
-
-    .side-panel[data-side="bottom"] {
-      translate: 0 40%;
-    }
-  }
-
   .side-panel-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.25rem 0.25rem;
+    padding: max(0.5rem, env(safe-area-inset-top)) 0.5rem 0.25rem 1rem;
+  }
+
+  .side-panel-row {
+    grid-column: 1;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.75rem 0.75rem 0.5rem 1rem;
+    min-width: 0;
   }
 
-  .side-panel-head h2 {
+  .side-panel-fold {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .side-panel-name {
+    flex-wrap: wrap;
+    min-height: var(--size-control);
+  }
+
+  /* Under the title's row, the section's name has the whole width. */
+  .side-panel-row + .side-panel-name {
+    grid-column: 1 / -1;
+    padding-top: 0.5rem;
+  }
+
+  .side-panel-name h2 {
     margin-right: auto;
     @apply text-name;
+  }
+
+  /* The title, and under it whether it is saved; beside them undo and redo. */
+  .panel-book {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    margin-left: -0.5rem;
+  }
+
+  .history-controls {
+    display: flex;
+    flex: none;
+    gap: 0.125rem;
+  }
+
+  /* Level with the fold button and the title, not with the saved state under it. */
+  .side-panel-row > .history-controls {
+    align-self: flex-start;
+  }
+
+  /* Where a finger works the pieces are too wide to stand beside the title: it has the whole
+     width, and under it stand the saved state, undo, redo, and the fold button. */
+  @media (pointer: coarse) {
+    .side-panel[data-side="left"] .side-panel-head:has(.panel-book) {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+
+    .side-panel[data-side="left"] .side-panel-row:has(.panel-book),
+    .side-panel[data-side="left"] .panel-book {
+      display: contents;
+    }
+
+    .side-panel[data-side="left"] .panel-book > :first-child {
+      grid-column: 1 / -1;
+      grid-row: 1;
+    }
+
+    .side-panel[data-side="left"] .panel-book > .save-status {
+      grid-column: 1;
+      grid-row: 2;
+      align-self: center;
+    }
+
+    .side-panel[data-side="left"] .side-panel-head:has(.panel-book) > .side-panel-row > .history-controls {
+      grid-column: 2;
+      grid-row: 2;
+    }
+
+    .side-panel[data-side="left"] .side-panel-head:has(.panel-book) .side-panel-fold {
+      grid-column: 3;
+      grid-row: 2;
+    }
+
+    .side-panel[data-side="left"] .side-panel-head:has(.panel-book) .side-panel-name {
+      grid-column: 1 / -1;
+    }
   }
 
   .page-choice {
     display: flex;
     gap: 0.25rem;
-  }
-
-  /* Narrower than 360 px, the name, the page buttons, and the way out still stand in one row:
-     nearer to one another, their targets as large as ever. */
-  @media (max-width: 22.4375rem) {
-    .side-panel-head {
-      gap: 0.25rem;
-      padding-inline: 0.75rem 0.5rem;
-    }
-
-    .side-panel-head .turn-controls {
-      gap: 0;
-    }
-
-    .side-panel-head .turn-controls[data-compact] .page-count {
-      min-width: 3.25rem;
-      padding-inline: 0.25rem;
-    }
   }
 
   .side-panel-body {
@@ -552,20 +675,159 @@
     flex-direction: column;
     gap: 0.75rem;
     min-height: 0;
-    padding: 0.5rem 1rem 0.75rem;
+    padding: 0.5rem 1rem 1rem;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    /* A panel fades in where it stands. */
-    .side-panel,
-    .side-panel[data-leaving] {
-      translate: none !important;
-      transition:
-        opacity var(--duration-reduced) linear;
+  .panel-empty {
+    color: var(--color-text-muted);
+    @apply text-body;
+  }
+
+  /* The handle of a panel from below, by which it is pulled down. */
+  .side-panel[data-side="bottom"] .side-panel-head {
+    padding-top: 0.25rem;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .sheet-handle {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: 2rem;
+    height: 0.25rem;
+    margin-block: 0.125rem;
+    border-radius: 2px;
+    background: var(--color-border);
+  }
+
+  .side-panel[data-side="bottom"] .side-panel-fold {
+    grid-row: 2;
+  }
+
+  /* ——— The properties panel stands after the dock, over the book's window ——— */
+
+  .beside-book {
+    display: contents;
+  }
+
+  .beside {
+    position: fixed;
+    inset: 0;
+    z-index: 12;
+    pointer-events: none;
+    transition: opacity var(--duration-panel-open) var(--ease-panel-open);
+  }
+
+  .beside > * {
+    pointer-events: auto;
+  }
+
+  /* Folded, its button stands by itself in the upper right corner. */
+  .open-properties {
+    position: absolute;
+    top: max(0.5rem, env(safe-area-inset-top));
+    right: max(0.5rem, env(safe-area-inset-right));
+    border: 1px solid var(--color-hairline);
+    box-shadow: var(--shadow-2);
+  }
+
+  .key.open-properties {
+    background: var(--color-surface);
+  }
+
+  /* It comes and goes with the open book, by the cross-fade or on the movement's clock. */
+  .open-book[data-live="false"] ~ .beside-book > .beside {
+    opacity: 0;
+    transition: opacity var(--duration-panel-close) var(--ease-panel-close);
+  }
+
+  .open-book ~ .beside-book > .beside:is([data-moving="true"], [data-held="true"]) {
+    opacity: 1;
+    transition: none;
+  }
+
+  .open-book ~ .beside-book > .beside[data-moving="true"] {
+    opacity: var(--arrive, 0);
+  }
+
+  /* ——— A low window: a narrower rail, and no row or bar over the width ——— */
+
+  @media (max-height: 31.249rem) {
+    .rail {
+      gap: 0;
+      width: 3rem;
+      padding-block: 0;
+    }
+
+    .rail-line {
+      margin-block: 2px;
+    }
+
+    .side-panel[data-side="left"] {
+      left: 3rem;
+    }
+
+    .side-panel-head {
+      padding-top: 0.25rem;
     }
   }
+
+  /* What a panel holds comes one after another, from the top, as it opens. */
+  .side-panel:not([data-folded]) .side-panel-body > * {
+    animation: rise var(--duration-content) var(--ease-panel-open) backwards;
+  }
+
+  .side-panel-body > :nth-child(2) {
+    animation-delay: var(--duration-stagger) !important;
+  }
+
+  .side-panel-body > :nth-child(3) {
+    animation-delay: calc(2 * var(--duration-stagger)) !important;
+  }
+
+  .side-panel-body > :nth-child(4) {
+    animation-delay: calc(3 * var(--duration-stagger)) !important;
+  }
+
+  .side-panel-body > :nth-child(5) {
+    animation-delay: calc(4 * var(--duration-stagger)) !important;
+  }
+
+  .side-panel-body > :nth-child(6) {
+    animation-delay: calc(5 * var(--duration-stagger)) !important;
+  }
+
+  .side-panel-body > :nth-child(7) {
+    animation-delay: calc(6 * var(--duration-stagger)) !important;
+  }
+
+  .side-panel-body > :nth-child(8) {
+    animation-delay: calc(7 * var(--duration-stagger)) !important;
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 6px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    /* A panel stands or is gone at once, and what it holds fades in where it stands. */
+    .side-panel,
+    .side-panel[data-folded] {
+      translate: none !important;
+      transition: none;
+    }
+
+    .side-panel:not([data-folded]) .side-panel-body > * {
+      animation: fade-in var(--duration-reduced) linear backwards;
+      animation-delay: 0s !important;
+    }
+  }
+
   .bar-plate {
     position: fixed;
     z-index: 41;
@@ -629,7 +891,6 @@
 
   /* ——— A plate that waits: it stands at once, what it holds fades in (DESIGN.md, Waiting) ——— */
 
-  .side-panel-body > *,
   .bar-plate-body > * {
     animation: fade-in var(--duration-panel-change) var(--ease-panel-open);
   }
@@ -670,7 +931,6 @@
       animation: appear var(--duration-reduced) linear var(--duration-waiting) forwards;
     }
 
-    .side-panel-body > *,
     .bar-plate-body > * {
       animation-duration: var(--duration-reduced);
     }

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  dockRows,
+  fitsBoth,
   openBookLayout,
   pagesShown,
-  panelPlace,
-  cataloguePlace,
+  railWidth,
+  roomOf,
+  shapeOf,
+  sheetHeight,
   turnOf,
   BINDING,
   coverRect,
@@ -75,17 +77,22 @@ describe("where the open book lies", () => {
   const across = ({ right, spine, scale }: ReturnType<typeof openBookLayout>) =>
     right.x + right.width + (BINDING.block + BINDING.cover) * scale - (spine - BINDING.sliver * scale);
 
-  it.each([
-    ["a phone", phone, 0.9],
-    ["a tablet held upright", tablet, 0.92],
-  ] as const)("shows %s one page, the book most of the width, with sky on every side", (_, viewport, share) => {
-    const layout = openBookLayout(viewport);
+  it("shows a phone one page, the book 90% of the width, with sky on every side", () => {
+    const layout = openBookLayout(phone);
     expect(layout.left).toBeNull();
-    expect(across(layout) / viewport.width).toBeCloseTo(share, 2);
+    expect(across(layout) / phone.width).toBeCloseTo(0.9, 2);
     const left = layout.spine - BINDING.sliver * layout.scale;
-    expect(left).toBeCloseTo(viewport.width - left - across(layout), 0);
+    expect(left).toBeCloseTo(phone.width - left - across(layout), 0);
     expect(layout.right.y).toBeGreaterThan(40);
-    expect(viewport.height - layout.right.y - layout.right.height).toBeGreaterThan(40);
+    expect(phone.height - layout.right.y - layout.right.height).toBeGreaterThan(40);
+  });
+
+  it("gives an upright tablet one page as large as the room beside the rail allows, 12 px free", () => {
+    const layout = openBookLayout(tablet);
+    expect(layout.left).toBeNull();
+    const left = layout.spine - BINDING.sliver * layout.scale;
+    expect(left).toBeCloseTo(56 + 12, 0);
+    expect(left + across(layout)).toBeCloseTo(tablet.width - 12, 0);
   });
 
   it.each([laptop, tablet, phone])("says what its boards cover, from their far edge to their far edge, %o", (viewport) => {
@@ -256,66 +263,79 @@ describe("the corners a page is turned by", () => {
   });
 });
 
-describe("the lower edge and the panels (DESIGN.md, Layout)", () => {
+describe("the room of the editor (DESIGN.md, Layout and Spacing)", () => {
   const rects = (layout: ReturnType<typeof openBookLayout>) => [layout.left, layout.right].filter((rect) => rect !== null);
-  const below = (viewport: Viewport) => viewport.height - (openBookLayout(viewport).right.y + openBookLayout(viewport).right.height);
+  /** The boards' edges: what the book covers. */
+  const boards = (layout: ReturnType<typeof openBookLayout>) => coverRect(layout);
+  const small = { width: 320, height: 568, dpr: 2 };
+  const lying = { width: 844, height: 390, dpr: 3 };
+  const narrow = { width: 1100, height: 800, dpr: 1 };
+  const closed = { left: false, right: false };
 
-  it("keeps room below the book for the dock: two rows on a phone held upright, else one", () => {
-    expect(dockRows(390, 844)).toBe(2);
-    expect(dockRows(320, 568)).toBe(2);
-    expect(dockRows(820, 1180)).toBe(1);
-    expect(dockRows(1440, 900)).toBe(1);
-    // The dock is 68 px high in one row and 114 in two, and stands 12 px from the edge.
-    for (const viewport of [tablet, laptop, { width: 1024, height: 700, dpr: 1 }]) {
-      expect(below(viewport)).toBeGreaterThanOrEqual(88);
-    }
-    expect(below(phone)).toBeGreaterThanOrEqual(134);
+  it("reads a window as wide, a phone, or low", () => {
+    expect([shapeOf(laptop), shapeOf(tablet), shapeOf(narrow)]).toEqual(["wide", "wide", "wide"]);
+    expect([shapeOf(phone), shapeOf(small)]).toEqual(["phone", "phone"]);
+    expect([lying, { width: 667, height: 375 }, { width: 1200, height: 480 }].map(shapeOf)).toEqual(["low", "low", "low"]);
   });
 
-  it("keeps one row in a window on its side and low, where two would take a fifth of the page", () => {
-    expect(dockRows(844, 390)).toBe(1);
-    expect(dockRows(667, 375)).toBe(1);
-    expect(below({ width: 844, height: 390, dpr: 3 })).toBeGreaterThanOrEqual(68);
-    expect(below({ width: 844, height: 390, dpr: 3 })).toBeLessThan(100);
+  it("stands a rail 56 px wide, 48 in a low window, and none on a phone", () => {
+    expect([railWidth(laptop), railWidth(tablet), railWidth(lying), railWidth(phone)]).toEqual([56, 56, 48, 0]);
+  });
+
+  it("lets both panels stand from 1280 px, and one below that or in a low window", () => {
+    expect(fitsBoth(laptop)).toBe(true);
+    expect(fitsBoth({ width: 1280, height: 800, dpr: 1 })).toBe(true);
+    expect(fitsBoth(narrow)).toBe(false);
+    expect(fitsBoth({ width: 1440, height: 480, dpr: 1 })).toBe(false);
+  });
+
+  it("takes the rail, and each open panel, off the book's room at its side", () => {
+    expect(roomOf(laptop, closed)).toEqual({ left: 56, right: 0, top: 12, bottom: 84 });
+    expect(roomOf(laptop, { left: true, right: true })).toEqual({ left: 56 + 248, right: 256, top: 12, bottom: 84 });
+    // A low window: the dock stands upright at the right, and nothing lies under the book.
+    expect(roomOf(lying, closed)).toEqual({ left: 48, right: 112, top: 12, bottom: 12 });
+    expect(roomOf(lying, { left: false, right: true })).toEqual({ left: 48, right: 112 + 256, top: 12, bottom: 12 });
+    // A phone: the thin row over the book, and the bar of two rows under it.
+    expect(roomOf(phone, closed)).toEqual({ left: 0, right: 0, top: 56, bottom: 112 });
+  });
+
+  it("raises a phone's panels over the bar, 55% and 45% of the window, and never so high that the page is lost", () => {
+    expect(sheetHeight(phone, "left")).toBe(Math.round(844 * 0.55));
+    expect(sheetHeight(phone, "right")).toBe(Math.round(844 * 0.45));
+    expect(568 - 56 - 112 - sheetHeight(small, "left")).toBeGreaterThanOrEqual(180);
+    expect(roomOf(phone, { left: true, right: false }).bottom).toBe(112 + sheetHeight(phone, "left"));
   });
 
   it.each([
-    ["a laptop", laptop, 320],
-    ["a tablet held sideways", { width: 1000, height: 700, dpr: 2 }, 300],
-  ])("stands the properties panel at the right of %s, and the whole book moves aside", (_, viewport, size) => {
-    expect(panelPlace(viewport)).toEqual({ side: "right", size });
-    const layout = openBookLayout(viewport, "properties");
-    expect(layout.shown).toBe(2);
-    for (const rect of rects(layout)) {
-      expect(rect.x).toBeGreaterThanOrEqual(0);
-      expect(rect.x + rect.width).toBeLessThanOrEqual(viewport.width - size);
-      expect(rect.y + rect.height).toBeLessThanOrEqual(viewport.height - 70);
-    }
-    // In the middle of the room that is left.
-    expect(layout.spine).toBeCloseTo((viewport.width - size) / 2, 0);
-    expect(layout.right.x - layout.spine).toBeCloseTo(layout.spine - (layout.left!.x + layout.left!.width), 6);
+    ["a laptop", laptop, { left: false, right: false }],
+    ["a laptop, both panels open", laptop, { left: true, right: true }],
+    ["a laptop below 1280, one panel", narrow, { left: true, right: false }],
+    ["an upright tablet, its panel open", tablet, { left: true, right: false }],
+    ["a phone", phone, { left: false, right: false }],
+    ["a phone, the left panel up", phone, { left: true, right: false }],
+    ["a small phone, the left panel up", small, { left: true, right: false }],
+    ["a phone lying down, a panel open", lying, { left: false, right: true }],
+  ])("keeps the whole book in its room, in the middle of it: %s", (_, viewport, panels) => {
+    const layout = openBookLayout(viewport, panels);
+    const room = roomOf(viewport, panels);
+    const { x, y, width, height } = boards(layout);
+    // A page running on to the left of one page at a time is the sky's; else both boards stand in.
+    if (layout.shown === 2) expect(x).toBeGreaterThanOrEqual(room.left + 11);
+    expect(x + width).toBeLessThanOrEqual(viewport.width - room.right - 11);
+    expect(y).toBeGreaterThanOrEqual(room.top - 1);
+    expect(y + height).toBeLessThanOrEqual(viewport.height - room.bottom + 1);
+    if (layout.shown === 2) expect(layout.spine).toBeCloseTo(room.left + (viewport.width - room.left - room.right) / 2, 0);
+    for (const rect of rects(layout)) expect(rect.width * 4).toBeCloseTo(rect.height * 3, 6);
   });
 
-  it("raises it from the bottom of an upright tablet, and the page stays whole above it", () => {
-    expect(panelPlace(tablet)).toEqual({ side: "bottom", size: Math.round(1180 * 0.4) });
-    const layout = openBookLayout(tablet, "properties", 1400);
-    expect(layout.shown).toBe(openBookLayout(tablet).shown);
-    for (const rect of rects(layout)) {
-      expect(rect.y).toBeGreaterThanOrEqual(0);
-      expect(rect.y + rect.height).toBeLessThanOrEqual(tablet.height - panelPlace(tablet).size);
-    }
-  });
-
-  it.each([phone, { width: 320, height: 568, dpr: 2 }])(
-    "keeps a phone's page its size, and moves it up until what is selected stands in view ($width)",
+  it.each([phone, small])(
+    "keeps a phone's page its size under the right panel, and moves it up until what is selected stands in view ($width)",
     (viewport) => {
-      const { side, size } = panelPlace(viewport);
-      expect(side).toBe("bottom");
       const was = openBookLayout(viewport).right;
-      const foot = viewport.height - size;
+      const foot = viewport.height - 112 - sheetHeight(viewport, "right");
       /** Where a place so far down the page is seen, with the panel up. */
       const seenAt = (at: number) => {
-        const layout = openBookLayout(viewport, "properties", at);
+        const layout = openBookLayout(viewport, { left: false, right: true }, at);
         expect([layout.right.x, layout.right.width, layout.right.height]).toEqual([was.x, was.width, was.height]);
         return { top: layout.right.y, at: layout.right.y + at * layout.scale };
       };
@@ -333,32 +353,10 @@ describe("the lower edge and the panels (DESIGN.md, Layout)", () => {
     },
   );
 
-  it("shows a phone's whole page above the panel while nothing is selected, as for its paper", () => {
-    const layout = openBookLayout(phone, "properties");
-    expect(layout.right.y).toBeGreaterThanOrEqual(0);
-    expect(layout.right.y + layout.right.height).toBeLessThanOrEqual(phone.height - panelPlace(phone).size);
+  it("shows a phone's whole page above the right panel while nothing is selected", () => {
+    const layout = openBookLayout(phone, { left: false, right: true });
+    expect(layout.right.y + layout.right.height).toBeLessThanOrEqual(phone.height - 112 - sheetHeight(phone, "right"));
     expect(layout.right.width).toBeLessThan(openBookLayout(phone).right.width);
-  });
-
-  it("stands a catalogue at the left of a laptop, and from the bottom of a tablet and a phone", () => {
-    expect(cataloguePlace(laptop)).toEqual({ side: "left", size: 340 });
-    expect(cataloguePlace(tablet)).toEqual({ side: "bottom", size: Math.round(1180 * 0.45) });
-    expect(cataloguePlace(phone)).toEqual({ side: "bottom", size: Math.round(844 * 0.55) });
-    expect(cataloguePlace({ width: 844, height: 390, dpr: 3 })).toEqual({ side: "left", size: 340 });
-    // The book moves aside, or up, and stays whole.
-    const beside = openBookLayout(laptop, "catalogue");
-    for (const rect of rects(beside)) expect(rect.x).toBeGreaterThanOrEqual(340);
-    const above = openBookLayout(phone, "catalogue", 1400);
-    expect(above.right.y).toBeGreaterThanOrEqual(0);
-    expect(above.right.y + above.right.height).toBeLessThanOrEqual(phone.height - cataloguePlace(phone).size);
-  });
-
-  it("stands it at the left of a window too low to give it the bottom", () => {
-    expect(panelPlace({ width: 844, height: 390, dpr: 3 })).toEqual({ side: "left", size: 340 });
-    expect(panelPlace({ width: 667, height: 375, dpr: 2 })).toEqual({ side: "left", size: 300 });
-    expect(panelPlace({ width: 1200, height: 480, dpr: 1 })).toEqual({ side: "left", size: 340 });
-    const layout = openBookLayout({ width: 844, height: 390, dpr: 3 }, "properties");
-    for (const rect of rects(layout)) expect(rect.x).toBeGreaterThanOrEqual(340);
   });
 });
 
@@ -370,7 +368,7 @@ describe("the way from one layout to another", () => {
   ];
 
   it.each(sizes)("puts every page of the new one where it was in the old, at $width", (viewport) => {
-    const [was, now] = [openBookLayout(viewport), openBookLayout(viewport, "properties")];
+    const [was, now] = [openBookLayout(viewport), openBookLayout(viewport, { left: true, right: false })];
     const { x, y, scale } = glide(was, now);
     for (const side of ["left", "right"] as const) {
       const [from, to] = [was[side], now[side]];

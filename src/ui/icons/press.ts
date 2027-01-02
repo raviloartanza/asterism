@@ -4,7 +4,7 @@
  * its colour changes, as the styles do for a press. Every control is heard at once, so that no
  * piece has to ask for it; a press by the keyboard is a click as well.
  */
-import { durationOf } from "../dock";
+import { durationOf } from "../duration";
 
 const still = { translate: "0 0", rotate: "0deg" };
 const MOVES: Record<string, Keyframe[]> = {

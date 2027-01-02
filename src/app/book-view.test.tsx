@@ -34,6 +34,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   dock.remove();
+  localStorage.clear();
 });
 
 /** The book open, as the visitor's book hands it over. */
@@ -164,7 +165,8 @@ describe("the open book without graphics", () => {
   it("says where it lies, so that the sky under it is left alone", () => {
     const { container } = open();
     const book = container.querySelector<HTMLElement>("[data-book]")!;
-    const { x, y, width, height } = coverRect(openBookLayout({ width: 1440, height: 900, dpr: 1 }));
+    // Beside the left panel, which stands at the first opening.
+    const { x, y, width, height } = coverRect(openBookLayout({ width: 1440, height: 900, dpr: 1 }, { left: true, right: false }));
     expect(book).not.toBeNull();
     const said = [book.style.left, book.style.top, book.style.width, book.style.height].map((n) => Number.parseFloat(n));
     [x, y, width, height].forEach((n, at) => expect(said[at]).toBeCloseTo(n, 1));
