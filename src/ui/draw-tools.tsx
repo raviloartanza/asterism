@@ -5,7 +5,7 @@
  * tools, width and colour, the page buttons where they stand, and "Done". Width and colour
  * open a small plate, whose code comes with the panels'.
  */
-import { useCallback, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { Draw } from "@/app/use-draw";
 import { inkOn, type DrawTool, type Paper } from "@/book/types";
 import { BarPlate } from "./bar-plate";
@@ -60,6 +60,18 @@ export function DrawTools({
   const { settings } = draw;
   const [open, setOpen] = useState<{ kind: DrawPlate; byKey: boolean } | null>(null);
   const close = useCallback(() => setOpen(null), []);
+  // Opened by a pointer, the keyboard stays in the dock: Escape puts the plate away, and no
+  // more, before anything else takes it for "Done".
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setOpen(null);
+    };
+    window.addEventListener("keydown", away, true);
+    return () => window.removeEventListener("keydown", away, true);
+  }, [open]);
   const width = useRef<HTMLButtonElement>(null);
   const colour = useRef<HTMLButtonElement>(null);
   const press = (kind: DrawPlate) => (event: { detail: number }) => {

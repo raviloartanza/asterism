@@ -135,6 +135,19 @@ describe("Draw, a tool (DESIGN.md, Drawing: Draw in use)", () => {
     expect(drawings()).toHaveLength(2);
   });
 
+  it("puts a plate away by Escape and no more, wherever the keyboard is", async () => {
+    open();
+    await press("Draw");
+    // Opened by a pointer, the keyboard stays on the piece in the dock.
+    await press("Width");
+    await screen.findByRole("dialog", { name: "Width" });
+    await key("Escape", button("Width"));
+    expect(screen.queryByRole("dialog", { name: "Width" })).toBeNull();
+    expect(inDock()).toEqual(TOOLS);
+    await key("Escape", button("Width"));
+    expect(inDock()[3]).toBe("Draw");
+  });
+
   it("keeps each tool's width, set in a small plate with a line of the tool", async () => {
     const { keepTools } = open();
     await press("Draw");
