@@ -7,6 +7,7 @@
  * plate stands at once; what it holds (plate-content.tsx) may still be on its way.
  */
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useGhost } from "./use-ghost";
 
 export type Plate = "typeface" | "colour" | "mount" | "width";
 const NAMES: Record<Plate, string> = { typeface: "Typeface", colour: "Colour", mount: "Mount", width: "Width" };
@@ -83,6 +84,8 @@ export function BarPlate({
 }) {
   const waiting = !children;
   const plate = useRef<HTMLDivElement>(null);
+  // It goes back into the bar as it came out of it.
+  useGhost(plate);
   // Over the bar, or under it, and clear of the item either way, so that what is chosen is
   // seen on it; over the item only where neither side of it has the room.
   useLayoutEffect(() => {
@@ -99,6 +102,7 @@ export function BarPlate({
       element.style.bottom = "";
       element.style.maxHeight = `${to.room}px`;
       element.style.left = `${to.left}px`;
+      element.style.transformOrigin = `${to.left >= bar.right ? "0" : "100%"} ${at.top + at.height / 2 - to.top}px`;
       return;
     }
     const wanted = Math.min(element.offsetHeight, ENOUGH);
@@ -113,6 +117,7 @@ export function BarPlate({
     element.style.bottom = above ? `${window.innerHeight - edge}px` : "";
     element.style.maxHeight = `${room}px`;
     element.style.left = `${left}px`;
+    element.style.transformOrigin = `${at.left + at.width / 2 - left}px ${above ? "100%" : "0"}`;
   });
   useLayoutEffect(() => {
     if (!byKey) return;

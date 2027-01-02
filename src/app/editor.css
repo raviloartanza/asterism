@@ -925,6 +925,34 @@
     flex-direction: column;
     width: min(18.5rem, 100vw - 1rem);
     padding: 0.5rem;
+    /* Out of the piece it belongs to, and back into it (DESIGN.md, Motion). */
+    animation: pop var(--duration-pop) var(--ease-feedback);
+  }
+
+  .bar-plate[data-ghost] {
+    animation: pop-out var(--duration-pop-out) var(--ease-panel-close) forwards;
+  }
+
+  /* What it holds came in once: the copy that leaves does not bring it in again. */
+  .bar-plate[data-ghost] * {
+    animation: none !important;
+  }
+
+  @keyframes pop-out {
+    to {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bar-plate {
+      animation: fade-in var(--duration-reduced) linear;
+    }
+
+    .bar-plate[data-ghost] {
+      animation: fade-away var(--duration-reduced) linear forwards;
+    }
   }
 
   /* With room for the keyboard's ring round what stands at its edges, which a body that

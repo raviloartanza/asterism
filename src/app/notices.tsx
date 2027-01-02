@@ -36,7 +36,7 @@ function usePlaced(stack: RefObject<HTMLDivElement | null>, count: number) {
       made.removeAttribute("data-low");
       const at = made.getBoundingClientRect();
       const field = document.activeElement?.matches("textarea, input:not([type=range])") ? document.activeElement : null;
-      const kept = [field, ...document.querySelectorAll(".item-bar, .bar-plate")];
+      const kept = [field, ...document.querySelectorAll(".item-bar, .bar-plate:not([data-ghost])")];
       if (!kept.some((one) => one && covers(at, one.getBoundingClientRect()))) return;
       // Above the dock, above a docked item bar, and above a keyboard on the screen.
       const seen = window.visualViewport;

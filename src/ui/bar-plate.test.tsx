@@ -134,6 +134,21 @@ describe("the item bar's typeface and colour (DESIGN.md, The three places)", () 
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("is seen leaving, and is nothing to anyone while it does", async () => {
+    open();
+    // What plates of the tests before left behind is gone.
+    document.querySelectorAll("[data-ghost]").forEach((ghost) => ghost.remove());
+    await press(bar().getByRole("button", { name: "Typeface: Caveat" }));
+    fireEvent.pointerDown(document.body);
+    await act(async () => {});
+    const ghost = document.querySelector<HTMLElement>(".bar-plate[data-ghost]")!;
+    expect(ghost.getAttribute("aria-hidden")).toBe("true");
+    expect(ghost.inert).toBe(true);
+    expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(ghost.isConnected).toBe(false);
+  });
 });
 
 describe("where the plate stands", () => {
