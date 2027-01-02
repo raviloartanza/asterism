@@ -99,7 +99,7 @@ Every item has an `id`, a place (`x`, `y`), a size, a tilt, and one of five kind
 | Sticker | Name in the catalogue, or the id of a cut-out |
 | Tape | Pattern, length, and the seed of its torn ends |
 | Photo | Photo id, crop (a rectangle in the photo's own measure), mount, the seed of its torn edge and its tape, description |
-| Drawing | Strokes, in the order they were drawn: tool, colour or foil, width, points with pressure; description |
+| Drawing | Strokes, in the order they were drawn: tool, colour or foil, width, places (with pressure for the pen and gold); an eraser's way is a stroke of its own that takes from the strokes before it; a frame, the part of the drawing's own plane that its box on the page shows; description |
 
 **One book.** The settings name the visitor's book, and the application never shows or lists another. The first book is written when its figure is finished, with 12 blank pages. A second record exists only when a book could not be read: it stays in the store untouched, and the settings name the new one that was started in its place.
 
