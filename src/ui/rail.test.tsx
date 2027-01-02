@@ -36,6 +36,24 @@ describe("the rail", () => {
     expect(names().slice(0, 3)).toEqual(["Close the book", "Undo", "Stickers"]);
   });
 
+  // A window lower than all it holds cuts its foot off, Sky with it (DESIGN.md, In a low window).
+  it("says that more follows below, until it has been scrolled there", () => {
+    const heights = { clientHeight: 390, scrollHeight: 419 };
+    for (const [name, value] of Object.entries(heights)) {
+      Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => value });
+    }
+    try {
+      render(rail());
+      const bar = screen.getByRole("toolbar", { name: "Sections" });
+      expect(bar.dataset.more).toBe("down");
+      bar.scrollTop = 29;
+      fireEvent.scroll(bar);
+      expect(bar.dataset.more).toBe("up");
+    } finally {
+      for (const name of Object.keys(heights)) delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
+    }
+  });
+
   it("is one stop for the Tab key, and the arrows go along it", () => {
     render(rail());
     const stops = () => screen.getAllByRole("button").filter((button) => button.tabIndex === 0);

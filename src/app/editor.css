@@ -582,6 +582,37 @@
     padding: 0;
   }
 
+  /* The sign that the rail goes on below, where a window is too low for all of it: its foot
+     fades, with a chevron as on the item bar. */
+  .rail-more {
+    position: absolute;
+    z-index: 36;
+    bottom: 0;
+    left: 0;
+    width: calc(3rem - 1px);
+    height: 1.75rem;
+    background: linear-gradient(transparent, var(--color-surface) 75%);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--duration-feedback) var(--ease-feedback);
+  }
+
+  .rail-more::after {
+    content: "";
+    position: absolute;
+    bottom: 0.5rem;
+    left: calc(50% - 0.25rem);
+    width: 0.5rem;
+    height: 0.5rem;
+    border: solid var(--color-text);
+    border-width: 1.75px 1.75px 0 0;
+    rotate: 135deg;
+  }
+
+  .rail[data-more~="down"] + .rail-more {
+    opacity: 1;
+  }
+
   .rail-line {
     flex: none;
     width: 1.5rem;
