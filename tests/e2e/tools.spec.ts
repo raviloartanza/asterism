@@ -427,6 +427,31 @@ test("a box begun with a click is as wide as its words, and wraps at the margin 
   expect(Math.max(...widths)).toBeGreaterThan(wide - 30);
 });
 
+test("while a line is written it is broken only where the page breaks it", async ({ page }) => {
+  await takeBook(page);
+  const sheet = await box(emptyPage(page));
+  await page.mouse.dblclick(sheet.x + (200 * sheet.width) / 1080, sheet.y + (300 * sheet.width) / 1080);
+  const field = page.getByRole("textbox", { name: "Text" });
+  await expect(field).toBeFocused();
+  /** How many lines the field holds its words on. */
+  const lines = () =>
+    field.evaluate((element: HTMLTextAreaElement) => {
+      const { height } = element.style;
+      element.style.height = "0px";
+      const style = getComputedStyle(element);
+      const held = (element.scrollHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / parseFloat(style.lineHeight);
+      element.style.height = height;
+      return Math.round(held);
+    });
+  // Short of half the page at 44 units: one line, whatever was typed last.
+  const words = "A walk along the sea wall".split(" ");
+  for (const [at, word] of words.entries()) {
+    // With no space after it, which would give the box room to spare.
+    await page.keyboard.type(at ? ` ${word}` : word);
+    await expect.poll(lines, word).toBe(1);
+  }
+});
+
 test("bold by its keys, and a new box begins in the typeface last used, after a reload too", async ({ page }) => {
   await takeBook(page);
   await write(page, "Sea air");

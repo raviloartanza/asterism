@@ -708,9 +708,11 @@
      rest of the open book. */
   .page-field {
     /* Room round the words: a tall capital or a swash reaches past its box, and a field cuts
-       off what reaches past its own edge. */
+       off what reaches past its own edge. A hair less of it at the sides than around, since a
+       field needs that much more than the line as the page measures it: without it the last
+       word goes under while written, and comes back once it is put down. */
     margin: calc(-1 * var(--field-room));
-    padding: var(--field-room);
+    padding: var(--field-room) calc(var(--field-room) - 1px);
     width: calc(var(--field-width) + 2 * var(--field-room));
     -webkit-user-select: text;
     user-select: text;
