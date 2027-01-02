@@ -48,7 +48,8 @@
 | Tape | An item pulled from a roll to a length and an angle, with a repeating pattern and torn ends | Washi, strip, ribbon |
 | Photo | An item made from a picture on the visitor's device | Image, media |
 | Mount | How a photo is held on the page: none, white border, photo corners, taped, or torn edge | Frame, border style |
-| Drawing | An item made of the strokes drawn in one go | Doodle, sketch, path |
+| Drawing | An item made of the strokes drawn on one page from taking up Draw until "Done" | Doodle, sketch, path |
+| Stroke | One line of a drawing, from where the hand comes down to where it lifts | Path, segment |
 | Paper | The background of a page: its kind and its colour | Background, tone |
 | Filled page | A page that holds at least one item | Used page |
 | Map colours | The six tints of a hand-coloured chart: rubric, rose, ochre, verdigris, dusk, midnight | Palette, brand colours |

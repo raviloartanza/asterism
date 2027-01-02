@@ -87,7 +87,7 @@ Terms follow [GLOSSARY.md](../GLOSSARY.md). IndexedDB database `asterism`, with 
 | `pages` | `id` | Book id, paper (kind and colour), items in drawing order; an ink is a colour or "the paper's own", which follows the paper |
 | `photos` | `id` | The id of the book it was added to; the re-encoded picture and a small copy of it (480 px on the longer side) for the catalogue and the page overview, each as its bytes and type, because a WebKit that keeps nothing past the tab cannot store a Blob; its width, height, and when it was added |
 | `cutouts` | `id` | Photo id, the closed cutting line in the photo's own measure (at most 2,000 points), a name, whether "My stickers" lists it, the id of the book it was cut in, and when it was made |
-| `settings` | name | The id of the visitor's book, theme mode, the Asterism mark, last ink, finish, typeface, and photo mount, when the reminder was put away |
+| `settings` | name | The id of the visitor's book, theme mode, the Asterism mark, last ink, finish, typeface, and photo mount, the width and the colour of each drawing tool, when the reminder was put away |
 
 A **constellation** is 3 to 12 stars, each a point in a square of 1000 by 1000, and the lines between them as pairs in the order they were drawn. The square stands in the upper part of the cover, clear of its edges and of the place of the title, and `src/book/closed-book.ts` says where. The stars an unopened cover offers are one fixed, hand-placed set in `src/book`, the same for everybody.
 
@@ -99,7 +99,7 @@ Every item has an `id`, a place (`x`, `y`), a size, a tilt, and one of five kind
 | Sticker | Name in the catalogue, or the id of a cut-out |
 | Tape | Pattern, length, and the seed of its torn ends |
 | Photo | Photo id, crop (a rectangle in the photo's own measure), mount, the seed of its torn edge and its tape, description |
-| Drawing | Strokes: tool, colour or gold, width, points with pressure |
+| Drawing | Strokes, in the order they were drawn: tool, colour or foil, width, points with pressure; description |
 
 **One book.** The settings name the visitor's book, and the application never shows or lists another. The first book is written when its figure is finished, with 12 blank pages. A second record exists only when a book could not be read: it stays in the store untouched, and the settings name the new one that was started in its place.
 

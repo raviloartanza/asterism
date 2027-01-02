@@ -189,9 +189,9 @@ A tool stands in the dock only once it works. In a window lower than 500 px the 
 | Sticker, cut-out | Forward, back, copy, remove, Details | *Place*; for a cut-out also *Sticker*: its name and "Keep in My stickers" |
 | Tape | Forward, back, copy, remove, Details | *Roll*: the eight patterns. *Place* |
 | Photo | Crop, mount, cut out, copy, remove, Details | *Mount*. *Photo*: crop, cut out, replace, its description for screen readers. *Place* |
-| Drawing | Colour, width, copy, remove, Details | *Line*: colour, width, finish. *Place* |
+| Drawing | Colour, width, copy, remove, Details | *Line*: colour, width, finish, "Draw on", its description for screen readers. *Place* |
 | Nothing | No bar | *Paper*: the page it is for where two lie open, five papers, four colours, "Use for all pages" |
-| Draw, while in use | Over the dock and not at an item: pen, marker, gold, eraser, width, colour, "Done" | *Line* |
+| Draw, while in use | Over the dock and not at an item: pen, marker, gold, eraser, width, colour, "Done" | *Line*: colour with the free picker, width; it opens with "More colours" |
 
 *Place* is the same part for every item: size (for writing it stands in *Letters* instead) and tilt as figures with - and +, four arrows that move it (and two that make writing narrower and wider), forward, back, copy, remove. So nothing needs a drag (WCAG 2.5.7), and nothing that the bar leaves out is lost. A piece that the typeface in use cannot serve, such as italic with Caveat, is not in the bar.
 
@@ -227,6 +227,7 @@ No feature is left out on any device.
 | Mount, in the properties panel and as a plate at the bar | The five mounts | Each shows the upper left part of this very photo in that mount, near enough that edge, corner, tape, and tear are told apart at a glance, never a name alone; at least 56 px wide; its name is its tooltip and what a screen reader says; selected: a ring and a tick |
 | Crop | Shapes, slider, "Cancel", "Done" | The same plate as the item bar, in its place; on the phone above the dock |
 | Cutting table | Drawing, the line waiting, closed | One plate under the photo with the actions of the moment; the focus stays inside; Escape is "Cancel" and asks nothing |
+| Draw bar | Pen, marker, gold, eraser | The same plate as the item bar, over the dock. The tool in use is gold; "Done" stays in sight where the bar is longer than the window and slides |
 | Swatch row | Ink, paper, marker, finish | Selected: a ring and a tick |
 | Slider | Size, width, letter spacing, line spacing | Shows its value while dragged; a double click sets it back |
 | Page overview | Thumbnails, each with its number; add, move, and remove | Current page marked; dragged page lifts, and two buttons move it without a drag; an empty page shows its paper; a removed page leaves a notice with "Undo". It opens with the keyboard on the page the book lies open at, and an added page goes after the page in use and takes its paper |
@@ -286,6 +287,25 @@ Each mount is an asset and is made as one (Craft of Every Asset). It belongs to 
 **Cropping** happens on the page. It starts with "Crop" in the item bar or the panel, or with a double click on the photo. The frame stays where the photo is, and the rest of the picture shows round it at 35%, while the page steps back. The visitor moves the picture under the frame, enlarges it with the wheel, two fingers, or a slider, and pulls the frame by its corners and sides (a side shorter than 150 px on the screen holds no handle of its own, so that the corners stay clear); fine lines at the thirds stand in the frame while something moves. In the place of the item bar stand the shapes (Free, As taken, Square, Upright 3:4, Wide 4:3), the slider, "Cancel", and "Done". There is never a gap between picture and frame. Enter or a press beside the photo is "Done", Escape is "Cancel", and all of it is one step to undo. The mount is away meanwhile and comes back in 160 ms. By keyboard the arrow keys move the picture by 8 units and `+` and `-` enlarge it.
 
 **Cutting out** needs room, so "Cut out" lifts the photo off the page and holds it up large over the dimmed book, as the crop shows it. The visitor draws round the subject, in one line or in several: where the hand lifts, the line waits and is taken up again at its end, and "Close it" joins both ends straight. Two fingers, or the wheel, enlarge the photo up to five times while cutting, to cut finely; a stroke just begun when the second finger comes down is taken back. The line is smoothed a little as it is drawn, dashed in `gold` with a dark edge, so that it is seen on every photo. Once it is closed, all outside it fades and the piece stands there with its pale edge; then "Use it", "Again", or "Cancel". The piece takes the place of the photo on the page, with its subject exactly where it was, and joins "My stickers"; undo brings the photo back. Where a line crosses itself the largest shape it encloses is cut. A piece smaller than 40 units across is not cut, and one sentence says so.
+
+### Drawing
+
+A drawing is made on the page itself, and each tool leaves what its real counterpart would: ink that soaked into the paper, marker one can see through, foil that was pressed in.
+
+| Tool | What it leaves | Width in units | At first |
+| --- | --- | --- | --- |
+| Pen | Ink. It swells where the hand is slow or presses and thins where it is quick, its ends run out fine, and its edge is a little uneven, as ink on paper is | 4 to 24 | 8, the paper's own ink |
+| Marker | A broad line of even width with blunt, rounded ends. Where two lines cross it is darker; one line never darkens itself. It lies under the pen and the foil of its own drawing, and writing it passes over stays as dark as it was. On black paper, where nothing can soak in, it lies on top, like chalk | 16 to 80 | 40, the light tone of `ochre` |
+| Gold | The foil of the writing, in gold or in silver, swelling and thinning as the pen does | 6 to 30 | 12, gold |
+| Eraser | Nothing. It takes away what it passes over, of drawings alone: never writing, a photo, a sticker, or the paper | 16 to 120 | 48 |
+
+**Draw in use.** The draw bar stands over the dock, and the book gives it its room once, as it does for a panel: no part of a page lies under the bar. It holds the four tools, the one in use in gold, then width and colour, then "Done", which is always in sight. Each tool keeps its own width and colour, also after a reload. Width opens a small plate with a slider and above it a real line of the tool, in its colour and its width on the page's paper, which changes as the slider moves. Colour opens the same plate as at writing, without the finishes: for the pen and the marker the inks, and as the last piece "More colours", which opens the panel with the free picker; for gold the two foils; for the eraser the piece is disabled. The pointer over the page is a ring as wide as the line will be, with a light and a dark edge, never smaller than 6 px.
+
+**One drawing** is what was drawn on a page from taking up Draw until "Done". It lies over what was there before, and each stroke is one step to undo. A stroke ends where the page ends, and where two pages lie open each has a drawing of its own. Turning the page ends the drawing and the next stroke begins another; so do Escape, another tool, and closing the book, and nothing drawn is lost by any of them. After "Done" the drawing is selected. It is selected by its strokes, never by the empty room between them, so what lies there stays within reach. A double click on it, or "Draw on" in the panel, takes up Draw again in the same drawing. The eraser works on every drawing of the page that it meets; one of which nothing is left is gone, and the frame of the others fits what is left.
+
+**Afterwards** colour changes its pen and marker strokes, finish turns its pen strokes into foil and back, and width makes all its strokes wider or narrower by the same share. Enlarged, it grows with its strokes.
+
+**The hand.** The line is under the pointer at once, and it is smoothed just enough to take the tremble out and never so much that handwriting loses its corners. With a mouse or a finger its width follows the speed, with a stylus the pressure. From the first touch of a stylus the hand that rests on the page and its fingers draw nothing until "Done", and the eraser end of a stylus erases. A second finger takes back a stroke just begun.
 
 ### Stickers
 
@@ -389,7 +409,7 @@ Techniques for realistic scenes that Asterism leaves out: planar reflection, cau
 - Keyboard in an open book: Tab moves between items on a page in reading order, arrow keys move the selected item by 8 units (1 with Alt), `+` and `-` change its size, `[` and `]` tilt it, Delete removes it, and with nothing selected the arrow keys turn the page.
 - Write by keyboard: Enter on Write takes the tool and sends the keyboard to the page last written on, or the first in view; Enter there begins a text box at the next free place. Escape puts the tool away.
 - Words that stand on the turning sky (the line of a first visit) are parted from it letter by letter with the surface colour, so that no star turns into a letter and no cloud takes their contrast, however the whirl stands.
-- Screen readers read a page as its text boxes in reading order, photos with the description the visitor gave, and stickers by name.
+- Screen readers read a page as its text boxes in reading order, photos with the description the visitor gave, stickers by name, and a drawing as "Drawing" with the description the visitor gave it.
 - Status messages (saved, exported, storage full) are announced without taking the focus.
 
 ## Voice and Tone
@@ -420,7 +440,7 @@ Short, calm, and concrete. A little wonder is welcome in the sky and never appea
 | Several photos chosen | "Click a photo, or drag it onto the page.", on touch "Tap a photo to put it on the page." | "Upload complete" |
 | A picture that cannot be read | "This picture can't be read. Try a JPEG, PNG, or WebP."; of several: "2 of 9 pictures can't be read." | "Unsupported MIME type" |
 | A picture that is too large | "This picture is too large. It can have up to 40 MB and 50 megapixels." | "Payload too large" |
-| A photo's description | "What does it show? For someone who can't see it." | "Alt text" |
+| The description of a photo or a drawing | "What does it show? For someone who can't see it." | "Alt text" |
 | A piece too small to cut | "Draw round something larger." | "Invalid path" |
 | A file that is not a book | "This file isn't an Asterism book." | "Parse error" |
 | Storage full | "This browser has no room left. Your last change isn't saved. Save the book as a file now." | "Oops! Something went wrong" |
