@@ -1,9 +1,14 @@
-/** The box an item takes on its page: of a photo, with what its mount adds round the print. */
+/**
+ * The box an item takes on its page: of a photo, with what its mount adds round the print; of
+ * a sticker, with its edge.
+ */
 import { mountMargin } from "@/book/photo";
 import type { Item } from "@/book/types";
+import { edgeOf } from "@/stickers/edge";
 import { keptOnPage } from "./geometry";
 
-export const marginOf = (item: Item) => (item.kind === "photo" ? mountMargin(item) : 0);
+export const marginOf = (item: Item) =>
+  item.kind === "photo" ? mountMargin(item) : item.kind === "sticker" ? edgeOf(item.width, item.height) : 0;
 
 /** The item's outer edge, which the handles, the guide lines, and the keys' limits take. */
 export function outerOf(item: Item) {

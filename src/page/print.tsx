@@ -1,15 +1,23 @@
 "use client";
 
 /**
- * A photo on the flat page: the very picture drawPage lays down, on a canvas of its own at the
- * screen's density, painted anew only when what it shows changes. The canvas reaches past the
- * item's box as far as its shadow and its tape do.
+ * A photo or a sticker on the flat page: the very picture drawPage lays down, on a canvas of
+ * its own at the screen's density, painted anew only when what it shows changes. The canvas
+ * reaches past the item's box as far as its shadow and its tape do.
  */
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
-import type { Paper, Photo } from "@/book/types";
+import type { Paper, Photo, Sticker } from "@/book/types";
+import { EDGE_SHADOW } from "@/stickers/edge";
+import { shapeFor } from "./cutouts";
 import { marginOf } from "./item-box";
 import { bleedOf, paintPhoto } from "./mounts";
 import { holdPhotos, peekPhotos, type Held } from "./photos";
+import { paintSticker } from "./sticker";
+
+const lookOf = (item: Photo | Sticker) =>
+  item.kind === "photo"
+    ? [item.photo, item.crop, item.mount, item.seed, item.width, item.height]
+    : [item.cutout, item.width, item.height];
 
 export function Print({
   item,
@@ -17,7 +25,7 @@ export function Print({
   density,
   onReturned,
 }: {
-  item: Photo;
+  item: Photo | Sticker;
   tone: Paper["tone"];
   density: number;
   /** Given while its mount is coming back after a crop: it fades in, and then says so. */
@@ -25,11 +33,9 @@ export function Print({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const painted = useRef("");
-  const bleed = bleedOf(item);
-  const out = marginOf(item) + bleed;
+  const out = marginOf(item) + (item.kind === "photo" ? bleedOf(item) : EDGE_SHADOW);
   const size = { width: Math.ceil((item.width + out * 2) * density), height: Math.ceil((item.height + out * 2) * density) };
-  const { photo, crop, mount, seed, width, height } = item;
-  const look = JSON.stringify([photo, crop, mount, seed, width, height, tone, density]);
+  const look = JSON.stringify([...lookOf(item), tone, density]);
 
   useLayoutEffect(() => {
     if (painted.current === look) return;
@@ -38,10 +44,11 @@ export function Print({
       if (context) {
         context.setTransform(density, 0, 0, density, size.width / 2, size.height / 2);
         context.clearRect(-size.width, -size.height, size.width * 2, size.height * 2);
-        paintPhoto(context, item, held.of(item, density), tone, density);
+        if (item.kind === "photo") paintPhoto(context, item, held.of(item, density), tone, density);
+        else paintSticker(context, item, held.of(item, density), density);
         canvas.current!.dataset.drawn = "";
         // One painted without its picture is tried again at the next chance.
-        if (!held.missing) painted.current = look;
+        if (!held.missing && (item.kind === "photo" || shapeFor(item.cutout))) painted.current = look;
       }
       held.release();
     };

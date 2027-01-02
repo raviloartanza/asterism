@@ -3,11 +3,11 @@
  * write is under way further changes gather, and go together as soon as it ends, so there is
  * never a queue. There is no pause before a write, because WebKit drops one asked for while
  * the page is being left; for the same reason a hidden page writes what has gathered without
- * waiting. One page is one write. What could not be written is kept, and goes again with the
- * next change.
+ * waiting. One page is one write, and a cut-out goes in the same one as the page that shows
+ * it. What could not be written is kept, and goes again with the next change.
  */
 import { recordOf, type BookRecord } from "@/book/record";
-import type { Book, Page } from "@/book/types";
+import type { Book, Cutout, Page } from "@/book/types";
 import type { Failure, Storage } from "@/storage/storage";
 
 /** How long a change waits, in milliseconds, before it is said to be saving. */
@@ -39,8 +39,9 @@ export function createSaver({
   ended?: (failure: Failure | null) => void;
 }) {
   let latest = stored ?? book;
-  /** What is not written yet: pages by id, and the record. */
+  /** What is not written yet: pages by id, the record, and cut-outs, null for one taken away. */
   const pages = new Set<string>(stored ? [] : book.pages.map((page) => page.id));
+  const cutouts = new Map<string, Cutout | null>(stored ? [] : book.cutouts.map((cutout) => [cutout.id, cutout]));
   let record = !stored;
   /** Whether what is not written holds anything of the visitor's doing: words, not the page seen. */
   let content = !stored;
@@ -56,7 +57,7 @@ export function createSaver({
   let state: SaveState = content ? "saving" : "saved";
   let noticing: ReturnType<typeof setTimeout> | undefined;
 
-  const unwritten = () => record || pages.size > 0;
+  const unwritten = () => record || pages.size > 0 || cutouts.size > 0;
 
   const tell = () => {
     clearTimeout(noticing);
@@ -79,19 +80,30 @@ export function createSaver({
     gathered = false;
     if (stopped || !unwritten()) return;
     const its = latest.pages.filter((page) => pages.has(page.id));
-    const sent = { record, content, since };
+    const sent = { record, content, since, cutouts: new Map(cutouts) };
     pages.clear();
+    cutouts.clear();
     record = false;
     content = false;
     since = null;
-    // The record goes with any pages that changed it, all or none; a page alone by itself.
-    const asked = sent.record ? [storage.saveBook(recordOf(latest), its)] : its.map((page) => storage.savePage(page));
+    // The record goes with any pages that changed it, all or none; so do cut-outs with the
+    // pages that show them; a page alone by itself.
+    const cuts = sent.cutouts.size
+      ? {
+          put: [...sent.cutouts.values()].filter((cutout) => cutout !== null),
+          gone: [...sent.cutouts].flatMap(([id, cutout]) => (cutout ? [] : [id])),
+        }
+      : undefined;
+    const asked =
+      sent.record || cuts ? [storage.saveBook(recordOf(latest), its, cuts)] : its.map((page) => storage.savePage(page));
     const done: Promise<void> = Promise.all(asked).then((results) => {
       sending.delete(done);
       const failure = results.flatMap((result) => (result.ok ? [] : [result.failure]))[0] ?? null;
       failing = failure !== null;
       if (failure) {
         its.forEach((page) => pages.add(page.id));
+        // What has changed again since is newer than what failed.
+        for (const [id, cutout] of sent.cutouts) if (!cutouts.has(id)) cutouts.set(id, cutout);
         record ||= sent.record;
         content ||= sent.content;
         since = sent.since ?? since;
@@ -116,13 +128,21 @@ export function createSaver({
       if (next === latest) return;
       const was = new Map<string, Page>(latest.pages.map((page) => [page.id, page]));
       const changed = next.pages.filter((page) => was.get(page.id) !== page);
+      const had = new Map(latest.cutouts.map((cutout) => [cutout.id, cutout]));
+      const cut: [string, Cutout | null][] = [];
+      if (next.cutouts !== latest.cutouts) {
+        for (const cutout of next.cutouts) if (had.get(cutout.id) !== cutout) cut.push([cutout.id, cutout]);
+        const has = new Set(next.cutouts.map((cutout) => cutout.id));
+        for (const id of had.keys()) if (!has.has(id)) cut.push([id, null]);
+      }
       const [before, after] = [recordOf(latest), recordOf(next)];
       latest = next;
       const moved = JSON.stringify(before) !== JSON.stringify(after);
-      if (!changed.length && !moved) return;
+      if (!changed.length && !cut.length && !moved) return;
       changed.forEach((page) => pages.add(page.id));
+      for (const [id, cutout] of cut) cutouts.set(id, cutout);
       record ||= moved;
-      if (changed.length > 0 || substance(before) !== substance(after)) {
+      if (changed.length > 0 || cut.length > 0 || substance(before) !== substance(after)) {
         content = true;
         since ??= Date.now();
       }

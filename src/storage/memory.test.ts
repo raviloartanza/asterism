@@ -155,7 +155,7 @@ describe("storage of photos (docs/ARCHITECTURE.md, Data Model)", () => {
     await storage.putPhoto(picture("used", "b"));
     await storage.putPhoto(picture("unused", "b"));
     await storage.putPhoto(picture("elsewhere", "c"));
-    await storage.deleteUnusedPhotos("b", new Set(["used"]));
+    await storage.deleteUnused("b", new Set(["used"]), new Set());
     expect([...storage.stores.photos.keys()]).toEqual(["used", "elsewhere"]);
   });
 

@@ -89,6 +89,56 @@
     scale: 1.2;
   }
 
+  /* The line round a sticker's own shape: gold on a hair of dark, as thin at every size. */
+  .frame-line {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: visible;
+    fill: none;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+
+  .frame-line path {
+    vector-effect: non-scaling-stroke;
+  }
+
+  .frame-line .grip-edge {
+    stroke-width: 3;
+    stroke-opacity: 0.7;
+  }
+
+  .frame-line .grip-gold {
+    stroke-width: 1.25;
+  }
+
+  /* A sticker is taken by its paper alone: a press beside it goes to what lies below. */
+  .page-box[data-sticker] {
+    pointer-events: none;
+  }
+
+  .sticker-hit {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: visible;
+    fill: transparent;
+  }
+
+  .sticker-hit path {
+    pointer-events: visiblePainted;
+  }
+
+  /* One smaller than a finger is taken from as far round as one, as a few words are. */
+  .page-box[data-sticker="small"]::before {
+    pointer-events: auto;
+  }
+
+  .page-box[data-sticker="true"]::before {
+    content: none;
+  }
+
   /* Gold, with a thin dark edge, so that it is seen on each of the four papers. */
   .grip-edge {
     stroke: var(--color-black);

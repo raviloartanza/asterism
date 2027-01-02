@@ -4,7 +4,8 @@
  * serves thumbnails and the page overview, a copy of middle size most of an open page, and the
  * whole picture only what is drawn large.
  */
-import type { Item, Photo } from "@/book/types";
+import type { Item, Photo, Sticker } from "@/book/types";
+import { shapeFor } from "./cutouts";
 import { SMALL_EDGE } from "./photo-rewrite";
 
 /** A stored photo, as whoever keeps them gives it. */
@@ -62,11 +63,20 @@ export async function naturalSize(id: string) {
 
 const key = (id: string, level: Level) => `${level} ${id}`;
 
-/** The copy that has pixels enough for a print drawn with `pixels` to a page unit. */
-function levelOf(item: Photo, source: PhotoSource, pixels: number): Level {
+/** What an item draws of a stored photo: which one, and how many of its pixels go across it. */
+type Shown = { photo: string; across: number };
+
+function shownFrom(item: Item): Shown | null {
+  if (item.kind === "photo") return { photo: item.photo, across: item.crop.width };
+  const shape = item.kind === "sticker" ? shapeFor(item.cutout) : null;
+  return shape && { photo: shape.photo, across: shape.box.width };
+}
+
+/** The copy that has pixels enough for an item drawn with `pixels` to a page unit. */
+function levelOf(item: Item, { across }: Shown, source: PhotoSource, pixels: number): Level {
   const longer = Math.max(source.width, source.height);
-  /** How long the whole picture's longer side would be, drawn as its print is. */
-  const drawn = ((item.width * pixels) / item.crop.width) * longer;
+  /** How long the whole picture's longer side would be, drawn as this of it is. */
+  const drawn = ((item.width * pixels) / across) * longer;
   if (drawn <= SMALL_EDGE / TO_SPARE) return "small";
   return drawn <= MID / TO_SPARE && longer > MID ? "mid" : "whole";
 }
@@ -125,7 +135,7 @@ export function decodedPhoto(id: string, level: Level): Decoded | null {
 
 export type Held = {
   /** The picture to draw an item's print from; null where it cannot be had. */
-  of(item: Photo, pixels: number): Decoded | null;
+  of(item: Photo | Sticker, pixels: number): Decoded | null;
   /** Whether any of them is not there. */
   missing: boolean;
   release(): void;
@@ -138,24 +148,24 @@ export type Held = {
 export async function holdPhotos(items: readonly Item[], pixels: number): Promise<Held> {
   const taken: Entry[] = [];
   const got = new Map<string, Decoded | null>();
-  const name = (item: Photo) => `${item.id} ${item.photo}`;
   let missing = false;
   await Promise.all(
     items.map(async (item) => {
-      if (item.kind !== "photo") return;
-      const source = await sourceOf(item.photo);
+      const shown = shownFrom(item);
+      if (!shown) return;
+      const source = await sourceOf(shown.photo);
       if (!source) return void (missing = true);
-      const entry = entryOf(item.photo, levelOf(item, source, pixels), source);
+      const entry = entryOf(shown.photo, levelOf(item, shown, source, pixels), source);
       entry.held++;
       taken.push(entry);
       await entry.ready;
-      if (entry.decoded) got.set(name(item), entry.decoded);
+      if (entry.decoded) got.set(item.id, entry.decoded);
       else missing = true;
     }),
   );
   let released = false;
   return {
-    of: (item) => got.get(name(item)) ?? null,
+    of: (item) => got.get(item.id) ?? null,
     missing,
     release() {
       if (released) return;
@@ -173,11 +183,12 @@ export async function holdPhotos(items: readonly Item[], pixels: number): Promis
 export function peekPhotos(items: readonly Item[], pixels: number): Held | null {
   const got = new Map<string, Decoded>();
   for (const item of items) {
-    if (item.kind !== "photo") continue;
-    const source = arrived.get(item.photo);
-    const found = source && decodedPhoto(item.photo, levelOf(item, source, pixels));
+    const shown = shownFrom(item);
+    if (!shown) continue;
+    const source = arrived.get(shown.photo);
+    const found = source && decodedPhoto(shown.photo, levelOf(item, shown, source, pixels));
     if (!found) return null;
-    got.set(`${item.id} ${item.photo}`, found);
+    got.set(item.id, found);
   }
-  return { of: (item) => got.get(`${item.id} ${item.photo}`) ?? null, missing: false, release: () => {} };
+  return { of: (item) => got.get(item.id) ?? null, missing: false, release: () => {} };
 }

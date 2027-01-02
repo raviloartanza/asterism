@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { newBook, newTextBox } from "@/book/new";
+import { newPhoto } from "@/book/photo";
 import { READY_STYLES } from "@/book/styles";
 import { PAGE_WIDTH, type Photo, type TextBox } from "@/book/types";
 import { createBookStore } from "@/store/book-store";
@@ -506,5 +507,92 @@ describe("photos on a page (DESIGN.md, Photos and Mounts)", () => {
     // Free again leaves the frame as it is.
     act(() => result.current.shapeCrop("free"));
     expect(result.current.selection!.crop!.item).toEqual(draft.item);
+  });
+});
+
+describe("a cut-out on a page", () => {
+  const cutout = { id: "c", bookId: "id0", photo: "f", line: [[0, 0], [200, 0], [200, 200]] as [number, number][], name: "Cut-out 1", kept: true, added: 1 };
+
+  const open = () => {
+    let next = 0;
+    const store = createBookStore();
+    const book = newBook({ title: "", now: 1, makeId: () => `id${next++}` });
+    const photo = newPhoto({ id: "p", photo: "f", x: 500, y: 500, mount: "none", seed: 1, natural: { width: 800, height: 600 } });
+    book.pages[0].items.push({ ...photo, width: 400, height: 300 });
+    store.open(book);
+    const { result } = renderHook(() => useEditing(store));
+    return { store, result, pageId: book.pages[0].id, items: () => store.book()!.pages[0].items };
+  };
+
+  it("takes the photo's place, where its subject was, and one step brings the photo back", () => {
+    const { store, result, pageId, items } = open();
+    act(() => result.current.cut(pageId, "p", cutout));
+    expect(items()).toEqual([{ id: "p", kind: "sticker", cutout: "c", x: 350, y: 400, width: 100, height: 100, tilt: 0 }]);
+    expect(store.book()!.cutouts).toEqual([cutout]);
+    expect(result.current.selection).toMatchObject({ pageId, itemId: "p" });
+    act(() => void store.undo());
+    expect(items()[0].kind).toBe("photo");
+    expect(store.book()!.cutouts).toEqual([]);
+  });
+
+  it("is put on a page from My stickers, and selected", () => {
+    const { result, pageId, items, store } = open();
+    act(() => void store.apply({ type: "set-cutout", cutout }));
+    let id: string | undefined;
+    act(() => void (id = result.current.addSticker(pageId, "c")));
+    expect(items()[1]).toMatchObject({ id, kind: "sticker", cutout: "c", x: 540, y: 720, width: 360, height: 360 });
+    expect(result.current.selection).toMatchObject({ itemId: id });
+    act(() => void (id = result.current.addSticker(pageId, "gone")));
+    expect(id).toBeUndefined();
+    expect(items()).toHaveLength(2);
+  });
+
+  it("never lies exactly on another when it is put by a press, so that it is seen to come", () => {
+    const { result, pageId, items, store } = open();
+    act(() => void store.apply({ type: "set-cutout", cutout }));
+    for (let round = 0; round < 3; round++) act(() => void result.current.addSticker(pageId, "c"));
+    const [, first, second, third] = items();
+    expect([first, second, third].map((item) => [item.x, item.y])).toEqual([
+      [540, 720],
+      [604, 784],
+      [668, 848],
+    ]);
+    // Where it is let go, it lies where it was let go.
+    act(() => void result.current.addSticker(pageId, "c", { x: 540, y: 720 }));
+    expect(items()[4]).toMatchObject({ x: 540, y: 720 });
+  });
+
+  it("is sized as a photo is, by a step and by a figure", () => {
+    const { result, pageId, items } = open();
+    act(() => result.current.cut(pageId, "p", cutout));
+    act(() => result.current.resize(pageId, "p", 50));
+    expect(items()[0]).toMatchObject({ width: 150, height: 150 });
+    act(() => result.current.set(pageId, "p", { size: 50 }));
+    expect(items()[0]).toMatchObject({ width: 540, height: 540 });
+  });
+
+  it("is renamed, and taken out of My stickers, with no page changed", () => {
+    const { result, pageId, items, store } = open();
+    act(() => result.current.cut(pageId, "p", cutout));
+    const before = store.book()!.pages;
+    const hold = {};
+    act(() => result.current.rename("c", "Her", hold));
+    act(() => result.current.rename("c", "Heron", hold));
+    expect(store.book()!.cutouts[0].name).toBe("Heron");
+    act(() => result.current.keep("c", false));
+    expect(store.book()!.cutouts[0].kept).toBe(false);
+    expect(store.book()!.pages).toBe(before);
+    // The typing was one step.
+    act(() => void store.undo());
+    act(() => void store.undo());
+    expect(store.book()!.cutouts[0].name).toBe("Cut-out 1");
+    expect(items()).toHaveLength(1);
+  });
+
+  it("keeps a name to what a name may hold", () => {
+    const { result, pageId, store } = open();
+    act(() => result.current.cut(pageId, "p", cutout));
+    act(() => result.current.rename("c", "x".repeat(200)));
+    expect(store.book()!.cutouts[0].name).toHaveLength(60);
   });
 });

@@ -6,7 +6,8 @@
 import { FIGURE_MAX, FIGURE_MIN, SQUARE, type Constellation, type Line, type Point } from "./constellation";
 import type { BookRecord } from "./record";
 import { TYPEFACES } from "./typefaces";
-import { ALIGNMENTS, DESCRIPTION, FINISHES, LETTER_SPACING, LINE_SPACING, MAX_PAGES, MOUNTS, NAMED_COLOURS, PAGE_HEIGHT, PAGE_WIDTH, PAPER_KINDS, PAPER_TONES, PAPER_INK, PHOTO_EDGE, SCHEMA_VERSION, type Book, type Colour, type Crop, type Item, type Page, type Paper, type Photo, type TextBox, SIZE } from "./types";
+import { MAX_CUT_POINTS } from "./cut-line";
+import { ALIGNMENTS, CUTOUT_NAME, MAX_CUTOUTS, DESCRIPTION, FINISHES, LETTER_SPACING, LINE_SPACING, MAX_PAGES, MOUNTS, NAMED_COLOURS, PAGE_HEIGHT, PAGE_WIDTH, PAPER_KINDS, PAPER_TONES, PAPER_INK, PHOTO_EDGE, SCHEMA_VERSION, type Book, type Colour, type Crop, type Cutout, type Item, type Page, type Paper, type Photo, type Sticker, type TextBox, SIZE } from "./types";
 
 export type Read<T> = { ok: true; value: T } | { ok: false; at: string };
 
@@ -144,8 +145,30 @@ const photo = record<Photo>({
   description: text(DESCRIPTION),
 });
 
-const item: Reader<Item> = (value, at) =>
-  (value as { kind?: unknown } | null | undefined)?.kind === "photo" ? photo(value, at) : textBox(value, at);
+const sticker = record<Sticker>({
+  ...placed,
+  kind: oneOf("sticker"),
+  height: number(1, PAGE_HEIGHT * 2),
+  cutout: id,
+});
+
+const onPhoto = number(0, PHOTO_EDGE);
+const cutPoint: Reader<readonly [number, number]> = (value, at) => list(onPhoto, 2, 2)(value, at) as [number, number];
+
+const cutout = record<Cutout>({
+  id,
+  bookId: id,
+  photo: id,
+  line: list(cutPoint, MAX_CUT_POINTS, 3),
+  name: text(CUTOUT_NAME),
+  kept: flag,
+  added: time,
+});
+
+const item: Reader<Item> = (value, at) => {
+  const kind = (value as { kind?: unknown } | null | undefined)?.kind;
+  return kind === "photo" ? photo(value, at) : kind === "sticker" ? sticker(value, at) : textBox(value, at);
+};
 
 const star = record<Point>({ x: number(0, SQUARE), y: number(0, SQUARE) });
 const starNumber = number(0, FIGURE_MAX - 1, true);
@@ -193,8 +216,9 @@ const cover = {
 };
 
 const book: Reader<Book> = (value, at) => {
-  const read = record<Book>({ ...cover, pages: list(page, MAX_PAGES, 1) })(value, at);
+  const read = record<Book>({ ...cover, pages: list(page, MAX_PAGES, 1), cutouts: since(list(cutout, MAX_CUTOUTS), []) })(value, at);
   distinct(read.pages, join(at, "pages"));
+  distinct(read.cutouts, join(at, "cutouts"));
   read.pages.forEach((entry, index) => {
     refuseUnless(entry.bookId === read.id, join(at, `pages.${index}.bookId`));
   });
@@ -223,5 +247,6 @@ export const readBook = reading(book);
 export const readRecord = reading(bookRecord);
 export const readPage = reading(page);
 export const readItem = reading(item);
+export const readCutout = reading(cutout);
 export const readPaper = reading(paper);
 export const readConstellation = reading(constellation);

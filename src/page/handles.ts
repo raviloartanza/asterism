@@ -21,7 +21,12 @@ export type Grip = keyof typeof GRIPS;
 
 type Box = { x: number; y: number; width: number; height: number; tilt: number };
 /** The frame, in CSS pixels of its page: its middle, its sides, and its tilt. */
-export type Frame = Box;
+export type Frame = Box & {
+  /** Where a handle lies on a shape of its own, from the middle; else on the frame's edge. */
+  places?: Partial<Record<Grip, Point>>;
+  /** The line round a shape: its path, and the CSS pixels to one of its measure. */
+  line?: { d: string; x: number; y: number };
+};
 
 /**
  * What a handle takes to be touched (`target`), how far outward of the frame its middle lies
@@ -49,10 +54,11 @@ export function frameOf(box: Box, scale: number, touch: boolean): Frame {
 }
 
 /** Where a handle's target lies from the frame's middle, before the frame is tilted. */
-export function placeOfGrip({ width, height }: Pick<Frame, "width" | "height">, grip: Grip, touch: boolean): Point {
+export function placeOfGrip({ width, height, places }: Pick<Frame, "width" | "height" | "places">, grip: Grip, touch: boolean): Point {
   const [across, down] = GRIPS[grip];
   const { out } = reachFor(touch);
-  return { x: across * (width / 2 + out), y: down * (height / 2 + out) };
+  const on = places?.[grip] ?? { x: (across * width) / 2, y: (down * height) / 2 };
+  return { x: on.x + across * out, y: on.y + down * out };
 }
 
 export function targetsOf(frame: Frame, touch: boolean) {

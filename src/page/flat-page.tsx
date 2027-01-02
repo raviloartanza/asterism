@@ -19,9 +19,10 @@ import {
 import { flushSync } from "react-dom";
 import type { Rect } from "@/book/open-book";
 import { TEXT_DEFAULTS } from "@/book/new";
-import { mountMargin, ratioOf } from "@/book/photo";
-import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Item, type Page, type Paper, type Photo, type TextBox } from "@/book/types";
+import { ratioOf } from "@/book/photo";
+import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Item, type Page, type Paper, type Photo, type Sticker, type TextBox } from "@/book/types";
 import { pageColour } from "./colours";
+import { cutoutOf, outlineData, shapeFor } from "./cutouts";
 import { foilFrame, paintFoil, type Metal } from "./foil";
 import { layoutLines, ruledUnder, tilted, topLeft, turned, type Point } from "./geometry";
 import { FREE, guideMove, guidesOf, guideTilt, lean, PULL, type Held } from "./guides";
@@ -35,6 +36,7 @@ import type { CropperProps } from "./cropper";
 import { Print } from "./print";
 import { paintFrame, SelectionFrame, useTouch } from "./selection-frame";
 import { keptFrom, shownOn } from "./shown";
+import { stickerFrame } from "./sticker-frame";
 import { fontMetrics, placed, underlineOf } from "./text-metrics";
 import { fontOf, loadTypeface } from "./typefaces";
 import { nextPlace, type Editing, type Step } from "./use-editing";
@@ -191,7 +193,31 @@ function Foil({ box, finish, density, tone }: { box: TextBox; finish: Metal; den
   );
 }
 
-/** How large an item is against what it was: writing by its letters, a photo by its width. */
+/** What is pressed of a sticker: its paper, not the box round it. */
+function StickerHit({ item }: { item: Sticker }) {
+  const { width, height } = outerOf(item);
+  const shape = shapeFor(item.cutout);
+  return (
+    <svg className="sticker-hit" width={width} height={height} aria-hidden="true" focusable="false">
+      {shape ? (
+        <path
+          d={outlineData(shape)}
+          transform={`translate(${width / 2} ${height / 2}) scale(${item.width / shape.box.width} ${item.height / shape.box.height})`}
+        />
+      ) : (
+        <path d={`M0 0h${width}v${height}H0z`} />
+      )}
+    </svg>
+  );
+}
+
+const NAMES = { text: "text box", photo: "photo", sticker: "sticker" } as const;
+
+/** What a screen reader calls an item: its words, its description, or its name. */
+const named = (item: Item) =>
+  item.kind === "text" ? item.text || "New text box" : item.kind === "photo" ? item.description || "Photo" : cutoutOf(item.cutout)?.name || "Sticker";
+
+/** How large an item is against what it was: writing by its letters, a picture by its width. */
 const grown = (now: Item, start: Item) => (now.kind === "text" && start.kind === "text" ? now.size / start.size : now.width / start.width);
 
 /** By reading order: from the top, and from the left within one line. */
@@ -437,7 +463,9 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     const others: Record<string, () => void> = {
       Delete: remove,
       Backspace: remove,
-      Enter: () => (box.kind === "photo" ? crop(box) : writeNow(() => editing.edit(page.id, box.id))),
+      ...(box.kind !== "sticker" && {
+        Enter: () => (box.kind === "photo" ? crop(box) : writeNow(() => editing.edit(page.id, box.id))),
+      }),
       Escape: () => {
         section.current?.focus();
         editing.finish();
@@ -485,6 +513,12 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     }
   };
 
+  /** Where the frame of an item lies; `held` is the item as a drag took it. */
+  const frameFor = (item: Item, held?: Item) =>
+    item.kind === "sticker"
+      ? stickerFrame(item, scale, touch, held as Sticker | undefined)
+      : frameOf(outerOf(item), scale, touch);
+
   /**
    * Shows the box as the drag has it, by transforms alone, so that a frame of it costs no
    * layout. A change of width breaks the words anew: that alone is drawn over again.
@@ -495,7 +529,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     if (!item) return;
     item.style.transform = `translate(${now.x - start.x}px, ${now.y - start.y}px) rotate(${now.tilt}deg) scale(${grown(now, start)})`;
     const frame = section.current!.querySelector<HTMLElement>(".item-frame");
-    if (frame) paintFrame(frame, frameOf(outerOf(now), scale, touch), touch);
+    if (frame) paintFrame(frame, frameFor(now, start), touch);
   };
 
   /** Puts what was painted over back as the page was drawn, before the page is drawn anew. */
@@ -506,7 +540,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     const item = elementOf(start.id);
     if (item) item.style.transform = `rotate(${start.tilt}deg)`;
     const frame = section.current!.querySelector<HTMLElement>(".item-frame");
-    if (frame) paintFrame(frame, frameOf(outerOf(start), scale, touch), touch);
+    if (frame) paintFrame(frame, frameFor(start), touch);
     setDragged(null);
   };
 
@@ -559,10 +593,11 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     const side = near === "x" ? across * start.width : down * start.height;
     const anchor = corner[near] - way * margin - side;
     let k = (at - anchor - way * margin) / side;
-    // A mount grows with its print: what it adds is taken again at the size found.
-    if (start.kind === "photo") {
+    // A mount, or a sticker's edge, grows with its picture: what it adds is taken again at
+    // the size found.
+    if (start.kind !== "text") {
       for (let round = 0; round < 2; round++) {
-        const then = mountMargin({ mount: start.mount, width: start.width * k, height: start.height * k });
+        const then = marginOf({ ...start, width: start.width * k, height: start.height * k });
         k = (at - anchor - way * then) / side;
       }
     }
@@ -731,9 +766,11 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
             key={box.id}
             data-item={box.id}
             role="group"
-            aria-roledescription={box.kind === "photo" ? "photo" : "text box"}
-            aria-label={box.kind === "photo" ? box.description || "Photo" : box.text || "New text box"}
-            aria-describedby={box.kind === "photo" ? `keys-photo-${page.id}` : `keys-${page.id}`}
+            aria-roledescription={NAMES[box.kind]}
+            aria-label={named(box)}
+            aria-describedby={`keys-${box.kind}-${page.id}`}
+            // A small one keeps a finger's reach round it (editor.css).
+            data-sticker={box.kind === "sticker" ? (Math.min(box.width, box.height) * scale < 44 ? "small" : "true") : undefined}
             tabIndex={0}
             className="page-box cursor-move touch-none outline-none"
             style={{
@@ -768,6 +805,11 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
                   density={density}
                   onReturned={returning === box.id ? () => setReturning(undefined) : undefined}
                 />
+              </>
+            ) : box.kind === "sticker" ? (
+              <>
+                <Print item={box} tone={page.paper.tone} density={density} />
+                <StickerHit item={box} />
               </>
             ) : draft?.id === box.id ? (
               <>
@@ -837,14 +879,18 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
         )}
       </div>
       {invite && <p className="sr-only">{INVITATION}</p>}
-      <p id={`keys-${page.id}`} hidden>
-        Arrow keys move it, plus and minus change its size, square brackets tilt it, Enter writes in it, Tab
-        reaches its bar, and Delete removes it.
-      </p>
-      <p id={`keys-photo-${page.id}`} hidden>
-        Arrow keys move it, plus and minus change its size, square brackets tilt it, Enter crops it, Tab
-        reaches its bar, and Delete removes it.
-      </p>
+      {(
+        [
+          ["text", "Enter writes in it, "],
+          ["photo", "Enter crops it, "],
+          ["sticker", ""],
+        ] as const
+      ).map(([kind, enter]) => (
+        <p key={kind} id={`keys-${kind}-${page.id}`} hidden>
+          Arrow keys move it, plus and minus change its size, square brackets tilt it, {enter}Tab reaches its
+          bar, and Delete removes it.
+        </p>
+      ))}
       <canvas
         ref={shade}
         width={pixels.width}
@@ -859,7 +905,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
           <div aria-hidden="true" data-guide="y" className="guide" />
         </>
       )}
-      {chosen && !cropping && <SelectionFrame frame={frameOf(outerOf(chosen), scale, touch)} touch={touch} held={grips} photo={chosen.kind === "photo"} />}
+      {chosen && !cropping && <SelectionFrame frame={frameFor(chosen)} touch={touch} held={grips} photo={chosen.kind !== "text"} />}
     </section>
   );
 }

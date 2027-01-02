@@ -21,9 +21,9 @@ import { BarPlate, type Plate } from "./bar-plate";
 import { Button } from "./button";
 import type { Cut } from "./icons/burin.mts";
 import { Icon } from "./icons/icon";
-import { add, bold, crop, details, duplicate, italic, minus, mount as mountCut, remove } from "./icons/open";
+import { add, bold, bringForward, crop, cutOut, details, duplicate, italic, minus, mount as mountCut, remove, sendBack } from "./icons/open";
 import { MOUNT_NAMES } from "./mount-choice";
-import { OFFERS, type BarPiece, type ItemActions, type PhotoActions, type TextActions } from "./offers";
+import { OFFERS, type BarPiece, type ItemActions, type PhotoActions, type StickerActions, type TextActions } from "./offers";
 import { swatchName } from "./swatches";
 import { useBarPlace, type Stand } from "./use-bar-place";
 import { useHold, type Held } from "./use-hold";
@@ -184,8 +184,10 @@ export function ItemBar({
   const offer = OFFERS[item.kind];
   const bar = useBarPlace(stand);
   const onKeyDown = useToolbar(bar, item.id);
-  const words = (item.kind === "text" ? item.text : item.description).trim().replace(/\s+/g, " ").slice(0, 40);
+  const its = item.kind === "text" ? item.text : item.kind === "photo" ? item.description : (actions as StickerActions).name;
+  const words = its.trim().replace(/\s+/g, " ").slice(0, 40);
   const common: Partial<Record<BarPiece, ReactNode>> = {
+    copy: <Press key="copy" name="Duplicate" cut={duplicate} press={actions.duplicate} />,
     remove: <Press key="remove" name="Remove" cut={remove} press={actions.remove} />,
     details: <Press key="details" name="Details" cut={details} pressed={detailed} press={onDetails} data-details />,
   };
@@ -199,7 +201,10 @@ export function ItemBar({
         <Icon cut={mountCut} />
       </Opener>
     );
-    pieces.copy = <Press key="copy" name="Duplicate" cut={duplicate} press={actions.duplicate} />;
+    pieces.cut = <Press key="cut" name="Cut out" cut={cutOut} press={photo.cut} />;
+  } else if (item.kind === "sticker") {
+    pieces.forward = <Press key="forward" name="Bring forward" cut={bringForward} off={actions.last} press={() => actions.order(1)} />;
+    pieces.back = <Press key="back" name="Send back" cut={sendBack} off={actions.first} press={() => actions.order(-1)} />;
   } else {
     const text = actions as TextActions;
     const faces = facesOf(item.typeface);

@@ -12,7 +12,7 @@ import { loadTypeface } from "@/page/typefaces";
 import { useEditing } from "@/page/use-editing";
 import { createBookStore } from "@/store/book-store";
 import { Button } from "@/ui/button";
-import { labPhotos, serveLabPictures } from "./pictures";
+import { labPhotos, labStickers, serveLabPictures } from "./pictures";
 
 /** Short words, breaks typed by hand, long words that wrap, each way of aligning, a tilt. */
 const SAMPLES = [
@@ -111,6 +111,7 @@ const SETS = {
   styles: { name: "Ready styles", boxes: STYLED },
   visit: { name: "A visitor’s page", boxes: VISITED },
   photos: { name: "Photos and mounts", boxes: [] },
+  stickers: { name: "Cut-out stickers", boxes: [] },
 };
 type Shown = TypefaceId | keyof typeof SETS;
 const isSet = (shown: Shown): shown is keyof typeof SETS => Object.hasOwn(SETS, shown);
@@ -164,10 +165,11 @@ function Compared({ typeface }: { typeface: Shown }) {
   useEffect(() => {
     let gone = false;
     void (async () => {
-      if (typeface === "photos") {
+      if (typeface === "photos" || typeface === "stickers") {
         serveLabPictures();
         const { id, items } = store.book()!.pages[0];
-        if (!items.length) for (const item of labPhotos(11)) store.apply({ type: "add-item", pageId: id, item });
+        const pictures = typeface === "photos" ? labPhotos(11) : labStickers();
+        if (!items.length) for (const item of pictures) store.apply({ type: "add-item", pageId: id, item });
       }
       for (const sample of isSet(typeface) ? SETS[typeface].boxes : SAMPLES) {
         const { y, ...given } = sample;

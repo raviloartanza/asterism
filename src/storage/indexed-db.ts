@@ -6,12 +6,12 @@
  */
 import { recordOf } from "@/book/record";
 import type { Page } from "@/book/types";
-import { done, failed, loaded, NAMED, namedBook, newestFirst, readPhoto, WRITING, type Failure, type Result, type Setting, type Storage, type StoredPhoto } from "./storage";
+import { carried, done, failed, loaded, NAMED, NO_BOOK, spent, namedBook, newestFirst, readPhoto, WRITING, type Failure, type Result, type Setting, type Storage, type StoredPhoto } from "./storage";
 
 const NAME = "asterism";
 const VERSION = 1;
 
-type Name = "books" | "pages" | "photos" | "settings";
+type Name = "books" | "pages" | "photos" | "cutouts" | "settings";
 type Stores = (name: Name) => IDBObjectStore;
 
 /** Each record of the store in turn, one at a time: a photo's bytes are large. */
@@ -147,28 +147,33 @@ export function createIndexedStorage(): Storage {
 
   return {
     async loadBook() {
-      const result = await run(["settings", "books", "pages"], "readonly", (stores) => {
+      const result = await run(["settings", "books", "pages", "cutouts"], "readonly", (stores) => {
         const setting = stores("settings").get(NAMED);
         let named: ReturnType<typeof namedBook> = { ok: true, value: null };
         let record: IDBRequest | undefined;
         let pages: IDBRequest | undefined;
+        let cutouts: IDBRequest | undefined;
         setting.onsuccess = () => {
           named = namedBook(setting.result);
           if (!named.ok || named.value === null) return;
           record = stores("books").get(named.value);
           pages = stores("pages").index("bookId").getAll(named.value);
+          cutouts = stores("cutouts").getAll();
         };
         return () => {
           if (!named.ok) return named;
-          return loaded(record?.result, new Map(((pages?.result ?? []) as Page[]).map((page) => [page.id, page])));
+          const byId = new Map(((pages?.result ?? []) as Page[]).map((page) => [page.id, page]));
+          return loaded(record?.result, byId, (cutouts?.result ?? []) as unknown[]);
         };
       });
       return result.ok ? result.value : result;
     },
 
-    saveBook: (record, pages = []) =>
-      write(["books", "pages", "settings"], (stores) => {
+    saveBook: (record, pages = [], cuts) =>
+      write(cuts ? ["books", "pages", "cutouts", "settings"] : ["books", "pages", "settings"], (stores) => {
         for (const page of pages) stores("pages").put(page);
+        for (const cutout of cuts?.put ?? []) stores("cutouts").put(cutout);
+        for (const id of cuts?.gone ?? []) stores("cutouts").delete(id);
         stores("books").put(record);
         stores("settings").put({ name: NAMED, value: record.id });
       }),
@@ -185,21 +190,33 @@ export function createIndexedStorage(): Storage {
 
     replaceBook: (book) =>
       write(
-        ["books", "pages", "photos", "settings"],
+        ["books", "pages", "photos", "cutouts", "settings"],
         (stores) => {
           // Asked before the new name is written, so that it answers with the old one.
           const setting = stores("settings").get(NAMED);
           setting.onsuccess = () => {
             const old = namedBook(setting.result);
             if (!old.ok || old.value === null) return;
-            stores("books").delete(old.value);
-            const theirs = stores("pages").index("bookId").getAllKeys(old.value);
+            const before = old.value;
+            stores("books").delete(before);
+            const theirs = stores("pages").index("bookId").getAllKeys(before);
             theirs.onsuccess = () => theirs.result.forEach((key) => stores("pages").delete(key));
-            each(stores("photos"), (cursor) => {
-              if ((cursor.value as { bookId?: unknown }).bookId === old.value) cursor.delete();
-            });
+            const cut = stores("cutouts").getAll();
+            cut.onsuccess = () => {
+              const { kept, gone } = carried(cut.result, before, book.id);
+              for (const cutout of kept) stores("cutouts").put(cutout);
+              for (const id of gone) stores("cutouts").delete(id);
+              const needed = new Set([...kept, ...book.cutouts].map((cutout) => cutout.photo));
+              each(stores("photos"), (cursor) => {
+                const photo = cursor.value as { id: string; bookId?: unknown };
+                if (photo.bookId !== before) return;
+                if (needed.has(photo.id)) cursor.update({ ...photo, bookId: NO_BOOK });
+                else cursor.delete();
+              });
+            };
           };
           for (const page of book.pages) stores("pages").put(page);
+          for (const cutout of book.cutouts) stores("cutouts").put(cutout);
           stores("books").put(recordOf(book));
           stores("settings").put({ name: NAMED, value: book.id });
         },
@@ -233,20 +250,27 @@ export function createIndexedStorage(): Storage {
         return () => newestFirst(listed, bookId);
       }),
 
-    deleteUnusedPhotos: (bookId, used) =>
+    deleteUnused: (bookId, photos, cutouts) =>
       write(
-        ["photos"],
+        ["photos", "cutouts"],
         (stores) => {
-          const keys = stores("photos").getAllKeys();
-          keys.onsuccess = () => {
-            for (const key of keys.result as string[]) {
-              if (used.has(key)) continue;
-              // Only one that no page holds is read, to see whose it is.
-              const one = stores("photos").get(key);
-              one.onsuccess = () => {
-                if ((one.result as { bookId?: unknown } | undefined)?.bookId === bookId) stores("photos").delete(key);
-              };
-            }
+          const cut = stores("cutouts").getAll();
+          cut.onsuccess = () => {
+            const { gone, needed } = spent(cut.result, bookId, cutouts);
+            for (const id of gone) stores("cutouts").delete(id);
+            const used = new Set([...photos, ...needed]);
+            const keys = stores("photos").getAllKeys();
+            keys.onsuccess = () => {
+              for (const key of keys.result as string[]) {
+                if (used.has(key)) continue;
+                // Only one that nothing uses is read, to see whose it is.
+                const one = stores("photos").get(key);
+                one.onsuccess = () => {
+                  const its = (one.result as { bookId?: unknown } | undefined)?.bookId;
+                  if (its === bookId || its === NO_BOOK) stores("photos").delete(key);
+                };
+              }
+            };
           };
         },
         false,

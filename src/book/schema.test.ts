@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { newBook, newTextBox } from "./new";
 import { recordOf } from "./record";
-import { readBook, readItem, readPage, readRecord } from "./schema";
+import { readBook, readCutout, readItem, readPage, readRecord } from "./schema";
 import { PAPER_KINDS, PAPER_TONES } from "./types";
 import { TYPEFACES } from "./typefaces";
 
@@ -304,5 +304,69 @@ describe("the schema of a book's own record", () => {
 describe("the deep and light tones (DESIGN.md, Color)", () => {
   it("are colours a saved book may hold", () => {
     expect(readBook(changed("pages.0.items.0.colour", "dusk-deep")).ok).toBe(true);
+  });
+});
+
+describe("the schema of a cut-out and of the sticker it makes (docs/SECURITY.md, Input Validation)", () => {
+  const cutout = () => ({
+    id: "c",
+    bookId: "id0",
+    photo: "f",
+    line: [
+      [0, 0],
+      [10, 0],
+      [10, 10.5],
+    ],
+    name: "Cut-out 1",
+    kept: true,
+    added: 7,
+  });
+  const sticker = () => ({ id: "s", kind: "sticker", x: 540, y: 120, width: 200, height: 180, tilt: 0, cutout: "c" });
+  const withCutout = (change: Record<string, unknown> = {}) => ({ ...JSON.parse(JSON.stringify(make())), cutouts: [{ ...cutout(), ...change }] });
+
+  it("reads a book with its cut-outs and a sticker on a page", () => {
+    const book = withCutout();
+    book.pages[0].items.push(sticker());
+    expect(readBook(book)).toEqual({ ok: true, value: book });
+    expect(readCutout(cutout())).toEqual({ ok: true, value: cutout() });
+  });
+
+  it("reads a book written before there were cut-outs as holding none", () => {
+    const before = JSON.parse(JSON.stringify(make()));
+    delete before.cutouts;
+    const read = readBook(before);
+    expect(read.ok && read.value.cutouts).toEqual([]);
+  });
+
+  it.each([
+    ["id", ""],
+    ["bookId", 4],
+    ["photo", ""],
+    ["line", [[0, 0]]],
+    ["line", [[0, 0], [1, 1], [2]]],
+    ["line", [[0, 0], [1, 1], [2, 2049]]],
+    ["line", [[0, 0], [1, 1], [2, -1]]],
+    ["line", Array(2001).fill([1, 1])],
+    ["name", "x".repeat(61)],
+    ["kept", "yes"],
+    ["added", -1],
+  ])("refuses a cut-out whose %s does not fit", (key, value) => {
+    expect(readCutout({ ...cutout(), [key]: value }).ok).toBe(false);
+    expect(readBook(withCutout({ [key]: value })).ok).toBe(false);
+  });
+
+  it.each([
+    ["cutout", ""],
+    ["cutout", undefined],
+    ["width", 0],
+    ["tilt", 200],
+  ])("refuses a sticker whose %s is %j", (key, value) => {
+    expect(readItem({ ...sticker(), [key]: value }).ok).toBe(false);
+  });
+
+  it("refuses two cut-outs with one id", () => {
+    const book = withCutout();
+    book.cutouts.push(cutout());
+    expect(readBook(book).ok).toBe(false);
   });
 });

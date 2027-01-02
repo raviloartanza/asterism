@@ -8,6 +8,7 @@ import { MountPart } from "./mount-part";
 import { OFFERS, type ItemActions, type PanelPart } from "./offers";
 import { PhotoPart } from "./photo-part";
 import { PlacePart } from "./place-part";
+import { StickerPart } from "./sticker-part";
 import { StylePart } from "./style-part";
 import type { Item } from "@/book/types";
 
@@ -19,6 +20,7 @@ const PARTS: Record<PanelPart, (props: { actions: never }) => React.ReactNode> =
   lines: LinesPart,
   mount: MountPart,
   photo: PhotoPart,
+  sticker: StickerPart,
   place: PlacePart,
 };
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyCommand, type Command } from "@/book/commands";
 import { newBook, newTextBox } from "@/book/new";
 import { recordOf } from "@/book/record";
-import type { Book } from "@/book/types";
+import type { Book, Cutout, Sticker } from "@/book/types";
 import { createMemoryStorage } from "@/storage/memory";
 import { createSaver } from "./saver";
 
@@ -261,5 +261,65 @@ describe("saving a book by itself", () => {
     saver.change({ ...book });
     await vi.advanceTimersByTimeAsync(5000);
     expect(storage.written).toEqual([]);
+  });
+});
+
+describe("cut-outs", () => {
+  const cutout = (name = "Cut-out 1"): Cutout => ({
+    id: "c",
+    bookId: "id0",
+    photo: "f",
+    line: [
+      [0, 0],
+      [20, 0],
+      [10, 30],
+    ],
+    name,
+    kept: true,
+    added: 1,
+  });
+  const sticker: Sticker = { id: "s", kind: "sticker", x: 540, y: 120, width: 100, height: 100, tilt: 0, cutout: "c" };
+  const cut = (book: Book) =>
+    with_(book, {
+      type: "batch",
+      commands: [
+        { type: "set-cutout", cutout: cutout() },
+        { type: "add-item", pageId: book.pages[1].id, item: sticker },
+      ],
+    });
+
+  it("are written in one with the page that shows them", async () => {
+    const { storage, saver, book } = await saving();
+    saver.change(cut(book));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(storage.written).toEqual([[`book ${book.id}`, `page ${book.pages[1].id}`, "cutout c"]]);
+  });
+
+  it("that are renamed are written, and those undone are taken away", async () => {
+    const { storage, saver, book } = await saving();
+    const made = cut(book);
+    saver.change(made);
+    saver.change(with_(made, { type: "set-cutout", cutout: cutout("Heron") }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect((storage.stores.cutouts.get("c") as Cutout).name).toBe("Heron");
+    saver.change(book);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(storage.stores.cutouts.has("c")).toBe(false);
+    expect(await textIn(storage, book, 1)).toEqual([]);
+  });
+
+  it("are kept, with their page, until there is room for both", async () => {
+    const { storage, saver, book } = await saving();
+    storage.fail("full");
+    const made = cut(book);
+    saver.change(made);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(storage.stores.cutouts.size).toBe(0);
+    expect(await textIn(storage, book, 1)).toEqual([]);
+    expect(saver.pending()).toBe(true);
+    storage.fail(null);
+    await saver.flush();
+    expect(storage.stores.cutouts.has("c")).toBe(true);
+    expect(await textIn(storage, book, 1)).toHaveLength(1);
   });
 });

@@ -2,7 +2,7 @@
 // Asset): as wide in proportion at every size, so that sizing it changes nothing of its shape.
 import { describe, expect, it } from "vitest";
 import { boundsOf, type Point } from "@/book/cut-line";
-import { dieOf, EDGE, edgeOf } from "./edge";
+import { dieOf, EDGE, edgeOf, paintDie } from "./edge";
 
 const square: Point[] = [
   [0, 0],
@@ -44,5 +44,30 @@ describe("the edge of a sticker", () => {
     const from = performance.now();
     expect(dieOf(round).length).toBeGreaterThan(100);
     expect(performance.now() - from).toBeLessThan(1000);
+  });
+});
+
+describe("the paper under a piece", () => {
+  it("has a fine line round it, a screen's hair at any size, so that it is seen on white", () => {
+    const strokes: { style: unknown; width: number; clipped: boolean }[] = [];
+    const clips: boolean[] = [false];
+    const context = {
+      save: () => clips.push(clips.at(-1)!),
+      restore: () => clips.pop(),
+      clip: () => (clips[clips.length - 1] = true),
+      fill: () => {},
+      translate: () => {},
+      stroke() {
+        strokes.push({ style: this.strokeStyle, width: this.lineWidth, clipped: clips.at(-1)! });
+      },
+      strokeStyle: "" as unknown,
+      lineWidth: 0,
+    };
+    const colours = { paper: "paper", side: "side", light: "light", shade: "shade", rim: "rim", far: "far", near: "near" };
+    paintDie(context as unknown as CanvasRenderingContext2D, {} as Path2D, colours, 4, 1);
+    const round = strokes.filter((stroke) => !stroke.clipped);
+    expect(round).toHaveLength(1);
+    expect(round[0].style).toBe("rim");
+    expect(round[0].width * 4).toBeCloseTo(0.8);
   });
 });

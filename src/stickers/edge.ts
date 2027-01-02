@@ -49,8 +49,11 @@ export function smoothPath(points: readonly Point[]): Path2D {
   return path;
 }
 
-/** The paper's own colour, its side, the light and the shade on its rim, and its shadow. */
-export type EdgeColours = { paper: string; side: string; light: string; shade: string; far: string; near: string };
+/**
+ * The paper's own colour, its side, the light and the shade on its rim, the fine line where it
+ * ends, and its shadow.
+ */
+export type EdgeColours = { paper: string; side: string; light: string; shade: string; rim: string; far: string; near: string };
 
 /**
  * Paints the paper under a piece. The context is in the measure of `die`, of which `unit` page
@@ -92,4 +95,8 @@ export function paintDie(context: Context, die: Path2D, colours: EdgeColours, un
     context.restore();
   }
   context.restore();
+  // Where the paper ends: without it the upper left of a pale edge is lost on a white page.
+  context.strokeStyle = colours.rim;
+  context.lineWidth = 0.8 / unit;
+  context.stroke(die);
 }

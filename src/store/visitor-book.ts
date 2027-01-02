@@ -6,7 +6,7 @@
 import { applyCommand, type Command } from "@/book/commands";
 import type { Constellation } from "@/book/constellation";
 import { newBook } from "@/book/new";
-import { usedPhotos } from "@/book/photo";
+import { usedCutouts, usedPhotos } from "@/book/photo";
 import { recordOf } from "@/book/record";
 import { cleanTitle } from "@/book/title";
 import type { Book } from "@/book/types";
@@ -24,7 +24,7 @@ export type Refusal = "elsewhere" | "damaged" | "failed";
 /** A picture written anew and ready to be kept. */
 export type Picture = Pick<StoredPhoto, "blob" | "small" | "width" | "height">;
 
-/** The photos added to the book: kept until it is closed and no page holds them. */
+/** The photos added to the book: kept until it is closed and nothing uses them. */
 export type Photos = {
   add(picture: Picture): Promise<Result<StoredPhoto>>;
   /** The newest first, those no page holds among them. */
@@ -168,11 +168,11 @@ export function createVisitorBook({
   };
 
   /**
-   * Deletes the book's photos that no page of it holds. Only where the book as it is has been
-   * written: an older page in storage may still hold one.
+   * Deletes the cut-outs and photos that neither a page of the book nor "My stickers" uses. Only
+   * where the book as it is has been written: an older page in storage may still hold one.
    */
   async function tidy(book: Book) {
-    await storage.deleteUnusedPhotos(book.id, usedPhotos(book));
+    await storage.deleteUnused(book.id, usedPhotos(book), usedCutouts(book));
   }
 
   /** A closed book is given up once nothing of it is left to write. */
@@ -208,7 +208,8 @@ export function createVisitorBook({
 
     store.subscribe(() => {
       const next = store.book()!;
-      if (next.title !== before.title || next.pages !== before.pages || next.constellation !== before.constellation) keep();
+      const changed = next.pages !== before.pages || next.cutouts !== before.cutouts;
+      if (changed || next.title !== before.title || next.constellation !== before.constellation) keep();
       before = next;
       // The book holds it now, or has moved on from it.
       sketched = null;
@@ -306,7 +307,7 @@ export function createVisitorBook({
       // written, since there may be a book there that was not seen.
       fail("refused");
       const nowhere = async () => failed("refused");
-      const unkept = { saveBook: nowhere, savePage: nowhere, saveWriting: nowhere, putPhoto: nowhere, deletePhotos: nowhere };
+      const unkept = { saveBook: nowhere, savePage: nowhere, saveWriting: nowhere, putPhoto: nowhere, deleteUnused: nowhere };
       return take(known ?? fresh(), null, release, { ...storage, ...unkept });
     }
     release();

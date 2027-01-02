@@ -205,6 +205,15 @@ export type Shape = (typeof SHAPES)[number];
 export const ratioOf = (shape: Shape, natural: Measure) =>
   ({ free: null, taken: natural.width / natural.height, square: 1, upright: 3 / 4, wide: 4 / 3 })[shape];
 
-/** The stored photos the book's pages show. */
-export const usedPhotos = (book: Book) =>
-  new Set(book.pages.flatMap((page) => page.items.flatMap((item) => (item.kind === "photo" ? [item.photo] : []))));
+/** The cut-outs a sticker on some page of the book shows. */
+export const usedCutouts = (book: Book) =>
+  new Set(book.pages.flatMap((page) => page.items.flatMap((item) => (item.kind === "sticker" ? [item.cutout] : []))));
+
+/** The stored photos the book's pages show, whole or as a piece cut out of them. */
+export function usedPhotos(book: Book) {
+  const cut = usedCutouts(book);
+  return new Set([
+    ...book.pages.flatMap((page) => page.items.flatMap((item) => (item.kind === "photo" ? [item.photo] : []))),
+    ...book.cutouts.flatMap((cutout) => (cut.has(cutout.id) ? [cutout.photo] : [])),
+  ]);
+}

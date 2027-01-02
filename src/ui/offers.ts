@@ -3,12 +3,25 @@
  * (docs/ARCHITECTURE.md, Panels): one list for both places, in the order they stand in.
  * A new kind of item brings its line here, with whatever new pieces it names.
  */
-import type { Item, Look, Mount, Paper, Photo, TextBox } from "@/book/types";
+import type { Item, Look, Mount, Paper, Photo, Sticker, TextBox } from "@/book/types";
 import type { How, Step } from "@/page/use-editing";
 
-export type BarPiece = "typeface" | "size" | "colour" | "bold" | "italic" | "crop" | "mount" | "copy" | "remove" | "details";
+export type BarPiece =
+  | "typeface"
+  | "size"
+  | "colour"
+  | "bold"
+  | "italic"
+  | "crop"
+  | "mount"
+  | "cut"
+  | "forward"
+  | "back"
+  | "copy"
+  | "remove"
+  | "details";
 /** The named parts of the properties panel, the most used first. */
-export type PanelPart = "style" | "letters" | "colour" | "lines" | "mount" | "photo" | "place";
+export type PanelPart = "style" | "letters" | "colour" | "lines" | "mount" | "photo" | "sticker" | "place";
 
 type Offer = { name: string; bar: readonly BarPiece[]; parts: readonly PanelPart[] };
 
@@ -20,8 +33,13 @@ export const OFFERS: Record<Item["kind"], Offer> = {
   },
   photo: {
     name: "Photo",
-    bar: ["crop", "mount", "copy", "remove", "details"],
+    bar: ["crop", "mount", "cut", "copy", "remove", "details"],
     parts: ["mount", "photo", "place"],
+  },
+  sticker: {
+    name: "Sticker",
+    bar: ["forward", "back", "copy", "remove", "details"],
+    parts: ["sticker", "place"],
   },
 };
 
@@ -29,13 +47,13 @@ export const OFFERS: Record<Item["kind"], Offer> = {
 type AnyActions = {
   /** The paper it lies on. */
   paper: Paper;
-  /** Larger or smaller, by so many units: writing in its letters, a photo on its longer side. */
+  /** Larger or smaller, by so many units: writing in its letters, a picture on its longer side. */
   size: (by: number, hold?: object) => void;
   /** It lies under every other item, or over every other. */
   first: boolean;
   last: boolean;
   step: (step: Step, how?: How) => void;
-  /** A size or a tilt given as a figure: letters' size, or a photo's width in hundredths of the page. */
+  /** A size or a tilt given as a figure: letters' size, or a picture's width in hundredths of the page. */
   set: (figures: { size?: number; tilt?: number }) => void;
   order: (by: 1 | -1) => void;
   duplicate: () => void;
@@ -58,6 +76,8 @@ export type TextActions = AnyActions & {
 export type PhotoActions = AnyActions & {
   item: Photo;
   crop: () => void;
+  /** Takes it to the cutting table. */
+  cut: () => void;
   mount: (mount: Mount) => void;
   /** Takes a file chosen in its place; the print stays as it is. */
   replace: (file: File) => void;
@@ -68,4 +88,13 @@ export type PhotoActions = AnyActions & {
   describe: (description: string, hold?: object) => void;
 };
 
-export type ItemActions = TextActions | PhotoActions;
+export type StickerActions = AnyActions & {
+  item: Sticker;
+  /** Its cut-out's name, and whether "My stickers" keeps it. */
+  name: string;
+  kept: boolean;
+  rename: (name: string, hold?: object) => void;
+  keep: (kept: boolean) => void;
+};
+
+export type ItemActions = TextActions | PhotoActions | StickerActions;

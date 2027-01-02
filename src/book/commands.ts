@@ -3,9 +3,9 @@
  * command that takes the change back; a command that does not fit changes nothing.
  */
 import type { Constellation } from "./constellation";
-import { readConstellation, readItem, readPage, readPaper } from "./schema";
+import { readConstellation, readCutout, readItem, readPage, readPaper } from "./schema";
 import { cleanTitle } from "./title";
-import { MAX_PAGES, type Book, type Item, type Page, type Paper } from "./types";
+import { MAX_CUTOUTS, MAX_PAGES, type Book, type Cutout, type Item, type Page, type Paper } from "./types";
 
 export type Command =
   | { type: "set-title"; title: string }
@@ -23,11 +23,14 @@ export type Command =
   /** Several changes made as one and taken back as one: all of them, or none. */
   | { type: "batch"; commands: Command[] }
   | { type: "remove-page"; pageId: string }
-  | { type: "move-page"; pageId: string; to: number };
+  | { type: "move-page"; pageId: string; to: number }
+  /** A cut-out made, renamed, or put in or out of "My stickers". */
+  | { type: "set-cutout"; cutout: Cutout; index?: number }
+  | { type: "remove-cutout"; id: string };
 
 export type Applied = { book: Book; undo: Command | null };
 
-type Made = { pages?: Page[]; title?: string; constellation?: Constellation; undo: Command } | null;
+type Made = { pages?: Page[]; cutouts?: Cutout[]; title?: string; constellation?: Constellation; undo: Command } | null;
 
 export function applyCommand(book: Book, command: Command): Applied {
   if (command.type === "batch") return applyAll(book, command.commands);
@@ -55,11 +58,12 @@ function applyAll(book: Book, commands: Command[]): Applied {
  */
 export function pagesTouched(command: Command, before: Book, after: Book): number[] {
   if (command.type === "batch") return [...new Set(command.commands.flatMap((one) => pagesTouched(one, before, after)))];
-  if (command.type === "set-title" || command.type === "set-constellation") return [];
+  if (["set-title", "set-constellation", "set-cutout", "remove-cutout"].includes(command.type)) return [];
+  const paged = command as Extract<Command, { type: "set-papers" | "add-page" | "add-item" }>;
   const ids =
-    command.type === "set-papers"
-      ? command.papers.map(({ pageId }) => pageId)
-      : [command.type === "add-page" ? command.page.id : command.pageId];
+    paged.type === "set-papers"
+      ? paged.papers.map(({ pageId }) => pageId)
+      : [paged.type === "add-page" ? paged.page.id : paged.pageId];
   return ids.flatMap((id) => {
     const now = after.pages.findIndex((page) => page.id === id);
     if (now >= 0) return [now];
@@ -113,6 +117,8 @@ function change(book: Book, command: Exclude<Command, { type: "batch" }>): Made 
     });
     return before.length ? { pages: next, undo: { type: "set-papers", papers: before } } : null;
   }
+
+  if (command.type === "set-cutout" || command.type === "remove-cutout") return changeCutouts(book.cutouts, command);
 
   const at = pages.findIndex((page) => page.id === command.pageId);
   if (at < 0) return null;
@@ -178,4 +184,22 @@ function change(book: Book, command: Exclude<Command, { type: "batch" }>): Made 
       };
     }
   }
+}
+
+function changeCutouts(cutouts: Cutout[], command: Extract<Command, { type: "set-cutout" | "remove-cutout" }>): Made {
+  if (command.type === "remove-cutout") {
+    const index = cutouts.findIndex((cutout) => cutout.id === command.id);
+    if (index < 0) return null;
+    return { cutouts: cutouts.toSpliced(index, 1), undo: { type: "set-cutout", cutout: cutouts[index], index } };
+  }
+  const { cutout } = command;
+  if (!readCutout(cutout).ok) return null;
+  const at = cutouts.findIndex((other) => other.id === cutout.id);
+  if (at >= 0) {
+    const was = cutouts[at];
+    return JSON.stringify(was) === JSON.stringify(cutout) ? null : { cutouts: cutouts.with(at, cutout), undo: { type: "set-cutout", cutout: was } };
+  }
+  const index = command.index ?? cutouts.length;
+  if (cutouts.length >= MAX_CUTOUTS || !inRange(index, cutouts.length)) return null;
+  return { cutouts: cutouts.toSpliced(index, 0, cutout), undo: { type: "remove-cutout", id: cutout.id } };
 }

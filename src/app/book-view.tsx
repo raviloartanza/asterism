@@ -20,17 +20,20 @@ import {
   type PanelKind,
   type Viewport,
 } from "@/book/open-book";
+import { serveCutouts } from "@/page/cutouts";
 import { createPictures, type Pictures } from "@/page/pictures";
 import { cleanTitle } from "@/book/title";
 import { usedPhotos, zoomedTo, zoomOf, zoomRange } from "@/book/photo";
-import { MAX_PAGES, type Item, type Photo } from "@/book/types";
+import { cutName, landedSticker } from "@/book/sticker";
+import { MAX_PAGES, type Cutout, type Item, type Photo } from "@/book/types";
 import { FlatPage } from "@/page/flat-page";
 import { bounds } from "@/page/geometry";
 import { frameOf, reachOf } from "@/page/handles";
 import { useTouch } from "@/page/selection-frame";
 import { invited } from "@/page/invitation";
 import { outerOf } from "@/page/item-box";
-import { naturalSize, servePhotos } from "@/page/photos";
+import { holdPhotos, naturalSize, servePhotos } from "@/page/photos";
+import type { Seen } from "@/ui/cutting-table";
 import { shownOn } from "@/page/shown";
 import { useEditing } from "@/page/use-editing";
 import { visitOf } from "@/page/visit";
@@ -40,7 +43,7 @@ import { Piece } from "@/ui/dock";
 import { FlatBookFrame } from "@/ui/flat-book-frame";
 import { HistoryControls } from "@/ui/history-controls";
 import { Icon } from "@/ui/icons/icon";
-import { closeBook, pages as pagesCut, paper, photos as photosCut, write } from "@/ui/icons/open";
+import { closeBook, pages as pagesCut, paper, photos as photosCut, stickers as stickersCut, write } from "@/ui/icons/open";
 import { ItemBar } from "@/ui/item-bar";
 import { OFFERS, type ItemActions, type TextActions } from "@/ui/offers";
 import { SkyHoldControl } from "@/ui/sky-hold-control";
@@ -52,6 +55,7 @@ import { TurnControls } from "@/ui/turn-controls";
 import type { Scene, Way } from "@/scene";
 import { useMovement, type ClosedSide } from "./use-movement";
 import { pointOn, refusalOf, useArrivals, usePhotos } from "./use-photos";
+import { land } from "./land";
 import type { Graphics } from "./use-scene";
 import { useTurnInput } from "./use-turn-input";
 import { kindOf, useTools, type Tool } from "./use-tools";
@@ -70,6 +74,9 @@ export type BookHandle = {
   /** The movement under way goes toward the open book, or back to the closed one. */
   turn(way: Way): void;
 };
+
+/** What a catalogue is called at its head. */
+const CATALOGUES = { pages: "Pages", photos: "Photos", stickers: "Stickers" };
 
 export function BookView({
   scene,
@@ -113,6 +120,7 @@ export function BookView({
   const saved = useSyncExternalStore(saver.subscribe, saver.state, saver.state);
   // Before anything of the book is painted, where its photos come from is told.
   useState(() => servePhotos(session.photos.get));
+  useState(() => serveCutouts((id) => store.book()?.cutouts.find((cutout) => cutout.id === id)));
   const [start] = useState(book.lastPage);
   const editing = useEditing(store);
   // A new box begins in the ink and the typeface of the last visit too.
@@ -308,7 +316,11 @@ export function BookView({
   useArrivals({ live, stage: root, lay, pageNow });
   // The bar's small plates come with the panels' code, once one is asked for.
   const [plates, setPlates] = useState(false);
-  const { panels, failed, retry } = usePanels(panel !== null || plates || editing.selection?.crop !== undefined);
+  /** The photo on the cutting table, with where its print was seen. */
+  const [cutting, setCutting] = useState<{ pageId: string; item: Photo; seen: Seen } | null>(null);
+  const { panels, failed, retry } = usePanels(
+    panel !== null || plates || cutting !== null || editing.selection?.crop !== undefined,
+  );
   /** Said in the plate that asked, where that code cannot be had. */
   const unreached = failed && (
     <ErrorState action={{ label: "Try again", onPress: retry }}>This didn&apos;t load. Check your connection.</ErrorState>
@@ -322,8 +334,8 @@ export function BookView({
   }
   const propertiesLeaving = useLeaving(panel === "properties");
   /** The catalogue that is open, or that is on its way out. */
-  const catalogueOpen = panel === "pages" || panel === "photos";
-  const [catalogue, setCatalogue] = useState<"pages" | "photos">("pages");
+  const catalogueOpen = panel === "pages" || panel === "photos" || panel === "stickers";
+  const [catalogue, setCatalogue] = useState<keyof typeof CATALOGUES>("pages");
   if (catalogueOpen && panel !== catalogue) setCatalogue(panel);
   const catalogueLeaving = useLeaving(catalogueOpen);
   /** Where the panel that is open stands. */
@@ -392,6 +404,43 @@ export function BookView({
     if (place?.side === "bottom") setPanel(null);
     void naturalSize(item.photo).then((natural) => natural && editing.startCrop(pageId, item.id, natural));
   };
+  /**
+   * Puts a sticker of "My stickers" on a page: its picture is decoded first, so that it is
+   * there when the item is, and it comes from where it was seen.
+   */
+  const putSticker = async (cutout: Cutout, pageId: string, at?: { x: number; y: number }, from?: DOMRect) => {
+    const shown = landedSticker({ id: cutout.id, cutout: cutout.id, line: cutout.line, x: 0, y: 0 });
+    const held = await holdPhotos([shown], (layout?.scale ?? 1) * (viewport?.dpr ?? 1));
+    let id: string | undefined;
+    flushSync(() => {
+      id = editing.addSticker(pageId, cutout.id, at);
+    });
+    held.release();
+    if (id && root.current) land(root.current, [id], from ?? null);
+  };
+  /** Takes a photo to the cutting table: its print is lifted from where it is seen. */
+  const cutOut = (pageId: string, item: Photo) => {
+    editing.finish(true);
+    if (place?.side === "bottom") setPanel(null);
+    const print = document.querySelector<HTMLElement>(`[data-item="${item.id}"]`)?.getBoundingClientRect();
+    if (!print || !layout) return;
+    const seen = { x: print.x + print.width / 2, y: print.y + print.height / 2, width: item.width * layout.scale, tilt: item.tilt };
+    setCutting({ pageId, item, seen });
+  };
+  /** The sticker takes the photo's place; its element is given back, for the piece to fall to. */
+  const applyCut = (line: Cutout["line"]) => {
+    const { pageId, item } = cutting!;
+    const cutouts = store.book()!.cutouts;
+    const cutout = { id: crypto.randomUUID(), bookId: book.id, photo: item.photo, line, name: cutName(cutouts), kept: true, added: Date.now() };
+    flushSync(() => editing.cut(pageId, item.id, cutout));
+    return root.current?.querySelector<HTMLElement>(`[data-item="${item.id}"]`) ?? null;
+  };
+  const endCutting = () => {
+    const id = cutting!.item.id;
+    setCutting(null);
+    // The keyboard goes back to what was cut.
+    requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-item="${id}"]`)?.focus());
+  };
   const actionsOf = (pageId: string, item: Item): ItemActions => {
     const common = {
       paper: book.pages.find((page) => page.id === pageId)!.paper,
@@ -411,11 +460,23 @@ export function BookView({
         ...common,
         item,
         crop: () => cropPhoto(pageId, item),
+        cut: () => cutOut(pageId, item),
         mount: (mount) => editing.mount(pageId, item.id, mount),
         replace: (file) => void photos.replace(pageId, item.id, file),
         replacing: photos.replacing,
         trouble,
         describe: (description, hold) => editing.describe(pageId, item.id, description, hold),
+      };
+    }
+    if (item.kind === "sticker") {
+      const cutout = book.cutouts.find((one) => one.id === item.cutout);
+      return {
+        ...common,
+        item,
+        name: cutout?.name ?? "",
+        kept: cutout?.kept ?? false,
+        rename: (name, hold) => editing.rename(item.cutout, name, hold),
+        keep: (kept) => editing.keep(item.cutout, kept),
       };
     }
     return {
@@ -526,6 +587,7 @@ export function BookView({
       </div>
       {/* On a phone a panel from below stands where the bar would. */}
       {/* While a photo is cropped, the crop's plate stands where the bar would. */}
+      {cutting && panels && <panels.CuttingTable item={cutting.item} seen={cutting.seen} onUse={applyCut} onClose={endCutting} />}
       {boxAt && editing.selection?.crop && panels && (
         <panels.CropPlate
           shape={editing.selection.crop.shape}
@@ -605,6 +667,20 @@ export function BookView({
               aria-pressed={tools.tool === "write"}
               // A press with no pointer is the keyboard's, or a screen reader's.
               onClick={(event) => tools.write(event.detail === 0)}
+            />
+            <Piece
+              id="stickers"
+              data-tool="stickers"
+              cut={stickersCut}
+              name="Stickers"
+              aria-pressed={panel === "stickers"}
+              onClick={() => {
+                if (panel === "stickers") return setPanel(null);
+                turns.finish();
+                editing.finish();
+                tools.putDown();
+                setPanel("stickers");
+              }}
             />
             <Piece
               id="photos"
@@ -707,7 +783,7 @@ export function BookView({
       )}
       {layout && catalogueLeaving !== null && cataloguePlaced && (
         <SidePanel
-          title={catalogue === "pages" ? "Pages" : "Photos"}
+          title={CATALOGUES[catalogue]}
           holds={catalogue}
           side={cataloguePlaced.side}
           size={cataloguePlaced.size}
@@ -733,6 +809,22 @@ export function BookView({
             >
               {narrow && <SkyHoldControl inMenu />}
             </panels.PageOverview>
+          )}
+          {panels && catalogue === "stickers" && (
+            <panels.StickerCatalogue
+              mine={book.cutouts.filter((cutout) => cutout.kept).toSorted((a, b) => b.added - a.added)}
+              touch={touch}
+              onPut={(cutout, from) => void putSticker(cutout, pageNow(), undefined, from)}
+              onLetGo={(cutout, point, from) => {
+                const at = document.elementFromPoint(point.x, point.y);
+                const page = at?.closest("[data-chrome]") ? null : at?.closest<HTMLElement>("[data-page]");
+                if (!page) return false;
+                return putSticker(cutout, page.dataset.page!, pointOn(page, { clientX: point.x, clientY: point.y }), from);
+              }}
+              onRename={editing.rename}
+              onTakeOut={(id) => editing.keep(id, false)}
+              onChoosePhoto={() => setPanel("photos")}
+            />
           )}
           {panels && catalogue === "photos" && (
             <panels.PhotoCatalogue

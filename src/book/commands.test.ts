@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyCommand, pagesTouched, type Command } from "./commands";
 import { filledPages } from "./filled";
 import { newBook, newPage, newTextBox } from "./new";
-import { inkOn, MAX_PAGES, PAPER_TONES, type Book, type Paper } from "./types";
+import { inkOn, MAX_PAGES, PAPER_TONES, type Book, type Cutout, type Item, type Paper } from "./types";
 
 function book(): Book {
   let next = 0;
@@ -301,5 +301,67 @@ describe("which pages a change touches, so that an undo can be seen", () => {
     const paper: Paper = { kind: "squared", tone: "white" };
     expect(touched(start, { type: "set-papers", papers: [5, 6].map((i) => ({ pageId: start.pages[i].id, paper })) })).toEqual([5, 6]);
     expect(touched(start, { type: "set-title", title: "Sea" })).toEqual([]);
+  });
+});
+
+describe("cut-outs", () => {
+  const cutout = (given: Partial<Cutout> = {}): Cutout => ({
+    id: "c1",
+    bookId: "id0",
+    photo: "f1",
+    line: [
+      [0, 0],
+      [40, 0],
+      [20, 30],
+    ],
+    name: "Cut-out 1",
+    kept: true,
+    added: 3,
+    ...given,
+  });
+
+  it("are added, and the undo takes them away", () => {
+    const start = book();
+    const done = applyCommand(start, { type: "set-cutout", cutout: cutout() });
+    expect(done.book.cutouts).toEqual([cutout()]);
+    expect(done.book.pages).toBe(start.pages);
+    const back = applyCommand(done.book, done.undo!);
+    expect(back.book.cutouts).toEqual([]);
+    expect(applyCommand(back.book, back.undo!).book.cutouts).toEqual([cutout()]);
+  });
+
+  it("are renamed and taken out of My stickers where they stand, and the undo puts it back", () => {
+    let made = applyCommand(book(), { type: "set-cutout", cutout: cutout() }).book;
+    made = applyCommand(made, { type: "set-cutout", cutout: cutout({ id: "c2", name: "Two" }) }).book;
+    const done = applyCommand(made, { type: "set-cutout", cutout: cutout({ name: "Heron", kept: false }) });
+    expect(done.book.cutouts.map(({ name }) => name)).toEqual(["Heron", "Two"]);
+    expect(applyCommand(done.book, done.undo!).book.cutouts).toEqual(made.cutouts);
+  });
+
+  it("refuse what would not be read again, and a change that changes nothing", () => {
+    const start = applyCommand(book(), { type: "set-cutout", cutout: cutout() }).book;
+    for (const bad of [cutout({ name: "x".repeat(61) }), cutout({ line: [[0, 0]] }), cutout()]) {
+      expect(applyCommand(start, { type: "set-cutout", cutout: bad })).toEqual({ book: start, undo: null });
+    }
+    expect(applyCommand(start, { type: "remove-cutout", id: "none" }).undo).toBeNull();
+  });
+
+  it("go with the change that makes the sticker of them, as one step", () => {
+    let start = book();
+    const pageId = start.pages[0].id;
+    start = applyCommand(start, { type: "add-item", pageId, item: box("a") }).book;
+    const sticker: Item = { id: "a", kind: "sticker", x: 500, y: 200, width: 100, height: 100, tilt: 0, cutout: "c1" };
+    const done = applyCommand(start, {
+      type: "batch",
+      commands: [
+        { type: "set-cutout", cutout: cutout() },
+        { type: "change-item", pageId, item: sticker },
+      ],
+    });
+    expect(done.book.pages[0].items).toEqual([sticker]);
+    expect(pagesTouched({ type: "set-cutout", cutout: cutout() }, start, done.book)).toEqual([]);
+    const back = applyCommand(done.book, done.undo!);
+    expect(back.book.pages).toEqual(start.pages);
+    expect(back.book.cutouts).toEqual([]);
   });
 });

@@ -4,7 +4,9 @@
  * compared and a mount seen round something like a photo.
  */
 import { newPhoto } from "@/book/photo";
-import { MOUNTS, type Photo } from "@/book/types";
+import { landedSticker } from "@/book/sticker";
+import { MOUNTS, type Cutout, type Photo, type Sticker } from "@/book/types";
+import { serveCutouts } from "@/page/cutouts";
 import { servePhotos, type PhotoSource } from "@/page/photos";
 
 const seeded = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -111,3 +113,36 @@ export const labPhotos = (seeds: number): Photo[] =>
     const photo = newPhoto({ id: `m${index}`, photo: `lab-${index}`, natural: { width, height }, x, y, mount, seed: seeds + index * 977 });
     return { ...photo, width: wide, height: (wide * height) / width, tilt };
   });
+
+/** A closed line round (cx, cy) whose radius goes in and out: arms, and the bays between them. */
+const blob = (cx: number, cy: number, radius: number, arms: number, deep: number) =>
+  Array.from({ length: 240 }, (_, at): [number, number] => {
+    const turn = (at / 240) * Math.PI * 2;
+    const r = radius * (1 + deep * Math.sin(turn * arms));
+    return [Math.round((cx + r * Math.cos(turn)) * 10) / 10, Math.round((cy + r * Math.sin(turn)) * 10) / 10];
+  });
+
+/** Cut-outs over the lab's pictures: round, deeply notched, and with corners. */
+const CUTOUTS: Cutout[] = [
+  { photo: "lab-0", line: blob(800, 600, 430, 7, 0.22) },
+  { photo: "lab-1", line: blob(600, 800, 440, 3, 0.12) },
+  { photo: "lab-2", line: [[200, 200], [1200, 320], [760, 640], [1180, 1180], [260, 1080], [520, 660]] as [number, number][] },
+].map((cutout, index) => ({ ...cutout, id: `cut-${index}`, bookId: "lab", name: `Cut-out ${index + 1}`, kept: true, added: index }));
+
+const STUCK = [
+  { x: 330, y: 340, width: 500, tilt: -6 },
+  { x: 760, y: 720, width: 520, tilt: 4 },
+  { x: 420, y: 1120, width: 420, tilt: 2 },
+] as const;
+
+/** The three, each once large and tilted, and one of them again small. */
+export function labStickers(): Sticker[] {
+  serveCutouts((id) => CUTOUTS.find((cutout) => cutout.id === id));
+  const large = CUTOUTS.map((cutout, index) => {
+    const { x, y, width, tilt } = STUCK[index];
+    const made = landedSticker({ id: `s${index}`, cutout: cutout.id, line: cutout.line, x, y });
+    return { ...made, width, height: (width * made.height) / made.width, tilt };
+  });
+  const small = landedSticker({ id: "s3", cutout: "cut-0", line: CUTOUTS[0].line, x: 880, y: 1240 });
+  return [...large, { ...small, width: 160, height: (160 * small.height) / small.width, tilt: 0 }];
+}

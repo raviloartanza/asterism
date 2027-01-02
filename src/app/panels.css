@@ -989,6 +989,317 @@
     box-shadow: none;
   }
 
+  /* ——— The catalogue "Stickers": each group a sheet of waxed paper its stickers lie on ——— */
+
+  .sheet {
+    gap: 0.75rem;
+  }
+
+  .sheet-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+  }
+
+  .sheet-group h3 {
+    align-self: flex-start;
+    font-family: var(--font-title);
+    font-size: 1.125rem;
+    font-weight: 400;
+    line-height: 1.5rem;
+  }
+
+  .sheet-paper {
+    width: 100%;
+    padding: 0.625rem;
+    border-radius: var(--radius-control);
+    background: linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--color-ivory) 88%, var(--color-brass)),
+      color-mix(in oklab, var(--color-ivory) 76%, var(--color-brass))
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--color-brass) 55%, transparent),
+      var(--shadow-1);
+  }
+
+  .sheet-paper .photo-grid {
+    margin-block: 0;
+  }
+
+  /* The ring of the night is pale, and the sheet is too: a dark line goes round it there. */
+  [data-theme="dark"] .sheet-paper button:focus-visible {
+    outline: 2px solid var(--color-midnight);
+    outline-offset: 5px;
+  }
+
+  .sheet-tile {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
+    cursor: grab;
+    -webkit-touch-callout: none;
+    user-select: none;
+    transition: translate var(--duration-feedback) var(--ease-feedback);
+  }
+
+  .sheet-art,
+  .sheet-peeled {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .sheet-art {
+    transition: opacity var(--duration-press) var(--ease-feedback);
+  }
+
+  /* What a peeled sticker leaves behind: its outline, pressed into the sheet. */
+  .sheet-peeled {
+    fill: color-mix(in oklab, var(--color-brass) 16%, transparent);
+    stroke: color-mix(in oklab, var(--color-brass) 75%, transparent);
+    stroke-width: 1.25;
+    stroke-dasharray: 5 4;
+    opacity: 0;
+    transition: opacity var(--duration-press) var(--ease-feedback);
+  }
+
+  .sheet-peeled path {
+    vector-effect: non-scaling-stroke;
+  }
+
+  .sheet-tile[data-lifted] .sheet-art {
+    opacity: 0;
+    transition: none;
+  }
+
+  .sheet-tile[data-lifted] .sheet-peeled {
+    opacity: 1;
+  }
+
+  @media (hover: hover) {
+    .sheet-tile:hover {
+      translate: 0 -2px;
+    }
+  }
+
+  .sheet-tile:active {
+    translate: 0 1px;
+  }
+
+  /* Rename or take out: a small seal of the sheet's own paper at the corner, quiet among the
+     stickers, with a finger's room about it. */
+  .sheet-edit {
+    position: absolute;
+    top: -0.25rem;
+    right: -0.25rem;
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 0;
+    border-radius: 50%;
+    background: color-mix(in oklab, var(--color-white) 55%, transparent);
+    color: color-mix(in oklab, var(--color-black) 78%, var(--color-brass));
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-brass) 65%, transparent);
+    cursor: pointer;
+    transition: background-color var(--duration-feedback) var(--ease-feedback);
+  }
+
+  .sheet-edit::before {
+    content: "";
+    position: absolute;
+    inset: -0.5rem;
+  }
+
+  .sheet-edit .icon {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  @media (hover: hover) {
+    .sheet-edit:hover {
+      background: var(--color-white);
+    }
+  }
+
+  .sheet-edit[aria-expanded="true"] {
+    background: var(--color-gold);
+    color: var(--color-black);
+  }
+
+  .sheet-editing {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.625rem;
+    border-radius: var(--radius-control);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-brass) 70%, transparent);
+    animation: fade-in var(--duration-panel-change) var(--ease-panel-open);
+  }
+
+  .sheet-editing-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .sticker-ghost {
+    filter: drop-shadow(0 8px 7px color-mix(in oklab, var(--color-black) 32%, transparent));
+    will-change: translate, rotate;
+  }
+
+  /* ——— The name of a cut-out, and whether "My stickers" keeps it ——— */
+
+  .text-field {
+    width: 100%;
+    height: 2.75rem;
+    padding: 0 0.625rem;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    box-shadow:
+      inset 0 1px 2px color-mix(in oklab, var(--color-black) 35%, transparent),
+      inset 0 0 0 1px color-mix(in oklab, var(--color-brass) 70%, transparent);
+    color: inherit;
+    @apply text-body;
+  }
+
+  .keep-piece {
+    justify-self: start;
+  }
+
+  .keep-mark {
+    display: grid;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 1.5px var(--color-action-edge);
+  }
+
+  .keep-mark .icon {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  /* ——— The cutting table: the photo held up over the dimmed book ——— */
+
+  .cutting {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .cutting::backdrop {
+    background: color-mix(in oklab, var(--color-black) 66%, transparent);
+    animation: fade-in var(--duration-panel-open) linear;
+  }
+
+  .cutting[data-leaving]::backdrop {
+    animation: fade-away var(--duration-panel-open) linear forwards;
+  }
+
+  .cutting[data-leaving] .cutting-plate {
+    animation: fade-away var(--duration-panel-close) var(--ease-panel-close) forwards;
+  }
+
+  .cutting-table {
+    position: absolute;
+    inset: 0;
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  .cutting[data-phase="closed"] .cutting-table {
+    cursor: default;
+  }
+
+  .cutting-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .cutting-piece {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .cutting-loupe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    background: var(--color-black);
+    box-shadow:
+      0 0 0 2px var(--color-gold),
+      0 0 0 3px color-mix(in oklab, var(--color-black) 60%, transparent),
+      var(--shadow-3);
+    pointer-events: none;
+  }
+
+  .cutting-plate {
+    position: absolute;
+    right: 0;
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    width: min(30rem, calc(100% - 1rem));
+    margin-inline: auto;
+    padding: 0.75rem;
+    animation: fade-in var(--duration-panel-open) var(--ease-panel-open);
+  }
+
+  .cutting-plate p {
+    min-height: 1.5rem;
+    text-align: center;
+    text-wrap: balance;
+    @apply text-label;
+  }
+
+  .cutting-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sheet-tile,
+    .sheet-art,
+    .sheet-peeled {
+      transition: none;
+    }
+  }
+
   /* ——— The five mounts, each a small picture of the photo in it ——— */
 
   /* All five in one row, in the panel and at the bar, so that none stands alone; where five of

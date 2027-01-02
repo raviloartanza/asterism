@@ -8,8 +8,9 @@ import { useMemo, useRef, useState } from "react";
 import type { Command } from "@/book/commands";
 import { newTextBox, textHeight, TEXT_DEFAULTS } from "@/book/new";
 import { newPhoto, replaced, type Measure, ratioOf, shaped, type Shape } from "@/book/photo";
+import { landedSticker, pieceOf } from "@/book/sticker";
 import { nearestFace } from "@/book/typefaces";
-import { DESCRIPTION, PAGE_HEIGHT, PAGE_WIDTH, SIZE, type Book, type Item, type Look, type Mount, type Paper, type Photo, type TextBox } from "@/book/types";
+import { CUTOUT_NAME, DESCRIPTION, PAGE_HEIGHT, PAGE_WIDTH, SIZE, type Book, type Cutout, type Item, type Look, type Mount, type Paper, type Photo, type Sticker, type TextBox } from "@/book/types";
 import { longestThatFits } from "./fit";
 import { ACROSS, bounds, keptOnPage, MIN_WIDTH, moved, resized, ruledUnder, sizedFromTop, tilted, withinBottom, type Point } from "./geometry";
 import { sized } from "./handles";
@@ -162,6 +163,12 @@ export function useEditing(store: Changes) {
       const item = boxOf(pageId, itemId);
       return item?.kind === "photo" ? item : undefined;
     };
+    /** A photo or a sticker: what is sized by its width. */
+    const pictureOf = (pageId: string, itemId: string) => {
+      const item = boxOf(pageId, itemId);
+      return item && item.kind !== "text" ? item : undefined;
+    };
+    const cutoutOf = (id: string) => store.book()?.cutouts.find((cutout) => cutout.id === id);
     /** A box as writing takes it up: kept where its paper shows it. */
     const asWritten = (pageId: string, box: TextBox) => keptFrom(shownOn(box, paperOf(pageId)), box);
     const only = (pageId: string, itemId: string): Selection => ({
@@ -239,6 +246,17 @@ export function useEditing(store: Changes) {
     const standing = (pageId: string, itemId: string): Item | undefined => {
       const draft = latest.current?.draft;
       return draft?.id === itemId ? draft : boxOf(pageId, itemId);
+    };
+
+    /** The page's middle, or the first place aside from it that no item's middle is near. */
+    const middleAside = (pageId: string): Point => {
+      const items = store.book()?.pages.find((page) => page.id === pageId)?.items ?? [];
+      let { x, y } = { x: PAGE_WIDTH / 2, y: PAGE_HEIGHT / 2 };
+      while (y < PAGE_HEIGHT - EDGE && items.some((item) => Math.abs(item.x - x) < FAN && Math.abs(item.y - y) < FAN)) {
+        x += FAN * 2;
+        y += FAN * 2;
+      }
+      return { x, y };
     };
 
     /** What is being written takes the change with it; else the book does. */
@@ -443,6 +461,49 @@ export function useEditing(store: Changes) {
         return items.map((item) => item.id);
       },
 
+      /** The piece cut from a photo takes its place, with its subject where it was: one step. */
+      cut(pageId: string, itemId: string, cutout: Cutout) {
+        finish(true);
+        const item = photoOf(pageId, itemId);
+        if (!item) return;
+        const sticker: Sticker = { id: item.id, kind: "sticker", cutout: cutout.id, ...pieceOf(item, cutout.line) };
+        const commands: Command[] = [
+          { type: "set-cutout", cutout },
+          { type: "change-item", pageId, item: keptWithin(sticker) },
+        ];
+        if (!store.apply({ type: "batch", commands })) return;
+        set(only(pageId, itemId));
+        setSaid("Cut out, and kept in My stickers");
+      },
+
+      /**
+       * A sticker from "My stickers", where it was let go, or by a press in the page's middle,
+       * aside from what already lies there; its id.
+       */
+      addSticker(pageId: string, cutoutId: string, at?: Point) {
+        finish();
+        const cutout = cutoutOf(cutoutId);
+        if (!cutout) return;
+        const made = landedSticker({ id: crypto.randomUUID(), cutout: cutoutId, line: cutout.line, ...(at ?? middleAside(pageId)) });
+        const item = keptWithin(made);
+        if (!store.apply({ type: "add-item", pageId, item })) return;
+        set(only(pageId, item.id));
+        setSaid("Sticker put on the page");
+        return item.id;
+      },
+
+      /** The name of a cut-out, as it is typed. */
+      rename(cutoutId: string, name: string, hold?: object) {
+        const cutout = cutoutOf(cutoutId);
+        if (cutout) store.apply({ type: "set-cutout", cutout: { ...cutout, name: name.slice(0, CUTOUT_NAME) } }, hold);
+      },
+
+      /** Into "My stickers", or out of it: no page changes. */
+      keep(cutoutId: string, kept: boolean) {
+        const cutout = cutoutOf(cutoutId);
+        if (cutout) store.apply({ type: "set-cutout", cutout: { ...cutout, kept } });
+      },
+
       /** Another mount, which new photos take from now on. */
       mount(pageId: string, itemId: string, mount: Mount) {
         finish(true);
@@ -505,12 +566,12 @@ export function useEditing(store: Changes) {
       change,
       reflowed,
 
-      /** Larger or smaller, by so many units: writing in its letters, a photo on its longer side. */
+      /** Larger or smaller, by so many units: writing in its letters, a picture on its longer side. */
       resize(pageId: string, itemId: string, by: number, hold?: object) {
-        const photo = photoOf(pageId, itemId);
-        if (photo) {
-          const long = Math.max(photo.width, photo.height);
-          return change(pageId, sized(photo, (long + by) / long, photo), hold);
+        const picture = pictureOf(pageId, itemId);
+        if (picture) {
+          const long = Math.max(picture.width, picture.height);
+          return change(pageId, sized(picture, (long + by) / long, picture), hold);
         }
         restyle(pageId, itemId, (box) => ({ size: Math.min(SIZE.max, Math.max(SIZE.min, box.size + by)) }), hold);
       },
@@ -553,10 +614,10 @@ export function useEditing(store: Changes) {
         if (now) setSaid(saying(step, own, shownOn(now, paperOf(pageId))));
       },
 
-      /** A size or a tilt given as a figure; a photo's size is its width in hundredths of the page. */
+      /** A size or a tilt given as a figure; a picture's size is its width in hundredths of the page. */
       set(pageId: string, itemId: string, { size, tilt }: { size?: number; tilt?: number }) {
-        const photo = photoOf(pageId, itemId);
-        if (size !== undefined && photo) change(pageId, sized(photo, (size / 100) * PAGE_WIDTH / photo.width, photo));
+        const picture = pictureOf(pageId, itemId);
+        if (size !== undefined && picture) change(pageId, sized(picture, (size / 100) * PAGE_WIDTH / picture.width, picture));
         else if (size !== undefined) {
           const within = Math.min(SIZE.max, Math.max(SIZE.min, Math.round(size)));
           restyle(pageId, itemId, () => ({ size: within }));

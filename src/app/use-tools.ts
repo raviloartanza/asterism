@@ -13,8 +13,8 @@ import type { Editing } from "@/page/use-editing";
 import type { BookStore } from "@/store/book-store";
 import { markUsed, wasUsed } from "@/ui/tool-used";
 
-export type Panel = "properties" | "pages" | "photos" | null;
-/** The page overview and the photos are catalogues (DESIGN.md, Layout). */
+export type Panel = "properties" | "pages" | "photos" | "stickers" | null;
+/** The page overview, the photos, and the stickers are catalogues (DESIGN.md, Layout). */
 export const kindOf = (panel: Panel) => (panel === null ? null : panel === "properties" ? "properties" : "catalogue");
 /** A tool that waits for the page. */
 export type Tool = "write" | null;

@@ -1,11 +1,11 @@
 "use client";
 
-/** *Photo* in the properties panel: crop, another picture in its place, and its description. */
+/** *Photo* in the properties panel: crop, cut out, another picture in its place, and its description. */
 import { useRef, useState } from "react";
 import { DESCRIPTION } from "@/book/types";
 import { Button } from "./button";
 import { Icon } from "./icons/icon";
-import { crop, replace } from "./icons/open";
+import { crop, cutOut, replace } from "./icons/open";
 import type { PhotoActions } from "./offers";
 import { Part } from "./panel-row";
 import { ErrorState } from "./states";
@@ -24,6 +24,10 @@ export function PhotoPart({ actions }: { actions: PhotoActions }) {
         <Button className="px-3" onClick={actions.crop}>
           <Icon cut={crop} />
           Crop
+        </Button>
+        <Button className="px-3" onClick={actions.cut}>
+          <Icon cut={cutOut} />
+          Cut out
         </Button>
         <Button className="px-3" busy={actions.replacing} onClick={() => chooser.current?.click()}>
           <Icon cut={replace} />

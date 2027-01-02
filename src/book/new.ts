@@ -40,6 +40,7 @@ export function newBook({ title, now, makeId }: { title: string; now: number; ma
     id,
     title,
     pages: Array.from({ length: NEW_BOOK_PAGES }, () => ({ id: makeId(), bookId: id, paper: FIRST_PAPER, items: [] })),
+    cutouts: [],
     lastPage: 0,
     createdAt: now,
     openedAt: now,

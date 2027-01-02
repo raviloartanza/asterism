@@ -3,7 +3,8 @@
 /**
  * The frame about a selected item, on its own edge (DESIGN.md, Selection frame): engraved
  * corners of gold that size it, a handle at each side for the width of writing, and a small
- * star above that tilts it. They are for a pointer: every one of their changes is also made
+ * star above that tilts it; round a sticker, a thin line of its own shape, with beads on it.
+ * They are for a pointer: every one of their changes is also made
  * by a press in the properties panel and by a key.
  */
 import { useSyncExternalStore, type CSSProperties, type PointerEvent, type ReactNode } from "react";
@@ -45,6 +46,9 @@ const MARKS: Record<Grip, ReactNode> = {
   tilt: <path d="M10 1 Q11.4 8.6 19 10 Q11.4 11.4 10 19 Q8.6 11.4 1 10 Q8.6 8.6 10 1 Z" className="grip-star" />,
 };
 const TURNED: Partial<Record<Grip, number>> = { ne: 90, se: 180, sw: 270 };
+/** On the line round a shape, which has no corners, what sizes it is a bead; one too small to
+ *  hold its handles apart has them at the corners of its box, as everything else does. */
+const BEAD = <circle cx="10" cy="10" r="4.75" className="grip-star" />;
 
 type Held = {
   onPointerDown: (grip: Grip, event: PointerEvent) => void;
@@ -53,11 +57,18 @@ type Held = {
   onPointerCancel: () => void;
 };
 
-/** A photo keeps its shape: it has no handle at a side. */
+/** A photo and a sticker keep their shape: they have no handle at a side. */
 export function SelectionFrame({ frame, touch, held, photo = false }: { frame: Frame; touch: boolean; held: Held; photo?: boolean }) {
   const { target, out } = REACH[touch ? "finger" : "mouse"];
   return (
     <div data-chrome aria-hidden="true" className="item-frame" style={{ transform: lie(frame) }}>
+      {frame.line && (
+        <svg className="frame-line" width="1" height="1">
+          {["grip-edge", "grip-gold"].map((cut) => (
+            <path key={cut} d={frame.line!.d} className={cut} transform={`scale(${frame.line!.x} ${frame.line!.y})`} />
+          ))}
+        </svg>
+      )}
       {(Object.keys(GRIPS) as Grip[]).filter((grip) => !photo || (grip !== "west" && grip !== "east")).map((grip) => {
         const [across, down] = GRIPS[grip];
         return (
@@ -81,7 +92,7 @@ export function SelectionFrame({ frame, touch, held, photo = false }: { frame: F
             onPointerCancel={held.onPointerCancel}
           >
             <svg viewBox="0 0 20 20" width="20" height="20" style={TURNED[grip] ? { rotate: `${TURNED[grip]}deg` } : undefined}>
-              {MARKS[grip]}
+              {frame.places && across && down ? BEAD : MARKS[grip]}
             </svg>
           </span>
         );
@@ -93,7 +104,8 @@ export function SelectionFrame({ frame, touch, held, photo = false }: { frame: F
 /** Lays a frame that is on the page where it now belongs, by transforms alone: no layout. */
 export function paintFrame(element: HTMLElement, frame: Frame, touch: boolean) {
   element.style.transform = lie(frame);
-  for (const grip of element.children as HTMLCollectionOf<HTMLElement>) {
-    grip.style.transform = at(placeOfGrip(frame, grip.dataset.grip as Grip, touch));
+  for (const child of element.children as HTMLCollectionOf<HTMLElement>) {
+    if (child.dataset.grip) child.style.transform = at(placeOfGrip(frame, child.dataset.grip as Grip, touch));
+    else if (frame.line) for (const path of child.children) path.setAttribute("transform", `scale(${frame.line.x} ${frame.line.y})`);
   }
 }

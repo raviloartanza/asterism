@@ -2,13 +2,14 @@
  * The only code that draws a page on a canvas (docs/ARCHITECTURE.md, Components). The sheet
  * in the air and every export call it, which is what makes them equal to the page.
  */
-import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Page, type Paper, type Photo, type TextBox } from "@/book/types";
+import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Page, type Paper, type Photo, type Sticker, type TextBox } from "@/book/types";
 import { pageColour } from "./colours";
 import { drawFoil } from "./foil";
 import { paintPhoto } from "./mounts";
 import { paintPaper } from "./paper";
 import { holdPhotos, type Held } from "./photos";
 import { shownOn } from "./shown";
+import { paintSticker } from "./sticker";
 import { loadTypeface } from "./typefaces";
 import { writeLines } from "./write-lines";
 
@@ -27,11 +28,14 @@ function paintText(context: Context, item: TextBox, paper: Paper) {
   context.restore();
 }
 
-function paintPrint(context: Context, item: Photo, paper: Paper, photos: Held | undefined, pixels: number) {
+/** A photo or a sticker, about its middle and turned as it lies. */
+function paintPicture(context: Context, item: Photo | Sticker, paper: Paper, photos: Held | undefined, pixels: number) {
   context.save();
   context.translate(item.x, item.y);
   context.rotate((item.tilt * Math.PI) / 180);
-  paintPhoto(context, item, photos?.of(item, pixels) ?? null, paper.tone, pixels);
+  const photo = photos?.of(item, pixels) ?? null;
+  if (item.kind === "photo") paintPhoto(context, item, photo, paper.tone, pixels);
+  else paintSticker(context, item, photo, pixels);
   context.restore();
 }
 
@@ -54,7 +58,7 @@ export function drawItems(context: Context, page: Page, size: { width: number; h
   const pixels = size.width / PAGE_WIDTH;
   for (const item of page.items) {
     if (item.kind === "text") paintText(context, item, page.paper);
-    else paintPrint(context, item, page.paper, photos, pixels);
+    else paintPicture(context, item, page.paper, photos, pixels);
   }
   context.restore();
 }

@@ -34,18 +34,18 @@ const STEP = 8;
 
 export function PlacePart({ actions }: { actions: ItemActions }) {
   const { item, step, order, size, set } = actions;
-  /** A photo's size is said as its width on the page; writing's stands among its letters. */
-  const photo = item.kind === "photo" ? item : null;
+  /** A picture's size is said as its width on the page; writing's stands among its letters. */
+  const picture = item.kind === "text" ? null : item;
   const move = (way: "left" | "right" | "up" | "down" | "narrower" | "wider"): Held => (hold, fine) =>
     step(way, { fine, hold });
   const tilt = (way: "tilt-left" | "tilt-right"): Held => (hold, fine, held) => step(way, { fine, held, hold });
   return (
     <Part id="place" name="Place">
       {/* Writing has its size among its letters: a setting stands in one place only. */}
-      {photo && (
+      {picture && (
         <Row name="Size">
           <Stepper name="Smaller" cut={minus} step={(hold, fine) => size(fine ? -1 : -STEP, hold)} />
-          <FigureField name="Size" value={Math.round((photo.width / PAGE_WIDTH) * 100)} unit="%" take={(figure) => set({ size: figure })} />
+          <FigureField name="Size" value={Math.round((picture.width / PAGE_WIDTH) * 100)} unit="%" take={(figure) => set({ size: figure })} />
           <Stepper name="Larger" cut={add} step={(hold, fine) => size(fine ? 1 : STEP, hold)} />
         </Row>
       )}
@@ -60,7 +60,7 @@ export function PlacePart({ actions }: { actions: ItemActions }) {
         <Stepper name="Move down" cut={moveDown} step={move("down")} />
         <Stepper name="Move right" cut={moveRight} step={move("right")} />
       </Row>
-      {!photo && (
+      {!picture && (
         <Row name="Width">
           <Stepper name="Narrower" cut={narrower} step={move("narrower")} />
           <Stepper name="Wider" cut={wider} step={move("wider")} />

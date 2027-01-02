@@ -128,8 +128,37 @@ export type Photo = ItemBase & {
   description: string;
 };
 
-/** Stickers, tape, and drawings join this union with their parts. */
-export type Item = TextBox | Photo;
+/** How long the name of a cut-out may be, and how many a book may hold. */
+export const CUTOUT_NAME = 60;
+export const MAX_CUTOUTS = 2000;
+
+/**
+ * A piece cut out of a photo: a closed line over it, never a second picture (GLOSSARY.md,
+ * Cut-out).
+ */
+export type Cutout = {
+  id: string;
+  /** The book it was cut in. */
+  bookId: string;
+  /** The stored photo it lies over. */
+  photo: string;
+  /** In the photo's own pixels, its last point joined to its first. */
+  line: (readonly [number, number])[];
+  name: string;
+  /** "My stickers" lists it, and it outlives the book. */
+  kept: boolean;
+  added: number;
+};
+
+/** A sticker on the page: its place and size are its subject's, without the edge round it. */
+export type Sticker = ItemBase & {
+  kind: "sticker";
+  /** The cut-out it shows. */
+  cutout: string;
+};
+
+/** Tape and drawings join this union with their parts. */
+export type Item = TextBox | Photo | Sticker;
 
 export type Page = {
   id: string;
@@ -146,6 +175,8 @@ export type Book = {
   constellation?: Constellation;
   /** In the order of the book. */
   pages: Page[];
+  /** Those cut in it, and those "My stickers" keeps from books before. */
+  cutouts: Cutout[];
   lastPage: number;
   createdAt: number;
   openedAt: number;
