@@ -173,6 +173,7 @@ export function BookView({
     pictures: painted,
     held: due !== null,
     quiet: aside !== null || tool !== null,
+    covered: tool === "draw",
   });
   useGlide({ layout, setLayout, aside, at: stood, prepare: turns.prepare, layers: [host, flat], stage: root });
   // The sky gives way while the book moves: an opening, a closing, a sheet in the air.

@@ -79,3 +79,27 @@ describe("the pages on view", () => {
     expect(page).toBeLessThan(book.pages.length);
   });
 });
+
+describe("while Draw is in use", () => {
+  // The flat pages lie over the scene's: a picture for every lift of the hand would not be
+  // seen, and costs the hand its next stroke.
+  it("shows the scene nothing new for what is drawn, and does once Draw is put away", async () => {
+    const book = written();
+    const { scene, show } = stage();
+    const layout = layoutNow();
+    const hook = renderHook(
+      ({ book, covered }) => useTurning({ scene, book, layout, finishWriting: () => {}, start: 0, covered }),
+      { initialProps: { book, covered: true } },
+    );
+    await waitFor(() => expect(show).toHaveBeenCalledTimes(1));
+    const drawn = { ...book, pages: book.pages.map((page) => ({ ...page, id: `${page.id} drawn on` })) };
+    hook.rerender({ book: drawn, covered: true });
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(show).toHaveBeenCalledTimes(1);
+    // Another page in view, as after a turn, is shown as it now is.
+    act(() => hook.result.current.show(2));
+    await waitFor(() => expect(show).toHaveBeenCalledTimes(2));
+    hook.rerender({ book: drawn, covered: false });
+    await waitFor(() => expect(show).toHaveBeenCalledTimes(3));
+  });
+});

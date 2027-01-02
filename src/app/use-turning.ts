@@ -89,6 +89,7 @@ export function useTurning({
   pictures,
   held = false,
   quiet = false,
+  covered = false,
 }: {
   scene: Scene | null;
   book: Book;
@@ -102,6 +103,8 @@ export function useTurning({
   held?: boolean;
   /** A tool is in use: the invitation is not printed meanwhile. */
   quiet?: boolean;
+  /** The flat pages lie over what a hand changes, as while Draw is in use. */
+  covered?: boolean;
 }) {
   const [index, setIndex] = useState(start);
   /** The way the sheet in the air is going; the flat pages are out of sight meanwhile. */
@@ -286,10 +289,20 @@ export function useTurning({
     [swap],
   );
 
+  /** What the scene was last shown for: the scene, the layout, the page, and how quiet. */
+  const shownFor = useRef<unknown[]>([]);
+
   // The scene shows what is on view; then, while nothing happens, the pages either side of
   // it are drawn and handed to the graphics card.
   useEffect(() => {
+    // A sheet that went over leaves the scene to be shown what lies there now.
+    if (turning) shownFor.current = [];
     if (!layout || !scene || turning || held) return;
+    // While the flat pages lie over all that a hand changes, the scene is drawn anew only as
+    // the book moves or the hand is done: a picture of it at every lift would go unseen, and
+    // cost the hand its next stroke.
+    const now = [scene, layout, first, quiet];
+    if (covered && now.every((one, at) => one === shownFor.current[at])) return;
     let gone = false;
     let cancel = () => {};
     void (async () => {
@@ -297,6 +310,7 @@ export function useTurning({
       // A turn that has started owns the scene.
       if (gone || job.current) return;
       scene.show({ layout, pages: resting, read: readAt(first, book, layout) });
+      shownFor.current = now;
       setDrawn(true);
       cancel = whenIdle(() => {
         void (async () => {
@@ -315,7 +329,7 @@ export function useTurning({
       gone = true;
       cancel();
     };
-  }, [scene, layout, book, first, turning, held, quiet, picture]);
+  }, [scene, layout, book, first, turning, held, quiet, covered, picture]);
 
   /** The book in the scene is on view already, as a movement left it. */
   const shown = useCallback(() => setDrawn(true), []);
