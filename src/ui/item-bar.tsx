@@ -5,6 +5,7 @@
  * the selected item, by its kind. A toolbar named after the item, reached from it with Tab.
  */
 import {
+  Fragment,
   useCallback,
   useLayoutEffect,
   useRef,
@@ -55,7 +56,7 @@ function Press({
       data-tip={name}
       aria-pressed={pressed}
       variant="quiet"
-      className="size-11"
+      className="icon-key"
       disabled={off}
       // The item keeps the focus, and with it its selection.
       onPointerDown={(event) => event.preventDefault()}
@@ -69,7 +70,7 @@ function Press({
 
 function Stepper({ name, icon, off, step }: { name: string; icon: Meaning; off: boolean; step: Held }) {
   return (
-    <Button aria-label={name} data-tip={name} variant="quiet" className="size-11" disabled={off} {...useHold(step)}>
+    <Button aria-label={name} data-tip={name} variant="quiet" className="icon-key" disabled={off} {...useHold(step)}>
       <Icon of={icon} />
     </Button>
   );
@@ -125,6 +126,31 @@ const itemOf = (id: string) => {
   const item = document.querySelector<HTMLElement>(`[data-item="${id}"]`);
   return item?.querySelector("textarea") ?? item;
 };
+
+/**
+ * Says on the bar on which side more pieces follow, where it is longer than its room and slides
+ * sideways, as on a narrow phone.
+ */
+function useMore() {
+  const row = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = row.current!;
+    const look = () => {
+      const left = element.scrollLeft > 1;
+      const right = element.scrollLeft + element.clientWidth < element.scrollWidth - 1;
+      element.parentElement!.dataset.more = [left && "left", right && "right"].filter(Boolean).join(" ");
+    };
+    look();
+    element.addEventListener("scroll", look, { passive: true });
+    const sizes = window.ResizeObserver ? new ResizeObserver(look) : null;
+    sizes?.observe(element);
+    return () => {
+      element.removeEventListener("scroll", look);
+      sizes?.disconnect();
+    };
+  });
+  return row;
+}
 
 /** One stop for Tab, and the arrows along the pieces (the toolbar pattern). */
 function useToolbar(bar: RefObject<HTMLDivElement | null>, itemId: string) {
@@ -196,6 +222,7 @@ export function ItemBar({
   };
   const offer = OFFERS[item.kind];
   const bar = useBarPlace(stand);
+  const row = useMore();
   const onKeyDown = useToolbar(bar, item.id);
   const its = item.kind === "text" ? item.text : item.kind === "sticker" ? (actions as StickerActions).name : item.description;
   const words = its.trim().replace(/\s+/g, " ").slice(0, 40);
@@ -279,6 +306,8 @@ export function ItemBar({
     pieces.italic = faces.italic && <Press key="italic" name="Italic" icon={icons.italic} pressed={item.italic} press={text.italic} />;
   }
   const openers = { typeface, colour, mount };
+  /** The groups that have a piece for this item, a hairline between them. */
+  const groups = offer.bar.map((group) => group.map((piece) => pieces[piece]).filter(Boolean)).filter((group) => group.length);
 
   return (
     <>
@@ -293,7 +322,14 @@ export function ItemBar({
       className="item-bar plate"
       onKeyDown={onKeyDown}
     >
-      {offer.bar.map((piece) => pieces[piece])}
+      <div ref={row} className="bar-row">
+        {groups.map((group, index) => (
+          <Fragment key={index}>
+            {index > 0 && <span className="groove" aria-hidden="true" />}
+            {group}
+          </Fragment>
+        ))}
+      </div>
     </div>
       {open && (
         <BarPlate

@@ -24,27 +24,27 @@ export type BarPiece =
 /** The named parts of the properties panel, the most used first. */
 export type PanelPart = "style" | "letters" | "colour" | "lines" | "mount" | "photo" | "sticker" | "line" | "place";
 
-type Offer = { name: string; bar: readonly BarPiece[]; parts: readonly PanelPart[] };
+type Offer = { name: string; bar: readonly (readonly BarPiece[])[]; parts: readonly PanelPart[] };
 
 export const OFFERS: Record<Item["kind"], Offer> = {
   text: {
     name: "Writing",
-    bar: ["typeface", "size", "colour", "bold", "italic", "remove", "details"],
+    bar: [["typeface", "size"], ["colour", "bold", "italic"], ["remove"], ["details"]],
     parts: ["style", "letters", "colour", "lines", "place"],
   },
   photo: {
     name: "Photo",
-    bar: ["crop", "mount", "cut", "copy", "remove", "details"],
+    bar: [["crop", "mount", "cut"], ["copy", "remove"], ["details"]],
     parts: ["mount", "photo", "place"],
   },
   sticker: {
     name: "Sticker",
-    bar: ["forward", "back", "copy", "remove", "details"],
+    bar: [["forward", "back"], ["copy", "remove"], ["details"]],
     parts: ["sticker", "place"],
   },
   drawing: {
     name: "Drawing",
-    bar: ["colour", "width", "copy", "remove", "details"],
+    bar: [["colour", "width"], ["copy", "remove"], ["details"]],
     parts: ["line", "place"],
   },
 };

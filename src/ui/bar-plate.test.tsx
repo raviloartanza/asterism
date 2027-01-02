@@ -173,3 +173,36 @@ describe("where the plate stands", () => {
     expect(besideFor({ bar: { left: 744 }, piece: { top: 188, bottom: 228 }, plate: { width: 296, height: 500 }, window }).top).toBe(8);
   });
 });
+
+describe("the item bar as one row (DESIGN.md, Interface Components: Item bar)", () => {
+  /** The pieces by name, with a bar where the groups are parted. */
+  const row = () =>
+    [...screen.getByRole("toolbar").querySelectorAll<HTMLElement>("button, .groove")].map((piece) =>
+      piece.matches(".groove") ? "|" : piece.getAttribute("aria-label"),
+    );
+
+  it("parts what changes the writing from its removal and from the rest", () => {
+    open({ typeface: "lora" });
+    expect(row()).toEqual([
+      "Typeface: Lora", "Smaller", "Larger", "|", "Colour: The paper’s own ink", "Bold", "Italic", "|", "Remove", "|", "Details",
+    ]);
+  });
+
+  it("says on which side more pieces follow, where it is longer than its room", () => {
+    const size = (name: "scrollWidth" | "clientWidth", value: number) =>
+      vi.spyOn(HTMLElement.prototype, name, "get").mockReturnValue(value);
+    size("scrollWidth", 500);
+    size("clientWidth", 300);
+    open();
+    const toolbar = screen.getByRole("toolbar");
+    const pieces = toolbar.querySelector<HTMLElement>(".bar-row")!;
+    expect(toolbar.dataset.more).toBe("right");
+    pieces.scrollLeft = 100;
+    fireEvent.scroll(pieces);
+    expect(toolbar.dataset.more).toBe("left right");
+    pieces.scrollLeft = 200;
+    fireEvent.scroll(pieces);
+    expect(toolbar.dataset.more).toBe("left");
+    vi.restoreAllMocks();
+  });
+});
