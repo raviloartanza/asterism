@@ -442,6 +442,27 @@
     }
   }
 
+  /* A panel at the left of a low window leaves too little for one row: the same two rows, in
+     the room beside it and not in the window's. */
+  .dock[data-state="open"][data-narrowed] {
+    width: fit-content;
+    max-width: none;
+    margin-inline: auto;
+  }
+
+  .dock[data-state="open"][data-narrowed] .dock-body {
+    flex-wrap: wrap;
+  }
+
+  .dock[data-state="open"][data-narrowed] .dock-nav {
+    order: -1;
+    flex-basis: 100%;
+  }
+
+  .dock[data-state="open"][data-narrowed] :is(.groove, .sky-hold) {
+    display: none;
+  }
+
   /* A window lower than 500 px: icons without names, which the tooltip then says. */
   @media (max-height: 31.249rem) {
     .dock {

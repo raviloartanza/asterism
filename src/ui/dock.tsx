@@ -219,8 +219,8 @@ export function Dock({
 }: {
   /** What is before the visitor: the styles lay the plate out by it. */
   state: string;
-  /** How much of the window's left is taken by a panel beside the book. */
-  aside?: { side: "left" | "right"; width: number };
+  /** What a panel beside the book takes of the window, and whether that leaves two rows only. */
+  aside?: { side: "left" | "right"; width: number; narrowed?: boolean };
   children: ReactNode;
   onKeyDown?: (event: KeyboardEvent) => void;
 }) {
@@ -256,6 +256,7 @@ export function Dock({
         ref={dock}
         className="dock"
         data-state={state}
+        data-narrowed={aside?.narrowed || undefined}
         role="toolbar"
         aria-label="Tools"
         data-controls

@@ -1718,8 +1718,10 @@
     border-radius: var(--radius-control);
   }
 
+  /* A swatch has no size of its own but what its grid gives it. */
   .more-colours {
     flex: none;
     align-self: flex-start;
+    width: 2.75rem;
   }
 }

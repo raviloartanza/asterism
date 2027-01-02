@@ -284,3 +284,43 @@ test("sets a width by the keyboard, with the whole ring round the slider in sigh
   expect(body!.x + body!.width - inner!.x - inner!.width).toBeGreaterThanOrEqual(4);
   expect(body!.y + body!.height - inner!.y - inner!.height).toBeGreaterThanOrEqual(4);
 });
+
+test("shows the way to any colour, under the inks", async ({ page }, info) => {
+  test.skip(info.project.name !== "laptop");
+  await piece(page, "Draw").click();
+  await piece(page, "Colour: The paper’s own ink").click();
+  const more = page.getByRole("button", { name: "More colours" });
+  const box = await more.boundingBox();
+  expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(43.5);
+  await more.click();
+  await expect(page.getByRole("complementary").getByRole("region", { name: "Line" })).toBeVisible();
+});
+
+test("holds the whole dock in sight beside a panel in a window too low for the bottom", async ({ page }, info) => {
+  test.skip(info.project.name !== "laptop");
+  for (const [width, height] of [[844, 390], [932, 430]]) {
+    await page.setViewportSize({ width, height });
+    const inside = async (...names: string[]) => {
+      for (const name of names) {
+        const box = (await piece(page, name).boundingBox())!;
+        const at = `${name} at ${width}x${height}`;
+        expect(box.x + box.width, at).toBeLessThanOrEqual(width);
+        expect(box.y + box.height, at).toBeLessThanOrEqual(height);
+        expect(box.y, at).toBeGreaterThanOrEqual(0);
+      }
+      // The plate under them too: nothing of the dock reaches past the window.
+      const dockBox = (await dock(page).boundingBox())!;
+      expect(dockBox.x + dockBox.width, `dock at ${width}x${height}`).toBeLessThanOrEqual(width);
+    };
+    await piece(page, "Paper").click();
+    await expect(page.getByRole("complementary")).toBeVisible();
+    await inside("Write", "Draw", "Next page", "Paper", "Pages");
+    await piece(page, "Draw").click();
+    await piece(page, "Colour: The paper’s own ink").click();
+    await page.getByRole("button", { name: "More colours" }).click();
+    await expect(page.getByRole("complementary")).toBeVisible();
+    await inside("Pen", "Colour: The paper’s own ink", "Next page", "Done");
+    await piece(page, "Done").click();
+    await page.getByRole("complementary").waitFor({ state: "detached" });
+  }
+});

@@ -8,18 +8,7 @@
  */
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type Ref } from "react";
 import { createPortal, flushSync } from "react-dom";
-import {
-  cataloguePlace,
-  coverRect,
-  keptUnder,
-  panelPlace,
-  placeOf,
-  TOP_ROW,
-  viewOf,
-  type Layout,
-  type PanelKind,
-  type Viewport,
-} from "@/book/open-book";
+import { cataloguePlace, coverRect, dockRows, keptUnder, panelPlace, placeOf, TOP_ROW, viewOf, type Layout, type PanelKind, type Viewport } from "@/book/open-book";
 import { serveCutouts } from "@/page/cutouts";
 import { createPictures, type Pictures } from "@/page/pictures";
 import { cleanTitle } from "@/book/title";
@@ -113,8 +102,9 @@ export function BookView({
   onGone?: () => void;
   /** Where its tools stand: its part of the dock. */
   dock?: HTMLElement | null;
-  /** What a panel beside the book takes of one side of the window, so that the dock makes way. */
-  onAside?: (side: "left" | "right", width: number) => void;
+  /** What a panel beside the book takes of one side of the window, so that the dock makes way,
+      and whether what that leaves holds the dock in two rows only. */
+  onAside?: (side: "left" | "right", width: number, narrowed: boolean) => void;
   ref?: Ref<BookHandle>;
 }) {
   const { store, saver } = session;
@@ -352,7 +342,9 @@ export function BookView({
   const narrow = (viewport?.width ?? 1024) < 768;
   const side = place?.side === "right" ? "right" : "left";
   const taken = place && place.side !== "bottom" ? place.size : 0;
-  useLayoutEffect(() => onAside?.(side, taken), [side, taken, onAside]);
+  // As the layout keeps room for it under the book (open-book.ts, keptUnder).
+  const narrowed = Boolean(viewport && side === "left" && taken && dockRows(viewport.width - taken, viewport.height) === 2);
+  useLayoutEffect(() => onAside?.(side, taken, narrowed), [side, taken, narrowed, onAside]);
   const closePanel = () => {
     const was = panel;
     setPanel(null);

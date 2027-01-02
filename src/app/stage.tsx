@@ -88,8 +88,11 @@ export function Stage({ nonce }: { nonce?: string }) {
   const titleId = useId();
   /** Where the open book's tools go in the dock, and what a panel beside it takes of the window. */
   const [tools, setTools] = useState<HTMLDivElement | null>(null);
-  const [aside, setAside] = useState<{ side: "left" | "right"; width: number }>({ side: "left", width: 0 });
-  const makeWay = useCallback((side: "left" | "right", width: number) => setAside({ side, width }), []);
+  const [aside, setAside] = useState<{ side: "left" | "right"; width: number; narrowed: boolean }>({ side: "left", width: 0, narrowed: false });
+  const makeWay = useCallback(
+    (side: "left" | "right", width: number, narrowed: boolean) => setAside({ side, width, narrowed }),
+    [],
+  );
   const cover = useRef<ClosedBookHandle>(null);
   const openFigure = useRef<HTMLButtonElement>(null);
   /** A figure could not be kept: the keyboard goes back to the button that ends it. */
