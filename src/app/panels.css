@@ -328,10 +328,7 @@
 
   .panel-part h3 {
     grid-column: 1 / -1;
-    font-family: var(--font-title);
-    font-size: 1.125rem;
-    font-weight: 400;
-    line-height: 1.5rem;
+    @apply text-name;
   }
 
   .place-row {
@@ -1023,10 +1020,7 @@
 
   .sheet-group h3 {
     align-self: flex-start;
-    font-family: var(--font-title);
-    font-size: 1.125rem;
-    font-weight: 400;
-    line-height: 1.5rem;
+    @apply text-name;
   }
 
   .sheet-paper {

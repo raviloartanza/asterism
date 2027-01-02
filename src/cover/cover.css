@@ -855,20 +855,10 @@
     cursor: pointer;
   }
 
-  /* The ring of the dock's pieces, round the whole cover, clear of the clasp and the bands;
-     the outline says it where the colours are forced. */
+  /* The ring round the whole cover, clear of the clasp and the bands, on the sky. */
   .cover-open:focus-visible {
-    outline: 3px solid transparent;
-    outline-offset: 10px;
-  }
-
-  .cover-open:focus-visible::after {
-    content: "";
-    position: absolute;
-    inset: -13px;
-    border: 0 solid transparent;
-    border-image: var(--cut-ring) 14 / 14px / 0 stretch;
-    pointer-events: none;
+    outline: 2px solid var(--color-focus);
+    outline-offset: 11px;
   }
 
   /* ——— The title, stamped in foil a little under the surface ——— */

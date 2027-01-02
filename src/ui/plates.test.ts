@@ -21,19 +21,17 @@ describe("a plate taken away (material.css)", () => {
 describe("forced colours (material.css, panels.css)", () => {
   const read = (file: string) => readFileSync(join(source, file), "utf8");
 
-  // A variant or a state names its picture with more weight than the material it is made of:
-  // only !important takes every one of them away, and leaves the edge the visitor's colours draw.
-  it("takes the picture from every plate, button and piece, whatever its variant or state", () => {
+  // The shared surfaces and buttons are drawn by their borders and grounds alone (DESIGN.md,
+  // Material): under forced colours the system's edge and ground are all that tells them.
+  it("gives a surface and a button the edge and ground of the visitor's colours", () => {
     const css = read("ui/material.css");
     const forced = css.slice(css.indexOf("@media (forced-colors: active)"));
-    expect(forced).toMatch(/\.plate,\s*\.key,\s*\.piece\s*\{\s*border-image-source: none !important;/);
+    expect(forced).toMatch(/\.plate,\s*\.key\s*\{[^}]*border: 1px solid CanvasText;[^}]*background: Canvas;/);
+    expect(forced).toMatch(/\[aria-pressed="true"\][^{]*\{\s*outline: 2px solid Highlight;/);
   });
 
-  // Its picture was also its ground: without one the sky would show through what is read.
-  it("gives a plate and a button the ground of the visitor's colours", () => {
-    const css = read("ui/material.css");
-    const forced = css.slice(css.indexOf("@media (forced-colors: active)"));
-    expect(forced).toMatch(/\.plate,\s*\.key\s*\{[^}]*background: Canvas;/);
+  it("draws no surface, button, or piece with a picture", () => {
+    expect(read("ui/material.css")).not.toContain("border-image");
   });
 
   // A transparent border is drawn in forced colours: bars at both sides of a page's number.

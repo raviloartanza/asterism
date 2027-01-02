@@ -1,18 +1,22 @@
 "use client";
 
 /**
- * The tooltip (DESIGN.md, Interface Components): a small engraved plate with the name of a piece
- * that shows its icon alone, and its key where it has one. It comes after a while under a pointer,
- * at once with the keyboard's focus, and with a long press of a finger; Escape and a press take it
- * away. Where the visitor did not ask for it (the keyboard was put on the piece for them), Escape
+ * The tooltip (DESIGN.md, Interface Components): a small plate in the opposite of the surface,
+ * with the name of a piece that shows its icon alone, and its key where it has one. It stands at
+ * the right of a piece of the rail, and over one elsewhere. It comes after 300 ms under a pointer,
+ * at once when the pointer moves on to the next piece and with the keyboard's focus, and with a
+ * long press of a finger; Escape and a press take it away. Where the visitor did not ask for it (the keyboard was put on the piece for them), Escape
  * also goes on to what the piece stands in. A piece with its name under it has none. Any control with `data-tip` has one, and
  * `data-key` is its key. One tooltip serves the page.
  */
 import { useEffect, useRef } from "react";
 import { swallowClick } from "./swallow-click";
 
-/** How long a pointer rests, or a finger presses, before it comes. */
-const DELAY = 500;
+/** How long a pointer rests before it comes, and how long a finger presses. */
+const DELAY = 300;
+const HOLD = 500;
+/** A pointer that comes to the next piece within this has moved on to it. */
+const WARM = 100;
 /** How long it stays after a long press is let go. */
 const LINGER = 1500;
 /** How far a finger may move and still be pressing. */
@@ -39,6 +43,8 @@ function pieceOf(target: EventTarget | null): HTMLElement | null {
 
 function attach(tip: HTMLElement) {
   let shown: HTMLElement | null = null;
+  /** When the pointer last left a name that was shown. */
+  let left = -Infinity;
   let waiting: ReturnType<typeof setTimeout> | undefined;
   let leaving: ReturnType<typeof setTimeout> | undefined;
   /** The finger that presses, and where it began. */
@@ -77,6 +83,7 @@ function attach(tip: HTMLElement) {
 
   const soon = (piece: HTMLElement) => {
     hide();
+    if (Date.now() - left < WARM) return show(piece);
     waiting = setTimeout(() => show(piece), DELAY);
   };
 
@@ -93,7 +100,9 @@ function attach(tip: HTMLElement) {
   const out = (event: PointerEvent) => {
     if (event.pointerType === "touch") return;
     const piece = pieceOf(event.target);
-    if (piece && !piece.contains(event.relatedTarget as Node | null)) hide();
+    if (!piece || piece.contains(event.relatedTarget as Node | null)) return;
+    if (shown) left = Date.now();
+    hide();
   };
   const down = (event: PointerEvent) => {
     keys = false;
@@ -109,7 +118,7 @@ function attach(tip: HTMLElement) {
       show(finger.piece);
       // What the finger lifts from is not pressed by it: the press asked for the name.
       swallowClick();
-    }, DELAY);
+    }, HOLD);
   };
   const move = (event: PointerEvent) => {
     if (finger && !finger.answered && Math.hypot(event.clientX - finger.x, event.clientY - finger.y) > SLACK) lift();
@@ -164,12 +173,20 @@ function attach(tip: HTMLElement) {
   };
 }
 
-/** Over the piece, in its middle, or under it where there is no room above. */
+/** At the right of a piece of the rail; else over it, in its middle, or under it where there is
+    no room above. */
 function place(tip: HTMLElement, piece: HTMLElement) {
   const at = piece.getBoundingClientRect();
   const { offsetWidth: width, offsetHeight: height } = tip;
+  if (piece.closest("[data-rail]")) {
+    tip.dataset.side = "right";
+    tip.style.left = `${at.right + GAP}px`;
+    tip.style.top = `${Math.max(GAP, at.top + (at.height - height) / 2)}px`;
+    return;
+  }
   const left = Math.min(Math.max(GAP, at.left + (at.width - width) / 2), window.innerWidth - width - GAP);
   const top = at.top - height - GAP;
+  tip.dataset.side = top >= GAP ? "above" : "below";
   tip.style.left = `${Math.max(GAP, left)}px`;
   tip.style.top = `${top >= GAP ? top : at.bottom + GAP}px`;
 }

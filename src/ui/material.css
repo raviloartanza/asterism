@@ -1,109 +1,119 @@
 /*
- * The controls as pieces of one instrument (DESIGN.md, Interface Components): plates of
- * midnight or ivory with an engraved edge of brass, the piece in use a piece of gold let into
- * them, and one focus ring with its star. The drawings of the
- * plates are cut from the tokens (plates.css). Nothing here blurs or moves by itself, so that
- * a plate costs the sky behind it nothing.
+ * The shared pieces of the interface (DESIGN.md, Interface Components: Material): flat surfaces,
+ * black by night and white by day, parted by hairlines; buttons, the pieces of the dock and the
+ * rail, the gold tile that glides, the line between groups, the focus ring, and the light that
+ * says a piece is waiting. No texture, no gradient, no ornament, and nothing blurs, so that a
+ * surface costs the sky behind it nothing. plates.css holds the drawings that parts of the panels
+ * still cut.
  */
 @import "./plates.css";
 
 @layer base {
-  /* The ring is laid round its piece, so a piece is what its ring is placed by. */
+  /* The ring is laid round its piece, and the light of waiting within it. */
   :where(button, a[href]) {
     position: relative;
   }
 }
 
 @layer components {
-  /* ——— The plates ——— */
+  /* A corner flows into its sides without a visible start. Not the swatches, which are round,
+     and nothing of the book or the sky. */
+  @supports (corner-shape: squircle) {
+    :is(.plate, .key, .piece, .rail-piece, .gold-tile, .tip, .title-field, .figure-field) {
+      corner-shape: squircle;
+    }
+  }
 
-  /* A large one: the dock, the top row, a panel, a question, a notice. */
-  /* A large plate is square to its shadow: its drawing cuts the corners, and lays in them the
-     shade that falls there. */
+  /* ——— A surface that floats: the dock, the item bar, a menu, a question, a notice ——— */
+
   .plate {
-    border: 0 solid transparent;
-    border-image: var(--cut-plate) 14 fill / 14px / 0 stretch;
-    background: none;
+    border: 1px solid var(--color-hairline);
+    border-radius: var(--radius-float);
+    background: var(--color-surface);
     color: var(--color-text);
     box-shadow: var(--shadow-2);
   }
 
-  /* A button by itself: a small plate of its own, which sits flat as it is pressed. */
+  /* ——— A button: primary, plain, bare ("quiet"), and danger ——— */
+
   .key {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    border: 0 solid transparent;
-    border-radius: 4px;
-    border-image: var(--cut-piece) 10 fill / 10px / 0 stretch;
-    background: none;
+    min-width: var(--size-control);
+    min-height: var(--size-control);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
     color: var(--color-text);
-    box-shadow: var(--shadow-1);
     cursor: pointer;
-    font-weight: 600;
     transition:
-      box-shadow var(--duration-feedback) var(--ease-feedback),
+      background-color var(--duration-feedback) var(--ease-feedback),
+      color var(--duration-feedback) var(--ease-feedback),
       opacity var(--duration-feedback) var(--ease-feedback),
-      translate var(--duration-feedback) var(--ease-feedback);
-    @apply text-label;
+      scale var(--duration-feedback) var(--ease-feedback);
+    @apply text-body;
   }
 
   .key[data-variant="primary"] {
-    border-image-source: var(--cut-primary);
+    background: var(--color-action);
     color: var(--color-on-action);
   }
 
   .key[data-variant="danger"] {
-    border-image-source: var(--cut-danger);
+    background: var(--color-danger);
     color: var(--color-surface);
   }
 
-  /* One of a row on a plate: its hairline shows under the pointer. */
   .key[data-variant="quiet"] {
-    border-image-source: none;
-    box-shadow: none;
+    background: transparent;
   }
 
+  /* Under the pointer the surface comes, or grows lighter or darker by one step. */
   @media (hover: hover) {
-    .key:enabled:not([aria-pressed="true"]):hover {
-      border-image: var(--cut-piece-hover) 10 fill / 10px / 0 stretch;
-    }
-
-    .key[data-variant="primary"]:enabled:hover {
-      border-image-source: var(--cut-primary-hover);
-    }
-
-    .key[data-variant="danger"]:enabled:hover {
-      border-image-source: var(--cut-danger);
-      filter: brightness(1.08);
+    .key:enabled:hover {
+      background-color: color-mix(in oklab, var(--color-surface-raised), var(--color-text) 8%);
     }
 
     .key[data-variant="quiet"]:enabled:hover {
-      border-image: var(--cut-quiet) 10 fill / 10px / 0 stretch;
+      background-color: var(--color-surface-raised);
+    }
+
+    .key[data-variant="primary"]:enabled:hover,
+    .key[aria-pressed="true"]:enabled:hover {
+      background-color: color-mix(in oklab, var(--color-action), var(--color-paper-glint) 22%);
+    }
+
+    .key[data-variant="danger"]:enabled:hover {
+      background-color: color-mix(in oklab, var(--color-danger), var(--color-text) 14%);
     }
   }
 
+  /* Pressed, it gives way. */
   .key:enabled:active {
-    box-shadow: none;
-    translate: 0 1px;
+    scale: 0.98;
   }
 
   .key[aria-pressed="true"] {
-    border-image: var(--cut-inlay) 10 fill / 10px / 0 stretch;
-    box-shadow: none;
+    background: var(--color-action);
     color: var(--color-on-action);
   }
 
   .key:disabled {
-    box-shadow: none;
-    opacity: 0.45;
+    opacity: 0.4;
     cursor: default;
   }
 
-  /* ——— A piece of the dock: its icon, and its name under it ——— */
+  /* An icon alone, at the size of a control. */
+  .key.icon-key {
+    flex: none;
+    width: var(--size-control);
+    height: var(--size-control);
+    padding: 0;
+  }
+
+  /* ——— A piece of the dock or the rail: its icon, and its name where one is shown ——— */
 
   .piece {
     display: flex;
@@ -115,95 +125,118 @@
     min-width: 4rem;
     min-height: 3.25rem;
     padding: 0.25rem 0.5rem;
-    border: 0 solid transparent;
-    border-radius: 4px;
-    background: none;
+    border: 0;
+    border-radius: var(--radius-piece);
+    background: transparent;
     color: var(--color-text);
     cursor: pointer;
     text-align: center;
     text-decoration: none;
     -webkit-touch-callout: none;
     user-select: none;
+    transition:
+      background-color var(--duration-feedback) var(--ease-feedback),
+      color var(--duration-feedback) var(--ease-feedback),
+      opacity var(--duration-feedback) var(--ease-feedback),
+      scale var(--duration-feedback) var(--ease-feedback);
     @apply text-label;
   }
 
   @media (hover: hover) {
     .piece:not(:disabled, [aria-pressed="true"], [aria-expanded="true"]):hover {
-      border-image: var(--cut-quiet) 10 fill / 10px / 0 stretch;
+      background-color: var(--color-surface-raised);
     }
   }
 
-  /* Pressed, a piece sinks into the plate: a hollow with its shade at the top, not the hairline
-     of a hover. What is gold already only dulls. */
   .piece:not(:disabled):active {
-    border-image-source: none;
-    background: color-mix(in oklab, var(--color-black) 24%, transparent);
-    box-shadow:
-      inset 0 2px 5px color-mix(in oklab, var(--color-black) 55%, transparent),
-      inset 0 -1px 0 color-mix(in oklab, var(--color-gold) 45%, transparent);
-    translate: 0 1px;
+    scale: 0.98;
   }
 
-  .piece[data-variant="primary"] {
-    border-image: var(--cut-primary) 10 fill / 10px / 0 stretch;
-    box-shadow: var(--shadow-1);
+  .piece[data-variant="primary"],
+  .piece:is([aria-pressed="true"], [aria-expanded="true"]) {
+    background: var(--color-action);
     color: var(--color-on-action);
   }
 
   @media (hover: hover) {
     .piece[data-variant="primary"]:not(:disabled):hover {
-      border-image-source: var(--cut-primary-hover);
+      background-color: color-mix(in oklab, var(--color-action), var(--color-paper-glint) 22%);
     }
   }
 
-  /* The one in use is gold, let into the plate. */
-  .piece:is([aria-pressed="true"], [aria-expanded="true"]) {
-    border-image: var(--cut-inlay) 10 fill / 10px / 0 stretch;
-    color: var(--color-on-action);
-  }
-
-  .piece:is([data-variant="primary"], [aria-pressed="true"], [aria-expanded="true"]):not(:disabled):active {
-    filter: brightness(0.84);
-  }
-
-  .piece[data-variant="primary"]:not(:disabled):active {
-    border-image: var(--cut-primary) 10 fill / 10px / 0 stretch;
-    box-shadow: none;
-  }
-
-  .piece:is([aria-pressed="true"], [aria-expanded="true"]):not(:disabled):active {
-    border-image: var(--cut-inlay) 10 fill / 10px / 0 stretch;
-  }
-
   .piece:disabled {
-    box-shadow: none;
-    opacity: 0.45;
+    opacity: 0.4;
     cursor: default;
   }
 
-  /* A line engraved into the plate: a shade and beside it the light it catches. */
+  /* An icon at rest is quieter than a word; under the pointer it is as clear. */
+  :is(.key, .piece, .rail-piece) > .icon {
+    color: var(--color-text-muted);
+    transition: color var(--duration-feedback) var(--ease-feedback);
+  }
+
+  @media (hover: hover) {
+    :is(.key, .piece, .rail-piece):enabled:hover > .icon {
+      color: var(--color-text);
+    }
+  }
+
+  :is(.key, .piece, .rail-piece):is([aria-pressed="true"], [aria-expanded="true"], [data-variant="primary"], [data-variant="danger"]) > .icon,
+  .piece:has(> input:checked) > .icon {
+    color: inherit;
+  }
+
+  /* Where a press has no movement, it still says so. */
+  @media (prefers-reduced-motion: reduce) {
+    :is(.key, .piece, .rail-piece):enabled:active > .icon {
+      color: var(--color-text);
+    }
+  }
+
+  /* ——— The gold tile: one in each group, under the piece in use (gold-tile.ts) ——— */
+
+  .gold-tile {
+    position: absolute;
+    z-index: 0;
+    top: 0;
+    left: 0;
+    border-radius: var(--radius-piece);
+    background: var(--color-action);
+    pointer-events: none;
+    transition: opacity var(--duration-feedback) var(--ease-feedback);
+  }
+
+  .gold-tile:not([data-on]) {
+    opacity: 0;
+  }
+
+  /* The pieces stand over it; the one it is under lays no ground of its own. */
+  [data-tiled] > .gold-tile ~ * {
+    z-index: 1;
+  }
+
+  [data-tiled] :is(.piece, .rail-piece):is([aria-pressed="true"]) {
+    background: transparent;
+  }
+
+  /* ——— A hairline between groups ——— */
+
   .groove {
     flex: none;
     align-self: center;
-    width: 2px;
-    height: 2rem;
-    margin-inline: 0.125rem;
-    background: linear-gradient(
-      90deg,
-      color-mix(in oklab, var(--color-brass) 70%, transparent) 50%,
-      color-mix(in oklab, var(--color-gold) 28%, transparent) 50%
-    );
+    width: 1px;
+    height: 1.5rem;
+    background: var(--color-hairline);
   }
 
-  /* ——— Waiting: a light runs round the edge ——— */
+  /* ——— Waiting: a small light runs round the edge of a button that is busy ——— */
 
-  /* A button's own edge: whatever else waits says so in its own way (the closed book's light). */
   .key[aria-busy="true"]::before {
     content: "";
     position: absolute;
-    inset: 1px;
+    inset: 0;
     padding: 2px;
-    border-radius: 6px;
+    border-radius: inherit;
     background: conic-gradient(from var(--lap), transparent 0 62%, var(--color-focus) 84%, transparent);
     mask:
       linear-gradient(#000 0 0) content-box exclude,
@@ -218,26 +251,10 @@
     }
   }
 
-  /* ——— The ring of the keyboard's focus, with its star ——— */
+  /* ——— The ring of the keyboard's focus: two px of focus, two px out, round the corners ——— */
 
-  :where(button, a[href]):not(.cover-button, .cover-open):focus-visible::after {
-    content: "";
-    position: absolute;
-    z-index: 1;
-    inset: -5px;
-    border: 0 solid transparent;
-    border-image: var(--cut-ring) 14 / 14px / 0 stretch;
-    pointer-events: none;
-  }
-
-  /* The outline says nothing here but where the colours are forced, and takes the system's. */
-  :where(button, a[href]):not(.cover-button, .cover-open):focus-visible {
-    outline: 3px solid transparent;
-    outline-offset: 2px;
-  }
-
-  :where(input, textarea, select, summary, [tabindex]:not(button, a)):focus-visible {
-    outline: 3px solid var(--color-focus);
+  :where(button, a[href], input, textarea, select, summary, [tabindex]):not(.cover-button, .cover-open):focus-visible {
+    outline: 2px solid var(--color-focus);
     outline-offset: 2px;
   }
 
@@ -254,23 +271,22 @@
     }
   }
 
-  /* Where the system chooses the colours, a plate is its outline and its ground. */
+  /* Where the system chooses the colours, a surface is its outline and its ground, and the piece
+     in use is marked by a line of the system's own. */
   @media (forced-colors: active) {
-    /* Every variant and state of them too, which name their pictures with more weight. */
-    .plate,
-    .key,
-    .piece {
-      border-image-source: none !important;
-    }
-
     .plate,
     .key {
       border: 1px solid CanvasText;
       background: Canvas;
     }
 
+    .gold-tile {
+      display: none;
+    }
+
     .piece:is([aria-pressed="true"], [aria-expanded="true"]),
-    .key[aria-pressed="true"] {
+    .key[aria-pressed="true"],
+    .rail-piece[aria-pressed="true"] {
       outline: 2px solid Highlight;
       outline-offset: -2px;
     }

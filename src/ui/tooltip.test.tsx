@@ -26,6 +26,11 @@ function Controls() {
       <button id="named" data-tip="Theme">
         <span className="piece-name">Theme</span>
       </button>
+      <nav data-rail>
+        <button id="railed" data-tip="Stickers">
+          <svg />
+        </button>
+      </nav>
       <Tooltip />
     </>
   );
@@ -44,9 +49,9 @@ afterEach(() => {
 });
 
 describe("the tooltip (DESIGN.md, Interface Components)", () => {
-  it("comes after half a second under a pointer, with the piece's key, and goes with the pointer", () => {
+  it("comes after 300 ms under a pointer, with the piece's key, and goes with the pointer", () => {
     pointer(piece("undo"), "pointerover");
-    after(499);
+    after(299);
     expect(shown()).toBeNull();
     after(1);
     expect(shown()).toBe("UndoCtrl+Z");
@@ -55,9 +60,38 @@ describe("the tooltip (DESIGN.md, Interface Components)", () => {
     expect(shown()).toBeNull();
   });
 
-  it("does not come for a pointer that moves on", () => {
+  it("comes at once for the piece the pointer moves on to", () => {
     pointer(piece("undo"), "pointerover");
     after(300);
+    pointer(piece("undo"), "pointerout");
+    after(50);
+    pointer(piece("redo"), "pointerover");
+    expect(shown()).toBe("Redo");
+    pointer(piece("redo"), "pointerout");
+    // A pointer that has been away waits again.
+    after(1000);
+    pointer(piece("undo"), "pointerover");
+    expect(shown()).toBeNull();
+  });
+
+  it("stands at the right of a piece of the rail, and over a piece elsewhere", () => {
+    const at = (x: number, y: number) => () => DOMRect.fromRect({ x, y, width: 40, height: 40 });
+    piece("railed").getBoundingClientRect = at(8, 300);
+    pointer(piece("railed"), "pointerover");
+    after(300);
+    expect(tip().dataset.side).toBe("right");
+    expect(parseFloat(tip().style.left)).toBeGreaterThanOrEqual(48);
+    pointer(piece("railed"), "pointerout");
+    piece("undo").getBoundingClientRect = at(400, 700);
+    pointer(piece("undo"), "pointerover");
+    after(300);
+    expect(tip().dataset.side).toBe("above");
+    expect(parseFloat(tip().style.top)).toBeLessThan(700);
+  });
+
+  it("does not come for a pointer that moves on before it came", () => {
+    pointer(piece("undo"), "pointerover");
+    after(200);
     pointer(piece("undo"), "pointerout");
     after(1000);
     expect(shown()).toBeNull();
@@ -112,7 +146,7 @@ describe("the tooltip (DESIGN.md, Interface Components)", () => {
 
   it("goes when the piece is pressed", () => {
     pointer(piece("undo"), "pointerover");
-    after(500);
+    after(300);
     pointer(piece("undo"), "pointerdown");
     expect(shown()).toBeNull();
   });

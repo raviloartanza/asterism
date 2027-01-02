@@ -562,6 +562,8 @@
 
   /* ——— The name of a piece that shows its icon alone ——— */
 
+  /* A small plate in the opposite of the surface: white by night, black by day. It grows out of
+     the piece it names (ui/tooltip.tsx says on which side it stands). */
   .tip {
     position: fixed;
     inset: auto;
@@ -570,29 +572,46 @@
     align-items: center;
     gap: 0.5rem;
     margin: 0;
-    padding: 0.375rem 0.75rem;
+    padding: 0.25rem 0.5rem;
     overflow: visible;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--color-text);
+    color: var(--color-surface);
+    box-shadow: var(--shadow-2);
     pointer-events: none;
     white-space: nowrap;
+    transform-origin: 50% 100%;
     @apply text-label;
+  }
+
+  .tip[data-side="right"] {
+    transform-origin: 0 50%;
+  }
+
+  .tip[data-side="below"] {
+    transform-origin: 50% 0;
   }
 
   .tip[data-shown] {
     display: flex;
-    animation: fade-in var(--duration-feedback) var(--ease-feedback);
+    animation: pop var(--duration-pop) var(--ease-feedback);
   }
 
   /* Its key, on a small cap. */
   .tip kbd {
     min-width: 1.5rem;
-    padding: 0 0.375rem;
-    border-radius: var(--radius-control);
-    box-shadow:
-      inset 0 0 0 1px color-mix(in oklab, var(--color-brass) 60%, transparent),
-      0 1px 0 color-mix(in oklab, var(--color-brass) 60%, transparent);
-    color: var(--color-text-muted);
+    padding: 0 0.25rem;
+    border-radius: 4px;
+    background: color-mix(in oklab, var(--color-surface) 22%, transparent);
     font-family: inherit;
     text-align: center;
+  }
+
+  @media (forced-colors: active) {
+    .tip {
+      border: 1px solid CanvasText;
+    }
   }
 
   /* ——— Theme, a state of the dock (ui/theme-mode-control.tsx) ——— */
@@ -619,22 +638,21 @@
   /* Said by the radio itself and not by the group round it, so that the copy of a piece that
      fades as the three leave keeps its gold. */
   .dock .piece:has(> input:checked) {
-    border-image: var(--cut-inlay) 10 fill / 10px / 0 stretch;
+    background: var(--color-action);
     color: var(--color-on-action);
   }
 
-  .theme-modes .piece:has(:focus-visible)::after {
-    content: "";
-    position: absolute;
-    inset: -5px;
-    border: 0 solid transparent;
-    border-image: var(--cut-ring) 14 / 14px / 0 stretch;
-    pointer-events: none;
+  [data-tiled] .theme-modes .piece:has(> input:checked) {
+    background: transparent;
+  }
+
+  .theme-modes .piece:has(:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
   }
 
   @media (forced-colors: active) {
     .dock .piece:has(> input:checked) {
-      border-image-source: none;
       background: Highlight;
       color: HighlightText;
       forced-color-adjust: none;
@@ -1016,6 +1034,20 @@
     }
   }
 
+  /* A small thing comes out of what it belongs to. */
+  @keyframes pop {
+    from {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tip[data-shown] {
+      animation: fade-in var(--duration-reduced) linear;
+    }
+  }
+
   .history-controls,
   .book-top > .key {
     flex: none;
@@ -1070,11 +1102,8 @@
 
   .dialog h2 {
     margin-bottom: 0.75rem;
-    font-family: var(--font-title);
-    font-size: 1.625rem;
-    font-weight: 400;
-    line-height: 2rem;
     text-wrap: balance;
+    @apply text-heading;
   }
 
   .dialog p {
