@@ -4,9 +4,9 @@
  */
 import type { ReactNode } from "react";
 import { Button } from "./button";
-import { PinnedLeaf } from "./engraving";
 import { Icon } from "./icons/icon";
 import * as icons from "./icons/editor-meanings";
+import type { Meaning } from "./icons/editor-meanings";
 
 /** One sentence that says what happened, and the one action that helps. */
 export function ErrorState({ action, children }: { action: { label: string; onPress: () => void }; children: ReactNode }) {
@@ -23,11 +23,11 @@ export function ErrorState({ action, children }: { action: { label: string; onPr
   );
 }
 
-/** One line that says what will be here and how it gets there, under its engraving. */
-export function EmptyState({ children }: { children: ReactNode }) {
+/** One line that says what will be here and how it gets there, under one large, pale icon. */
+export function EmptyState({ icon, children }: { icon: Meaning; children: ReactNode }) {
   return (
     <div className="empty-state">
-      <PinnedLeaf />
+      <Icon of={icon} size={48} className="state-sign" />
       <p>{children}</p>
     </div>
   );

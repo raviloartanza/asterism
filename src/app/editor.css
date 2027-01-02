@@ -904,18 +904,14 @@
     color: var(--color-danger);
   }
 
-  .engraving {
-    --engraving-line: var(--color-text-muted);
-    --engraving-sheet: var(--color-surface-raised);
-    width: 9rem;
-    height: 7.5rem;
-    overflow: visible;
+  /* Nothing yet: one large, pale icon. */
+  .state-sign {
+    color: color-mix(in oklab, var(--color-text) 28%, transparent);
   }
 
   @media (forced-colors: active) {
-    .engraving {
-      --engraving-line: CanvasText;
-      --engraving-sheet: Canvas;
+    .state-sign {
+      color: CanvasText;
     }
   }
 

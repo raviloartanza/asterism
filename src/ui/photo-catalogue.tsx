@@ -102,7 +102,7 @@ export function PhotoCatalogue({
         <ErrorState action={{ label: "Choose another", onPress: choose }}>{trouble}</ErrorState>
       )}
       {empty ? (
-        <EmptyState>Your photos will be here.</EmptyState>
+        <EmptyState icon={icons.photos}>Your photos will be here.</EmptyState>
       ) : (
         <>
           {photos?.some((photo) => !used.has(photo.id)) && (

@@ -159,7 +159,7 @@ export function StickerCatalogue({
         <h3 id="sheet-mine">My stickers</h3>
         {mine.length === 0 ? (
           <>
-            <EmptyState>Cut one out of a photo: choose the photo, then Cut out.</EmptyState>
+            <EmptyState icon={icons.stickers}>Cut one out of a photo: choose the photo, then Cut out.</EmptyState>
             <Button variant="primary" className="px-4" data-first onClick={onChoosePhoto}>
               <Icon of={icons.photos} />
               Choose a photo

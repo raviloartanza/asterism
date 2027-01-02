@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Notice } from "@/ui/notice";
 import { SidePanel } from "@/ui/side-panel";
+import * as icons from "@/ui/icons/editor-meanings";
 import { StarLine } from "@/ui/star-line";
 import { EmptyState, ErrorState } from "@/ui/states";
 import "../../editor.css";
@@ -53,7 +54,7 @@ export function States() {
       </Part>
       <Part name="Empty">
         <div className="plate">
-          <EmptyState>Your stickers will be here. Cut one from a photo.</EmptyState>
+          <EmptyState icon={icons.stickers}>Your stickers will be here. Cut one from a photo.</EmptyState>
         </div>
       </Part>
       <Part name="Notices">

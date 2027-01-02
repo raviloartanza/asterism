@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as icons from "./icons/editor-meanings";
 import { EmptyState, ErrorState } from "./states";
 
 afterEach(cleanup);
@@ -16,10 +17,11 @@ describe("where something went wrong", () => {
 });
 
 describe("where there is nothing yet", () => {
-  it("says what will be here, under an engraving that says nothing of its own", () => {
-    const { container } = render(<EmptyState>Your stickers will be here. Cut one from a photo.</EmptyState>);
+  it("says what will be here, under one large icon that says nothing of its own", () => {
+    const { container } = render(<EmptyState icon={icons.stickers}>Your stickers will be here. Cut one from a photo.</EmptyState>);
     expect(container.textContent).toBe("Your stickers will be here. Cut one from a photo.");
-    expect(container.querySelector("svg")!.getAttribute("aria-hidden")).toBe("true");
+    expect(container.querySelectorAll("svg")).toHaveLength(1);
+    expect(container.querySelector("svg.state-sign")!.getAttribute("aria-hidden")).toBe("true");
     expect(screen.queryByRole("img")).toBeNull();
   });
 });
