@@ -53,10 +53,14 @@ function crackle() {
   const random = randomFrom("foil");
   const light = pageColour("white");
   const dark = pageColour("black");
-  /** Drawn again over each side that it crosses, so that the tile has no seam. */
-  const wrapped = (draw: () => void) => {
+  /**
+   * Drawn again over each side that it crosses, so that the tile has no seam: `box` is what it
+   * covers, left, top, right, and bottom, by which the copies that miss the tile are left out.
+   */
+  const wrapped = ([left, top, right, bottom]: number[], draw: () => void) => {
     for (const x of [-TILE, 0, TILE]) {
       for (const y of [-TILE, 0, TILE]) {
+        if (right + x < 0 || left + x > TILE || bottom + y < 0 || top + y > TILE) continue;
         context.save();
         context.translate(x, y);
         draw();
@@ -68,7 +72,7 @@ function crackle() {
   for (let i = 0; i < 46; i++) {
     const [x, y, r] = [random() * TILE, random() * TILE, 14 + random() * 46];
     const colour = i % 2 ? light : dark;
-    wrapped(() => {
+    wrapped([x - r, y - r, x + r, y + r], () => {
       const fade = context.createRadialGradient(x, y, 0, x, y, r);
       fade.addColorStop(0, colour);
       fade.addColorStop(1, "transparent");
@@ -91,7 +95,10 @@ function crackle() {
       path.push([x, y]);
     }
     const width = 0.5 + random() * 0.6;
-    wrapped(() => {
+    const across = path.map(([px]) => px);
+    const down = path.map(([, py]) => py);
+    // Half the line and the lit side's shift lie past the path.
+    wrapped([Math.min(...across) - 2, Math.min(...down) - 2, Math.max(...across) + 2, Math.max(...down) + 2], () => {
       for (const [colour, shift, alpha] of [[dark, 0, 0.34], [light, 0.9, 0.42]] as const) {
         context.globalAlpha = alpha;
         context.strokeStyle = colour;
@@ -111,6 +118,9 @@ function crackle() {
 }
 
 /** What a leaf is laid through: the letters of a box, or the lines of a drawing. */
+/** Makes the leaf's grain now, which the first line or letters in foil would else wait for. */
+export const readyFoil = () => void crackle();
+
 type Cut = {
   /** What its reflections are dealt from. */
   seed: string;

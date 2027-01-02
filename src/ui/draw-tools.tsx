@@ -8,6 +8,8 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { Draw } from "@/app/use-draw";
 import { inkOn, type DrawTool, type Paper } from "@/book/types";
+import { readyFoil } from "@/page/foil";
+import { whenIdle } from "@/page/when-idle";
 import { BarPlate } from "./bar-plate";
 import { Piece } from "./dock";
 import { done } from "./icons/closed";
@@ -60,6 +62,8 @@ export function DrawTools({
   const { settings } = draw;
   const [open, setOpen] = useState<{ kind: DrawPlate; byKey: boolean } | null>(null);
   const close = useCallback(() => setOpen(null), []);
+  // Gold in hand: the leaf is made ready before the first line asks for it.
+  useEffect(() => (settings.tool === "gold" ? whenIdle(readyFoil) : undefined), [settings.tool]);
   // Opened by a pointer, the keyboard stays in the dock: Escape puts the plate away, and no
   // more, before anything else takes it for "Done".
   useEffect(() => {

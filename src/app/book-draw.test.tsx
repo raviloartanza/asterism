@@ -11,6 +11,8 @@ import { BookView } from "./book-view";
 import "./panels";
 
 vi.mock("@/page/typefaces", () => ({ fontOf: () => "400 28px serif", loadTypeface: () => Promise.resolve() }));
+const readyFoil = vi.fn();
+vi.mock("@/page/foil", async (original) => ({ ...(await original<object>()), readyFoil: () => readyFoil() }));
 
 beforeAll(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1440);
@@ -83,6 +85,15 @@ async function draw(page = 0, y = 100) {
 const TOOLS = ["Pen", "Marker", "Gold", "Eraser", "Width", "Colour: The paper’s own ink", "Previous page", "Next page", "Done"];
 
 describe("Draw, a tool (DESIGN.md, Drawing: Draw in use)", () => {
+  // Made at the first line instead, it held the page while that line was drawn.
+  it("makes the grain of the leaf ready once gold is in hand, before a line asks for it", async () => {
+    open();
+    await press("Draw");
+    expect(readyFoil).not.toHaveBeenCalled();
+    await press("Gold");
+    await waitFor(() => expect(readyFoil).toHaveBeenCalled());
+  });
+
   it("stands in the dock after Photos, and the dock holds the tools of drawing while it is in use", async () => {
     open();
     expect(inDock()).toEqual(["Write", "Stickers", "Photos", "Draw", "Previous page", "Next page", "Paper", "Pages"]);
