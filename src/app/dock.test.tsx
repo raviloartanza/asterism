@@ -320,6 +320,8 @@ describe("the dock", () => {
     const slid: Keyframe[][] = [];
     const timed: unknown[] = [];
     const cut: { of: string; frames: Keyframe[] }[] = [];
+    let each = 100;
+    const stretch = (to: number) => (each = to);
     // As the styles have it: the sky's piece goes with the sky, and the three theme modes put
     // the others away.
     const seen = (part: Element) =>
@@ -328,7 +330,7 @@ describe("the dock", () => {
       !(!part.closest(".theme-modes") && part.closest(".dock-body")?.querySelector(":scope > .theme-modes"));
     const wide = function (this: HTMLElement) {
       const body = this.matches(".dock-body, .dock-plate") ? this.parentElement!.querySelector(".dock-body")! : null;
-      return body ? 100 * [...body.querySelectorAll("[data-piece]")].filter(seen).length : 0;
+      return body ? each * [...body.querySelectorAll("[data-piece]")].filter(seen).length : 0;
     };
     const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth")!;
     Object.defineProperty(HTMLElement.prototype, "offsetWidth", { configurable: true, get: wide });
@@ -353,7 +355,7 @@ describe("the dock", () => {
       delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
       delete (HTMLElement.prototype as Partial<HTMLElement>).getAnimations;
     };
-    return { eased, slid, timed, cut, restore };
+    return { eased, slid, timed, cut, stretch, restore };
   };
   const bodyWidth = () => document.querySelector<HTMLElement>(".dock-body")!.offsetWidth;
 
@@ -372,6 +374,24 @@ describe("the dock", () => {
       await waitFor(() => expect(eased.length).toBeGreaterThan(0));
       expect(eased.at(-1)!.map((frame) => frame.width)).toEqual([`${had}px`, `${takes}px`]);
       expect(slid.length).toBeGreaterThan(0);
+    } finally {
+      restore();
+    }
+  });
+
+  // A height that changes may come with a width the styles are still bringing about, as when the
+  // book opens on a phone: a plate given that width would stop short of it, and jump.
+  it("eases only what has changed, and leaves the rest to its styles", async () => {
+    const { eased, restore } = laidOut();
+    try {
+      render(<Stage />);
+      await unread();
+      join(1, 5);
+      await act(async () => {});
+      eased.length = 0;
+      join(8);
+      await waitFor(() => expect(eased.length).toBeGreaterThan(0));
+      expect(eased.at(-1)!.map((frame) => Object.keys(frame))).toEqual([["width"], ["width"]]);
     } finally {
       restore();
     }
@@ -402,6 +422,28 @@ describe("the dock", () => {
       expect(cut.map((one) => one.of).sort()).toEqual(["dock-body", "dock-ghosts"]);
       for (const one of cut) expect(one.frames).toEqual(frames);
       expect(eased.at(-1)!.map((frame) => frame.width)).toEqual([`${had}px`, `${takes}px`]);
+    } finally {
+      restore();
+    }
+  });
+
+  // In a low window the dock stands upright, and it is the middle of its right edge that holds
+  // still (editor.css).
+  it("is cut at the edge of an upright dock, whose right edge holds still", async () => {
+    const { cut, restore } = laidOut();
+    try {
+      render(<Stage />);
+      await unread();
+      join(1, 5);
+      await act(async () => {});
+      document.querySelector<HTMLElement>(".dock-body")!.style.flexDirection = "column";
+      const had = bodyWidth();
+      cut.length = 0;
+      join(8);
+      const takes = bodyWidth();
+      await waitFor(() => expect(cut.length).toBeGreaterThan(1));
+      const frames = [{ clipPath: `inset(0px 0px 0px ${takes - had}px)` }, { clipPath: "inset(0px 0px 0px 0px)" }];
+      for (const one of cut) expect(one.frames).toEqual(frames);
     } finally {
       restore();
     }
@@ -443,6 +485,39 @@ describe("the dock", () => {
       tokens.removeProperty("--duration-panel-open");
       tokens.removeProperty("--ease-panel-open");
       restore();
+    }
+  });
+
+  // A style sheet that comes late, or a width on its way, changes the dock's size with nothing
+  // added or taken away: it is read again, so that the next change eases from how it stands.
+  it("eases from the size its styles alone have brought it to", async () => {
+    const heard: (() => void)[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private readonly tell: () => void) {}
+        observe(part: Element) {
+          if (part.classList.contains("dock-body")) heard.push(this.tell);
+        }
+        disconnect() {}
+      },
+    );
+    const { eased, stretch, restore } = laidOut();
+    try {
+      render(<Stage />);
+      await unread();
+      join(1, 5);
+      await act(async () => {});
+      stretch(120);
+      act(() => heard.forEach((tell) => tell()));
+      const had = bodyWidth();
+      eased.length = 0;
+      join(8);
+      await waitFor(() => expect(eased.length).toBeGreaterThan(0));
+      expect(eased.at(-1)![0].width).toBe(`${had}px`);
+    } finally {
+      restore();
+      vi.unstubAllGlobals();
     }
   });
 
@@ -557,6 +632,12 @@ describe("the room the dock needs", () => {
     ["a dock that would lie over the line", 160, true],
   ])("is said to the page for %s", (_, tall, flows) => {
     expect(measured("gold", tall)).toEqual({ flows, kept: `${tall}px` });
+  });
+
+  // An open book's dock lies over nothing that is scrolled to, and in a low window it stands
+  // upright and tall: nothing of it is held still for that.
+  it("does not say an open book's dock lies after the page, however tall it stands", () => {
+    expect(measured("open", 257).flows).toBe(false);
   });
 
   it("is not said for an open book, which keeps its own", () => {

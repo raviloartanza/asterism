@@ -10,7 +10,7 @@
  */
 import { useEffect, useRef, type ComponentPropsWithRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { durationOf, token } from "./duration";
-import { GoldTile } from "./gold-tile";
+import { anchorOf, GoldTile } from "./gold-tile";
 import { Icon } from "./icons/icon";
 import type { Meaning } from "./icons/meanings";
 import { rove } from "./rove";
@@ -32,11 +32,11 @@ const shown = (part: HTMLElement) => part.checkVisibility?.() ?? !part.closest("
 const usable = (part: HTMLElement) =>
   part.matches("button:enabled, a[href]") && !part.closest("[inert]") && shown(part);
 
-/** Where a part is laid, from the middle of the dock's lower edge: the point that holds still. */
+/** Where a part is laid, from the point of the dock that holds still (gold-tile.tsx, `anchorOf`). */
 type Place = { left: number; top: number; width: number; height: number };
-const placeOf = (part: HTMLElement, body: HTMLElement): Place => ({
-  left: part.offsetLeft - body.offsetWidth / 2,
-  top: part.offsetTop - body.offsetHeight,
+const placeOf = (part: HTMLElement, body: HTMLElement, [ax, ay]: [number, number]): Place => ({
+  left: part.offsetLeft - body.offsetWidth * ax,
+  top: part.offsetTop - body.offsetHeight * ay,
   width: part.offsetWidth,
   height: part.offsetHeight,
 });
@@ -48,7 +48,8 @@ function play(dock: HTMLElement, plate: HTMLElement, body: HTMLElement, ghosts: 
   let last = new Map<HTMLElement, Place>();
   let size = { width: 0, height: 0 };
   const read = () => {
-    last = new Map(parts(body).filter(shown).map((part) => [part, placeOf(part, body)]));
+    const anchor = anchorOf(body);
+    last = new Map(parts(body).filter(shown).map((part) => [part, placeOf(part, body, anchor)]));
     size = { width: body.offsetWidth, height: body.offsetHeight };
   };
 
@@ -59,7 +60,9 @@ function play(dock: HTMLElement, plate: HTMLElement, body: HTMLElement, ghosts: 
     const comes = now.filter((part) => !last.has(part));
     const goes = [...last.keys()].filter((part) => !now.includes(part));
     const resized = size.width !== body.offsetWidth || size.height !== body.offsetHeight;
-    if (!comes.length && !goes.length && !resized && stays.every((part) => !moved(last.get(part)!, placeOf(part, body)))) {
+    const anchor = anchorOf(body);
+    const [ax, ay] = anchor;
+    if (!comes.length && !goes.length && !resized && stays.every((part) => !moved(last.get(part)!, placeOf(part, body, anchor)))) {
       return;
     }
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -83,7 +86,7 @@ function play(dock: HTMLElement, plate: HTMLElement, body: HTMLElement, ghosts: 
 
     for (const part of stays) {
       const from = last.get(part)!;
-      const to = placeOf(part, body);
+      const to = placeOf(part, body, anchor);
       const { x, y, opacity } = caught(part);
       const [dx, dy] = still ? [0, 0] : [from.left + x - to.left, from.top + y - to.top];
       if (dx || dy || opacity < 1) {
@@ -103,8 +106,8 @@ function play(dock: HTMLElement, plate: HTMLElement, body: HTMLElement, ghosts: 
       ghost.removeAttribute("hidden");
       Object.assign(ghost.style, {
         position: "absolute",
-        left: `calc(50% + ${from.left}px)`,
-        top: `calc(100% + ${from.top}px)`,
+        left: `calc(${ax * 100}% + ${from.left}px)`,
+        top: `calc(${ay * 100}% + ${from.top}px)`,
         width: `${from.width}px`,
         height: `${from.height}px`,
         margin: "0",
@@ -122,10 +125,18 @@ function play(dock: HTMLElement, plate: HTMLElement, body: HTMLElement, ghosts: 
     for (const held of [body, ghosts]) held.getAnimations().forEach((running) => running.id === "dock" && running.cancel());
     if (!calm && resized) {
       const to = { width: body.offsetWidth, height: body.offsetHeight };
-      plate.animate([{ width: `${from.width}px`, height: `${from.height}px` }, { width: `${to.width}px`, height: `${to.height}px` }], timing);
+      // Only what differs is given: a width that the styles are still bringing about stays theirs,
+      // where one given to the plate would stop short of it and jump.
+      const differing = (["width", "height"] as const).filter((side) => from[side] !== to[side]);
+      plate.animate([from, to].map((at) => Object.fromEntries(differing.map((side) => [side, `${at[side]}px`]))), timing);
       // What the plate holds, and what fades where it stood, are cut at its edge as it goes:
       // nothing hangs over it on either side of the change.
-      const edge = (at: typeof from) => ({ clipPath: `inset(${to.height - at.height}px ${(to.width - at.width) / 2}px 0px)` });
+      const edge = (at: typeof from) => {
+        const [wide, high] = [to.width - at.width, to.height - at.height];
+        const sides = [high * ay, wide * (1 - ax), high * (1 - ay), wide * ax];
+        // The shorter way of saying it, where both sides are alike.
+        return { clipPath: `inset(${(ax === 0.5 ? sides.slice(0, 3) : sides).map((side) => `${side}px`).join(" ")})` };
+      };
       for (const held of [body, ghosts]) animate(held, [edge(from), edge(to)]);
     }
     read();
@@ -141,9 +152,11 @@ function play(dock: HTMLElement, plate: HTMLElement, body: HTMLElement, ghosts: 
   });
   // A sky that gives up takes its piece with it, by a mark on the page (globals.css).
   changes.observe(document.documentElement, { attributes: true, attributeFilter: ["data-sky"] });
-  // A window of another size is another layout: nothing is eased into it.
+  // A window of another size is another layout, and the dock may come to its size by its styles
+  // alone, late or over a while: either is read as it stands, and nothing is eased into it.
   const sizes = window.ResizeObserver ? new ResizeObserver(read) : null;
   sizes?.observe(document.documentElement);
+  sizes?.observe(body);
   // It tells of the page as soon as that is laid out: asking now would lay it out a second time.
   if (!sizes) read();
   return () => {
@@ -245,7 +258,8 @@ export function Dock({
     const page = document.documentElement.style;
     const room = () => {
       const { offsetHeight: tall, dataset } = dock.current!;
-      dock.current!.toggleAttribute("data-flows", tall > window.innerHeight * TALL);
+      // An open book's dock lies over nothing that is scrolled to, however tall it stands.
+      dock.current!.toggleAttribute("data-flows", dataset.state !== "open" && tall > window.innerHeight * TALL);
       if (dataset.state !== "open") page.setProperty("--dock-tall", `${tall}px`);
     };
     const sizes = window.ResizeObserver ? new ResizeObserver(room) : null;
@@ -278,7 +292,7 @@ export function Dock({
       >
         <span ref={plate} className="dock-plate plate" aria-hidden="true" />
         <div ref={body} className="dock-body">
-          <GoldTile />
+          <GoldTile anchored />
           {children}
         </div>
         <div ref={ghosts} className="dock-ghosts" aria-hidden="true" />

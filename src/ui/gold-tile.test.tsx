@@ -80,4 +80,86 @@ describe("the gold tile", () => {
     delete (Element.prototype as Partial<Element>).animate;
     delete (HTMLElement.prototype as Partial<HTMLElement>).checkVisibility;
   });
+
+  it("goes from where it was seen in an upright group, which holds the middle of its right edge", async () => {
+    const played: Keyframe[][] = [];
+    Element.prototype.animate = vi.fn((frames: Keyframe[]) => (played.push(frames), {} as Animation)) as never;
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    const dock = (name: string) => (
+      <div data-testid="group" style={{ flexDirection: "column" }}>
+        <GoldTile anchored />
+        <button key={name} type="button" aria-pressed>
+          {name}
+        </button>
+      </div>
+    );
+    const { rerender } = render(dock("select"));
+    const group = screen.getByTestId("group");
+    // Its right edge stays at 400 px and its middle at 140 px.
+    let [width, height] = [100, 80];
+    Object.defineProperty(group, "offsetWidth", { configurable: true, get: () => width });
+    Object.defineProperty(group, "offsetHeight", { configurable: true, get: () => height });
+    tile().getBoundingClientRect = () => {
+      const [x, y] = tile().style.translate.split(" ").map((n) => parseFloat(n));
+      return { left: 400 - width + x, top: 140 - height / 2 + y, width: 44, height: 40 } as DOMRect;
+    };
+    group.setAttribute("data-state", "rest");
+    await settle();
+    played.length = 0;
+    [width, height] = [200, 120];
+    rerender(dock("pen"));
+    await settle();
+    expect(played).toHaveLength(1);
+    expect(played[0][0]).toMatchObject({ translate: "100px 60px" });
+    vi.unstubAllGlobals();
+    delete (Element.prototype as Partial<Element>).animate;
+  });
+
+  it("goes from where it was seen in a group that holds the middle of its lower edge, in that group's time", async () => {
+    const played: { frames: Keyframe[]; how: KeyframeAnimationOptions }[] = [];
+    Element.prototype.animate = vi.fn((frames: Keyframe[], how: KeyframeAnimationOptions) => (played.push({ frames, how }), {} as Animation)) as never;
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    const root = document.documentElement.style;
+    root.setProperty("--duration-glide", "200ms");
+    root.setProperty("--duration-panel-open", "240ms");
+    // One piece in use gives way to another that lies at the same place in a group made wider:
+    // the group is centred, so its left edge, and with it the place, moves on the screen.
+    const dock = (name: string) => (
+      <div data-testid="group">
+        <GoldTile anchored />
+        <button key={name} type="button" aria-pressed>
+          {name}
+        </button>
+      </div>
+    );
+    const { rerender } = render(dock("select"));
+    const group = screen.getByTestId("group");
+    let [left, width] = [200, 300];
+    Object.defineProperty(group, "offsetWidth", { configurable: true, get: () => width });
+    tile().getBoundingClientRect = () => {
+      const [x, y] = tile().style.translate.split(" ").map((n) => parseFloat(n));
+      return { left: left + x, top: y, width: 44, height: 40 } as DOMRect;
+    };
+    // Seen once at its size.
+    group.setAttribute("data-state", "rest");
+    await settle();
+    played.length = 0;
+    [left, width] = [100, 500];
+    rerender(dock("pen"));
+    await settle();
+    expect(played).toHaveLength(1);
+    // From where it was seen, 100 px to the right of where it is laid, to its place.
+    expect(played[0].frames[0]).toMatchObject({ translate: "100px 40px" });
+    expect(played[0].frames.at(-1)).toMatchObject({ translate: "0px 40px" });
+    expect(played[0].how.duration).toBe(240);
+    // Where nothing is in use any more, what fades stays where it was seen.
+    [left, width] = [150, 400];
+    group.querySelector("button")!.setAttribute("aria-pressed", "false");
+    await settle();
+    expect([tile().hasAttribute("data-on"), tile().style.translate]).toEqual([false, "-50px 40px"]);
+    root.removeProperty("--duration-glide");
+    root.removeProperty("--duration-panel-open");
+    vi.unstubAllGlobals();
+    delete (Element.prototype as Partial<Element>).animate;
+  });
 });

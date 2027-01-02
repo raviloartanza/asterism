@@ -1206,6 +1206,15 @@
       padding: 0.25rem;
     }
 
+    /* Upright, the dock holds the middle of its right edge still, and its plate with it. */
+    .dock[data-state="open"] .dock-plate {
+      top: 50%;
+      right: 0;
+      bottom: auto;
+      left: auto;
+      translate: 0 -50%;
+    }
+
     .dock[data-state="open"] :is(.dock-nav, .turn-controls) {
       flex-direction: column;
       gap: 0;
