@@ -466,6 +466,18 @@ test("the plates at the item bar stay in the window and clear of the dock", asyn
   }
 });
 
+test("at 320 px what is done with the chosen page stands in sight under the pages", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "the narrowest phone");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await takeBook(page);
+  await tool(page, "Pages").click();
+  const overview = page.getByRole("complementary", { name: "Pages" });
+  await standing(overview);
+  // Without a scroll of the panel: the pages scroll, and these stay under them.
+  for (const name of ["Move page 1 later", "Remove page 1"])
+    await expect(overview.getByRole("button", { name }), name).toBeInViewport({ ratio: 1 });
+});
+
 test("at 320 px the head of a panel from the bottom keeps name and close in one row", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "the narrowest phone");
   await page.setViewportSize({ width: 320, height: 568 });

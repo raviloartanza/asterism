@@ -13,21 +13,21 @@
     padding: 0;
   }
 
-  /* Never so low that what stands under the list is cut off: where text is set very large on a
-     phone, the panel scrolls to it. */
   .pages {
     display: flex;
     flex: 1;
     flex-direction: column;
     width: 100%;
-    min-height: 14rem;
+    min-height: 0;
   }
 
   /* What a dragged page is placed by, and what scrolls. */
   .pages-list {
     position: relative;
     flex: 1;
-    min-height: 0;
+    /* Where text is set very large on a phone, what stands under the list is taller than the
+       room: the list keeps some, and the panel scrolls to the rest. */
+    min-height: 3rem;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 0.25rem 0.25rem 0.5rem;
