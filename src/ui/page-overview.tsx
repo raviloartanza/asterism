@@ -110,10 +110,16 @@ export function PageOverview({
   /** The page just taken out, by which the keyboard finds it again. */
   const gone = useRef<string | null>(null);
 
+  /** What scrolls the pages: their list, or the whole panel in a low window (app/panels.css). */
+  const scroller = () => {
+    const here = list.current!;
+    const panel = here.closest<HTMLElement>(".side-panel-body");
+    return panel && getComputedStyle(here).overflowY === "visible" ? panel : here;
+  };
   const tiles = () => [...list.current!.querySelectorAll<HTMLElement>("li")];
   const tile = (pageId: string) => list.current!.querySelector<HTMLElement>(`[data-page-id="${pageId}"] .thumbnail`);
 
-  useEffect(() => painter.watch(list.current!), [painter]);
+  useEffect(() => painter.watch(scroller()), [painter]);
   // Pages that are no more are not kept.
   useEffect(() => {
     const there = new Set(pages.map((page) => page.id));
@@ -123,9 +129,11 @@ export function PageOverview({
   // It opens on the page in use, in the middle of the list, with the keyboard on it: unless the
   // keyboard has gone elsewhere while its code was on the way.
   useLayoutEffect(() => {
-    const here = list.current!;
+    const [here, by] = [list.current!, scroller()];
     const made = here.querySelector<HTMLElement>(`[data-page-id="${inUse}"]`);
-    if (made) here.scrollTop = made.offsetTop - (here.clientHeight - made.offsetHeight) / 2;
+    // The panel's head lies over the list where both scroll as one.
+    const over = by === here ? 0 : here.offsetTop;
+    if (made) by.scrollTop = over + made.offsetTop - (by.clientHeight - made.offsetHeight) / 2;
     const focused = document.activeElement;
     if (!focused || focused === document.body || focused.closest(".side-panel") || focused.matches('[data-tool="pages"]')) {
       made?.querySelector<HTMLElement>(".thumbnail")?.focus({ preventScroll: true });
@@ -199,10 +207,9 @@ export function PageOverview({
   };
 
   const follow = (dragged: Drag) => {
-    const here = list.current!;
     const { slots, from } = dragged;
     const x = dragged.at.x - dragged.x;
-    const y = dragged.at.y - dragged.y + here.scrollTop - dragged.scrolled;
+    const y = dragged.at.y - dragged.y + scroller().scrollTop - dragged.scrolled;
     tiles()[from].style.translate = `${x}px ${y}px`;
     // The slot its middle is nearest to.
     const middle = { x: slots[from].x + x, y: slots[from].y + y };
@@ -220,8 +227,8 @@ export function PageOverview({
   /** While a page is held near an edge of the list, the list scrolls under it. */
   const scroll = () => {
     const dragged = drag.current;
-    const here = list.current;
-    if (!dragged || !here) return;
+    if (!dragged || !list.current) return;
+    const here = scroller();
     const edges = here.getBoundingClientRect();
     const by = dragged.at.y < edges.top + EDGE ? -STEP : dragged.at.y > edges.bottom - EDGE ? STEP : 0;
     if (by) {
@@ -232,13 +239,12 @@ export function PageOverview({
   };
 
   const lift = (press: Held) => {
-    const here = list.current!;
     drag.current = {
       ...press,
       slots: tiles().map(placeOf),
       over: press.from,
       at: { x: press.x, y: press.y },
-      scrolled: here.scrollTop,
+      scrolled: scroller().scrollTop,
       frame: 0,
     };
     drag.current.frame = requestAnimationFrame(scroll);
