@@ -280,7 +280,16 @@ describe("the selection frame and its handles (DESIGN.md, Selection frame)", () 
       fireEvent.pointerUp(element, { pointerId: 1, clientX: to[0], clientY: to[1] });
     });
 
-  it("has four corners, a handle at each side for the width, and a star above to tilt", () => {
+  // The bars sit on the frame's edge and reach 3 px inward of it: the frame of writing is that
+  // much wider, so that no bar lies on a letter.
+  it("stands wider than writing by the reach of the bars at its sides", () => {
+    select();
+    const across = Number(/scale\(([\d.]+) /.exec(document.querySelector(".grip-gold")!.getAttribute("transform")!)![1]);
+    // 400 units at half size, 3 px clear of it on each side, and 3 px more for the bars.
+    expect(across).toBeCloseTo(200 + 6 + 6);
+  });
+
+  it("has four corners, a handle at each side for the width, and a round one above to tilt", () => {
     select();
     expect([...document.querySelectorAll("[data-grip]")].map((each) => each.getAttribute("data-grip"))).toEqual([
       "nw",
@@ -311,7 +320,7 @@ describe("the selection frame and its handles (DESIGN.md, Selection frame)", () 
     expect(one().x - one().width / 2).toBeCloseTo(was.x - was.width / 2);
   });
 
-  it("tilts by the star", () => {
+  it("tilts by the round handle", () => {
     select();
     // Over the box's middle at (270, 150), then out to the right of it.
     drag(grip("tilt"), [270, 130], [400, 150]);

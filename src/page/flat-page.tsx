@@ -69,6 +69,8 @@ export type FlatPageProps = {
 
 /** A pointer that travels less than this, in CSS pixels, has tapped. */
 const TAP = 5;
+/** How far a bar at a side of writing reaches inward of the frame it sits on, in px. */
+const BAR_REACH = 3;
 /** Two taps this close in time and place, in milliseconds and CSS pixels, are a double one. */
 const TWICE = { within: 450, near: 24 };
 const KEYS: Record<string, Step> = {
@@ -538,10 +540,13 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     }
   };
 
-  /** What the frame goes round: an item's box, and for writing the ink that leans out of it. */
+  /**
+   * What the frame goes round: an item's box, and for writing also the ink that leans out of it
+   * and the 3 px that the bars on its two sides reach inward.
+   */
   const leaning = (item: Item) => {
     const box = outerOf(item);
-    return item.kind === "text" ? { ...box, width: box.width + 2 * overhang(item, fontOf(item)) } : box;
+    return item.kind === "text" ? { ...box, width: box.width + 2 * (overhang(item, fontOf(item)) + BAR_REACH / scale) } : box;
   };
 
   /** Where the frame of an item lies; `held` is the item as a drag took it. */
