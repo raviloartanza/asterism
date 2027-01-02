@@ -401,7 +401,8 @@
   }
 
   @media (hover: hover) {
-    .segments > .key:enabled:hover {
+    /* Not the one that is pressed: its ground would lie over the gold tile. */
+    .segments > .key:not([aria-pressed="true"]):enabled:hover {
       background: color-mix(in oklab, var(--color-surface-raised), var(--color-text) 8%);
     }
   }

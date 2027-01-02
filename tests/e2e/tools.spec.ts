@@ -452,6 +452,24 @@ test("while a line is written it is broken only where the page breaks it", async
   }
 });
 
+test("the gold tile is seen under what is pressed, also while the pointer rests on it", async ({ page, hasTouch }) => {
+  test.skip(hasTouch, "A finger does not rest over what it pressed.");
+  await takeBook(page);
+  await write(page, "Sea air");
+  await page.getByRole("toolbar", { name: "Writing: Sea air" }).getByRole("button", { name: "Details" }).click();
+  const alignment = page.getByRole("group", { name: "Alignment" });
+  const right = alignment.getByRole("button").last();
+  await right.click();
+  await expect(right).toHaveAttribute("aria-pressed", "true");
+  await expect(right).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect
+    .poll(async () => {
+      const piece = await box(right);
+      return shared(piece, await box(alignment.locator(".gold-tile"))) / (piece.width * piece.height);
+    })
+    .toBeGreaterThan(0.95);
+});
+
 test("bold by its keys, and a new box begins in the typeface last used, after a reload too", async ({ page }) => {
   await takeBook(page);
   await write(page, "Sea air");
