@@ -6,11 +6,12 @@
  */
 import { useMemo, useRef, useState } from "react";
 import type { Command } from "@/book/commands";
+import { recoloured, refinished, rewidened, shareWithin } from "@/book/drawing";
 import { newTextBox, textHeight, TEXT_DEFAULTS } from "@/book/new";
 import { newPhoto, replaced, type Measure, ratioOf, shaped, type Shape } from "@/book/photo";
 import { landedSticker, pieceOf } from "@/book/sticker";
 import { nearestFace } from "@/book/typefaces";
-import { CUTOUT_NAME, DESCRIPTION, PAGE_HEIGHT, PAGE_WIDTH, SIZE, type Book, type Cutout, type Item, type Look, type Mount, type Paper, type Photo, type Sticker, type TextBox } from "@/book/types";
+import { CUTOUT_NAME, DESCRIPTION, PAGE_HEIGHT, PAGE_WIDTH, SIZE, type Book, type Colour, type Cutout, type Drawing, type Finish, type Item, type Look, type Mount, type Paper, type Photo, type Sticker, type TextBox } from "@/book/types";
 import { longestThatFits } from "./fit";
 import { ACROSS, bounds, keptOnPage, MIN_WIDTH, moved, resized, ruledUnder, sizedFromTop, tilted, withinBottom, type Point } from "./geometry";
 import { sized } from "./handles";
@@ -163,7 +164,16 @@ export function useEditing(store: Changes) {
       const item = boxOf(pageId, itemId);
       return item?.kind === "photo" ? item : undefined;
     };
-    /** A photo or a sticker: what is sized by its width. */
+    const drawingAt = (pageId: string, itemId: string) => {
+      const item = boxOf(pageId, itemId);
+      return item?.kind === "drawing" ? item : undefined;
+    };
+    /** The drawing as `made` has it, set back on its page should it now pass an edge. */
+    const redraw = (pageId: string, itemId: string, made: (drawing: Drawing) => Drawing, hold?: object) => {
+      const own = drawingAt(pageId, itemId);
+      if (own) store.apply({ type: "change-item", pageId, item: keptWithin(made(own)) }, hold);
+    };
+    /** A photo, a sticker, or a drawing: what is sized by its width. */
     const pictureOf = (pageId: string, itemId: string) => {
       const item = boxOf(pageId, itemId);
       return item && item.kind !== "text" ? item : undefined;
@@ -513,10 +523,27 @@ export function useEditing(store: Changes) {
         visit.useMount(mount);
       },
 
-      /** What the picture shows, for someone who cannot see it. */
+      /** What the picture or the drawing shows, for someone who cannot see it. */
       describe(pageId: string, itemId: string, description: string, hold?: object) {
-        const item = photoOf(pageId, itemId);
+        const item = photoOf(pageId, itemId) ?? drawingAt(pageId, itemId);
         if (item) store.apply({ type: "change-item", pageId, item: { ...item, description: description.slice(0, DESCRIPTION) } }, hold);
+      },
+
+      /** A drawing's pen and marker lines in another colour. */
+      recolour(pageId: string, itemId: string, colour: Colour, hold?: object) {
+        redraw(pageId, itemId, (drawing) => recoloured(drawing, colour), hold);
+      },
+
+      /** A drawing's pen lines in foil, or in ink. */
+      refinish(pageId: string, itemId: string, finish: Finish) {
+        redraw(pageId, itemId, (drawing) => refinished(drawing, finish));
+      },
+
+      /** All a drawing's lines wider or narrower by one share; nothing where there is no way left. */
+      weigh(pageId: string, itemId: string, share: number, hold?: object) {
+        const own = drawingAt(pageId, itemId);
+        const within = own && shareWithin(own, share);
+        if (within && within !== 1) redraw(pageId, itemId, (drawing) => rewidened(drawing, within), hold);
       },
 
       /** Another picture in the same print. */

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { drawingOf } from "@/book/drawing";
 import { newBook, newTextBox } from "@/book/new";
 import { newPhoto } from "@/book/photo";
 import { READY_STYLES } from "@/book/styles";
-import { PAGE_WIDTH, type Photo, type TextBox } from "@/book/types";
+import { PAGE_WIDTH, type Drawing, type Photo, type Stroke, type TextBox } from "@/book/types";
 import { createBookStore } from "@/store/book-store";
 import { LAST_RULE } from "./rules";
 import { shownOn } from "./shown";
@@ -594,5 +595,55 @@ describe("a cut-out on a page", () => {
     act(() => result.current.cut(pageId, "p", cutout));
     act(() => result.current.rename("c", "x".repeat(200)));
     expect(store.book()!.cutouts[0].name).toHaveLength(60);
+  });
+});
+
+describe("a drawing, set from the bar and the panel", () => {
+  const pen: Stroke = { tool: "pen", width: 8, colour: "paper-ink", finish: "ink", points: [1000, 1000, 50, 3000, 1000, 50] };
+
+  const open = () => {
+    let next = 0;
+    const store = createBookStore();
+    const book = newBook({ title: "", now: 1, makeId: () => `id${next++}` });
+    book.pages[0].items.push(drawingOf("d", [pen]));
+    store.open(book);
+    const pageId = book.pages[0].id;
+    const { result } = renderHook(() => useEditing(store));
+    const drawing = () => store.book()!.pages[0].items[0] as Drawing;
+    return { store, pageId, drawing, editing: () => result.current };
+  };
+
+  it("takes a colour and a finish for its pen lines", () => {
+    const { pageId, drawing, editing } = open();
+    act(() => editing().recolour(pageId, "d", "black"));
+    expect(drawing().strokes[0]).toMatchObject({ colour: "black" });
+    act(() => editing().refinish(pageId, "d", "gold"));
+    expect(drawing().strokes[0]).toMatchObject({ finish: "gold" });
+  });
+
+  it("is made wider or narrower as one step for one hold, within what a line may be", () => {
+    const { store, pageId, drawing, editing } = open();
+    const hold = {};
+    act(() => editing().weigh(pageId, "d", 1.25, hold));
+    act(() => editing().weigh(pageId, "d", 1.25, hold));
+    expect(drawing().strokes[0].width).toBeCloseTo(12.5);
+    act(() => void store.undo());
+    expect(drawing().strokes[0].width).toBe(8);
+    for (let step = 0; step < 40; step++) act(() => editing().weigh(pageId, "d", 1.25));
+    expect(drawing().strokes[0].width).toBeCloseTo(240);
+  });
+
+  it("is described, sized with its strokes, and copied", () => {
+    const { store, pageId, drawing, editing } = open();
+    act(() => editing().describe(pageId, "d", "A line"));
+    expect(drawing().description).toBe("A line");
+    const { width } = drawing();
+    act(() => editing().set(pageId, "d", { size: 50 }));
+    expect(drawing().width).toBeCloseTo(540);
+    expect(drawing().width).toBeGreaterThan(width);
+    // Its strokes lie as they were made: the box shows them larger.
+    expect(drawing().strokes[0].points).toEqual(pen.points);
+    act(() => editing().duplicate(pageId, "d"));
+    expect(store.book()!.pages[0].items).toHaveLength(2);
   });
 });

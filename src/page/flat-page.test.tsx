@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { drawingOf } from "@/book/drawing";
 import { newBook, newTextBox } from "@/book/new";
 import { newPhoto } from "@/book/photo";
 import type { Item, Photo, TextBox } from "@/book/types";
@@ -516,5 +517,45 @@ describe("two taps on a photo (DESIGN.md, Photos and Mounts, Cropping)", () => {
     // With no finger on the picture, the press beside it is "Done" as ever.
     act(() => void fireEvent.pointerDown(document.querySelector("[data-crop-scrim]")!, { pointerId: 9, pointerType: "touch", button: 0 }));
     expect(cropping()).toBeNull();
+  });
+});
+
+describe("a drawing on a page", () => {
+  const drawing = (description = "") => ({
+    ...drawingOf("d", [
+      { tool: "pen" as const, width: 8, colour: "black" as const, finish: "ink" as const, points: [1000, 1000, 50, 3000, 1000, 50] },
+      { tool: "marker" as const, width: 40, colour: "ochre" as const, points: [1000, 2000, 3000, 2000] },
+    ]),
+    description,
+  });
+  const shape = (name = "Drawing") => screen.getByRole("group", { name });
+
+  it("is an item of its own, named by what it shows", () => {
+    open(drawing());
+    expect(shape().dataset.item).toBe("d");
+    expect(shape().getAttribute("aria-roledescription")).toBe("drawing");
+    cleanup();
+    open(drawing("A map of the harbour"));
+    expect(shape("Drawing: A map of the harbour")).toBeTruthy();
+  });
+
+  it("has a sheet for the marker beside it and one for the rest in it", () => {
+    open(drawing());
+    const under = document.querySelector<HTMLElement>('[data-under="d"]')!;
+    expect(under.querySelector('canvas[data-sheet="marker"]')).toBeTruthy();
+    expect(under.hasAttribute("data-soaks")).toBe(true);
+    expect(under.nextElementSibling).toBe(shape());
+    expect(shape().querySelector('canvas[data-sheet="ink"]')).toBeTruthy();
+    // The sheet under it darkens the paper only if the paper is in the same layer.
+    expect(under.parentElement!.firstElementChild!.tagName).toBe("CANVAS");
+  });
+
+  it("is taken on its lines alone", () => {
+    open(drawing());
+    expect(shape().hasAttribute("data-drawing")).toBe(true);
+    const paths = [...shape().querySelectorAll("svg.drawing-hit path")];
+    expect(paths.length).toBeGreaterThan(0);
+    // A thin line is pressed as one of 24 units across.
+    expect(Math.min(...paths.map((path) => Number(path.getAttribute("stroke-width"))))).toBeGreaterThanOrEqual(24);
   });
 });

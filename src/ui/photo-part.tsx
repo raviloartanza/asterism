@@ -1,9 +1,9 @@
 "use client";
 
 /** *Photo* in the properties panel: crop, cut out, another picture in its place, and its description. */
-import { useRef, useState } from "react";
-import { DESCRIPTION } from "@/book/types";
+import { useRef } from "react";
 import { Button } from "./button";
+import { DescriptionField } from "./description-field";
 import { Icon } from "./icons/icon";
 import { crop, cutOut, replace } from "./icons/open";
 import type { PhotoActions } from "./offers";
@@ -16,8 +16,6 @@ export const PICTURES = "image/jpeg,image/png,image/webp";
 export function PhotoPart({ actions }: { actions: PhotoActions }) {
   const { item, describe } = actions;
   const chooser = useRef<HTMLInputElement>(null);
-  /** One step to take back for all that is typed without leaving the field. */
-  const [hold, setHold] = useState<object>({});
   return (
     <Part id="photo">
       <div className="place-row">
@@ -48,20 +46,7 @@ export function PhotoPart({ actions }: { actions: PhotoActions }) {
       {actions.trouble && (
         <ErrorState action={{ label: "Choose another", onPress: () => chooser.current?.click() }}>{actions.trouble}</ErrorState>
       )}
-      <label className="description">
-        <span>Description</span>
-        <textarea
-          rows={3}
-          maxLength={DESCRIPTION}
-          value={item.description}
-          aria-describedby="description-hint"
-          onChange={(event) => describe(event.target.value, hold)}
-          onBlur={() => setHold({})}
-        />
-      </label>
-      <p id="description-hint" className="hint">
-        What does it show? For someone who can&apos;t see it.
-      </p>
+      <DescriptionField value={item.description} describe={describe} />
     </Part>
   );
 }

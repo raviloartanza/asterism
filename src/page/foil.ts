@@ -4,17 +4,17 @@
  * the letters. It is made of the page's own units and the box's own seed, so that the flat
  * page, the sheet, a thumbnail, and an export show the very same foil, and it lies still.
  */
-import type { Finish, Paper, TextBox } from "@/book/types";
+import type { Metal, Paper, TextBox } from "@/book/types";
 import { between, pageColour } from "./colours";
 import { randomFrom } from "./paper";
 import { setting, writeLines } from "./write-lines";
 
 type Context = CanvasRenderingContext2D;
-export type Metal = Exclude<Finish, "ink">;
+export type { Metal };
 type Tone = Paper["tone"];
 
 /** How much of the foil's wear and press a letter of this size can carry: all from 84 units up. */
-const carried = ({ size }: TextBox) => Math.min(1, size / 84);
+const carried = ({ size }: { size: number }) => Math.min(1, size / 84);
 
 /** The room round a box for what reaches past it: swashes and the pressed edge, in units. */
 const reach = ({ size }: TextBox) => Math.ceil(size * 0.5);
@@ -110,34 +110,56 @@ function crackle() {
   return (surface = made);
 }
 
-/** A box and its lines as set: measured once for all the times the foil paints them. */
-type Cut = { box: TextBox; set: ReturnType<typeof setting> };
+/** What a leaf is laid through: the letters of a box, or the lines of a drawing. */
+type Cut = {
+  /** What its reflections are dealt from. */
+  seed: string;
+  /** The size of letter its wear and its press are scaled to, in units. */
+  size: number;
+  /** Fills the shape, with its rules, in the context's colours. */
+  fill(): void;
+  /** Goes round its edge, in the context's line. */
+  line(): void;
+  /** The broad reflections across it, of the colours given. */
+  sweep(colours: string[], random: () => number): CanvasGradient;
+  /** Small gaps eaten into its edges. */
+  bite?(): void;
+};
 
-/** The letters and their rules, moved `by` units down and to the right, in one colour. */
-function inColour(context: Context, { box, set }: Cut, colour: string, alpha: number, by = 0) {
+/** The shape, moved `by` units down and to the right, in one colour. */
+function inColour(context: Context, cut: Cut, colour: string, alpha: number, by = 0) {
   context.globalAlpha = alpha;
   context.fillStyle = context.strokeStyle = colour;
   context.translate(by, by);
-  writeLines(context, box, "fill", set);
+  cut.fill();
   context.translate(-by, -by);
 }
 
-/** Their outlines only, `width` units wide. */
-function outline(context: Context, { box, set }: Cut, colour: string, alpha: number, width: number, by = 0) {
+/** Its outline only, `width` units wide. */
+function outline(context: Context, cut: Cut, colour: string, alpha: number, width: number, by = 0) {
   context.globalAlpha = alpha;
   context.strokeStyle = colour;
   context.lineWidth = width;
   context.translate(by, by);
-  writeLines(context, box, "stroke", set);
+  cut.line();
   context.translate(-by, -by);
+}
+
+/** Where along a run of colours each of its stops lies: as wide as a few letters, never alike. */
+function stopsOf(colours: string[], random: () => number) {
+  let at = 0;
+  return colours.map((colour, index) => {
+    const stop = [Math.min(1, at), colour] as const;
+    at += (index === colours.length - 2 ? 1 - at : (0.6 + random() * 0.8) / (colours.length - 1));
+    return stop;
+  });
 }
 
 /**
  * Small gaps eaten into the edges of the leaf, where the rim beneath shows through: the
  * letter keeps its outline, and its edge is uneven.
  */
-function bite(context: Context, cut: Cut) {
-  const { box } = cut;
+function bite(context: Context, cut: Cut, box: TextBox) {
   const random = randomFrom(`gaps ${box.id}`);
   // Never wider than a thin stroke of small writing can lose.
   const size = Math.sqrt(box.size / 56);
@@ -149,38 +171,51 @@ function bite(context: Context, cut: Cut) {
   context.setLineDash([]);
 }
 
+type Area = { x: number; y: number; width: number; height: number };
+
 /**
- * The leaf in the shape of the letters: its reflections, its crackle, and the press into the
- * paper. Each is laid inside what is there already, so that nothing is copied to cut it.
+ * The leaf in the shape: its reflections, its crackle, and the press into the paper. Each is
+ * laid inside what is there already, so that nothing is copied to cut it.
  */
-function leaf(context: Context, cut: Cut, finish: Metal, scale: number, frame: ReturnType<typeof foilFrame>, tone: Tone) {
-  const { box } = cut;
+function leaf(context: Context, cut: Cut, finish: Metal, scale: number, frame: Area, tone: Tone) {
   const colours = metal(finish);
-  const random = randomFrom(`leaf ${box.id}`);
+  const random = randomFrom(`leaf ${cut.seed}`);
   inColour(context, cut, colours.body, 1);
   context.globalCompositeOperation = "source-atop";
-  // Broad reflections from the upper left, as wide as a few letters and never alike.
-  const span = Math.max(box.width, box.size * 3);
-  const sweep = context.createLinearGradient(0, 0, span, span * 0.42);
-  const stops = [colours.body, colours.glint, colours.lit, colours.body, colours.deep, colours.lit, colours.glint, colours.body, colours.deep];
-  let at = 0;
-  stops.forEach((colour, index) => {
-    sweep.addColorStop(Math.min(1, at), colour);
-    at += (index === stops.length - 2 ? 1 - at : (0.6 + random() * 0.8) / (stops.length - 1));
-  });
-  context.fillStyle = sweep;
+  // Broad reflections from the upper left.
+  context.fillStyle = cut.sweep(
+    [colours.body, colours.glint, colours.lit, colours.body, colours.deep, colours.lit, colours.glint, colours.body, colours.deep],
+    random,
+  );
   context.fillRect(frame.x, frame.y, frame.width, frame.height);
   const pattern = context.createPattern(crackle(), "repeat")!;
   pattern.setTransform(new DOMMatrix([GRAIN, 0, 0, GRAIN, random() * TILE, random() * TILE]));
   context.fillStyle = pattern;
   context.fillRect(frame.x, frame.y, frame.width, frame.height);
   // Pressed in: shade along its upper left, a lit lip along its lower right.
-  const press = (Math.max(1, 1.2 * scale) / scale) * carried(box);
+  const press = (Math.max(1, 1.2 * scale) / scale) * carried(cut);
   outline(context, cut, colours.edge, 0.5, press * 1.6, press);
   outline(context, cut, colours.glint, 0.6, press * 1.6, -press);
   // Small letters are all edge: on a light paper their leaf is laid darker, to be read.
-  if (tone !== "black") inColour(context, cut, colours.edge, 0.7 * (1 - carried(box)));
-  bite(context, cut);
+  if (tone !== "black") inColour(context, cut, colours.edge, 0.7 * (1 - carried(cut)));
+  cut.bite?.();
+}
+
+/**
+ * Lays the leaf through a shape, and under it what it is pressed into, on a canvas set to the
+ * shape's own units.
+ */
+function press(context: Context, cut: Cut, finish: Metal, scale: number, frame: Area, tone: Tone) {
+  context.lineJoin = "round";
+  leaf(context, cut, finish, scale, frame, tone);
+  context.globalCompositeOperation = "destination-over";
+  // A fine dark edge all round, by which the leaf is read on the lightest paper.
+  outline(context, cut, metal(finish).edge, 0.85, (2 * Math.max(0.7, 0.75 * scale)) / scale);
+  // The paper pressed down round it: lit across, shaded on the side of the light. A pixel, or
+  // a unit where pixels are finer than units.
+  const unit = Math.max(1, scale) / scale;
+  inColour(context, cut, pageColour("white"), 0.7, unit);
+  inColour(context, cut, pageColour("black"), 0.3, -0.8 * unit);
 }
 
 /**
@@ -197,17 +232,22 @@ export function paintFoil(canvas: HTMLCanvasElement, box: TextBox, finish: Metal
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.setTransform(scale, 0, 0, scale, -frame.x * scale, -frame.y * scale);
-  context.lineJoin = "round";
-  const cut = { box, set: setting(context, box) };
-  leaf(context, cut, finish, scale, frame, tone);
-  context.globalCompositeOperation = "destination-over";
-  // A fine dark edge all round, by which the leaf is read on the lightest paper.
-  outline(context, cut, metal(finish).edge, 0.85, (2 * Math.max(0.7, 0.75 * scale)) / scale);
-  // The paper pressed down round the letters: lit across, shaded on the side of the light.
-  // A pixel, or a unit where pixels are finer than units.
-  const unit = Math.max(1, scale) / scale;
-  inColour(context, cut, pageColour("white"), 0.7, unit);
-  inColour(context, cut, pageColour("black"), 0.3, -0.8 * unit);
+  // The lines as set, measured once for all the times the foil paints them.
+  const set = setting(context, box);
+  const cut: Cut = {
+    seed: box.id,
+    size: box.size,
+    fill: () => writeLines(context, box, "fill", set),
+    line: () => writeLines(context, box, "stroke", set),
+    sweep(colours, random) {
+      const span = Math.max(box.width, box.size * 3);
+      const sweep = context.createLinearGradient(0, 0, span, span * 0.42);
+      for (const [at, colour] of stopsOf(colours, random)) sweep.addColorStop(at, colour);
+      return sweep;
+    },
+    bite: () => bite(context, cut, box),
+  };
+  press(context, cut, finish, scale, frame, tone);
   context.restore();
   return true;
 }
@@ -228,4 +268,52 @@ export function drawFoil(context: CanvasRenderingContext2D | OffscreenCanvasRend
     return writeLines(context, box);
   }
   context.drawImage(picture, x, y, width, height);
+}
+
+/** A line of this width carries the press and the wear of a letter this many times as large. */
+const LETTERS = 8;
+/** How far the reflections run before they come round again, in units of the drawing. */
+const PERIOD = 360;
+
+/**
+ * The foil of lines drawn (DESIGN.md, Drawing: gold), `width` units wide at rest, on a canvas
+ * that shows `area` of their drawing's plane at `scale` pixels to a unit. The reflections and
+ * the crackle lie in that plane, so that a line shows the same leaf while it is drawn as it
+ * does afterwards, and beside the lines drawn before it.
+ */
+export function paintLineFoil(
+  canvas: HTMLCanvasElement,
+  { paths, area, width, seed }: { paths: Path2D[]; area: Area; width: number; seed: string },
+  finish: Metal,
+  scale: number,
+  tone: Tone,
+) {
+  const context = canvas.getContext("2d") as Context | null;
+  if (!context) return false;
+  context.save();
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.setTransform(scale, 0, 0, scale, -area.x * scale, -area.y * scale);
+  const all = new Path2D();
+  for (const path of paths) all.addPath(path);
+  const cut: Cut = {
+    seed,
+    size: width * LETTERS,
+    fill: () => context.fill(all),
+    line: () => context.stroke(all),
+    sweep(colours, random) {
+      // As many runs of the colours, one after another, as cross what is shown.
+      const along = (x: number, y: number) => (x + 0.42 * y) / (PERIOD * (1 + 0.42 * 0.42));
+      const from = Math.floor(along(area.x, area.y));
+      const runs = Math.ceil(along(area.x + area.width, area.y + area.height)) - from || 1;
+      const sweep = context.createLinearGradient(from * PERIOD, from * PERIOD * 0.42, (from + runs) * PERIOD, (from + runs) * PERIOD * 0.42);
+      // Each run ends in the colour the next begins with.
+      const stops = stopsOf([...colours, colours[0]], random);
+      for (let run = 0; run < runs; run++) for (const [at, colour] of stops) sweep.addColorStop(Math.min(1, (run + at) / runs), colour);
+      return sweep;
+    },
+  };
+  press(context, cut, finish, scale, area, tone);
+  context.restore();
+  return true;
 }

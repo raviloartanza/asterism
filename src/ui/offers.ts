@@ -3,13 +3,14 @@
  * (docs/ARCHITECTURE.md, Panels): one list for both places, in the order they stand in.
  * A new kind of item brings its line here, with whatever new pieces it names.
  */
-import type { Item, Look, Mount, Paper, Photo, Sticker, TextBox } from "@/book/types";
+import type { Colour, Drawing, Finish, Item, Look, Mount, Paper, Photo, Sticker, TextBox } from "@/book/types";
 import type { How, Step } from "@/page/use-editing";
 
 export type BarPiece =
   | "typeface"
   | "size"
   | "colour"
+  | "width"
   | "bold"
   | "italic"
   | "crop"
@@ -21,7 +22,7 @@ export type BarPiece =
   | "remove"
   | "details";
 /** The named parts of the properties panel, the most used first. */
-export type PanelPart = "style" | "letters" | "colour" | "lines" | "mount" | "photo" | "sticker" | "place";
+export type PanelPart = "style" | "letters" | "colour" | "lines" | "mount" | "photo" | "sticker" | "line" | "place";
 
 type Offer = { name: string; bar: readonly BarPiece[]; parts: readonly PanelPart[] };
 
@@ -40,6 +41,11 @@ export const OFFERS: Record<Item["kind"], Offer> = {
     name: "Sticker",
     bar: ["forward", "back", "copy", "remove", "details"],
     parts: ["sticker", "place"],
+  },
+  drawing: {
+    name: "Drawing",
+    bar: ["colour", "width", "copy", "remove", "details"],
+    parts: ["line", "place"],
   },
 };
 
@@ -97,4 +103,17 @@ export type StickerActions = AnyActions & {
   keep: (kept: boolean) => void;
 };
 
-export type ItemActions = TextActions | PhotoActions | StickerActions;
+export type DrawingActions = AnyActions & {
+  item: Drawing;
+  /** Its pen and marker lines in another colour; a pen line in foil is ink again. */
+  colour: (colour: Colour, hold?: object) => void;
+  /** Its pen lines in foil, or in ink. */
+  finish: (finish: Finish) => void;
+  /** Every line wider or narrower by the same share: above 1 or below it. */
+  weigh: (share: number, hold?: object) => void;
+  /** Takes up Draw again in it. */
+  drawOn: () => void;
+  describe: (description: string, hold?: object) => void;
+};
+
+export type ItemActions = TextActions | PhotoActions | StickerActions | DrawingActions;

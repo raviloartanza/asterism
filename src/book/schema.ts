@@ -7,7 +7,7 @@ import { FIGURE_MAX, FIGURE_MIN, SQUARE, type Constellation, type Line, type Poi
 import type { BookRecord } from "./record";
 import { TYPEFACES } from "./typefaces";
 import { MAX_CUT_POINTS } from "./cut-line";
-import { ALIGNMENTS, CUTOUT_NAME, MAX_CUTOUTS, DESCRIPTION, FINISHES, LETTER_SPACING, LINE_SPACING, MAX_PAGES, MOUNTS, NAMED_COLOURS, PAGE_HEIGHT, PAGE_WIDTH, PAPER_KINDS, PAPER_TONES, PAPER_INK, PHOTO_EDGE, SCHEMA_VERSION, type Book, type Colour, type Crop, type Cutout, type Item, type Page, type Paper, type Photo, type Sticker, type TextBox, SIZE } from "./types";
+import { ALIGNMENTS, DRAWING_POINTS, DRAWING_STROKES, LINE_WIDTHS, METALS, PAGE_POINTS, PLANE, STROKE_POINTS, strideOf, TENTHS, type Drawing, type Stroke, CUTOUT_NAME, MAX_CUTOUTS, DESCRIPTION, FINISHES, LETTER_SPACING, LINE_SPACING, MAX_PAGES, MOUNTS, NAMED_COLOURS, PAGE_HEIGHT, PAGE_WIDTH, PAPER_KINDS, PAPER_TONES, PAPER_INK, PHOTO_EDGE, SCHEMA_VERSION, type Book, type Colour, type Crop, type Cutout, type Item, type Page, type Paper, type Photo, type Sticker, type TextBox, SIZE } from "./types";
 
 export type Read<T> = { ok: true; value: T } | { ok: false; at: string };
 
@@ -165,8 +165,63 @@ const cutout = record<Cutout>({
   added: time,
 });
 
+/**
+ * The places of a stroke: whole numbers, by their thousands, so that none is named for
+ * itself where one of them is wrong.
+ */
+const places =
+  (stride: 2 | 3): Reader<number[]> =>
+  (value, at) => {
+    refuseUnless(Array.isArray(value) && value.length >= stride && value.length % stride === 0, at);
+    const entries = value as unknown[];
+    refuseUnless(entries.length <= STROKE_POINTS * stride, at);
+    const far = PLANE * TENTHS;
+    for (let index = 0; index < entries.length; index++) {
+      const entry = entries[index] as number;
+      const pressure = stride === 3 && index % 3 === 2;
+      refuseUnless(Number.isInteger(entry) && entry >= (pressure ? 0 : -far) && entry <= (pressure ? 100 : far), at);
+    }
+    return entries.slice() as number[];
+  };
+
+const lineWidth = number(LINE_WIDTHS.min, LINE_WIDTHS.max);
+const strokeOf = {
+  pen: record<Extract<Stroke, { tool: "pen" }>>({ tool: oneOf("pen"), width: lineWidth, colour, finish: oneOf(...FINISHES), points: places(strideOf("pen")) }),
+  marker: record<Extract<Stroke, { tool: "marker" }>>({ tool: oneOf("marker"), width: lineWidth, colour, points: places(strideOf("marker")) }),
+  gold: record<Extract<Stroke, { tool: "gold" }>>({ tool: oneOf("gold"), width: lineWidth, finish: oneOf(...METALS), points: places(strideOf("gold")) }),
+  eraser: record<Extract<Stroke, { tool: "eraser" }>>({ tool: oneOf("eraser"), width: lineWidth, points: places(strideOf("eraser")) }),
+};
+
+const stroke: Reader<Stroke> = (value, at) => {
+  const tool = (value as { tool?: unknown } | null | undefined)?.tool;
+  const reader = typeof tool === "string" && Object.hasOwn(strokeOf, tool) ? strokeOf[tool as Stroke["tool"]] : null;
+  refuseUnless(reader !== null, join(at, "tool"));
+  return (reader as Reader<Stroke>)(value, at);
+};
+
+/** How many places its strokes hold. */
+const placesOf = (strokes: Stroke[]) => strokes.reduce((sum, one) => sum + one.points.length / strideOf(one.tool), 0);
+
+const across = number(-PLANE, PLANE);
+const span = number(0.1, PLANE * 2);
+const drawingFields = record<Drawing>({
+  ...placed,
+  kind: oneOf("drawing"),
+  height: number(0.1, PAGE_HEIGHT * 2),
+  frame: record<Drawing["frame"]>({ x: across, y: across, width: span, height: span }),
+  strokes: list(stroke, DRAWING_STROKES, 1),
+  description: text(DESCRIPTION),
+});
+
+const drawing: Reader<Drawing> = (value, at) => {
+  const read = drawingFields(value, at);
+  refuseUnless(placesOf(read.strokes) <= DRAWING_POINTS, join(at, "strokes"));
+  return read;
+};
+
 const item: Reader<Item> = (value, at) => {
   const kind = (value as { kind?: unknown } | null | undefined)?.kind;
+  if (kind === "drawing") return drawing(value, at);
   return kind === "photo" ? photo(value, at) : kind === "sticker" ? sticker(value, at) : textBox(value, at);
 };
 
@@ -199,6 +254,8 @@ const distinct = (entries: { id: string }[], at: string) => {
 const page: Reader<Page> = (value, at) => {
   const read = record<Page>({ id, bookId: id, paper, items: list(item, 500) })(value, at);
   distinct(read.items, join(at, "items"));
+  const drawn = read.items.reduce((sum, one) => sum + (one.kind === "drawing" ? placesOf(one.strokes) : 0), 0);
+  refuseUnless(drawn <= PAGE_POINTS, join(at, "items"));
   return read;
 };
 

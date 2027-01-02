@@ -157,8 +157,63 @@ export type Sticker = ItemBase & {
   cutout: string;
 };
 
-/** Tape and drawings join this union with their parts. */
-export type Item = TextBox | Photo | Sticker;
+/** What draws, and what takes away (DESIGN.md, Drawing). */
+export const DRAW_TOOLS = ["pen", "marker", "gold", "eraser"] as const;
+export type DrawTool = (typeof DRAW_TOOLS)[number];
+
+/** The metals of foil. */
+export const METALS = ["gold", "silver"] as const;
+export type Metal = (typeof METALS)[number];
+
+/** Each tool's widths in page units: the slider's range, and what it has at first. */
+export const TOOL_WIDTHS = {
+  pen: { min: 4, max: 24, first: 8 },
+  marker: { min: 16, max: 80, first: 40 },
+  gold: { min: 6, max: 30, first: 12 },
+  eraser: { min: 16, max: 120, first: 48 },
+} as const satisfies Record<DrawTool, { min: number; max: number; first: number }>;
+
+/** A stroke is stored in its drawing's own plane, in tenths of a unit: whole numbers. */
+export const TENTHS = 10;
+/**
+ * The limits of what is drawn (docs/SECURITY.md, Input Validation). The hand is held to
+ * none of them: a line as long as one may be goes on as another, and a drawing near its
+ * own is left as it is while a new one is begun (drawing.ts).
+ */
+export const STROKE_POINTS = 4000;
+export const DRAWING_STROKES = 2000;
+export const DRAWING_POINTS = 60_000;
+export const PAGE_POINTS = 240_000;
+/** How far a drawing's plane reaches from its middle, in units, and how wide a line of it may be. */
+export const PLANE = 100_000;
+export const LINE_WIDTHS = { min: 0.1, max: 2000 } as const;
+
+/**
+ * One line of a drawing (GLOSSARY.md, Stroke), from where the hand comes down to where it
+ * lifts. `points` is a flat list: of the pen and of gold each place is across, down, and how
+ * hard the hand bore on, 0 to 100; of the marker and the eraser, across and down alone.
+ */
+export type Stroke =
+  | { tool: "pen"; width: number; colour: Colour; finish: Finish; points: number[] }
+  | { tool: "marker"; width: number; colour: Colour; points: number[] }
+  | { tool: "gold"; width: number; finish: Metal; points: number[] }
+  /** It takes away what it passes over of the strokes before it, in its own drawing. */
+  | { tool: "eraser"; width: number; points: number[] };
+
+export const strideOf = (tool: Stroke["tool"]) => (tool === "pen" || tool === "gold" ? 3 : 2);
+
+/** What was drawn on one page from taking up Draw until "Done" (GLOSSARY.md, Drawing). */
+export type Drawing = ItemBase & {
+  kind: "drawing";
+  /** The part of the drawing's own plane that its box on the page shows. */
+  frame: { x: number; y: number; width: number; height: number };
+  /** In the order they were drawn. */
+  strokes: Stroke[];
+  description: string;
+};
+
+/** Tape joins this union with its part. */
+export type Item = TextBox | Photo | Sticker | Drawing;
 
 export type Page = {
   id: string;

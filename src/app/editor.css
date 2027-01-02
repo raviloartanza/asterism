@@ -113,6 +113,48 @@
     stroke-width: 1.25;
   }
 
+  /* A drawing is taken by its lines alone: what lies in the room between them stays within
+     reach. */
+  .page-box[data-drawing] {
+    pointer-events: none;
+  }
+
+  .page-box[data-drawing]::before {
+    content: none;
+  }
+
+  .drawing-hit {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: visible;
+    fill: none;
+  }
+
+  .drawing-hit path {
+    pointer-events: stroke;
+    stroke: transparent;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* The sheets of a drawing; the marker's darkens what it lies on, but not on black paper. */
+  .page-sheet {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .page-under {
+    pointer-events: none;
+  }
+
+  .page-under[data-soaks] {
+    mix-blend-mode: multiply;
+  }
+
   /* A sticker is taken by its paper alone: a press beside it goes to what lies below. */
   .page-box[data-sticker] {
     pointer-events: none;

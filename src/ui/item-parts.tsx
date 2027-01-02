@@ -2,6 +2,7 @@
 
 /** The parts of the properties panel for a selected item, as its kind offers them. */
 import { ColourPart } from "./colour-part";
+import { DrawingPart } from "./drawing-part";
 import { LettersPart } from "./letters-part";
 import { LinesPart } from "./lines-part";
 import { MountPart } from "./mount-part";
@@ -21,6 +22,7 @@ const PARTS: Record<PanelPart, (props: { actions: never }) => React.ReactNode> =
   mount: MountPart,
   photo: PhotoPart,
   sticker: StickerPart,
+  line: DrawingPart,
   place: PlacePart,
 };
 

@@ -5,6 +5,7 @@
 import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Page, type Paper, type Photo, type Sticker, type TextBox } from "@/book/types";
 import { pageColour } from "./colours";
 import { drawFoil } from "./foil";
+import { paintDrawing } from "./ink";
 import { paintPhoto } from "./mounts";
 import { paintPaper } from "./paper";
 import { holdPhotos, type Held } from "./photos";
@@ -58,6 +59,7 @@ export function drawItems(context: Context, page: Page, size: { width: number; h
   const pixels = size.width / PAGE_WIDTH;
   for (const item of page.items) {
     if (item.kind === "text") paintText(context, item, page.paper);
+    else if (item.kind === "drawing") paintDrawing(context, item, page.paper.tone);
     else paintPicture(context, item, page.paper, photos, pixels);
   }
   context.restore();

@@ -5,6 +5,7 @@
  * Paper is painted by the same code that paints it on the sheet; text is real text.
  */
 import {
+  Fragment,
   type ComponentType,
   useEffect,
   useLayoutEffect,
@@ -22,8 +23,10 @@ import { TEXT_DEFAULTS } from "@/book/new";
 import { ratioOf } from "@/book/photo";
 import { inkOn, PAGE_HEIGHT, PAGE_WIDTH, type Item, type Page, type Paper, type Photo, type Sticker, type TextBox } from "@/book/types";
 import { pageColour } from "./colours";
+import { DrawingHit, DrawingSheet } from "./drawing-item";
 import { cutoutOf, outlineData, shapeFor } from "./cutouts";
 import { foilFrame, paintFoil, type Metal } from "./foil";
+import { sheetsOf, soaks } from "./ink";
 import { layoutLines, ruledUnder, tilted, topLeft, turned, type Point } from "./geometry";
 import { FREE, guideMove, guidesOf, guideTilt, lean, PULL, type Held } from "./guides";
 import { frameOf, GRIPS, pinched, scaled, turnedToward, widened, type Grip } from "./handles";
@@ -56,6 +59,8 @@ export type FlatPageProps = {
   tool?: boolean;
   /** What the crop is shown by, once it has been fetched. */
   Cropper?: ComponentType<CropperProps>;
+  /** Takes up Draw again in a drawing of this page. */
+  onDrawOn?: (itemId: string) => void;
 };
 
 /** A pointer that travels less than this, in CSS pixels, has tapped. */
@@ -211,11 +216,15 @@ function StickerHit({ item }: { item: Sticker }) {
   );
 }
 
-const NAMES = { text: "text box", photo: "photo", sticker: "sticker" } as const;
+const NAMES = { text: "text box", photo: "photo", sticker: "sticker", drawing: "drawing" } as const;
 
 /** What a screen reader calls an item: its words, its description, or its name. */
-const named = (item: Item) =>
-  item.kind === "text" ? item.text || "New text box" : item.kind === "photo" ? item.description || "Photo" : cutoutOf(item.cutout)?.name || "Sticker";
+const named = (item: Item) => {
+  if (item.kind === "text") return item.text || "New text box";
+  if (item.kind === "photo") return item.description || "Photo";
+  if (item.kind === "drawing") return item.description ? `Drawing: ${item.description}` : "Drawing";
+  return cutoutOf(item.cutout)?.name || "Sticker";
+};
 
 /** How large an item is against what it was: writing by its letters, a picture by its width. */
 const grown = (now: Item, start: Item) => (now.kind === "text" && start.kind === "text" ? now.size / start.size : now.width / start.width);
@@ -242,7 +251,7 @@ type Gesture = {
   fingers?: [Point, Point];
 };
 
-export function FlatPage({ page, number, rect, pixels, spine, editing, invite = false, tool = false, Cropper }: FlatPageProps) {
+export function FlatPage({ page, number, rect, pixels, spine, editing, invite = false, tool = false, Cropper, onDrawOn }: FlatPageProps) {
   const fonts = useFonts();
   const section = useRef<HTMLElement>(null);
   const paper = useRef<HTMLCanvasElement>(null);
@@ -351,6 +360,8 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
   };
 
   const elementOf = (id: string) => section.current?.querySelector<HTMLElement>(`[data-item="${id}"]`);
+  /** The marker's sheet of a drawing, which lies beside it. */
+  const underOf = (id: string) => section.current?.querySelector<HTMLElement>(`[data-under="${id}"]`);
 
   /** Puts the caret in the field now, inside the tap, so that a phone shows its keyboard. */
   const writeNow = (start: () => void) => {
@@ -463,9 +474,9 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     const others: Record<string, () => void> = {
       Delete: remove,
       Backspace: remove,
-      ...(box.kind !== "sticker" && {
-        Enter: () => (box.kind === "photo" ? crop(box) : writeNow(() => editing.edit(page.id, box.id))),
-      }),
+      ...(box.kind === "text" && { Enter: () => writeNow(() => editing.edit(page.id, box.id)) }),
+      ...(box.kind === "photo" && { Enter: () => crop(box) }),
+      ...(box.kind === "drawing" && onDrawOn && { Enter: () => onDrawOn(box.id) }),
       Escape: () => {
         section.current?.focus();
         editing.finish();
@@ -527,7 +538,10 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     if (kind === "west" || kind === "east") return setDragged(now);
     const item = elementOf(now.id);
     if (!item) return;
-    item.style.transform = `translate(${now.x - start.x}px, ${now.y - start.y}px) rotate(${now.tilt}deg) scale(${grown(now, start)})`;
+    const transform = `translate(${now.x - start.x}px, ${now.y - start.y}px) rotate(${now.tilt}deg) scale(${grown(now, start)})`;
+    item.style.transform = transform;
+    const under = underOf(now.id);
+    if (under) under.style.transform = transform;
     const frame = section.current!.querySelector<HTMLElement>(".item-frame");
     if (frame) paintFrame(frame, frameFor(now, start), touch);
   };
@@ -537,8 +551,9 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
     delete section.current!.dataset.gesture;
     guide(FREE);
     if (!painted) return;
-    const item = elementOf(start.id);
-    if (item) item.style.transform = `rotate(${start.tilt}deg)`;
+    for (const element of [elementOf(start.id), underOf(start.id)]) {
+      if (element) element.style.transform = `rotate(${start.tilt}deg)`;
+    }
     const frame = section.current!.querySelector<HTMLElement>(".item-frame");
     if (frame) paintFrame(frame, frameFor(start), touch);
     setDragged(null);
@@ -636,6 +651,11 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
       tappedItem.current = { at: time, id: box.id };
       // Only of one already selected: one let go of, or removed and brought back, begins again.
       if (held?.wasSelected && last?.id === box.id && time - last.at < TWICE.within) return crop(box);
+    }
+    if (box.kind === "drawing" && onDrawOn) {
+      const last = tappedItem.current;
+      tappedItem.current = { at: time, id: box.id };
+      if (held?.wasSelected && last?.id === box.id && time - last.at < TWICE.within) return onDrawOn(box.id);
     }
     if (held?.wasSelected && box.kind === "text") writeNow(() => editing.edit(page.id, box.id));
     else elementOf(box.id)?.focus();
@@ -755,15 +775,26 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
         }
       }}
     >
-      <canvas ref={paper} width={pixels.width} height={pixels.height} className="absolute inset-0 size-full" aria-hidden="true" />
       <div
         className="absolute top-0 left-0 origin-top-left"
         // `--reach` is a finger's 44 px in the page's units, for a box smaller than that.
         style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT, transform: `scale(${scale})`, "--reach": `${44 / scale}px` } as CSSProperties}
       >
+        <canvas ref={paper} width={pixels.width} height={pixels.height} className="absolute inset-0 size-full" aria-hidden="true" />
         {[...shown].sort(readingOrder).map((box) => (
+          <Fragment key={box.id}>
+          {box.kind === "drawing" && sheetsOf(box.strokes).includes("marker") && (
+            <div
+              data-under={box.id}
+              data-soaks={soaks(page.paper.tone) || undefined}
+              className="page-under"
+              style={{ ...at(box), zIndex: boxes.findIndex((other) => other.id === box.id) + 1 }}
+              aria-hidden="true"
+            >
+              <DrawingSheet drawing={box} sheet="marker" tone={page.paper.tone} density={density} />
+            </div>
+          )}
           <div
-            key={box.id}
             data-item={box.id}
             role="group"
             aria-roledescription={NAMES[box.kind]}
@@ -771,6 +802,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
             aria-describedby={`keys-${box.kind}-${page.id}`}
             // A small one keeps a finger's reach round it (editor.css).
             data-sticker={box.kind === "sticker" ? (Math.min(box.width, box.height) * scale < 44 ? "small" : "true") : undefined}
+            data-drawing={box.kind === "drawing" || undefined}
             tabIndex={0}
             className="page-box cursor-move touch-none outline-none"
             style={{
@@ -810,6 +842,13 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
               <>
                 <Print item={box} tone={page.paper.tone} density={density} />
                 <StickerHit item={box} />
+              </>
+            ) : box.kind === "drawing" ? (
+              <>
+                {sheetsOf(box.strokes).includes("ink") && (
+                  <DrawingSheet drawing={box} sheet="ink" tone={page.paper.tone} density={density} />
+                )}
+                <DrawingHit drawing={box} scale={scale} touch={touch} />
               </>
             ) : draft?.id === box.id ? (
               <>
@@ -865,6 +904,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
               <Writing box={box} tone={page.paper.tone} />
             )}
           </div>
+          </Fragment>
         ))}
         {Cropper && cropping && (
           <Cropper
@@ -884,6 +924,7 @@ export function FlatPage({ page, number, rect, pixels, spine, editing, invite = 
           ["text", "Enter writes in it, "],
           ["photo", "Enter crops it, "],
           ["sticker", ""],
+          ["drawing", onDrawOn ? "Enter draws on it, " : ""],
         ] as const
       ).map(([kind, enter]) => (
         <p key={kind} id={`keys-${kind}-${page.id}`} hidden>

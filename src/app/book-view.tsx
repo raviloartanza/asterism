@@ -441,6 +441,11 @@ export function BookView({
     // The keyboard goes back to what was cut.
     requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-item="${id}"]`)?.focus());
   };
+  /** Takes Draw up again in a drawing: filled in with the tool (use-draw.ts). */
+  const drawOn = (pageId: string, itemId: string) => {
+    void pageId;
+    void itemId;
+  };
   const actionsOf = (pageId: string, item: Item): ItemActions => {
     const common = {
       paper: book.pages.find((page) => page.id === pageId)!.paper,
@@ -465,6 +470,17 @@ export function BookView({
         replace: (file) => void photos.replace(pageId, item.id, file),
         replacing: photos.replacing,
         trouble,
+        describe: (description, hold) => editing.describe(pageId, item.id, description, hold),
+      };
+    }
+    if (item.kind === "drawing") {
+      return {
+        ...common,
+        item,
+        colour: (colour, hold) => editing.recolour(pageId, item.id, colour, hold),
+        finish: (finish) => editing.refinish(pageId, item.id, finish),
+        weigh: (share, hold) => editing.weigh(pageId, item.id, share, hold),
+        drawOn: () => drawOn(pageId, item.id),
         describe: (description, hold) => editing.describe(pageId, item.id, description, hold),
       };
     }

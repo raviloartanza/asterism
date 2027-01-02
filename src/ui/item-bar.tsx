@@ -14,8 +14,9 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { inkOf } from "@/book/drawing";
 import { facesOf, TYPEFACES } from "@/book/typefaces";
-import { inkOn, SIZE } from "@/book/types";
+import { inkOn, SIZE, type Colour, type Finish, type Paper } from "@/book/types";
 import { fontOf } from "@/page/typefaces";
 import { BarPlate, type Plate } from "./bar-plate";
 import { Button } from "./button";
@@ -23,7 +24,8 @@ import type { Cut } from "./icons/burin.mts";
 import { Icon } from "./icons/icon";
 import { add, bold, bringForward, crop, cutOut, details, duplicate, italic, minus, mount as mountCut, remove, sendBack } from "./icons/open";
 import { MOUNT_NAMES } from "./mount-choice";
-import { OFFERS, type BarPiece, type ItemActions, type PhotoActions, type StickerActions, type TextActions } from "./offers";
+import { weighing } from "./drawing-part";
+import { OFFERS, type BarPiece, type DrawingActions, type ItemActions, type PhotoActions, type StickerActions, type TextActions } from "./offers";
 import { swatchName } from "./swatches";
 import { useBarPlace, type Stand } from "./use-bar-place";
 import { useHold, type Held } from "./use-hold";
@@ -107,6 +109,17 @@ function Opener({
   );
 }
 
+/** A dab of what the item is in: its ink, or a foil. */
+function Dab({ colour, finish, tone }: { colour: Colour; finish: Finish; tone: Paper["tone"] }) {
+  return (
+    <span
+      className="bar-dab"
+      data-finish={finish}
+      style={finish === "ink" ? { background: colour.startsWith("#") ? colour : `var(--color-${inkOn(colour, tone)})` } : undefined}
+    />
+  );
+}
+
 /** Whatever stands for the item on the page: its field while it is written. */
 const itemOf = (id: string) => {
   const item = document.querySelector<HTMLElement>(`[data-item="${id}"]`);
@@ -184,7 +197,7 @@ export function ItemBar({
   const offer = OFFERS[item.kind];
   const bar = useBarPlace(stand);
   const onKeyDown = useToolbar(bar, item.id);
-  const its = item.kind === "text" ? item.text : item.kind === "photo" ? item.description : (actions as StickerActions).name;
+  const its = item.kind === "text" ? item.text : item.kind === "sticker" ? (actions as StickerActions).name : item.description;
   const words = its.trim().replace(/\s+/g, " ").slice(0, 40);
   const common: Partial<Record<BarPiece, ReactNode>> = {
     copy: <Press key="copy" name="Duplicate" cut={duplicate} press={actions.duplicate} />,
@@ -202,6 +215,27 @@ export function ItemBar({
       </Opener>
     );
     pieces.cut = <Press key="cut" name="Cut out" cut={cutOut} press={photo.cut} />;
+  } else if (item.kind === "drawing") {
+    const drawing = actions as DrawingActions;
+    const ink = inkOf(item);
+    pieces.colour = ink && (
+      <Opener
+        key="colour"
+        ref={colour}
+        kind="colour"
+        label={`Colour: ${ink.finish === "ink" ? swatchName(ink.colour) : ink.finish === "gold" ? "Gold foil" : "Silver foil"}`}
+        open={open?.kind === "colour"}
+        press={press("colour")}
+      >
+        <Dab {...ink} tone={paper.tone} />
+      </Opener>
+    );
+    pieces.width = (
+      <span key="width" className="bar-size">
+        <Stepper name="Thinner lines" cut={minus} off={false} step={weighing(drawing.weigh, -1)} />
+        <Stepper name="Thicker lines" cut={add} off={false} step={weighing(drawing.weigh, 1)} />
+      </span>
+    );
   } else if (item.kind === "sticker") {
     pieces.forward = <Press key="forward" name="Bring forward" cut={bringForward} off={actions.last} press={() => actions.order(1)} />;
     pieces.back = <Press key="back" name="Send back" cut={sendBack} off={actions.first} press={() => actions.order(-1)} />;
@@ -229,11 +263,7 @@ export function ItemBar({
         open={open?.kind === "colour"}
         press={press("colour")}
       >
-        <span
-          className="bar-dab"
-          data-finish={item.finish}
-          style={ink ? { background: item.colour.startsWith("#") ? item.colour : `var(--color-${inkOn(item.colour, paper.tone)})` } : undefined}
-        />
+        <Dab colour={item.colour} finish={item.finish} tone={paper.tone} />
       </Opener>
     );
     pieces.size = (

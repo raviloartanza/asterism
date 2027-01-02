@@ -39,6 +39,9 @@ export function swatchName(colour: Colour): string {
   return colour;
 }
 
+/** What is chosen of: the colour and the finish of writing, or of a drawing's lines. */
+type Worn = Pick<TextBox, "colour" | "finish">;
+
 /** A dab of ink: pressed where the writing is in it, and in ink. */
 function Swatch({
   name,
@@ -49,7 +52,7 @@ function Swatch({
 }: {
   name: string;
   colour: Colour;
-  item: TextBox;
+  item: Worn;
   paper: Paper;
   onPick: (colour: Colour) => void;
 }) {
@@ -79,7 +82,7 @@ export function Inks({
   onPick,
   children,
 }: {
-  item: TextBox;
+  item: Worn;
   paper: Paper;
   onPick: (colour: Colour) => void;
   /** What stands beside the first three, as the way to any colour does. */
@@ -108,7 +111,7 @@ export function Inks({
 
 const FINISH: Record<Finish, string> = { ink: "Ink", gold: "Gold foil", silver: "Silver foil" };
 
-export function Finishes({ item, paper, onPick }: { item: TextBox; paper: Paper; onPick: (finish: Finish) => void }) {
+export function Finishes({ item, paper, onPick }: { item: Worn; paper: Paper; onPick: (finish: Finish) => void }) {
   // The ink's dab is of the ink the writing has, or would go back to.
   const ink = item.colour.startsWith("#") ? item.colour : `var(--color-${inkOn(item.colour, paper.tone)})`;
   return (

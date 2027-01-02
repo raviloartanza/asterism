@@ -39,6 +39,13 @@ describe("the first load", () => {
     for (const name of later) expect([...first.keys()]).not.toContain(resolve(source, `sky/${name}.ts`));
   });
 
+  it("brings nothing that draws on a page, which comes with the open book", () => {
+    expect([...first].filter(([, names]) => names.includes("perfect-freehand"))).toEqual([]);
+    for (const name of ["page/ink.ts", "page/outline.ts", "book/drawing.ts", "book/hand.ts"]) {
+      expect([...first.keys()]).not.toContain(resolve(source, name));
+    }
+  });
+
   it("brings none of the typefaces a page is written in, whose styles would hold up the first paint", () => {
     expect([...first.keys()]).not.toContain(resolve(source, "page/typefaces.ts"));
   });
