@@ -728,8 +728,9 @@
       grid-template-columns: minmax(0, 1fr) auto auto;
     }
 
-    .side-panel[data-side="left"] .side-panel-row:has(.panel-book),
-    .side-panel[data-side="left"] .panel-book {
+    /* In the head that stands, not in a low window's, which scrolls and has its own rows. */
+    .side-panel[data-side="left"] .side-panel-head > .side-panel-row:has(.panel-book),
+    .side-panel[data-side="left"] .side-panel-head .panel-book {
       display: contents;
     }
 

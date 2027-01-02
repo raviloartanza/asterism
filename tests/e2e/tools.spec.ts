@@ -380,6 +380,17 @@ test("on a phone lying down the bar stays off the handles beside the panel", asy
     .toBe(0);
 });
 
+test("on a phone lying down the title at the head of a full panel stays as high as a finger needs", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "a phone, turned");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await takeBook(page);
+  // A section that holds more than the window shows.
+  await tool(page, "Paper").click();
+  const panel = page.getByRole("complementary", { name: "Paper" });
+  await expect(panel).toBeVisible();
+  await expect.poll(async () => (await box(panel.getByRole("textbox", { name: "Title" }))).height).toBeGreaterThanOrEqual(44);
+});
+
 test("on a small phone lying down the rail, the panel, the page, and the upright dock stand apart", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "a phone, turned");
   await page.setViewportSize({ width: 667, height: 375 });
