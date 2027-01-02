@@ -512,7 +512,7 @@
   /* ——— Theme, a state of the dock (ui/theme-mode-control.tsx) ——— */
 
   /* While the three stand in the dock, what else it holds is put away. */
-  .dock-body:has(> .theme-modes) > :not(.theme-modes) {
+  .dock-body:has(> .theme-modes) > :not(.theme-modes, .gold-tile) {
     display: none;
   }
 

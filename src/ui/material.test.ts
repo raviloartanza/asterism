@@ -14,6 +14,18 @@ describe("the material of the controls (DESIGN.md, Interface Components: Materia
   });
 });
 
+describe("the gold tile (DESIGN.md, Interface Components: Gold in the interface)", () => {
+  // The tile stands in the dock's body beside the pieces: a rule that puts the others away must
+  // leave it, or the mode in use is dark writing on the dark dock.
+  it("is left standing where a dock puts its other pieces away", () => {
+    const kept = styles.flatMap((file) =>
+      [...readFileSync(file, "utf8").matchAll(/\.dock-body[^{}]*> :not\(([^)]*)\)\s*\{\s*display: none;/g)].map((found) => found[1]!),
+    );
+    expect(kept).toHaveLength(2);
+    expect(kept.filter((selectors) => !selectors.includes(".gold-tile"))).toEqual([]);
+  });
+});
+
 describe("forced colours", () => {
   // The shared surfaces and buttons are drawn by their borders and grounds alone: under forced
   // colours the system's edge and ground are all that tells them.
