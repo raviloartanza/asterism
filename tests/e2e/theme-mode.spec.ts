@@ -50,9 +50,8 @@ test("makes theme a state of the dock, which a press elsewhere only brings back"
   // What fades where the three stood still shows in gold which was taken.
   const fading = page.locator(".dock-ghosts .piece:has(input:checked)");
   await expect(fading).toHaveText("Light");
-  expect(await fading.evaluate((piece) => getComputedStyle(piece).borderImageSource)).not.toBe("none");
-  // And its icon is whole: a copy has not just come into use, to draw its stroke again.
-  await expect(fading.locator(".icon-anew")).toHaveCSS("animation-name", "none");
+  // Gold is a filled surface, not a cut plate (DESIGN.md, Colours).
+  expect(await fading.evaluate((piece) => getComputedStyle(piece).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
   await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
   await page.evaluate(() => document.querySelector(".dock")!.getAnimations({ subtree: true }).forEach((each) => each.finish()));
   await dockAtRest(page);

@@ -314,8 +314,12 @@ test.describe("the living sky", () => {
     await page.goto("/");
     await open(page);
     await expect(page.locator(".sky")).toHaveCSS("--sky-dim", "1");
-    // Beside the book, clear of its controls.
-    const beside = () => page.screenshot({ clip: { x: 0, y: 120, width: 140, height: 600 } });
+    // Under the book, between the left panel and the dock.
+    const panel = (await page.getByRole("complementary", { name: "Stickers" }).boundingBox())!;
+    const dock = (await page.getByRole("toolbar", { name: "Tools" }).boundingBox())!;
+    const clip = { x: panel.x + panel.width + 16, y: dock.y, width: 200, height: dock.height };
+    expect(clip.x + clip.width).toBeLessThan(dock.x);
+    const beside = () => page.screenshot({ clip });
     const before = await beside();
     await expect.poll(async () => (await beside()).equals(before), { timeout: 15_000 }).toBe(false);
   });

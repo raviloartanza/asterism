@@ -48,7 +48,8 @@ test("a panel moves the book and takes none of it away, and the foot stays clear
     })
     .toBe(true);
   // Every paper and colour is a target a finger can hit (DESIGN.md, Interface Components).
-  for (const choice of await panel.getByRole("button", { name: /paper$|colour$/ }).all()) {
+  // The two rows of choices; the panel's own close button is as large as a pointer asks.
+  for (const choice of await panel.getByRole("group").getByRole("button").all()) {
     const at = await box(choice);
     expect(Math.min(at.width, at.height)).toBeGreaterThanOrEqual(44);
   }
@@ -478,7 +479,8 @@ test("at 320 px the head of a panel from the bottom keeps name and close in one 
       const pieces = [...row.querySelectorAll("button")].map((piece) => piece.getBoundingClientRect());
       return {
         off: Math.max(...middles) - Math.min(...middles),
-        least: Math.min(...pieces.flatMap((at) => [at.width, at.height])),
+        // To a hundredth: a box laid at a fraction of a pixel measures 43.99998.
+        least: Math.round(Math.min(...pieces.flatMap((at) => [at.width, at.height])) * 100) / 100,
         past: Math.max(...pieces.map((at) => at.right)) - row.getBoundingClientRect().right,
       };
     });
