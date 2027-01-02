@@ -231,8 +231,13 @@ export function Dock({
   const body = useRef<HTMLDivElement>(null);
   const ghosts = useRef<HTMLDivElement>(null);
 
+  // Under an open book the dock is one stop for the Tab key; under a closed one its pieces are
+  // reached in the order they are seen.
+  const open = state === "open";
+  useEffect(() => (open ? rove(dock.current!) : undefined), [open]);
+
   useEffect(() => {
-    const stop = [play(dock.current!, plate.current!, body.current!, ghosts.current!), keep(dock.current!), rove(dock.current!)];
+    const stop = [play(dock.current!, plate.current!, body.current!, ghosts.current!), keep(dock.current!)];
     // The closed book keeps room under it for the dock as it stands, however large the text is
     // set; where the dock would lie over the book, the styles lay it after the page, to be
     // scrolled to.

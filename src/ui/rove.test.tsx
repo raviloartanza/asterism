@@ -43,6 +43,16 @@ describe("a group of pieces", () => {
     }
   });
 
+  it("has its stop though what is round it is out of reach, as a book is until it has opened", () => {
+    // Nothing in the group changes when the book comes into reach, so the stop is there already.
+    render(
+      <div inert>
+        <Group pressed="draw" />
+      </div>,
+    );
+    expect(screen.getAllByRole("button", { hidden: true }).map((button) => button.tabIndex)).toEqual([-1, -1, 0]);
+  });
+
   it("keeps the stop at the piece last stood on", async () => {
     const { rerender } = render(<Group />);
     screen.getByRole("button", { name: "write" }).focus();

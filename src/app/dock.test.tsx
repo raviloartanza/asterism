@@ -148,6 +148,17 @@ describe("the dock", () => {
     await waitFor(() => expect(stops()).toEqual([piece("Select")]));
   });
 
+  it("reaches each piece of the closed book by the Tab key, also after the book was open", async () => {
+    await gold();
+    const stops = () => within(dock()).getAllByRole("button").map((one) => one.tabIndex);
+    await waitFor(() => expect(stops().length).toBeGreaterThan(1));
+    expect(new Set(stops())).toEqual(new Set([0]));
+    await open();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Close the book" })));
+    await waitFor(() => expect(pieces()).toContain("Open the book"));
+    expect(new Set(stops())).toEqual(new Set([0]));
+  });
+
   it("goes back to the closed book's pieces as the book is closed", async () => {
     await gold();
     await open();

@@ -4,11 +4,16 @@
  */
 const PIECES = "button[data-piece], a[data-piece]";
 
-const usable = (piece: HTMLElement) => !piece.matches(":disabled") && !piece.closest("[inert], [hidden]");
 const seen = (piece: HTMLElement) => piece.checkVisibility?.({ checkVisibilityCSS: true }) ?? true;
 
 export function rove(group: HTMLElement) {
   let last: HTMLElement | null = null;
+  // What is put away within the group is passed over. What is round it is not the group's
+  // business: a book is out of reach until it has opened, and nothing here says when it has.
+  const usable = (piece: HTMLElement) => {
+    const away = piece.closest("[inert], [hidden]");
+    return !piece.matches(":disabled") && !(away && group.contains(away));
+  };
   const lay = () => {
     const all = [...group.querySelectorAll<HTMLElement>(PIECES)];
     const ready = all.filter(usable);
@@ -44,5 +49,6 @@ export function rove(group: HTMLElement) {
     group.removeEventListener("focusin", stood);
     changes.disconnect();
     window.removeEventListener("resize", lay);
+    group.querySelectorAll<HTMLElement>(PIECES).forEach((piece) => piece.removeAttribute("tabindex"));
   };
 }
