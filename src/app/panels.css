@@ -1003,13 +1003,13 @@
     width: 100%;
   }
 
-  /* A phone held sideways, or a short one: the way to a first sticker is seen without a
-     scroll, and the engraving makes room for it. */
-  @media (height < 600px) {
-    .sheet .empty-state {
-      padding-block: 0;
-    }
+  /* The way to a first sticker is seen without a scroll: the group's own name already stands
+     over the engraving, and on a phone held sideways, or a short one, the engraving makes room. */
+  .sheet .empty-state {
+    padding-block: 0.25rem;
+  }
 
+  @media (height < 600px) {
     .sheet .empty-state .engraving {
       display: none;
     }
