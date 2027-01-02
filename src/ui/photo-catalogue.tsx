@@ -131,8 +131,8 @@ export function PhotoCatalogue({
                     aria-describedby={used.has(photo.id) ? undefined : unused}
                     onPointerDown={(event) => drag.press(event, photo)}
                     onContextMenu={(event) => event.preventDefault()}
-                    onClick={() => {
-                      if (!drag.swallowed()) onPut(photo);
+                    onClick={(event) => {
+                      if (!drag.swallowed(event)) onPut(photo);
                     }}
                   >
                     <Picture blob={photo.small} />

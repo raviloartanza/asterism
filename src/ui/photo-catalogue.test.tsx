@@ -24,9 +24,9 @@ describe("a photo dragged out of the catalogue and let go beside the pages", () 
     document.querySelectorAll(".photo-ghost").forEach((ghost) => ghost.remove());
   });
 
-  function dragAway() {
+  function dragAway(onPut: () => void = () => {}) {
     const view = render(
-      <PhotoCatalogue photos={photos} reading={[]} used={new Set()} trouble={null} touch={false} onChoose={() => {}} onPut={() => {}} onLetGo={() => false} />,
+      <PhotoCatalogue photos={photos} reading={[]} used={new Set()} trouble={null} touch={false} onChoose={() => {}} onPut={onPut} onLetGo={() => false} />,
     );
     const tile = view.container.querySelector("[data-photo-tile]")!;
     fireEvent.pointerDown(tile, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
@@ -45,5 +45,18 @@ describe("a photo dragged out of the catalogue and let go beside the pages", () 
     dragAway();
     expect(animate).not.toHaveBeenCalled();
     expect(document.querySelector(".photo-ghost")).toBeNull();
+  });
+
+  it("is no press when its click comes, and takes nothing from the keyboard's next one", () => {
+    const put = vi.fn();
+    dragAway(put);
+    const tile = document.querySelector("[data-photo-tile]")!;
+    // The click the browser sends as the button comes up.
+    fireEvent.click(tile, { detail: 1 });
+    expect(put).not.toHaveBeenCalled();
+    dragAway(put);
+    // A drag that ends away from the tile sends it none: Enter comes next, and counts.
+    fireEvent.click(document.querySelectorAll("[data-photo-tile]")[1]!, { detail: 0 });
+    expect(put).toHaveBeenCalledOnce();
   });
 });

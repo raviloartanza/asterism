@@ -7,12 +7,12 @@
  * the properties panel is folded; from then on the browser remembers both.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { fitsBoth, type Panels, type Viewport } from "@/book/open-book";
+import { fitsBoth, shapeOf, type Panels, type Viewport } from "@/book/open-book";
 
-export const SECTIONS = ["stickers", "photos", "paper", "pages"] as const;
+export const SECTIONS = ["stickers", "photos", "styles", "paper", "pages"] as const;
 export type Section = (typeof SECTIONS)[number];
 /** What a section is called, at the head of its panel and at its piece. */
-export const SECTION_NAMES: Record<Section, string> = { stickers: "Stickers", photos: "Photos", paper: "Paper", pages: "Pages" };
+export const SECTION_NAMES: Record<Section, string> = { stickers: "Stickers", photos: "Photos", styles: "Styles", paper: "Paper", pages: "Pages" };
 
 export type Shown = {
   section: Section | null;
@@ -23,8 +23,10 @@ export type Shown = {
 
 const KEY = "asterism.panels";
 
-/** What can stand in a window: one alone where both cannot. */
+/** What can stand in a window: one alone where both cannot, and on a phone no panel of styles,
+    which stand in a row above the bar there. */
 export function within(shown: Shown, viewport: Viewport): Shown {
+  if (shown.section === "styles" && shapeOf(viewport) === "phone") return { ...shown, section: null };
   if (fitsBoth(viewport) || !shown.section || !shown.properties) return shown;
   return shown.last === "left" ? { ...shown, properties: false } : { ...shown, section: null };
 }

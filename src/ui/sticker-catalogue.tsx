@@ -208,8 +208,8 @@ export function StickerCatalogue({
                         aria-label={`Put ${name} on the page`}
                         onPointerDown={(event) => drag.press(event, cutout)}
                         onContextMenu={(event) => event.preventDefault()}
-                        onClick={() => {
-                          if (!drag.swallowed()) put(cutout);
+                        onClick={(event) => {
+                          if (!drag.swallowed(event)) put(cutout);
                         }}
                       >
                         <CutoutArt cutout={cutout} />

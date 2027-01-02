@@ -30,6 +30,7 @@ import { OFFERS, type BarPiece, type DrawingActions, type ItemActions, type Phot
 import { swatchName } from "./swatches";
 import { useBarPlace, type Stand } from "./use-bar-place";
 import { useHold, type Held } from "./use-hold";
+import { useMore } from "./use-more";
 
 /** A step of the letters, in page units, and the fine one that Alt takes. */
 const STEP = 8;
@@ -127,31 +128,6 @@ const itemOf = (id: string) => {
   return item?.querySelector("textarea") ?? item;
 };
 
-/**
- * Says on the bar on which side more pieces follow, where it is longer than its room and slides
- * sideways, as on a narrow phone.
- */
-function useMore() {
-  const row = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const element = row.current!;
-    const look = () => {
-      const left = element.scrollLeft > 1;
-      const right = element.scrollLeft + element.clientWidth < element.scrollWidth - 1;
-      element.parentElement!.dataset.more = [left && "left", right && "right"].filter(Boolean).join(" ");
-    };
-    look();
-    element.addEventListener("scroll", look, { passive: true });
-    const sizes = window.ResizeObserver ? new ResizeObserver(look) : null;
-    sizes?.observe(element);
-    return () => {
-      element.removeEventListener("scroll", look);
-      sizes?.disconnect();
-    };
-  });
-  return row;
-}
-
 /** One stop for Tab, and the arrows along the pieces (the toolbar pattern). */
 function useToolbar(bar: RefObject<HTMLDivElement | null>, itemId: string) {
   const at = useRef(0);
@@ -222,7 +198,7 @@ export function ItemBar({
   };
   const offer = OFFERS[item.kind];
   const bar = useBarPlace(stand);
-  const row = useMore();
+  const row = useMore<HTMLDivElement>();
   const onKeyDown = useToolbar(bar, item.id);
   const its = item.kind === "text" ? item.text : item.kind === "sticker" ? (actions as StickerActions).name : item.description;
   const words = its.trim().replace(/\s+/g, " ").slice(0, 40);

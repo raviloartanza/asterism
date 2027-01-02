@@ -10,6 +10,7 @@ import { recoloured, refinished, rewidened, shareWithin } from "@/book/drawing";
 import { newTextBox, textHeight, TEXT_DEFAULTS } from "@/book/new";
 import { newPhoto, replaced, type Measure, ratioOf, shaped, type Shape } from "@/book/photo";
 import { landedSticker, pieceOf } from "@/book/sticker";
+import { HANDWRITING, styleOf, type StyleId, type StyleLook } from "@/book/styles";
 import { nearestFace } from "@/book/typefaces";
 import { CUTOUT_NAME, DESCRIPTION, PAGE_HEIGHT, PAGE_WIDTH, SIZE, type Book, type Colour, type Cutout, type Drawing, type Finish, type Item, type Look, type Mount, type Paper, type Photo, type Sticker, type TextBox } from "@/book/types";
 import { longestThatFits } from "./fit";
@@ -308,8 +309,14 @@ export function useEditing(store: Changes) {
     };
 
     const startWriting = (pageId: string, draft: TextBox, fresh: boolean, more: Partial<Selection> = {}) => {
-      void loadTypeface(draft);
       set({ pageId, itemId: draft.id, draft, fresh, caret: null, overflow: null, ...more });
+      // Typing may get ahead of the typeface: what the stand-in measured is measured anew.
+      void loadTypeface(draft).then(() => {
+        const now = latest.current;
+        if (now?.draft?.id !== draft.id) return;
+        const again = laidOut(now.draft, now.draft.text);
+        if (again.width !== now.draft.width || again.lines.join("\n") !== now.draft.lines.join("\n")) set({ ...now, draft: again });
+      });
     };
 
     /** As much of `value` in the box as the page holds, and what is left over. */
@@ -335,43 +342,89 @@ export function useEditing(store: Changes) {
       return there;
     };
 
+    /** What is written from now on takes a ready style; its alignment stays as it was. */
+    const chooseStyle = (style: StyleLook) => {
+      visit.use({ ...style, align: visit.look().align ?? TEXT_DEFAULTS.align });
+      // Its typeface is on the way before anything is typed in it. False where it cannot be had.
+      return loadTypeface(style);
+    };
+
+    /** The middle of a page, or under the writing that stands there. */
+    const middleFree = (pageId: string, { size, lineSpacing }: StyleLook): Point => {
+      const line = size * lineSpacing;
+      const writing = (store.book()?.pages.find((page) => page.id === pageId)?.items ?? []).filter((item) => item.kind === "text");
+      const x = PAGE_WIDTH / 2;
+      let y = PAGE_HEIGHT / 2;
+      for (;;) {
+        const there = writing.find((box) => Math.abs(box.x - x) < box.width / 2 + size && Math.abs(box.y - y) < (box.height + line) / 2);
+        if (!there) return { x, y };
+        y = there.y + (there.height + line) / 2 + APART;
+        // No room under it: on the middle after all.
+        if (y + line / 2 > PAGE_HEIGHT - EDGE / 2) return { x, y: PAGE_HEIGHT / 2 };
+      }
+    };
+
+    /**
+     * Starts a text box whose first line is where the page was tapped. A click begins one
+     * that follows its words, held at that point by their alignment; a drag, one of the
+     * width that was dragged out.
+     */
+    const write = (pageId: string, at: Point, take = false, dragged?: number, as?: Look) => {
+      finish();
+      // In the look asked for, else the one last used, with a face its typeface has.
+      const last = { ...TEXT_DEFAULTS, ...visit.look(), ...as };
+      const look = lookOf({ ...last, ...nearestFace(last.typeface, last.weight, last.italic) });
+      const { size, lineSpacing, align } = look;
+      const line = size * lineSpacing;
+      const top = Math.min(Math.max(at.y - line / 2, EDGE / 2), PAGE_HEIGHT - EDGE / 2 - line);
+      const follows = dragged === undefined;
+      // How much of the box lies before the point it is held at: of a dragged one, none.
+      const across = follows ? ACROSS[align] : 0;
+      const before = across * LEAST_ROOM;
+      const after = follows ? (1 - across) * LEAST_ROOM + EDGE : MIN_WIDTH + EDGE / 2;
+      const held = Math.min(Math.max(at.x, EDGE / 2 + before), PAGE_WIDTH - after);
+      const width = follows ? size : Math.min(PAGE_WIDTH - EDGE / 2 - held, Math.max(MIN_WIDTH, dragged));
+      const draft = newTextBox({
+        ...look,
+        id: crypto.randomUUID(),
+        x: held + (0.5 - across) * width,
+        y: top + line / 2,
+        width,
+        follows,
+        text: "",
+        lines: [""],
+      });
+      startWriting(pageId, asWritten(pageId, draft), true, { take });
+    };
+
     return {
       current: () => latest.current,
       wear,
       finish,
       pending,
 
+      write,
+
       /**
-       * Starts a text box whose first line is where the page was tapped. A click begins one
-       * that follows its words, held at that point by their alignment; a drag, one of the
-       * width that was dragged out.
+       * Starts a text box in a ready style, about a point of the page: where its piece was let
+       * go, or else the page's middle, under the writing that stands there. Writing goes on in
+       * that style from now on.
        */
-      write(pageId: string, at: Point, take = false, dragged?: number) {
+      writeIn(pageId: string, style: StyleLook, at?: Point) {
         finish();
-        // In the look last used, with a face its typeface has.
-        const last = { ...TEXT_DEFAULTS, ...visit.look() };
-        const look = lookOf({ ...last, ...nearestFace(last.typeface, last.weight, last.italic) });
-        const { size, lineSpacing, align } = look;
-        const line = size * lineSpacing;
-        const top = Math.min(Math.max(at.y - line / 2, EDGE / 2), PAGE_HEIGHT - EDGE / 2 - line);
-        const follows = dragged === undefined;
-        // How much of the box lies before the point it is held at: of a dragged one, none.
-        const across = follows ? ACROSS[align] : 0;
-        const before = across * LEAST_ROOM;
-        const after = follows ? (1 - across) * LEAST_ROOM + EDGE : MIN_WIDTH + EDGE / 2;
-        const held = Math.min(Math.max(at.x, EDGE / 2 + before), PAGE_WIDTH - after);
-        const width = follows ? size : Math.min(PAGE_WIDTH - EDGE / 2 - held, Math.max(MIN_WIDTH, dragged));
-        const draft = newTextBox({
-          ...look,
-          id: crypto.randomUUID(),
-          x: held + (0.5 - across) * width,
-          y: top + line / 2,
-          width,
-          follows,
-          text: "",
-          lines: [""],
-        });
-        startWriting(pageId, asWritten(pageId, draft), true, { take });
+        const there = chooseStyle(style);
+        write(pageId, at ?? middleFree(pageId, style), true, undefined, { ...style, align: "centre" });
+        return there;
+      },
+
+      /** The style of a piece pressed for the next text. */
+      chooseStyle,
+
+      /** The ready style the next text will be in, where it is one of them. */
+      nextStyle(): StyleId | null {
+        const next = { ...TEXT_DEFAULTS, ...visit.look() };
+        // A text that nothing has been chosen for starts in Handwriting (DESIGN.md, Typography).
+        return styleOf(next) ?? (styleOf({ ...next, weight: HANDWRITING.weight }) === "handwriting" ? "handwriting" : null);
       },
 
       edit(pageId: string, itemId: string) {

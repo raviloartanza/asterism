@@ -15,7 +15,7 @@ describe("the rail", () => {
   it("holds back, the sections in their order, and Sky at its foot, each an icon alone", () => {
     render(rail());
     expect(screen.getByRole("toolbar", { name: "Sections" }).getAttribute("aria-orientation")).toBe("vertical");
-    expect(names()).toEqual(["Close the book", "Stickers", "Photos", "Paper", "Pages", "Hold the sky still"]);
+    expect(names()).toEqual(["Close the book", "Stickers", "Photos", "Styles", "Paper", "Pages", "Hold the sky still"]);
     for (const button of screen.getAllByRole("button")) {
       expect(button.getAttribute("data-tip")).toBe(button.getAttribute("aria-label"));
       expect(button.querySelector(".piece-name")).toBeNull();

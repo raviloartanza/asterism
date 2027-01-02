@@ -26,3 +26,10 @@ export const READY_STYLES = [
 ] as const satisfies readonly Style[];
 
 export type StyleId = (typeof READY_STYLES)[number]["id"];
+export type StyleLook = Style["look"];
+
+export const HANDWRITING = READY_STYLES[3].look;
+
+/** The ready style a look is, where it is one: all that a style says is the same. */
+export const styleOf = (look: StyleLook): StyleId | null =>
+  READY_STYLES.find((style) => Object.entries(style.look).every(([key, value]) => look[key as keyof StyleLook] === value))?.id ?? null;

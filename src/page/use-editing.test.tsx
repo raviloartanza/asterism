@@ -66,6 +66,28 @@ describe("text written before its typeface is there", () => {
     expect(stored().lines).toEqual(["two", "words"]);
     expect(stored().height).toBeGreaterThan(short);
   });
+
+  // A ready style is pressed and written in at once: its typeface may be on the way still.
+  it("is broken into lines again while it is still being written", async () => {
+    let next = 0;
+    const store = createBookStore();
+    store.open(newBook({ title: "", now: 1, makeId: () => `id${next++}` }));
+    const pageId = store.book()!.pages[0].id;
+    let arrive = () => {};
+    faces.load = () => new Promise<boolean>((resolve) => (arrive = () => resolve(true)));
+    font.state.there = false;
+    measuring.late = true;
+    onTestFinished(() => void ((faces.load = null), (measuring.late = false)));
+    const { result } = renderHook(() => useEditing(store));
+
+    act(() => result.current.write(pageId, { x: 100, y: 100 }));
+    act(() => result.current.type("two words"));
+    expect(result.current.selection!.draft!.lines).toEqual(["two words"]);
+
+    font.state.there = true;
+    await act(async () => arrive());
+    expect(result.current.selection!.draft!.lines).toEqual(["two", "words"]);
+  });
 });
 
 describe("what writing would change if it ended now", () => {

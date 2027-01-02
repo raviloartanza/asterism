@@ -512,3 +512,84 @@ test("at 320 px the head of a panel from the bottom keeps name and close in one 
   await page.getByRole("button", { name: "Details" }).click();
   await expect.poll(async () => (await head("Writing")).off).toBeLessThan(2);
 });
+
+// The eight ready styles (PRD FR-44): a section of the left panel, and on a phone a row.
+test("a ready style puts a box on the page by a click, a drag, or Enter, written at once", async ({ page, hasTouch }, info) => {
+  test.skip(info.project.name === "phone", "A phone has the row above its bar.");
+  await takeBook(page);
+  await tool(page, "Styles").click();
+  const styles = page.getByRole("complementary", { name: "Styles" });
+  const piece = (name: string) => styles.getByRole("button", { name, exact: true });
+  const field = page.getByRole("textbox", { name: "Text" });
+  await expect(styles.getByRole("group", { name: "Ready styles" }).getByRole("button")).toHaveCount(8);
+
+  await (hasTouch ? piece("Gold title").tap() : piece("Gold title").click());
+  await expect(field).toBeFocused();
+  await page.keyboard.type("Summer");
+  await page.keyboard.press("Escape");
+  const title = page.getByRole("group", { name: "Summer" });
+  await expect(title).toBeVisible();
+
+  // Off the panel's pieces, whose names would take Escape first.
+  await page.keyboard.press("Escape");
+  await piece("Marker").focus();
+  await page.keyboard.press("Enter");
+  await expect(field).toBeFocused();
+  // Typed at once, the words stand in one line though the typeface may be on its way.
+  await page.keyboard.type("Up here");
+  await page.keyboard.press("Escape");
+  const loud = page.getByRole("group", { name: "Up here" });
+  await expect.poll(async () => (await box(loud)).y).toBeGreaterThan((await box(title)).y);
+
+  if (hasTouch) return;
+  const from = await box(piece("Typed"));
+  const sheet = await box(page.locator(".flat-page").first());
+  const at = { x: sheet.x + sheet.width * 0.5, y: sheet.y + sheet.height * 0.2 };
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x, at.y, { steps: 8 });
+  await page.mouse.up();
+  await expect(field).toBeFocused();
+  await page.keyboard.type("Let go");
+  await page.keyboard.press("Escape");
+  const dropped = await box(page.getByRole("group", { name: "Let go" }));
+  expect(Math.abs(dropped.x + dropped.width / 2 - at.x)).toBeLessThan(4);
+  expect(Math.abs(dropped.y + dropped.height / 2 - at.y)).toBeLessThan(4);
+});
+
+test("on a phone the ready styles stand above the bar while Write is in use", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Elsewhere they are a section of the left panel.");
+  await takeBook(page);
+  await expect(tool(page, "Styles")).toHaveCount(0);
+  await tool(page, "Write").tap();
+  const row = page.getByRole("group", { name: "Ready styles" });
+  await expect(row.getByRole("button")).toHaveCount(8);
+  await expect(row.getByRole("button", { name: "Handwriting" })).toHaveAttribute("aria-pressed", "true");
+  const bar = page.getByRole("toolbar", { name: "Tools" });
+  await expect.poll(async () => shared(await box(row), await box(bar))).toBe(0);
+  for (const piece of await row.getByRole("button").all()) expect((await box(piece)).height).toBeGreaterThanOrEqual(44);
+
+  await row.getByRole("button", { name: "Letter" }).tap();
+  await expect(row.getByRole("button", { name: "Letter" })).toHaveAttribute("aria-pressed", "true");
+  const sheet = await box(emptyPage(page));
+  await page.touchscreen.tap(sheet.x + sheet.width * 0.4, sheet.y + sheet.height * 0.3);
+  const field = page.getByRole("textbox", { name: "Text" });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveCSS("font-family", /Homemade Apple/);
+  await expect(row).toHaveCount(0);
+});
+
+test("on the narrowest phone the marked style is seen whole, clear of the row's faded ends", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Elsewhere they are a section of the left panel.");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await takeBook(page);
+  await tool(page, "Write").tap();
+  const row = page.getByRole("group", { name: "Ready styles" });
+  const clear = async (name: string) => {
+    const at = await box(row.getByRole("button", { name }));
+    return at.x >= 40 && at.x + at.width <= 280;
+  };
+  await expect.poll(() => clear("Handwriting")).toBe(true);
+  await row.getByRole("button", { name: "Letter" }).tap();
+  await expect.poll(() => clear("Letter")).toBe(true);
+});

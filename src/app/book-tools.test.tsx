@@ -99,6 +99,7 @@ describe("the editor (DESIGN.md, Layout and Spacing)", () => {
       "Close the book",
       "Stickers",
       "Photos",
+      "Styles",
       "Paper",
       "Pages",
       "Hold the sky still",
@@ -169,6 +170,135 @@ describe("the editor (DESIGN.md, Layout and Spacing)", () => {
     expect(screen.getAllByRole("complementary").map((panel) => panel.getAttribute("aria-label"))).toEqual(["Properties"]);
     await press("Pages");
     expect(screen.getAllByRole("complementary").map((panel) => panel.getAttribute("aria-label"))).toEqual(["Pages"]);
+  });
+});
+
+describe("the ready styles (PRD FR-44, DESIGN.md, Ready Styles)", () => {
+  const NAMES = ["Gold title", "Chapter", "Map note", "Handwriting", "Letter", "Typed", "Marker", "Plain"];
+  const pieces = () => within(screen.getByRole("group", { name: "Ready styles" })).getAllByRole("button");
+  const typed = (words_: string) => act(async () => void fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: words_ } }));
+  const openStyles = async () => {
+    await press("Styles");
+    await act(async () => {});
+  };
+
+  it("stand in the left panel, eight pieces in their order", async () => {
+    open();
+    await openStyles();
+    expect(screen.getByRole("complementary", { name: "Styles" })).toBeDefined();
+    expect(pieces().map((piece) => piece.getAttribute("aria-label"))).toEqual(NAMES);
+  });
+
+  it("put a box in that style in the middle of the page last used and start writing, one step to take back", async () => {
+    const { store, items } = open();
+    await openStyles();
+    await press("Gold title");
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Text" }));
+    await typed("Summer");
+    await key("Escape", {}, screen.getByRole("textbox", { name: "Text" }));
+    expect(items(0)).toHaveLength(1);
+    expect(items(0)[0]).toMatchObject({ typeface: "cinzel", weight: 600, size: 84, finish: "gold", align: "centre", x: 540, y: 720, text: "Summer" });
+    act(() => void store.undo());
+    expect(items(0)).toHaveLength(0);
+    expect(store.canUndo()).toBe(false);
+  });
+
+  it("leave nothing behind where the box is left empty", async () => {
+    const { store, items } = open();
+    await openStyles();
+    await press("Typed");
+    await key("Escape", {}, screen.getByRole("textbox", { name: "Text" }));
+    expect(items(0)).toHaveLength(0);
+    expect(store.canUndo()).toBe(false);
+  });
+
+  it("set a second box under writing that stands in the middle already", async () => {
+    const { items } = open((book) => void book.pages[0].items.push(words("there", 540, 720)));
+    await openStyles();
+    await press("Plain");
+    await typed("Second");
+    await key("Escape", {}, screen.getByRole("textbox", { name: "Text" }));
+    const [first, second] = items(0);
+    expect(second.x).toBe(540);
+    expect(second.y - second.height / 2).toBeGreaterThanOrEqual(first.y + first.height / 2);
+  });
+
+  it("put a box where a piece is let go on a page, and none where it is let go elsewhere", async () => {
+    const { items } = open();
+    await openStyles();
+    const sheet = page(1);
+    vi.spyOn(sheet, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ x: 400, y: 100, width: 540, height: 720 }));
+    let under: Element | null = sheet;
+    document.elementFromPoint = () => under;
+    onTestFinished(() => void delete (document as Partial<Document>).elementFromPoint);
+    const point = (target: EventTarget, type: string, x: number, y: number) => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 });
+      Object.defineProperties(event, { pointerType: { value: "mouse" }, pointerId: { value: 7 } });
+      return act(async () => void target.dispatchEvent(event));
+    };
+    const drag = async (name: string, x: number, y: number) => {
+      const piece = button(name);
+      // Where the pointer has the piece, jsdom has nothing: its ghost is as large as nothing, at the pointer.
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        if (this === sheet) return DOMRect.fromRect({ x: 400, y: 100, width: 540, height: 720 });
+        const [dx = "0", dy = "0"] = (this.style.translate || "0px 0px").split(" ");
+        return DOMRect.fromRect({ x: parseFloat(this.style.left || "0") + parseFloat(dx), y: parseFloat(this.style.top || "0") + parseFloat(dy) });
+      });
+      await point(piece, "pointerdown", 0, 0);
+      await point(window, "pointermove", x, y);
+      await point(window, "pointerup", x, y);
+    };
+    under = document.body;
+    await drag("Marker", 50, 50);
+    expect(screen.queryByRole("textbox", { name: "Text" })).toBeNull();
+    under = sheet;
+    // A quarter across and a quarter down the page.
+    await drag("Marker", 535, 280);
+    await typed("Here");
+    await key("Escape", {}, screen.getByRole("textbox", { name: "Text" }));
+    expect(items(0)).toHaveLength(1);
+    expect(items(0)[0]).toMatchObject({ typeface: "permanent-marker", x: 270, y: 360 });
+  });
+
+  describe("on a phone, while Write is in use", () => {
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(390);
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(844);
+    });
+    afterEach(() => {
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1440);
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(900);
+    });
+    const row = () => screen.queryByRole("group", { name: "Ready styles" });
+    const marked = () => pieces().filter((piece) => piece.getAttribute("aria-pressed") === "true").map((piece) => piece.getAttribute("aria-label"));
+
+    it("have no piece in the bar, and stand in a row that goes with Write", async () => {
+      open();
+      expect(within(dock).queryByRole("button", { name: "Styles" })).toBeNull();
+      expect(row()).toBeNull();
+      await press("Write");
+      await act(async () => {});
+      expect(pieces()).toHaveLength(8);
+      // The one a new text starts in.
+      expect(marked()).toEqual(["Handwriting"]);
+      await press("Write");
+      expect(row()).toBeNull();
+    });
+
+    it("take the style pressed for the next text, which is marked", async () => {
+      const { items } = open();
+      await press("Write");
+      await act(async () => {});
+      await press("Letter");
+      expect(marked()).toEqual(["Letter"]);
+      expect(screen.queryByRole("textbox", { name: "Text" })).toBeNull();
+      await key("Enter", {}, page(1));
+      // Writing has begun: Write has let go of itself, and the row with it.
+      expect(row()).toBeNull();
+      await typed("To you");
+      await key("Escape", {}, screen.getByRole("textbox", { name: "Text" }));
+      expect(items(0)[0]).toMatchObject({ typeface: "homemade-apple", size: 34, colour: "dusk" });
+    });
   });
 });
 

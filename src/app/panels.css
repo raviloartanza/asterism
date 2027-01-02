@@ -275,7 +275,7 @@
     border-radius: var(--radius-control);
     background: var(--color-surface-raised);
     /* A line round it: white paper is seen by day, and black by night. */
-    box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-text) 18%, transparent);
+    box-shadow: 0 0 0 1px var(--color-border);
     cursor: pointer;
     transition:
       box-shadow var(--duration-feedback) var(--ease-feedback),
@@ -288,7 +288,7 @@
 
   @media (hover: hover) {
     .paper-choice:hover {
-      box-shadow: 0 0 0 1px var(--color-border);
+      box-shadow: 0 0 0 1px var(--color-text);
     }
   }
 
@@ -462,41 +462,63 @@
     @apply text-label;
   }
 
-  /* The scraps, two to a row at a side. */
-  .scraps {
+  /* ——— The ready styles ——— */
+
+  /* Eight pieces of one size, two to a row at a side: white paper with the corners of a control
+     and a line round it, which tells it from either panel. Their paper and letters are one
+     picture, a row for each (npm run ready-styles). */
+  .ready-styles {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(6rem, 100%), 1fr));
-    gap: 0.5rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    width: 100%;
   }
 
-  .scrap {
-    aspect-ratio: 148 / 84;
+  .ready-style {
+    position: relative;
+    min-width: 0;
+    aspect-ratio: 144 / 88;
+    padding: 0;
     border: 0;
     border-radius: var(--radius-control);
-    background: url("/ready-styles.webp") 0 calc(var(--scrap) * 100% / 7) / 100% 800% no-repeat;
+    background: url("/ready-styles.webp") 0 calc(var(--at) * 100% / 7) / 100% 800% no-repeat;
+    box-shadow: 0 0 0 1px var(--color-border);
     cursor: pointer;
-    transition: translate var(--duration-feedback) var(--ease-feedback);
+    transition:
+      scale var(--duration-feedback) var(--ease-feedback),
+      box-shadow var(--duration-feedback) var(--ease-feedback);
+    -webkit-touch-callout: none;
+    user-select: none;
   }
 
   @media (hover: hover) {
-    .scrap:hover {
-      translate: 0 -2px;
+    .ready-style:hover {
+      box-shadow: 0 0 0 1px var(--color-text);
     }
   }
 
-  .scrap:active {
-    translate: 0 1px;
+  .ready-style:active {
+    scale: 0.98;
   }
 
-  .scrap[aria-pressed="true"] {
+  .ready-style[aria-pressed="true"] {
     box-shadow:
       0 0 0 2px var(--color-surface),
       0 0 0 4px var(--color-text);
   }
 
+  /* The piece being carried to a page: above everything, and lifted as a photo's print is. */
+  .ready-ghost {
+    position: fixed;
+    z-index: 60;
+    box-shadow: var(--shadow-3);
+    pointer-events: none;
+    cursor: grabbing;
+  }
+
   /* From the bottom they run on in one row, so that the letters are not far below. */
-  .side-panel[data-side="bottom"] .scraps {
+  .side-panel[data-side="bottom"] .ready-styles {
     display: flex;
     /* Room inside the row that scrolls for the rings, which would else be cut. */
     margin: -0.25rem;
@@ -507,10 +529,123 @@
     scroll-snap-type: x proximity;
   }
 
-  .side-panel[data-side="bottom"] .scrap {
+  .side-panel[data-side="bottom"] .ready-style {
     flex: none;
     width: 8.75rem;
     scroll-snap-align: start;
+  }
+
+  /* On a phone, the row above the bar while Write is in use: one with the bar, edge to edge. */
+  .style-row {
+    --fade-left: 0px;
+    --fade-right: 0px;
+
+    position: absolute;
+    z-index: 25;
+    right: 0;
+    bottom: calc(7rem + env(safe-area-inset-bottom));
+    left: 0;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    box-shadow: none;
+    animation: style-row-in var(--duration-pop) var(--ease-panel-open) backwards;
+  }
+
+  .style-row[data-ghost] {
+    position: fixed;
+    right: auto;
+    bottom: auto;
+    animation: style-row-out var(--duration-pop-out) var(--ease-panel-close) forwards;
+    pointer-events: none;
+  }
+
+  @keyframes style-row-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  @keyframes style-row-out {
+    to {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  .style-row .ready-styles {
+    position: relative;
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    mask-image: linear-gradient(90deg, transparent, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent);
+  }
+
+  .style-row .ready-style {
+    flex: none;
+    width: 5rem;
+  }
+
+  .style-row .panel-note {
+    padding: 0 0.75rem 0.5rem;
+  }
+
+  .style-row[data-more~="left"] {
+    --fade-left: 2.5rem;
+  }
+
+  .style-row[data-more~="right"] {
+    --fade-right: 2.5rem;
+  }
+
+  /* The plain sign that more follow, as the item bar has it. */
+  .style-row[data-more~="left"]::before,
+  .style-row[data-more~="right"]::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 0.25rem);
+    width: 0.5rem;
+    height: 0.5rem;
+    border: solid var(--color-text);
+    border-width: 1.75px 1.75px 0 0;
+    pointer-events: none;
+  }
+
+  .style-row[data-more~="left"]::before {
+    left: 0.5rem;
+    rotate: -135deg;
+  }
+
+  .style-row[data-more~="right"]::after {
+    right: 0.5rem;
+    rotate: 45deg;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .style-row,
+    .style-row[data-ghost] {
+      animation-name: fade-in;
+      animation-duration: var(--duration-reduced);
+    }
+
+    .style-row[data-ghost] {
+      animation-name: fade-out;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .ready-style {
+      forced-color-adjust: none;
+      outline: 1px solid CanvasText;
+    }
+
+    .ready-style[aria-pressed="true"] {
+      outline: 3px solid Highlight;
+      outline-offset: 2px;
+    }
   }
 
   /* ——— The typefaces ——— */

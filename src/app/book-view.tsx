@@ -44,6 +44,7 @@ import { ErrorState } from "@/ui/states";
 import { TitleField } from "@/ui/title-field";
 import { TurnControls } from "@/ui/turn-controls";
 import type { Scene, Way } from "@/scene";
+import type { StyleLook } from "@/book/styles";
 import { useMovement, type ClosedSide } from "./use-movement";
 import { pointOn, refusalOf, useArrivals, usePhotos } from "./use-photos";
 import { land } from "./land";
@@ -332,7 +333,13 @@ export function BookView({
   const [cutting, setCutting] = useState<{ pageId: string; item: Photo; seen: Seen } | null>(null);
   const { panels, failed, retry } = usePanels(
     // Not while the cover moves: the movement is not to share a frame with what comes after it.
-    (stands.section !== null || stands.properties || plates || cutting !== null || editing.selection?.crop !== undefined) &&
+    (stands.section !== null ||
+      stands.properties ||
+      plates ||
+      cutting !== null ||
+      editing.selection?.crop !== undefined ||
+      // The styles' row above a phone's bar.
+      (phone && tool === "write")) &&
       !playing &&
       due === null,
   );
@@ -353,7 +360,7 @@ export function BookView({
     // What is being written is put into the book; what is selected stays selected.
     editing.finish(true);
     // What adds to the page puts the drawing away; the paper and the pages are part of it.
-    if (tools.tool === "write" || section === "stickers" || section === "photos") tools.putDown();
+    if (tools.tool === "write" || section === "stickers" || section === "photos" || section === "styles") tools.putDown();
     openSection(section);
   };
   /** What the properties panel was opened by, which the keyboard goes back to. */
@@ -447,6 +454,17 @@ export function BookView({
     });
     held.release();
     if (id && root.current) land(root.current, [id], from ?? null);
+  };
+  /** A box in a ready style, in the middle of a page or where its piece was let go, written at once. */
+  const putStyle = (look: StyleLook, pageId: string, at?: { x: number; y: number }) => {
+    turns.finish();
+    return flushSync(() => editing.writeIn(pageId, look, at));
+  };
+  /** The page under a point of the window; none where the interface lies over it. */
+  const pageAt = (point: { x: number; y: number }) => {
+    const at = document.elementFromPoint(point.x, point.y);
+    const page = at?.closest("[data-chrome]") ? null : at?.closest<HTMLElement>("[data-page]");
+    return page ? { id: page.dataset.page!, where: pointOn(page, { clientX: point.x, clientY: point.y }) } : null;
   };
   /** Takes a photo to the cutting table: its print is lifted from where it is seen. */
   const cutOut = (pageId: string, item: Photo) => {
@@ -606,7 +624,8 @@ export function BookView({
       <div className="dock-nav">{turnControls}</div>
       {writePiece}
       {drawPiece}
-      {SECTIONS.map((one) => (
+      {/* The styles have no piece here: they stand in a row above the bar while Write is in use. */}
+      {SECTIONS.filter((one) => one !== "styles").map((one) => (
         <Piece
           key={one}
           id={one}
@@ -789,6 +808,16 @@ export function BookView({
               {phone && <SkyHoldControl inMenu />}
             </panels.PageOverview>
           )}
+          {panels && section === "styles" && (
+            <panels.StyleCatalogue
+              touch={touch}
+              onPut={(look) => putStyle(look, pageNow())}
+              onLetGo={(look, point) => {
+                const page = pageAt(point);
+                return page ? putStyle(look, page.id, page.where) : null;
+              }}
+            />
+          )}
           {panels && section === "paper" && (
             <panels.PaperPanel paper={book.pages[tools.current].paper} onPaper={tools.setPaper} onAll={tools.paperAll} />
           )}
@@ -798,10 +827,8 @@ export function BookView({
               touch={touch}
               onPut={(cutout, from) => void putSticker(cutout, pageNow(), undefined, from)}
               onLetGo={(cutout, point, from) => {
-                const at = document.elementFromPoint(point.x, point.y);
-                const page = at?.closest("[data-chrome]") ? null : at?.closest<HTMLElement>("[data-page]");
-                if (!page) return false;
-                return putSticker(cutout, page.dataset.page!, pointOn(page, { clientX: point.x, clientY: point.y }), from);
+                const page = pageAt(point);
+                return page ? putSticker(cutout, page.id, page.where, from) : false;
               }}
               onRename={editing.rename}
               onTakeOut={(id) => editing.keep(id, false)}
@@ -818,11 +845,8 @@ export function BookView({
               onChoose={(files) => void photos.choose(files)}
               onPut={(photo) => void photos.put([photo], pageNow(), undefined, photos.tile(photo.id))}
               onLetGo={(photo, point, from) => {
-                const at = document.elementFromPoint(point.x, point.y);
-                const page = at?.closest("[data-chrome]") ? null : at?.closest<HTMLElement>("[data-page]");
-                if (!page) return false;
-                const where = pointOn(page, { clientX: point.x, clientY: point.y });
-                return photos.put([photo], page.dataset.page!, where, () => from);
+                const page = pageAt(point);
+                return page ? photos.put([photo], page.id, page.where, () => from) : false;
               }}
             />
           )}
@@ -928,6 +952,11 @@ export function BookView({
       <p role="status" aria-label="Item" className="sr-only">
         {editing.said}
       </p>
+      {/* On a phone the styles stand above the bar while Write is in use. Where something is
+          selected, its bar has that place. */}
+      {phone && tools.tool === "write" && !(boxAt && actions) && panels && (
+        <panels.StyleRow first={editing.nextStyle()} onTake={editing.chooseStyle} />
+      )}
       {/* What the tool in use waits for, one line above the dock. */}
       <p role="status" aria-label="Tool" className="tool-line" style={{ left: room.left, right: room.right, bottom: room.bottom }}>
         {(tools.waiting || (drawing && draw.full)) && (

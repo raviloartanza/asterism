@@ -94,7 +94,7 @@ export const fontOf = ({ typeface, size, weight, italic }: Styled) => {
  * Waits until a text box's typeface is there to be measured and drawn. False when it cannot
  * be fetched: the text is then set, on the page and on the sheet alike, in the stand-in.
  */
-export async function loadTypeface(box: Styled & { text: string }) {
+export async function loadTypeface(box: Styled & { text?: string }) {
   // The typeface alone: next/font's stand-in is built on a font of the device, such as Arial,
   // and where the device has none the browser refuses the whole list.
   const own = fontOf(box).replace(/,.*$/, "");

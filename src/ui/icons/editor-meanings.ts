@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   Bold,
   BringToFront,
+  CaseSensitive,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -66,6 +67,7 @@ export const marker: Meaning = { drawn: Highlighter, move: "tilt" };
 export const goldPen: Meaning = { drawn: Sparkle, move: "tilt" };
 export const eraser: Meaning = { drawn: Eraser, move: "tilt-back" };
 export const lineWidth: Meaning = { drawn: Ruler, move: "tilt-back" };
+export const styles: Meaning = { drawn: CaseSensitive };
 export const paper: Meaning = { drawn: ScrollText };
 export const pages: Meaning = { drawn: LayoutGrid };
 export const photos: Meaning = { drawn: Image };

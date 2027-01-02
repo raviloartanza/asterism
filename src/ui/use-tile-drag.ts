@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * Dragging a tile of a catalogue onto a page: a photo's print, or a sticker off its sheet. A
+ * Dragging a tile of a catalogue onto a page: a photo's print, a sticker off its sheet, or a
+ * piece of a ready style. A
  * press that moves lifts it; a finger first holds it, so that the list can still be scrolled.
  * It is carried above the finger, leans as it is drawn along, and goes back where no page is.
  */
@@ -41,7 +42,7 @@ export function useTileDrag<T extends { id: string }>({
   list: RefObject<HTMLElement | null>;
   /** What finds the tile of an item in the list. */
   tile: (id: string) => string;
-  /** What is carried: made from the tile's picture, which it covers where that stands. */
+  /** What is carried: made from the tile's picture, or the tile, which it covers where that stands. */
   ghost: (picture: HTMLElement) => HTMLElement;
   /**
    * Let go at a point of the window, as large as `from`; false where no page is, else when it
@@ -94,7 +95,7 @@ export function useTileDrag<T extends { id: string }>({
   const lift = (now: Drag<T>, x: number, y: number) => {
     window.clearTimeout(now.timer);
     const from = tileOf(now.item)!;
-    now.ghost = ghostOf(from.querySelector<HTMLElement>("img, canvas")!);
+    now.ghost = ghostOf(from.querySelector<HTMLElement>("img, canvas") ?? from);
     document.body.append(now.ghost);
     from.setAttribute("data-lifted", "");
     follow(now, x, y);
@@ -160,11 +161,15 @@ export function useTileDrag<T extends { id: string }>({
 
   return {
     press,
-    /** Whether the click that has come was the end of a drag, which is no press. */
-    swallowed() {
+    /**
+     * Whether the click that has come was the end of a drag, which is no press. A drag that
+     * ends away from its tile sends none: one from the keyboard, which counts no buttons, is
+     * a press all the same.
+     */
+    swallowed(click: { detail: number }) {
       const was = swallow.current;
       swallow.current = false;
-      return was;
+      return was && click.detail > 0;
     },
   };
 }

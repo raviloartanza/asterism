@@ -33,6 +33,13 @@ describe("what is remembered", () => {
     expect(recall(wide)).toMatchObject({ section: null, properties: false });
   });
 
+  it("knows Styles, which a phone has no panel for", () => {
+    keep({ section: "styles", properties: false, last: "left" });
+    expect(recall(wide).section).toBe("styles");
+    expect(recall(lying).section).toBe("styles");
+    expect(recall(phone).section).toBeNull();
+  });
+
   it("stands one alone where both cannot: the one opened last", () => {
     keep(both);
     expect(recall(narrow)).toMatchObject({ section: null, properties: true });
