@@ -423,8 +423,12 @@
   /* From the bottom they run on in one row, so that the letters are not far below. */
   .side-panel[data-side="bottom"] .scraps {
     display: flex;
+    /* Room inside the row that scrolls for the focus ring, which would else be cut. */
+    margin: -0.25rem;
+    padding: 0.25rem;
     overflow-x: auto;
     overscroll-behavior-x: contain;
+    scroll-padding-inline: 0.25rem;
     scroll-snap-type: x proximity;
   }
 
