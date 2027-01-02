@@ -263,3 +263,23 @@ test("an empty page says nothing of photos until one is there", async ({ page })
   await expect(catalogue(page)).toContainText("Your photos will be here.");
   await expect(catalogue(page)).toContainText("They stay on this device.");
 });
+
+test("each mount is shown on a piece at least 56 px wide, at the bar and in the panel", engines, async ({ page }) => {
+  await choose(page, jpeg("mounts.jpg", await drawn(page, 1200, 900)));
+  await expect(items(page)).toHaveCount(1);
+  await page.getByRole("button", { name: "Close photos" }).click();
+  await expect(catalogue(page)).toHaveCount(0);
+
+  const pieces = page.getByRole("group", { name: "Mount" }).getByRole("button");
+  const widths = async () => {
+    await expect(pieces).toHaveCount(5);
+    const boxes = await Promise.all([0, 1, 2, 3, 4].map((at) => pieces.nth(at).boundingBox()));
+    return { least: Math.min(...boxes.map((box) => box!.width)), rows: new Set(boxes.map((box) => Math.round(box!.y))).size };
+  };
+  await page.getByRole("button", { name: /^Mount:/ }).click();
+  expect(await widths()).toMatchObject({ rows: 1 });
+  expect((await widths()).least).toBeGreaterThanOrEqual(56);
+  await page.getByRole("button", { name: /^Mount:/ }).click();
+  await page.getByRole("button", { name: "Details" }).click();
+  await expect.poll(async () => (await widths()).least).toBeGreaterThanOrEqual(56);
+});

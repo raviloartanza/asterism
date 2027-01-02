@@ -987,10 +987,11 @@
 
   /* ——— The five mounts, each a small picture of the photo in it ——— */
 
-  /* All five in one row, in the panel and at the bar, so that none stands alone. */
+  /* All five in one row, in the panel and at the bar, so that none stands alone; where five of
+     56 px have no room, three and two. */
   .mounts {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 4.5rem));
+    display: flex;
+    flex-wrap: wrap;
     justify-content: center;
     gap: 0.375rem;
     width: 100%;
@@ -998,20 +999,25 @@
   }
 
   .mount-tile canvas {
-    max-width: 100%;
+    display: block;
+    width: 100% !important;
     height: auto !important;
     aspect-ratio: 1;
+    border-radius: inherit;
   }
 
   /* At the bar the plate is as wide as the row, and stays low over the item. */
   .bar-plate:has(.mounts) {
-    width: min(24rem, 100vw - 1rem);
+    width: min(26rem, 100vw - 1rem);
   }
 
   .mount-tile {
     position: relative;
-    display: grid;
-    place-items: center;
+    display: block;
+    /* A fifth of the row, never under 56 px. */
+    flex: 0 1 calc((100% - 4 * 0.375rem) / 5);
+    min-width: 3.5rem;
+    max-width: 4.5rem;
     padding: 0;
     border: 0;
     border-radius: var(--radius-control);

@@ -1,13 +1,14 @@
 "use client";
 
 /**
- * The five mounts (DESIGN.md, Interface Components, Mount): each is a small picture of this
- * very photo in that mount, painted by the code that paints the page.
+ * The five mounts (DESIGN.md, Interface Components, Mount): each shows the upper left part of
+ * this very photo in that mount, painted by the code that paints the page.
  */
 import { useEffect, useRef } from "react";
 import { MOUNTS, type Mount, type Photo } from "@/book/types";
 import { paintPhoto } from "@/page/mounts";
 import { holdPhotos } from "@/page/photos";
+import { nearView } from "./mount-view";
 import type { PhotoActions } from "./offers";
 import { Chosen } from "./swatches";
 
@@ -19,28 +20,25 @@ export const MOUNT_NAMES: Record<Mount, string> = {
   torn: "Torn edge",
 };
 
-/** A tile's side, and how long the print's longer side is in it, in CSS pixels. */
-const TILE = { side: 72, print: 56 };
-/** The print each is painted as, in page units, so that its mount is to scale with it. */
-const AS = 420;
+/** A piece's side in CSS pixels, at its widest: its canvas has the pixels for that. */
+const TILE = 72;
 
 function Preview({ item, mount, tone }: { item: Photo; mount: Mount; tone: PhotoActions["paper"]["tone"] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const { photo, crop, width, height, seed } = item;
   useEffect(() => {
     let gone = false;
-    const scale = AS / Math.max(width, height);
-    const shown: Photo = { ...item, mount, x: 0, y: 0, tilt: 0, width: width * scale, height: height * scale };
     const density = window.devicePixelRatio || 1;
-    const pixels = (TILE.print / AS) * density;
-    void holdPhotos([shown], pixels).then((held) => {
+    const { print, scale, dx, dy } = nearView({ width, height }, TILE * density);
+    const shown: Photo = { ...item, mount, x: 0, y: 0, tilt: 0, ...print };
+    void holdPhotos([shown], scale).then((held) => {
       const context = !gone && canvas.current?.getContext("2d");
       if (context) {
         const { width, height } = canvas.current!;
         context.setTransform(1, 0, 0, 1, 0, 0);
         context.clearRect(0, 0, width, height);
-        context.setTransform(pixels, 0, 0, pixels, width / 2, height / 2);
-        paintPhoto(context, shown, held.of(shown, pixels), tone, pixels);
+        context.setTransform(scale, 0, 0, scale, dx, dy);
+        paintPhoto(context, shown, held.of(shown, scale), tone, scale);
         canvas.current!.dataset.drawn = "";
       }
       held.release();
@@ -54,10 +52,10 @@ function Preview({ item, mount, tone }: { item: Photo; mount: Mount; tone: Photo
   return (
     <canvas
       ref={canvas}
-      width={Math.round(TILE.side * density)}
-      height={Math.round(TILE.side * density)}
+      width={Math.round(TILE * density)}
+      height={Math.round(TILE * density)}
       aria-hidden="true"
-      style={{ width: TILE.side, height: TILE.side }}
+      style={{ width: TILE, height: TILE }}
     />
   );
 }
