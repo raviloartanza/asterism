@@ -859,6 +859,12 @@
     @apply text-label;
   }
 
+  /* In a catalogue a line begins where its headings do. */
+  .catalogue .hint {
+    align-self: flex-start;
+    text-align: start;
+  }
+
   .catalogue .error-state {
     padding-block: 0.5rem;
   }

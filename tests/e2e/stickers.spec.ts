@@ -116,6 +116,18 @@ test("My stickers puts one on a page again, and renames and takes it out without
   // The catalogue stays for the next one.
   await expect(page.getByRole("complementary", { name: "Stickers" })).toBeVisible();
 
+  // The group's name and the line under it begin at one edge.
+  const panel = page.getByRole("complementary", { name: "Stickers" });
+  const begins = (locator: ReturnType<typeof panel.locator>) =>
+    locator.evaluate((element) => {
+      const words = document.createRange();
+      words.selectNodeContents(element);
+      return words.getBoundingClientRect().left;
+    });
+  await expect
+    .poll(async () => (await begins(panel.locator(".hint"))) - (await begins(panel.getByRole("heading", { name: "My stickers" }))))
+    .toBeCloseTo(0, 0);
+
   await page.getByRole("button", { name: "Rename or take out Cut-out 1" }).click();
   await page.getByRole("textbox", { name: "Name" }).fill("Red round");
   await page.getByRole("button", { name: "Take out of My stickers" }).click();

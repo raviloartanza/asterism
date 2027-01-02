@@ -262,6 +262,16 @@ test("an empty page says nothing of photos until one is there", async ({ page })
   await showCatalogue(page);
   await expect(catalogue(page)).toContainText("Your photos will be here.");
   await expect(catalogue(page)).toContainText("They stay on this device.");
+  // The catalogue's lines begin at its edge, as the headings of the stickers' do.
+  await expect
+    .poll(() =>
+      catalogue(page).locator(".side-panel-body").evaluate((body) => {
+        const words = document.createRange();
+        words.selectNodeContents(body.querySelector(".hint")!);
+        return words.getBoundingClientRect().left - body.getBoundingClientRect().left - parseFloat(getComputedStyle(body).paddingLeft);
+      }),
+    )
+    .toBeCloseTo(0, 0);
 });
 
 test("each mount is shown on a piece at least 56 px wide, at the bar and in the panel", engines, async ({ page }) => {
