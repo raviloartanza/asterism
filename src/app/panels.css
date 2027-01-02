@@ -863,25 +863,30 @@
     padding-block: 0.5rem;
   }
 
+  /* Laid by sums (ui/pack.ts): each tile under the shortest column. The margin keeps the star
+     of one that lies on no page inside the panel. */
   .photo-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: center;
-    gap: 0.75rem;
+    position: relative;
+    flex: none;
     width: 100%;
-    margin-top: 0.25rem;
-    padding: 0.25rem 0;
-  }
-
-  /* From the bottom there is room for more of them, and a phone lying down for fewer. */
-  .side-panel[data-side="bottom"] .photo-grid {
-    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    margin-block: 0.5rem 0.25rem;
+    padding-inline: 0;
   }
 
   .photo-grid li {
-    display: grid;
-    justify-items: center;
-    min-width: 0;
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
+  .photo-grid[data-settled] li {
+    transition: translate var(--duration-panel-change) var(--ease-panel-open);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .photo-grid[data-settled] li {
+      transition: none;
+    }
   }
 
   /* A small print lying on the plate, in its own shape. */
@@ -889,7 +894,7 @@
     position: relative;
     display: block;
     width: 100%;
-    max-height: 13rem;
+    height: 100%;
     padding: 0;
     border: 0;
     border-radius: 1px;
@@ -928,7 +933,6 @@
 
   /* One being read: its place, with a light running round its edge. */
   .photo-tile[data-waiting] {
-    aspect-ratio: 4 / 3;
     cursor: default;
   }
 

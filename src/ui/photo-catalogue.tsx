@@ -9,6 +9,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, type PointerEvent as Pressed } from "react";
 import { Button } from "./button";
 import { durationOf } from "./dock";
+import { Packed } from "./packed";
 import { Icon } from "./icons/icon";
 import { photos as photosCut } from "./icons/open";
 import { PICTURES } from "./photo-part";
@@ -16,6 +17,8 @@ import { EmptyState, ErrorState } from "./states";
 
 export type Kept = { id: string; small: Blob; width: number; height: number };
 
+/** The most a tile is high: a very upright picture stands whole inside it. */
+const HIGHEST = 208;
 /** How far a pointer goes before a press is a drag, and how long a finger holds to lift. */
 const FAR = 8;
 const HELD = 350;
@@ -225,38 +228,45 @@ export function PhotoCatalogue({
           {photos?.some((photo) => !used.has(photo.id)) && (
             <p className="hint">{touch ? "Tap a photo to put it on the page." : "Click a photo, or drag it onto the page."}</p>
           )}
-          <ul ref={list} className="photo-grid" aria-label="Photos of this book">
-            {reading.map((key) => (
-              <li key={key}>
-                <span role="img" aria-label="Reading a photo" className="photo-tile" data-waiting />
-              </li>
-            ))}
-            {photos?.map((photo, index) => (
-              <li key={photo.id}>
-                <button
-                  type="button"
-                  className="photo-tile"
-                  data-photo-tile={photo.id}
-                  aria-label={`Put photo ${index + 1} of ${photos.length} on the page`}
-                  aria-describedby={used.has(photo.id) ? undefined : unused}
-                  style={{ aspectRatio: `${photo.width} / ${photo.height}` }}
-                  onPointerDown={(event) => press(event, photo)}
-                  onContextMenu={(event) => event.preventDefault()}
-                  onClick={() => {
-                    if (swallow.current) return void (swallow.current = false);
-                    onPut(photo);
-                  }}
-                >
-                  <Picture blob={photo.small} />
-                  {!used.has(photo.id) && (
-                    <svg className="photo-new" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M12 2.5 C13 8.2 15.8 11 21.5 12 C15.8 13 13 15.8 12 21.5 C11 15.8 8.2 13 2.5 12 C8.2 11 11 8.2 12 2.5 Z" />
-                    </svg>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <Packed
+            ref={list}
+            className="photo-grid"
+            label="Photos of this book"
+            most={HIGHEST}
+            tiles={[
+              ...reading.map((key) => ({
+                key,
+                ratio: 3 / 4,
+                children: <span role="img" aria-label="Reading a photo" className="photo-tile" data-waiting />,
+              })),
+              ...(photos ?? []).map((photo, index) => ({
+                key: photo.id,
+                ratio: photo.height / photo.width,
+                children: (
+                  <button
+                    type="button"
+                    className="photo-tile"
+                    data-photo-tile={photo.id}
+                    aria-label={`Put photo ${index + 1} of ${photos!.length} on the page`}
+                    aria-describedby={used.has(photo.id) ? undefined : unused}
+                    onPointerDown={(event) => press(event, photo)}
+                    onContextMenu={(event) => event.preventDefault()}
+                    onClick={() => {
+                      if (swallow.current) return void (swallow.current = false);
+                      onPut(photo);
+                    }}
+                  >
+                    <Picture blob={photo.small} />
+                    {!used.has(photo.id) && (
+                      <svg className="photo-new" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 2.5 C13 8.2 15.8 11 21.5 12 C15.8 13 13 15.8 12 21.5 C11 15.8 8.2 13 2.5 12 C8.2 11 11 8.2 12 2.5 Z" />
+                      </svg>
+                    )}
+                  </button>
+                ),
+              })),
+            ]}
+          />
           <p id={unused} hidden>
             Not on a page yet
           </p>

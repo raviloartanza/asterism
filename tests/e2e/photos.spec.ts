@@ -283,3 +283,19 @@ test("each mount is shown on a piece at least 56 px wide, at the bar and in the 
   await page.getByRole("button", { name: "Details" }).click();
   await expect.poll(async () => (await widths()).least).toBeGreaterThanOrEqual(56);
 });
+
+test("the catalogue is packed: no gap under a wide picture, and the newest stays first", async ({ page }) => {
+  const shapes: [number, number][] = [[400, 300], [900, 200], [200, 400], [400, 300], [900, 200]];
+  const files = await Promise.all(shapes.map(async ([width, height], at) => jpeg(`${at}.jpg`, await drawn(page, width, height))));
+  await choose(page, ...files);
+  await expect(tiles(page)).toHaveCount(5);
+  await expect
+    .poll(async () => {
+      const boxes = await tiles(page).evaluateAll((all) => all.map((tile) => tile.getBoundingClientRect().toJSON() as DOMRect));
+      const columns = new Map<number, DOMRect[]>();
+      for (const box of boxes) columns.set(Math.round(box.x), [...(columns.get(Math.round(box.x)) ?? []), box]);
+      const gaps = [...columns.values()].flatMap((own) => own.slice(1).map((box, at) => Math.round(box.y - own[at].bottom)));
+      return { columns: columns.size, gaps: [...new Set(gaps)], inOrder: boxes.every((box, at) => !at || box.y >= boxes[at - 1].y - 1) };
+    })
+    .toEqual({ columns: 2, gaps: [12], inOrder: true });
+});
