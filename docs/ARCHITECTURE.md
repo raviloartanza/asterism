@@ -33,7 +33,7 @@ The facts behind these choices are in [docs/research/browser-capabilities.md](re
 | `src/storage` | Reading and writing the book and its photos in IndexedDB, with an in-memory twin for tests; asking the browser to keep the data | `book` |
 | `src/sky` | The night's stars with their trails and dust, the day's clouds, light, and birds, their movement, and how they answer the hand | `book` |
 | `src/cover` | The closed book as a drawing, the stars on it and the joining of them, and the gold of the cover (constellation and title) as a picture | `book` |
-| `src/page` | The flat page: items as elements, moving, resizing, tilting, text editing, ink capture; `drawPage`, which draws the same page on any canvas; and the foil of writing and ink | `book`, `stickers` |
+| `src/page` | The flat page: items as elements, moving, resizing, tilting, text editing, ink capture; `drawPage`, which draws the same page on any canvas; the foil of writing and ink; and photos: their import, their decoding within a limit of memory, the mounts, and the crop | `book`, `stickers` |
 | `src/stickers` | The sticker catalogue: rendered pictures, names, groups, search words; the tape patterns; the edge and shadow of engravings and cut-outs | `book` |
 | `src/scene` | The book in 3D: closed, opening, open, its turning sheet, and the new book's movement; light, camera, quality steps, and the render loop. Entered through one module | `book`, three, gsap |
 | `src/export` | Picture, PDF, video, and book file | `book`, `cover`, `page`, `scene` for the video, `storage` |
@@ -85,9 +85,9 @@ Terms follow [GLOSSARY.md](../GLOSSARY.md). IndexedDB database `asterism`, with 
 | --- | --- | --- |
 | `books` | `id` | Title, constellation (none while unopened), order of page ids, last page seen, created and opened times, time of the last book file and the pages changed since, schema version |
 | `pages` | `id` | Book id, paper (kind and colour), items in drawing order; an ink is a colour or "the paper's own", which follows the paper |
-| `photos` | `id` | The re-encoded picture as a Blob, its width and height |
+| `photos` | `id` | The id of the book it was added to; the re-encoded picture and a small copy of it (480 px on the longer side) for the catalogue and the page overview, each as its bytes and type, because a WebKit that keeps nothing past the tab cannot store a Blob; its width, height, and when it was added |
 | `cutouts` | `id` | Photo id, the closed cutting line in the photo's own measure, a name, whether "My stickers" lists it |
-| `settings` | name | The id of the visitor's book, theme mode, the Asterism mark, last ink, finish, and typeface, when the reminder was put away |
+| `settings` | name | The id of the visitor's book, theme mode, the Asterism mark, last ink, finish, typeface, and photo mount, when the reminder was put away |
 
 A **constellation** is 3 to 12 stars, each a point in a square of 1000 by 1000, and the lines between them as pairs in the order they were drawn. The square stands in the upper part of the cover, clear of its edges and of the place of the title, and `src/book/closed-book.ts` says where. The stars an unopened cover offers are one fixed, hand-placed set in `src/book`, the same for everybody.
 
@@ -128,7 +128,7 @@ There is no server route. The contracts between the parts:
 
 | Interface | Input | Output | Errors |
 | --- | --- | --- | --- |
-| `storage.loadBook()`, `savePage(page)`, `saveBook(record)`, `replaceBook(book)`, `putPhoto`, `getPhoto` | A record, an id, or a whole book | The record, or done; `loadBook` gives nothing when there is no book yet. A new book is `replaceBook` with a blank one. `keep()` asks the browser not to clear the data, after the first real change | `full`, `refused`, `damaged` |
+| `storage.loadBook()`, `savePage(page)`, `saveBook(record)`, `replaceBook(book)`, `putPhoto`, `getPhoto`, `listPhotos(bookId)`, `deleteUnusedPhotos(bookId, used)` | A record, an id, or a whole book | The record, or done; `loadBook` gives nothing when there is no book yet. A new book is `replaceBook` with a blank one. `keep()` asks the browser not to clear the data, after the first real change | `full`, `refused`, `damaged` |
 | `applyCommand(book, command)` | A book and one command | The changed book and the command that undoes it | None: a command that does not fit changes nothing |
 | `drawPage(context, page, size)` | A 2D context, a page with its photos loaded, a size in pixels | The page, drawn | `photo-missing`, drawn as an empty mount |
 | `exportPicture`, `exportPdf`, `exportVideo` | Pages, a shape, a progress callback, a signal to cancel | A file | `cannot-encode`, `cancelled`, `failed` |
@@ -156,9 +156,12 @@ As in `STACK.md` (Hosting, Deployment). A book made at staging stays at staging'
 | Storage end to end (Playwright) | A real database: a reload keeps writing, order, title and last page; typing is written as the page is hidden; a second tab; a new book and replacing, also when the browser runs full in the middle of it; a full and a refusing browser; a record that cannot be read; the direct arrival. All on the laptop; those tagged `@engines` also on the phone and in Firefox and WebKit |
 | The main flow in every engine (Playwright) | One short walk with touch, at the phone's and the tablet's size, in Chromium, Firefox, and WebKit: join the stars, open the book, write, turn the page, choose a paper, close, come back and find it all. It fails on any error the page throws. Firefox and WebKit run it in CI only, each in a job of its own, because their software drawing is slow; it looks at where a movement ends, not at how it runs |
 | The living sky (Playwright) | On the laptop; the test tagged `@engines` (the sky is there, and a click on it does nothing else) also in Firefox and WebKit |
-| Page drawing (Playwright, in Chromium, Firefox, and WebKit) | The flat page against `drawPage` at 1080 px, with each typeface: same line breaks, and every ink pixel of the resting page within 1 px both ways (NFR-05). The field being typed in is compared too, and held to what was measured where an engine sets a field differently: Caveat 5 px in Chromium and Firefox, and a tilted field in WebKit 2 px in Playfair Display and Special Elite; the line breaks are the same. The test page `/drawing-lab` exists only when the server runs with `ASTERISM_LAB=1`. Photo import: orientation kept, location gone |
+| Page drawing (Playwright, in Chromium, Firefox, and WebKit) | The flat page against `drawPage` at 1080 px, with each typeface: same line breaks, and every ink pixel of the resting page within 1 px both ways (NFR-05). The field being typed in is compared too, and held to what was measured where an engine sets a field differently: Caveat 5 px in Chromium and Firefox, and a tilted field in WebKit 2 px in Playfair Display and Special Elite; the line breaks are the same. The test page `/drawing-lab` exists only when the server runs with `ASTERISM_LAB=1`. Photos in their mounts are compared the same way; `/drawing-lab/mounts` shows every mount on every paper |
+| Photos end to end (Playwright) | `tests/e2e/photos.spec.ts`: choosing, dropping, and pasting, the refusals, metadata and orientation, cropping, a reload, undo, and deletion. All on the laptop; those tagged `@engines` also on the tablet, the phone, Firefox, and WebKit |
 | Performance (Lighthouse CI) | The one page, with the budgets of `STACK.md` |
 | By the PO at staging | Frame rate, the hand-over, how ink and paper feel, video on a real phone |
+
+CI runs the end-to-end tests in jobs of their own beside `checks`, in Playwright's container image, with the 3D book's tests one at a time on a machine.
 
 ## Directory Structure
 
