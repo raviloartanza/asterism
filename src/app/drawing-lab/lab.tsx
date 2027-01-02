@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { newBook, newTextBox, textHeight } from "@/book/new";
 import { READY_STYLES } from "@/book/styles";
 import { TYPEFACES, type TypefaceId } from "@/book/typefaces";
-import type { TextBox } from "@/book/types";
+import { PAPER_TONES, type TextBox } from "@/book/types";
 import { drawPage, loadPage } from "@/page/draw-page";
 import { FlatPage } from "@/page/flat-page";
 import { measureLines } from "@/page/measure-lines";
@@ -12,7 +12,9 @@ import { loadTypeface } from "@/page/typefaces";
 import { useEditing } from "@/page/use-editing";
 import { createBookStore } from "@/store/book-store";
 import { Button } from "@/ui/button";
-import { labPhotos, labStickers, serveLabPictures } from "./pictures";
+import { labDrawings, labPhotos, labStickers, serveLabPictures } from "./pictures";
+// The flat page wears what it wears in the open book: a drawing lies on it by these.
+import "../editor.css";
 
 /** Short words, breaks typed by hand, long words that wrap, each way of aligning, a tilt. */
 const SAMPLES = [
@@ -112,6 +114,14 @@ const SETS = {
   visit: { name: "A visitor’s page", boxes: VISITED },
   photos: { name: "Photos and mounts", boxes: [] },
   stickers: { name: "Cut-out stickers", boxes: [] },
+  // Writing under the marker of the first drawing.
+  drawings: {
+    name: "Drawings",
+    boxes: [
+      { id: "under", y: 190, width: 700, text: "Sea air, gulls all morning", align: "centre", size: 72 },
+      { id: "under-rose", y: 1120, width: 600, text: "and lemon cake", align: "centre", size: 60, colour: "dusk" },
+    ] as const,
+  },
 };
 type Shown = TypefaceId | keyof typeof SETS;
 const isSet = (shown: Shown): shown is keyof typeof SETS => Object.hasOwn(SETS, shown);
@@ -180,6 +190,11 @@ function Compared({ typeface }: { typeface: Shown }) {
         const item: TextBox = { ...box, lines, height: textHeight({ ...box, lines }) };
         store.apply({ type: "add-item", pageId: store.book()!.pages[0].id, item });
       }
+      if (typeface === "drawings") {
+        const { id, items } = store.book()!.pages[0];
+        // Over the writing, as a hand draws over what is there.
+        for (const item of labDrawings()) if (!items.some((one) => one.id === item.id)) store.apply({ type: "add-item", pageId: id, item });
+      }
       (await loadPage(store.book()!.pages[0], SIZE)).release();
       if (!gone) setReady(true);
     })();
@@ -196,6 +211,7 @@ function Compared({ typeface }: { typeface: Shown }) {
         drawPage(canvas.current!.getContext("2d")!, page, SIZE, photos);
         // Says which paper it now shows.
         canvas.current!.dataset.paper = page.paper.kind;
+        canvas.current!.dataset.tone = page.paper.tone;
       }
       photos.release();
     });
@@ -220,6 +236,11 @@ function Compared({ typeface }: { typeface: Shown }) {
         {(["lined", "squared"] as const).map((kind) => (
           <Button key={kind} className="px-3" onClick={() => store.apply({ type: "set-paper", pageId: page.id, paper: { kind, tone: "white" } })}>
             {kind} paper
+          </Button>
+        ))}
+        {PAPER_TONES.map((tone) => (
+          <Button key={tone} className="px-3" onClick={() => store.apply({ type: "set-paper", pageId: page.id, paper: { kind: "textured", tone } })}>
+            {tone} tone
           </Button>
         ))}
         {/* Large letters asked for at the very foot, where only the paper's last line holds them. */}

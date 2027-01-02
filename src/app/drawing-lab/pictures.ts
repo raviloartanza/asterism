@@ -3,9 +3,10 @@
  * water, and fine detail, the same at every making, so that two drawings of them can be
  * compared and a mount seen round something like a photo.
  */
+import { drawingOf } from "@/book/drawing";
 import { newPhoto } from "@/book/photo";
 import { landedSticker } from "@/book/sticker";
-import { MOUNTS, type Cutout, type Photo, type Sticker } from "@/book/types";
+import { MOUNTS, TENTHS, type Cutout, type Drawing, type Photo, type Sticker, type Stroke } from "@/book/types";
 import { serveCutouts } from "@/page/cutouts";
 import { servePhotos, type PhotoSource } from "@/page/photos";
 
@@ -145,4 +146,48 @@ export function labStickers(): Sticker[] {
   });
   const small = landedSticker({ id: "s3", cutout: "cut-0", line: CUTOUTS[0].line, x: 880, y: 1240 });
   return [...large, { ...small, width: 160, height: (160 * small.height) / small.width, tilt: 0 }];
+}
+
+/** Places along a curve, as a hand leaves them: where, and for a pen how hard it bears. */
+function along(count: number, at: (t: number) => [number, number], bears?: (t: number) => number) {
+  const points: number[] = [];
+  for (let i = 0; i <= count; i++) {
+    const t = i / count;
+    const [x, y] = at(t);
+    points.push(Math.round(x * TENTHS), Math.round(y * TENTHS));
+    if (bears) points.push(Math.round(bears(t) * 100));
+  }
+  return points;
+}
+
+const swell = (t: number) => 0.2 + 0.6 * Math.sin(t * Math.PI);
+/** Loops one after another, as of joined handwriting. */
+const loops = (x: number, y: number, width: number, height: number, turns: number) => (t: number): [number, number] => [
+  x + width * t + (width / turns / 2.4) * Math.sin(t * turns * Math.PI * 2),
+  y - (height / 2) * (1 - Math.cos(t * turns * Math.PI * 2)),
+];
+
+/**
+ * Two drawings with every tool: the marker over writing and over itself, the pen thin and
+ * thick and as foil, gold, a dot, and an eraser passed through; the second tilted and larger.
+ */
+export function labDrawings(): Drawing[] {
+  const first: Stroke[] = [
+    { tool: "marker", width: 56, colour: "ochre-light", points: along(40, (t) => [150 + 520 * t, 190 + 6 * Math.sin(t * 5)]) },
+    { tool: "marker", width: 48, colour: "verdigris", points: along(60, (t) => [620 + 190 * Math.cos(t * 10), 420 + 110 * Math.sin(t * 7)]) },
+    { tool: "pen", width: 8, colour: "paper-ink", finish: "ink", points: along(160, loops(140, 420, 380, 70, 7), swell) },
+    { tool: "pen", width: 24, colour: "rose", finish: "ink", points: along(40, (t) => [150 + 760 * t, 560 - 50 * Math.sin(t * Math.PI * 2)], swell) },
+    { tool: "pen", width: 14, colour: "paper-ink", finish: "ink", points: [9000, 4900, 50] },
+    { tool: "gold", width: 22, finish: "gold", points: along(160, loops(180, 760, 700, 120, 5), swell) },
+    { tool: "gold", width: 14, finish: "silver", points: along(60, (t) => [200 + 640 * t, 830 + 20 * Math.sin(t * 12)], swell) },
+    { tool: "eraser", width: 46, points: along(30, (t) => [360 + 90 * t, 140 + 720 * t]) },
+  ];
+  const second: Stroke[] = [
+    { tool: "marker", width: 70, colour: "dusk-light", points: along(30, (t) => [260 + 480 * t, 1150 - 60 * t]) },
+    { tool: "pen", width: 10, colour: "paper-ink", finish: "ink", points: along(120, loops(280, 1170, 420, 90, 4), swell) },
+    { tool: "gold", width: 30, finish: "gold", points: along(40, (t) => [300 + 420 * t, 1250 - 40 * Math.sin(t * Math.PI)], swell) },
+    { tool: "eraser", width: 34, points: [5000, 10000, 5200, 13000] },
+  ];
+  const tilted = drawingOf("lab-drawing-2", second);
+  return [drawingOf("lab-drawing-1", first), { ...tilted, tilt: -12, width: tilted.width * 1.15, height: tilted.height * 1.15 }];
 }
