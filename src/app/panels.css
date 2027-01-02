@@ -9,16 +9,18 @@
   .side-panel[data-holds="pages"] .side-panel-body {
     flex-flow: column nowrap;
     gap: 0;
-    overflow: hidden;
+    overflow: hidden auto;
     padding: 0;
   }
 
+  /* Never so low that what stands under the list is cut off: where text is set very large on a
+     phone, the panel scrolls to it. */
   .pages {
     display: flex;
     flex: 1;
     flex-direction: column;
     width: 100%;
-    min-height: 0;
+    min-height: 14rem;
   }
 
   /* What a dragged page is placed by, and what scrolls. */
@@ -1911,6 +1913,15 @@
   @media (width < 360px) {
     .crop-plate[data-docked] .crop-shapes {
       flex-wrap: wrap;
+    }
+
+    /* Three shapes over two, and one row under them: the plate stays off the picture. */
+    .crop-plate[data-docked] .crop-shapes .key {
+      flex-basis: 30%;
+    }
+
+    .crop-plate[data-docked] .crop-zoom {
+      flex-basis: 6rem;
     }
 
     /* Five mounts of 56 px need the plate's own margins on the narrowest phone. */

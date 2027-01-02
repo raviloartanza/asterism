@@ -366,6 +366,13 @@
     margin-inline: 0.25rem;
   }
 
+  /* The six of a photo's bar stand whole on the narrowest phone. */
+  @media (width < 360px) {
+    .bar-row .groove {
+      margin-inline: 0.1875rem;
+    }
+  }
+
   .item-bar[data-more~="left"] .bar-row {
     --fade-left: 2.5rem;
   }
