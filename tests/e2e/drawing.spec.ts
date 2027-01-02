@@ -324,3 +324,20 @@ test("holds the whole dock in sight beside a panel in a window too low for the b
     await page.getByRole("complementary").waitFor({ state: "detached" });
   }
 });
+
+test("ends the panel above the dock in a narrow window lying down, however much it holds", async ({ page }, info) => {
+  test.skip(info.project.name !== "laptop");
+  for (const [width, height] of [[667, 375], [568, 320]]) {
+    await page.setViewportSize({ width, height });
+    await piece(page, "Draw").click();
+    await piece(page, "Colour: The paper’s own ink").click();
+    await page.getByRole("button", { name: "More colours" }).click();
+    const panel = page.getByRole("complementary");
+    await expect(panel).toBeVisible();
+    await expect
+      .poll(async () => (await panel.boundingBox())!.y + (await panel.boundingBox())!.height, { message: `${width}x${height}` })
+      .toBeLessThanOrEqual((await dock(page).boundingBox())!.y + 0.5);
+    await piece(page, "Done").click();
+    await panel.waitFor({ state: "detached" });
+  }
+});

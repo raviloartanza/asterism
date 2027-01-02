@@ -449,10 +449,17 @@
     left: 0.5rem;
   }
 
-  /* On a small phone lying down the dock has no room beside the panel: the panel ends above it. */
+  /* On a small phone lying down the dock has no room beside the panel: the panel ends above it,
+     one row of icons, and two on the narrowest (globals.css). */
   @media (max-width: 47.999rem) {
     .side-panel[data-side="left"] {
-      bottom: calc(var(--dock-kept) + max(0.25rem, env(safe-area-inset-bottom)));
+      bottom: calc(3.625rem + max(0.25rem, env(safe-area-inset-bottom)));
+    }
+  }
+
+  @media (max-width: 37.499rem) {
+    .side-panel[data-side="left"] {
+      bottom: calc(6.5rem + max(0.25rem, env(safe-area-inset-bottom)));
     }
   }
 
