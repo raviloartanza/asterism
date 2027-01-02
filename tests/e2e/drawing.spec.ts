@@ -268,3 +268,19 @@ test("lays foil over foil as one leaf, with no edge of one line across another",
   console.log(`foil over foil: ${apart.toFixed(1)} apart`);
   expect(apart).toBeLessThan(5);
 });
+
+test("sets a width by the keyboard, with the whole ring round the slider in sight", async ({ page }, info) => {
+  test.skip(info.project.name !== "laptop");
+  await piece(page, "Draw").press("Enter");
+  await expect(piece(page, "Pen")).toBeFocused();
+  await piece(page, "Width").press("Enter");
+  const slider = page.getByRole("slider", { name: "Width" });
+  await expect(slider).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(slider).toHaveValue("9");
+  // The plate's body scrolls what does not fit, and would cut a ring that reaches past it.
+  const [inner, body] = await Promise.all([slider.boundingBox(), page.locator(".bar-plate-body").boundingBox()]);
+  expect(inner!.x - body!.x).toBeGreaterThanOrEqual(4);
+  expect(body!.x + body!.width - inner!.x - inner!.width).toBeGreaterThanOrEqual(4);
+  expect(body!.y + body!.height - inner!.y - inner!.height).toBeGreaterThanOrEqual(4);
+});

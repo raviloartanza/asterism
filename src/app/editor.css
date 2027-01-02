@@ -571,11 +571,15 @@
     padding: 0.5rem;
   }
 
+  /* With room for the keyboard's ring round what stands at its edges, which a body that
+     scrolls would cut. */
   .bar-plate-body {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
     min-height: 0;
+    margin: -0.3125rem;
+    padding: 0.3125rem;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
