@@ -638,6 +638,16 @@
     grid-template-columns: repeat(6, minmax(0, 2.75rem));
   }
 
+  /* A panel at a side has no room for six dabs that a finger can hit: each hue takes a row, with
+     its light, plain, and deep ink side by side. */
+  @media (pointer: coarse) {
+    .side-panel:not([data-side="bottom"]) .inks-map {
+      grid-auto-flow: column;
+      grid-template-columns: repeat(3, 2.75rem);
+      grid-template-rows: repeat(6, 2.75rem);
+    }
+  }
+
   .swatch {
     position: relative;
     display: grid;
